@@ -6,12 +6,18 @@ const ALCANCE_LASER := 3000.0
 const TIEMPO_LASER := 0.45
 const RECARGA := 1.6
 const TORRETA_MAXIMA := 40.0
+const DERIVA_MAXIMA := 10.0
+const CARGADOR := 5
+const RESERVA := 40
+const TIEMPO_RECARGAR := 2.2
+const HAZ := 0.004              ## radianes: el haz del telémetro es ancho y perdona el pulso
 const SONIDO := 340.0           ## m/s: el golpe del acero llega después que la bala
 const ARCHIVO := "user://record.cfg"
 
 @onready var mundo: Mundo = $Mundo
 @onready var jugador: Jugador = $Jugador
 @onready var hud: Hud = $Pantalla/Hud
+@onready var desenfoque: ColorRect = $Pantalla/Desenfoque
 
 var blancos: Array[Blanco] = []
 var torreta := 0.0
@@ -20,7 +26,14 @@ var disparos := 0
 var aciertos := 0
 var recarga := 0.0
 var _giro_tiempo := 0.0
+var deriva := 0.0
+var foco := 400.0
+var cargador := CARGADOR
+var reserva := RESERVA
+var recargando := 0.0
 var _clic_previo := 0
+var _mirando_a := 1000.0        ## metros hasta lo que está bajo la cruz
+var _turno := 0
 var _voces := {}
 
 
@@ -31,6 +44,12 @@ func _ready() -> void:
 		blancos.append(b)
 		b.derribado.connect(_al_derribar)
 	jugador.suelo = mundo.altura
+	jugador.mundo = mundo
+	jugador.poner_ambiente(($Ambiente as WorldEnvironment).environment)
+	# Las sombras pintadas siguen al sol de la escena
+	var luz: Vector3 = -($Sol as Node3D).global_basis.z
+	mundo.rumbo_sombra = Vector3(luz.x, 0, luz.z).normalized()
+	mundo.largo_sombra = Vector2(luz.x, luz.z).length() / -luz.y
 	jugador.position.y = mundo.altura(jugador.position.x, jugador.position.z) + 0.1
 	var lugares: Array[Vector3] = []
 	for b in blancos:
@@ -42,8 +61,15 @@ func _ready() -> void:
 	hud.jugador = jugador
 	hud.blancos = blancos
 	hud.boton.connect(_al_tocar)
+	hud.rueda.connect(_al_girar)
+	hud.cargador_lleno = CARGADOR
+	for d in range(100, 2601, 100):
+		hud.caidas.append(Balistica.correccion(d))
+	var vidrio := ShaderMaterial.new()
+	vidrio.shader = preload("res://juego/desenfoque.gdshader")
+	desenfoque.material = vidrio
 	jugador.piso.connect(func() -> void: sonar(&"paso", -14.0, randf_range(0.9, 1.1)))
-	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente"]:
+	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = load("res://sonidos/%s.wav" % nombre)
 		voz.max_polyphony = 3
@@ -71,53 +97,154 @@ func _physics_process(delta: float) -> void:
 	hud.giro = Vector2.ZERO
 	jugador.mover(hud.palanca if hud.palanca != Vector2.ZERO else teclas, delta)
 	recarga = maxf(0.0, recarga - delta)
-	_mover_torreta(delta)
+	_mover_torretas(delta)
+	_enfocar(delta)
+	_recargar(delta)
+	_buscar_blancos()
 	hud.torreta = torreta
+	hud.deriva = deriva
+	hud.foco = foco
 	hud.cargando = recarga / RECARGA
+	hud.recargando = recargando / TIEMPO_RECARGAR
+	hud.cargador = cargador
+	hud.reserva = reserva
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
 
 
-## Un toque sube o baja 0.1. Si se mantiene, corre cada vez más rápido.
-func _mover_torreta(delta: float) -> void:
-	if hud.girar_torreta == 0:
+## Un toque mueve 0.1. Si se mantiene, corre cada vez más rápido.
+func _mover_torretas(delta: float) -> void:
+	if hud.mantenido == &"":
 		_giro_tiempo = 0.0
-		torreta = snappedf(torreta, 0.1)
-		return
-	_giro_tiempo += delta
-	if _giro_tiempo > 0.3:
-		var rapidez := clampf((_giro_tiempo - 0.3) * 5.0, 1.0, 9.0)
-		torreta = clampf(torreta + hud.girar_torreta * rapidez * delta, 0.0, TORRETA_MAXIMA)
-	var clic := roundi(torreta * 10.0)
+		if not hud._dedos.values().any(func(id: StringName) -> bool: return String(id).begins_with("rueda")):
+			torreta = snappedf(torreta, 0.1)
+			deriva = snappedf(deriva, 0.1)
+	else:
+		_giro_tiempo += delta
+		if _giro_tiempo > 0.3:
+			var avance := clampf((_giro_tiempo - 0.3) * 5.0, 1.0, 9.0) * delta
+			match hud.mantenido:
+				&"subir": _girar(avance, 0.0)
+				&"bajar": _girar(-avance, 0.0)
+				&"derecha": _girar(0.0, avance)
+				&"izquierda": _girar(0.0, -avance)
+	var clic := roundi(torreta * 10.0) * 1000 + roundi(deriva * 10.0)
 	if clic != _clic_previo:
 		_clic_previo = clic
 		sonar(&"clic", -10.0)
 
 
+func _girar(elevacion: float, lado: float) -> void:
+	torreta = clampf(torreta + elevacion, 0.0, TORRETA_MAXIMA)
+	deriva = clampf(deriva + lado, -DERIVA_MAXIMA, DERIVA_MAXIMA)
+
+
+## Arrastrar una rueda: despacio ajusta fino, rápido avanza mucho.
+func _al_girar(id: StringName, pixeles: float) -> void:
+	var avance := pixeles / 140.0 * (1.0 + absf(pixeles) / 14.0)
+	match id:
+		&"rueda_elevacion": _girar(avance, 0.0)
+		&"rueda_deriva": _girar(0.0, avance)
+		&"rueda_paralaje": foco = clampf(foco * exp(pixeles / 160.0), 50.0, 2500.0)
+
+
+## Paralaje: si la rueda no está cerca de la distancia que se mira, la imagen sale borrosa.
+func _enfocar(delta: float) -> void:
+	var con_mira := jugador.vista == Jugador.Vista.MIRA
+	if con_mira:
+		_turno += 1
+		if _turno % 6 == 0:
+			var desde := jugador.ojos()
+			var visto := get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(desde, desde + jugador.direccion() * 4000.0, 1))
+			_mirando_a = clampf(desde.distance_to(visto.position) if not visto.is_empty() else 2500.0, 50.0, 2500.0)
+		if hud.ayuda:
+			foco = exp(lerpf(log(foco), log(_mirando_a), 1.0 - exp(-5.0 * delta)))
+	var error := absf(log(foco / _mirando_a)) if con_mira else 0.0
+	hud.borroso = lerpf(hud.borroso, clampf((error - 0.16) * 6.0, 0.0, 7.0), 1.0 - exp(-12.0 * delta))
+	desenfoque.visible = con_mira and hud.borroso > 0.2
+	(desenfoque.material as ShaderMaterial).set_shader_parameter("radio", hud.borroso)
+
+
+func empezar_a_recargar() -> void:
+	if recargando > 0.0 or cargador == CARGADOR:
+		return
+	if reserva == 0:
+		if cargador > 0:
+			return
+		reserva = RESERVA
+		hud.avisar("Munición repuesta")
+	recargando = TIEMPO_RECARGAR
+	sonar(&"recarga", -6.0)
+
+
+func _recargar(delta: float) -> void:
+	if recargando <= 0.0:
+		return
+	recargando -= delta
+	if recargando <= 0.0:
+		recargando = 0.0
+		var pone := mini(CARGADOR - cargador, reserva)
+		cargador += pone
+		reserva -= pone
+
+
+## Con el telémetro puesto, qué blancos se ven sin nada delante.
+func _buscar_blancos() -> void:
+	hud.a_la_vista.clear()
+	if jugador.vista != Jugador.Vista.TELEMETRO:
+		return
+	for b in blancos:
+		if b.en_pie and jugador.direccion().angle_to(b.centro() - jugador.ojos()) < jugador.campo() * 1.2 and _se_ve(b):
+			hud.a_la_vista.append(b)
+
+
+func _se_ve(b: Blanco) -> bool:
+	var visto := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(jugador.ojos(), b.centro(), 1))
+	return not visto.is_empty() and visto.collider.has_meta(&"blanco")
+
+
 func _al_tocar(id: StringName) -> void:
 	match id:
-		&"mira":
-			jugador.apuntar(true)
-			hud.soltar_todo()
+		&"mira", &"mira_caja":
+			_cambiar_vista(Jugador.Vista.MIRA)
+		&"telemetro":
+			_cambiar_vista(Jugador.Vista.TELEMETRO)
 		&"salir":
-			jugador.apuntar(false)
-			hud.soltar_todo()
+			_cambiar_vista(Jugador.Vista.VALLE)
+		&"agacharse":
+			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
+		&"acostarse":
+			jugador.cambiar_postura(Jugador.Postura.ACOSTADO)
 		&"ayuda":
 			hud.ayuda = not hud.ayuda
 			sonar(&"clic", -10.0)
 		&"menos", &"mas":
 			var antes := jugador.aumento
-			jugador.aumento = clampi(antes + (1 if id == &"mas" else -1), 0, Jugador.AUMENTOS.size() - 1)
+			jugador.aumento = clampi(antes + (1 if id == &"mas" else -1), 0, (Jugador.AUMENTOS[jugador.vista] as Array).size() - 1)
 			if jugador.aumento != antes:
 				sonar(&"clic", -10.0, 0.8)
-		&"subir", &"bajar":
-			torreta = clampf(snappedf(torreta + hud.girar_torreta * 0.1, 0.1), 0.0, TORRETA_MAXIMA)
-			_clic_previo = roundi(torreta * 10.0)
-			sonar(&"clic", -10.0)
+		&"subir":
+			_girar(0.1, 0.0)
+		&"bajar":
+			_girar(-0.1, 0.0)
+		&"derecha":
+			_girar(0.0, 0.1)
+		&"izquierda":
+			_girar(0.0, -0.1)
 		&"medir":
 			medir()
+		&"recargar":
+			empezar_a_recargar()
 		&"disparar":
 			disparar()
+
+
+func _cambiar_vista(vista: Jugador.Vista) -> void:
+	jugador.cambiar_vista(vista)
+	mundo.ver_detalle_lejano(jugador.con_lente())
+	hud.soltar_todo()
 
 
 # --- Telémetro ------------------------------------------------------------
@@ -129,10 +256,19 @@ func medir() -> void:
 	sonar(&"laser", -8.0)
 	# El rayo sale al tocar: si el pulso se mueve después, no cambia la lectura
 	var desde := jugador.ojos()
-	var consulta := PhysicsRayQueryParameters3D.create(desde, desde + jugador.direccion() * ALCANCE_LASER, 1)
+	var hacia := jugador.direccion()
+	if jugador.vista == Jugador.Vista.TELEMETRO:
+		var menor := HAZ
+		for b in blancos:
+			var angulo := jugador.direccion().angle_to(b.centro() - desde)
+			if b.en_pie and angulo < menor and _se_ve(b):
+				menor = angulo
+				hacia = desde.direction_to(b.centro())
+	var consulta := PhysicsRayQueryParameters3D.create(desde, desde + hacia * ALCANCE_LASER, 1)
 	var eco := get_world_3d().direct_space_state.intersect_ray(consulta)
 	await get_tree().create_timer(TIEMPO_LASER).timeout
 	hud.midiendo = false
+	hud.blanco_medido = 0
 	if eco.is_empty():
 		punto_medido = Vector3.INF
 		hud.distancia = -2.0
@@ -141,6 +277,10 @@ func medir() -> void:
 		punto_medido = eco.position
 		var d := punto_medido - desde
 		hud.distancia = d.length()
+		if eco.collider.has_meta(&"blanco"):
+			var b := eco.collider.get_meta(&"blanco") as Blanco
+			b.detectado = true
+			hud.blanco_medido = blancos.find(b) + 1
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
 
@@ -161,8 +301,13 @@ func _rehacer_tarjeta() -> void:
 # --- Disparo --------------------------------------------------------------
 
 func disparar() -> void:
-	if recarga > 0.0:
+	if recarga > 0.0 or recargando > 0.0:
 		return
+	if cargador == 0:
+		sonar(&"vacio", -6.0)
+		hud.avisar("Sin balas: toca RECARGAR")
+		return
+	cargador -= 1
 	recarga = RECARGA
 	disparos += 1
 	sonar(&"disparo", 0.0, randf_range(0.97, 1.03))
@@ -172,13 +317,19 @@ func disparar() -> void:
 	add_child(bala)
 	bala.choco.connect(_al_chocar.bind(_resultado_previsto(elevar)))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
-	bala.disparar(jugador.ojos(), jugador.direccion(elevar) * Balistica.VELOCIDAD)
-	jugador.golpe_retroceso = jugador.campo() * 0.10
+	bala.disparar(jugador.ojos(), _salida(elevar) * Balistica.VELOCIDAD)
+	# Agachado y acostado, el rifle salta menos
+	jugador.golpe_retroceso = jugador.campo() * ([0.14, 0.08, 0.04][jugador.postura] as float)
+
+
+## Hacia dónde sale la bala: la línea de la mira, más la elevación y la deriva.
+func _salida(elevar: float) -> Vector3:
+	return Basis.from_euler(Vector3(jugador.cabeceo + elevar, jugador.guinada - deriva * Balistica.MIL, 0)) * Vector3.FORWARD
 
 
 ## Lo que diría un observador: por dónde pasa la bala respecto al blanco que se apuntaba.
 func _resultado_previsto(elevar: float) -> String:
-	var linea := jugador.direccion()
+	var linea := _salida(0.0)
 	var elegido: Blanco = null
 	var menor := 0.012
 	for b in blancos:
@@ -232,6 +383,7 @@ func _al_derribar(_b: Blanco) -> void:
 	await get_tree().create_timer(6.0).timeout
 	hud.avisar("Valle completo con %d disparos. Los blancos vuelven a subir." % disparos, Colores.VERDE, 6.0)
 	disparos = 0
+	reserva = RESERVA
 	for b in blancos:
 		b.levantar()
 
@@ -275,10 +427,18 @@ func _bola(punto: Vector3, radio: float, color: Color, dura: float, sube: float)
 func _guia() -> String:
 	if aciertos > 0:
 		return ""
-	if not jugador.apuntando:
-		return "Pon una marca roja en el centro y toca MIRA"
+	if not jugador.con_lente():
+		if blancos.any(func(b: Blanco) -> bool: return b.detectado and b.en_pie):
+			return "Pon una marca roja en el centro y toca MIRA"
+		return "Busca las placas con el TELÉMETRO"
+	if jugador.vista == Jugador.Vista.TELEMETRO:
+		if hud.blanco_medido > 0:
+			return "Blanco marcado. Ahora toca MIRA"
+		return "Lleva el centro a una placa y toca MEDIR"
 	if hud.distancia <= 0.0:
 		return "1. Pon la cruz sobre la placa y toca MEDIR"
 	if absf(torreta - hud.correccion_ideal) > 0.35:
-		return "2. Busca %s m en la tarjeta y pon ese número en la torreta" % Hud.miles(roundi(hud.distancia))
-	return "3. Cruz sobre la placa y FUEGO"
+		return "2. Busca %s m en la tarjeta y pon ese número en elevación" % Hud.miles(roundi(hud.distancia))
+	if hud.borroso > 0.8:
+		return "3. Gira la rueda de paralaje hasta ver nítido"
+	return "4. Cruz sobre la placa y FUEGO"

@@ -1,6 +1,6 @@
 # Largo Alcance (nombre provisional)
 
-Juego de francotirador para Android con stickman y un valle abierto. Mides la distancia con el láser, corriges la caída de la bala y disparas, hasta 2 km.
+Juego de francotirador para Android con stickman y un valle abierto. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km.
 
 ## Abrirlo
 
@@ -13,11 +13,12 @@ Juego de francotirador para Android con stickman y un valle abierto. Mides la di
 | Archivo | Qué hace |
 |---|---|
 | `juego/balistica.gd` | Caída y freno de la bala. Cambia aquí la velocidad o el freno |
-| `juego/principal.gd` | Láser, disparo, resultados y guía |
-| `juego/jugador.gd` | Caminar, cámaras y zoom |
-| `juego/hud.gd` | Botones, mira y tarjeta de tiro |
+| `juego/principal.gd` | Láser, torretas, paralaje, munición, disparo y guía |
+| `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
+| `juego/hud.gd` | Botones, telémetro, retículo, ruedas y tarjeta de tiro |
 | `juego/blanco.gd` | Las placas. Muévelas en `principal.tscn`: se posan solas en el suelo |
-| `juego/mundo.gd` | Rocas, árboles y aldea |
+| `juego/mundo.gd` | Rocas, árboles, arbustos, hierba, sombras y aldea |
+| `juego/*.gdshader` | Suelo suave, sombras pintadas y desenfoque de la mira |
 | `herramientas/hornear_mundo.gd` | La forma del valle. Si la cambias, vuelve a correrlo |
 | `herramientas/hacer_sonidos.py` | Crea los sonidos por fórmula |
 

@@ -1,19 +1,26 @@
 class_name Jugador
 extends CharacterBody3D
-## El stickman: camina por el valle en tercera persona y apunta en primera con la mira.
+## El stickman: camina por el valle en tercera persona, y mira en primera con el rifle o el telémetro.
 
 const PASO_LENTO := 4.5
-const CARRERA := 13.0          ## generosa, porque el valle mide 4 km
-const ALTURA_OJOS := 1.5
 const LIMITE := 1960.0
-const AUMENTOS: Array[float] = [6.0, 12.0, 25.0, 40.0]
+enum Vista { VALLE, MIRA, TELEMETRO }
+enum Postura { DE_PIE, AGACHADO, ACOSTADO }
+const OJOS: Array[float] = [1.5, 1.02, 0.36]        ## altura de los ojos en cada postura
+const TOPE: Array[float] = [13.0, 3.2, 1.2]          ## metros por segundo en cada postura
+const AUMENTOS := {
+	Vista.MIRA: [6.0, 12.0, 25.0, 40.0],
+	Vista.TELEMETRO: [4.0, 8.0, 16.0],
+}
 const CAMPO_BASE := 40.0       ## grados de campo vertical a 1 aumento
 
 var suelo: Callable            ## altura del terreno en (x, z); la pone Principal
 var guinada := 0.0             ## hacia dónde mira, en radianes
 var cabeceo := -0.08
-var apuntando := false
+var vista := Vista.VALLE
+var postura := Postura.DE_PIE
 var aumento := 0
+var desvio := 0.0              ## cuánto baja el centro de la mira en la pantalla, en fracción del alto
 var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
 
 var _figura := Stickman.new()
@@ -21,6 +28,8 @@ var _camara := Camera3D.new()
 var _camara_mira := Camera3D.new()
 var _paso_acumulado := 0.0
 var _sombra := MeshInstance3D.new()
+var _ojos := OJOS[0]
+var mundo: Mundo
 
 signal piso
 
@@ -38,15 +47,10 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 1.0
 	add_child(_figura)
-	# Sombra pintada: en el teléfono cuesta casi nada, una sombra de verdad sí
-	var disco := CylinderMesh.new()
-	disco.top_radius = 0.42
-	disco.bottom_radius = 0.42
-	disco.height = 0.01
-	disco.radial_segments = 20
-	disco.rings = 0
-	_sombra.mesh = disco
-	_sombra.material_override = Colores.mate(Color(0.12, 0.07, 0.03, 0.45), true)
+	# Sombra pintada, igual que las del paisaje
+	_sombra.mesh = Mundo.malla_sombra()
+	_sombra.material_override = Mundo.material_sombra()
+	_sombra.top_level = true
 	add_child(_sombra)
 	for c: Camera3D in [_camara, _camara_mira]:
 		c.top_level = true
@@ -54,17 +58,21 @@ func _ready() -> void:
 		add_child(c)
 	_camara.near = 0.25
 	_camara.fov = 62.0
-	# Con el plano cercano lejos, la profundidad alcanza para ver nítido a 2 km
 	_camara_mira.near = 6.0
+	_camara_mira.projection = Camera3D.PROJECTION_FRUSTUM
 	_camara.make_current()
 
 
 func ojos() -> Vector3:
-	return global_position + Vector3(0, ALTURA_OJOS, 0)
+	return global_position + Vector3(0, _ojos, 0)
+
+
+func con_lente() -> bool:
+	return vista != Vista.VALLE
 
 
 func camara_activa() -> Camera3D:
-	return _camara_mira if apuntando else _camara
+	return _camara_mira if con_lente() else _camara
 
 
 ## Dirección con una elevación extra (radianes) sobre la línea de la mira.
@@ -72,28 +80,46 @@ func direccion(elevar := 0.0) -> Vector3:
 	return Basis.from_euler(Vector3(cabeceo + elevar, guinada, 0)) * Vector3.FORWARD
 
 
+func zoom() -> float:
+	return AUMENTOS[vista][aumento] if con_lente() else 1.0
+
+
 func campo() -> float:
-	return deg_to_rad(CAMPO_BASE / AUMENTOS[aumento])
+	return deg_to_rad(CAMPO_BASE / zoom())
 
 
-func apuntar(si: bool) -> void:
-	if si == apuntando:
+## La mira se ve más limpia que el valle: menos neblina, para distinguir algo a 2 km.
+func poner_ambiente(ambiente: Environment) -> void:
+	var limpio := ambiente.duplicate() as Environment
+	limpio.fog_density = ambiente.fog_density * 0.5
+	_camara_mira.environment = limpio
+
+
+func cambiar_vista(nueva: Vista) -> void:
+	if nueva == vista:
 		return
-	if si:
-		# La mira se abre justo sobre lo que estaba en el centro de la pantalla
+	if vista == Vista.VALLE:
+		# El lente se abre justo sobre lo que estaba en el centro de la pantalla
 		var desde := _camara.global_position
 		var hacia := -_camara.global_basis.z
 		var consulta := PhysicsRayQueryParameters3D.create(desde, desde + hacia * 5000.0, 1)
 		var visto := get_world_3d().direct_space_state.intersect_ray(consulta)
 		var punto: Vector3 = visto.position if not visto.is_empty() else desde + hacia * 5000.0
-		if punto.distance_to(ojos()) > 8.0:
+		if punto.distance_to(ojos()) > 25.0:
 			mirar_a(punto)
-		aumento = 0
-	apuntando = si
-	_figura.visible = not si
-	_sombra.visible = not si
+		else:
+			mirar_a(ojos() + hacia * 1000.0)
+	vista = nueva
+	aumento = 0
+	_figura.visible = not con_lente()
+	_sombra.visible = not con_lente()
 	_actualizar_camaras()
 	camara_activa().make_current()
+
+
+## Toca la misma postura otra vez para ponerse de pie.
+func cambiar_postura(nueva: Postura) -> void:
+	postura = Postura.DE_PIE if nueva == postura else nueva
 
 
 func mirar_a(punto: Vector3) -> void:
@@ -104,17 +130,19 @@ func mirar_a(punto: Vector3) -> void:
 
 ## `giro` en píxeles de pantalla de 1080 de alto.
 func girar(giro: Vector2) -> void:
-	var por_pixel := campo() / 1080.0 * 0.7 if apuntando else 0.0032
+	var por_pixel := campo() / 1080.0 * 0.7 if con_lente() else 0.0032
 	guinada = wrapf(guinada - giro.x * por_pixel, -PI, PI)
 	cabeceo = clampf(cabeceo - giro.y * por_pixel, -1.2, 1.0)
 
 
 func mover(palanca: Vector2, delta: float) -> void:
 	var rumbo := Vector3.ZERO
-	if not apuntando:
+	if not con_lente():
 		rumbo = Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
 	var fuerza := minf(palanca.length(), 1.0)
-	var tope := CARRERA if fuerza > 0.92 else PASO_LENTO * fuerza / 0.92
+	var tope := TOPE[postura]
+	if postura == Postura.DE_PIE and fuerza <= 0.92:
+		tope = PASO_LENTO * fuerza / 0.92
 	var meta := rumbo.normalized() * tope if rumbo.length() > 0.05 else Vector3.ZERO
 	var plana := Vector3(velocity.x, 0, velocity.z).lerp(meta, 1.0 - exp(-9.0 * delta))
 	velocity.x = plana.x
@@ -130,24 +158,37 @@ func mover(palanca: Vector2, delta: float) -> void:
 		velocity.y = 0.0
 	if plana.length() > 0.4:
 		_figura.rotation.y = lerp_angle(_figura.rotation.y, atan2(-plana.x, -plana.z), 1.0 - exp(-10.0 * delta))
-	_figura.animar(plana.length(), delta)
+	_figura.animar(plana.length(), delta, postura)
+	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-10.0 * delta))
 	_paso_acumulado += plana.length() * delta
 	if _paso_acumulado > 2.1 and is_on_floor():
 		_paso_acumulado = 0.0
 		piso.emit()
-	if is_on_floor():
-		var normal := get_floor_normal()
-		_sombra.transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), Vector3(0, 0.04, 0) + normal * 0.02)
+	if mundo != null and not con_lente():
+		var echado := clampf((1.0 - _ojos) / 0.64, 0.0, 1.0)
+		_sombra.global_transform = mundo.plano_sombra(global_position, 0.34 + 0.4 * echado, _ojos * 1.1)
 	golpe_retroceso = lerpf(golpe_retroceso, 0.0, 1.0 - exp(-6.0 * delta))
 	_actualizar_camaras()
 
 
 func _actualizar_camaras() -> void:
-	_camara_mira.fov = rad_to_deg(campo())
-	_camara_mira.global_transform = Transform3D(
-		Basis.from_euler(Vector3(cabeceo + golpe_retroceso, guinada, 0)), ojos())
+	if con_lente():
+		var giro := Basis.from_euler(Vector3(cabeceo + golpe_retroceso, guinada, 0))
+		# Con el plano cercano lejos, la profundidad alcanza para ver nítido a 2 km.
+		# Si hay suelo pegado al lente, como al acostarse, se acerca para no atravesarlo
+		var cerca := 6.0
+		for baja: float in [0.0, campo() * 0.5]:
+			var hacia := Basis.from_euler(Vector3(cabeceo - baja, guinada, 0)) * Vector3.FORWARD
+			var suelo_cerca := get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(ojos(), ojos() + hacia * 8.0, 1))
+			if not suelo_cerca.is_empty():
+				cerca = minf(cerca, maxf(0.15, ojos().distance_to(suelo_cerca.position) * 0.6))
+		var alto := 2.0 * cerca * tan(campo() * 0.5)
+		_camara_mira.set_frustum(alto, Vector2(0, desvio * alto), cerca, 6000.0)
+		_camara_mira.global_transform = Transform3D(giro, ojos())
+		return
 	var base := Basis.from_euler(Vector3(cabeceo, guinada, 0))
-	var pivote := global_position + Vector3(0, 1.65, 0)
+	var pivote := global_position + Vector3(0, _ojos + 0.15, 0)
 	var lugar := pivote + base * Vector3(0.75, 0.25, 4.2)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)

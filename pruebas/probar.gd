@@ -74,7 +74,7 @@ func partida() -> void:
 			peor = maxf(peor, 0.5 if not dentro_de_algo(espacio, Vector3(x, y + 0.5, z)) else 0.0)
 	revisar(peor < 0.45, "terreno visible y terreno sólido coinciden (peor %.3f m)" % peor)
 
-	j.apuntar(true)
+	j.cambiar_vista(Jugador.Vista.MIRA)
 	for b in juego.blancos:
 		var real := j.ojos().distance_to(b.centro())
 		j.mirar_a(b.centro())
@@ -85,6 +85,7 @@ func partida() -> void:
 		# Sin corregir no se puede acertar
 		juego.torreta = 0.0
 		juego.recarga = 0.0
+		juego.cargador = Principal.CARGADOR
 		juego.disparar()
 		await esperar(5.0)
 		# A 400 m la bala cae menos de un metro: la primera placa perdona, a propósito
@@ -95,6 +96,7 @@ func partida() -> void:
 		# Solo con la tarjeta, como haría una persona: la fila más cercana
 		juego.torreta = snappedf(juego.hud._tarjeta[juego.hud._fila_cercana()].y, 0.1)
 		juego.recarga = 0.0
+		juego.cargador = Principal.CARGADOR
 		juego.disparar()
 		await esperar(5.0)
 		var con_tarjeta := not b.en_pie
@@ -113,6 +115,78 @@ func partida() -> void:
 	juego.medir()
 	await esperar(0.6)
 	revisar(juego.hud.distancia == -2.0, "al cielo: sin eco")
+
+	await telemetro_y_posturas()
+	await municion_y_deriva()
+
+
+func telemetro_y_posturas() -> void:
+	var j := juego.jugador
+	j.cambiar_vista(Jugador.Vista.VALLE)
+	for b in juego.blancos:
+		b.detectado = false
+	j.cambiar_vista(Jugador.Vista.TELEMETRO)
+	for postura: int in [0, 1, 2]:
+		j.postura = postura as Jugador.Postura
+		await esperar(1.2)
+		var vistos := 0
+		for b in juego.blancos:
+			vistos += 1 if juego._se_ve(b) else 0
+		print("        postura %d: ojos a %.2f m, ve %d placas" % [postura, j.ojos().y - j.position.y, vistos])
+		revisar(vistos == 5, "desde el inicio se ven las cinco placas en esa postura")
+	j.postura = Jugador.Postura.DE_PIE
+	await esperar(1.0)
+	for i in juego.blancos.size():
+		var b := juego.blancos[i]
+		# Con el pulso corrido 2 mils, el haz ancho igual encuentra la placa
+		j.mirar_a(b.centro())
+		j.guinada += 0.002
+		await esperar(0.1)
+		juego.medir()
+		await esperar(0.6)
+		revisar(b.detectado and juego.hud.blanco_medido == i + 1, "telémetro: marca %s a %.0f m" % [b.name, juego.hud.distancia])
+
+
+func municion_y_deriva() -> void:
+	var j := juego.jugador
+	var b := juego.blancos[2]
+	j.cambiar_vista(Jugador.Vista.MIRA)
+	j.mirar_a(b.centro())
+	juego.cargador = 5
+	juego.reserva = 7
+	juego.torreta = 9.2
+	juego.deriva = 3.0
+	juego.recarga = 0.0
+	juego.disparar()
+	await esperar(2.5)
+	revisar(b.en_pie and "derecha" in juego.hud.aviso, "deriva 3 a la derecha: «%s»" % juego.hud.aviso)
+	# Compensar girando el rifle a la izquierda lo mismo que se puso de deriva
+	j.guinada += 0.003
+	juego.disparar()
+	await esperar(2.5)
+	revisar(not b.en_pie, "y apuntando 3 a la izquierda, acierta")
+	b.levantar()
+	juego.deriva = 0.0
+	juego.cargador = 0
+	juego.recarga = 0.0
+	var antes := juego.disparos
+	juego.disparar()
+	revisar(juego.disparos == antes, "sin balas no dispara")
+	juego.empezar_a_recargar()
+	juego.disparar()
+	await esperar(2.4)
+	revisar(juego.cargador == 5 and juego.reserva == 2 and juego.disparos == antes, "recarga 5 y quedan 2")
+	juego.cargador = 1
+	juego.empezar_a_recargar()
+	await esperar(2.4)
+	revisar(juego.cargador == 3 and juego.reserva == 0, "con 2 de reserva solo entran 2")
+	# Paralaje
+	juego.foco = 100.0
+	await esperar(0.6)
+	revisar(juego.hud.borroso > 2.0, "paralaje a 100 m y placa a 1200: borroso (%.1f)" % juego.hud.borroso)
+	juego.foco = 1200.0
+	await esperar(0.8)
+	revisar(juego.hud.borroso < 0.1, "paralaje a 1200 m: nítido")
 
 
 func dentro_de_algo(espacio: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
@@ -143,7 +217,7 @@ func en_boton(id: StringName) -> Vector2:
 
 func tactil() -> void:
 	var j := juego.jugador
-	j.apuntar(false)
+	j.cambiar_vista(Jugador.Vista.VALLE)
 	j.cabeceo = 0.0
 	await esperar(0.2)
 	await process_frame
@@ -166,7 +240,7 @@ func tactil() -> void:
 	dedo(0, en_boton(&"mira"), false)
 	await esperar(0.2)
 	await process_frame
-	revisar(j.apuntando, "MIRA abre la mira")
+	revisar(j.vista == Jugador.Vista.MIRA, "MIRA abre la mira")
 	juego.torreta = 0.0
 	dedo(0, en_boton(&"subir"), true)
 	await physics_frame
@@ -178,6 +252,15 @@ func tactil() -> void:
 	dedo(0, en_boton(&"subir"), false)
 	await esperar(0.1)
 	revisar(juego.torreta > 8.0, "mantener 3 s sube rápido (%.1f)" % juego.torreta)
+	juego.torreta = 5.0
+	dedo(0, en_boton(&"rueda_elevacion"), true)
+	for i in 10:
+		arrastrar(0, en_boton(&"rueda_elevacion"), Vector2(14, 0))
+	dedo(0, en_boton(&"rueda_elevacion"), false)
+	revisar(absf(juego.torreta - 7.0) < 0.01, "la rueda de elevación gira arrastrando (%.2f)" % juego.torreta)
+	dedo(0, en_boton(&"izquierda"), true)
+	dedo(0, en_boton(&"izquierda"), false)
+	revisar(is_equal_approx(juego.deriva, -0.1), "la flecha izquierda mueve la deriva")
 	for i in 5:
 		dedo(0, en_boton(&"mas"), true)
 		dedo(0, en_boton(&"mas"), false)
@@ -185,7 +268,37 @@ func tactil() -> void:
 	dedo(0, en_boton(&"disparar"), true)
 	dedo(0, en_boton(&"disparar"), false)
 	revisar(juego.recarga > 1.0, "FUEGO dispara y recarga")
+	dedo(0, en_boton(&"telemetro"), true)
+	dedo(0, en_boton(&"telemetro"), false)
+	await esperar(0.1)
+	revisar(j.vista == Jugador.Vista.TELEMETRO, "TELÉMETRO cambia desde la mira")
+	dedo(0, en_boton(&"mira_caja"), true)
+	dedo(0, en_boton(&"mira_caja"), false)
+	await esperar(0.1)
+	revisar(j.vista == Jugador.Vista.MIRA, "y MIRA vuelve")
 	dedo(0, en_boton(&"salir"), true)
 	dedo(0, en_boton(&"salir"), false)
 	await esperar(0.1)
-	revisar(not j.apuntando, "SALIR vuelve al valle")
+	revisar(j.vista == Jugador.Vista.VALLE, "SALIR vuelve al valle")
+	dedo(0, en_boton(&"acostarse"), true)
+	dedo(0, en_boton(&"acostarse"), false)
+	revisar(j.postura == Jugador.Postura.ACOSTADO, "ACOSTARSE acuesta")
+	dedo(0, en_boton(&"acostarse"), true)
+	dedo(0, en_boton(&"acostarse"), false)
+	revisar(j.postura == Jugador.Postura.DE_PIE, "y otra vez levanta")
+	# Ningún botón encima de otro, en pantallas anchas y angostas
+	for tam: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(1920, 1440)]:
+		juego.hud.set_deferred("size", tam)
+		await process_frame
+		for vista: int in 3:
+			j.vista = vista as Jugador.Vista
+			juego.hud.size = tam
+			juego.hud._ubicar_botones()
+			var cajas: Array = juego.hud._botones.values()
+			var limpio := true
+			for a in cajas.size():
+				limpio = limpio and Rect2(Vector2.ZERO, tam).encloses(cajas[a])
+				for c in range(a + 1, cajas.size()):
+					limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
+			revisar(limpio, "botones sin encimarse, vista %d en %dx%d" % [vista, tam.x, tam.y])
+	j.vista = Jugador.Vista.VALLE

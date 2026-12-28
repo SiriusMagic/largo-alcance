@@ -9,7 +9,7 @@
 [sub_resource type="ProceduralSkyMaterial" id="cielo_mat"]
 sky_top_color = Color(0.36, 0.55, 0.72, 1)
 sky_horizon_color = Color(0.93, 0.82, 0.66, 1)
-sky_curve = 0.12
+sky_curve = 0.17
 ground_bottom_color = Color(0.6, 0.45, 0.3, 1)
 ground_horizon_color = Color(0.93, 0.82, 0.66, 1)
 sun_angle_max = 12.0
@@ -25,7 +25,7 @@ ambient_light_color = Color(0.72, 0.76, 0.86, 1)
 ambient_light_energy = 0.4
 fog_enabled = true
 fog_light_color = Color(0.9, 0.79, 0.64, 1)
-fog_density = 0.00016
+fog_density = 0.0003
 fog_sky_affect = 0.0
 
 [node name="Principal" type="Node3D"]
@@ -35,7 +35,7 @@ script = ExtResource("1")
 environment = SubResource("ambiente")
 
 [node name="Sol" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-34, 38, 0)
+rotation_degrees = Vector3(-31, 62, 0)
 light_color = Color(1, 0.93, 0.8, 1)
 light_energy = 1.1
 
@@ -63,14 +63,19 @@ script = ExtResource("4")
 [node name="Blanco4" type="Node3D" parent="Blancos"]
 position = Vector3(50, 0, -521)
 script = ExtResource("4")
-tamano = 1.2
 
 [node name="Blanco5" type="Node3D" parent="Blancos"]
 position = Vector3(-40, 0, -921)
 script = ExtResource("4")
-tamano = 1.4
 
 [node name="Pantalla" type="CanvasLayer" parent="."]
+
+[node name="Desenfoque" type="ColorRect" parent="Pantalla"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Hud" type="Control" parent="Pantalla"]
 script = ExtResource("5")

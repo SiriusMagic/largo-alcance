@@ -8,9 +8,15 @@ signal derribado(blanco: Blanco)
 const ANCHO := 1.2
 const ALTO := 2.3
 
-@export var tamano := 1.0
+## Todas miden lo mismo, porque la retícula mide la distancia por su alto y su ancho.
+const TAMANO := 1.2
+const ANCHO_REAL := ANCHO * TAMANO
+const ALTO_REAL := ALTO * TAMANO
+
+@export var tamano := TAMANO
 
 var en_pie := true
+var detectado := false     ## lo marca el telémetro; desde entonces se ve su número en el valle
 var _bisagra := Node3D.new()
 var _placa := AnimatableBody3D.new()
 
@@ -50,13 +56,6 @@ func _ready() -> void:
 	cabeza.position = Vector3(0, 1.82, 0.04)
 	cabeza.material_override = Colores.mate(Colores.TINTA)
 	_bisagra.add_child(cabeza)
-	# Poste con banderín, para encontrarlo de lejos
-	var poste := _caja(Vector3(0.08, 5.0, 0.08), Colores.TINTA)
-	poste.position = Vector3(1.4, 2.0, -0.3) * tamano
-	add_child(poste)
-	var bandera := _caja(Vector3(1.3, 0.7, 0.05), Colores.ROJO)
-	bandera.position = Vector3(1.4 * tamano + 0.68, 2.0 * tamano + 2.1, -0.3 * tamano)
-	add_child(bandera)
 
 
 func centro() -> Vector3:

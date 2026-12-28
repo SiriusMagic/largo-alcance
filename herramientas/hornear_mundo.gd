@@ -65,30 +65,36 @@ func forma(x: float, z: float) -> float:
 	return h
 
 
+## Malla con vértices compartidos y normales suaves: el suelo se ve continuo, sin caras marcadas.
 func malla_trozo(datos: D, tx: int, tz: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var origen := Vector3((tx + 0.5) * 256.0 - D.MITAD, 0, (tz + 0.5) * 256.0 - D.MITAD)
-	for j in D.CELDAS_TROZO:
-		for i in D.CELDAS_TROZO:
+	var puntos := PackedVector3Array()
+	var normales := PackedVector3Array()
+	var colores := PackedColorArray()
+	var indices := PackedInt32Array()
+	var n := D.CELDAS_TROZO + 1
+	for j in n:
+		for i in n:
 			var ix := tx * D.CELDAS_TROZO + i
 			var iz := tz * D.CELDAS_TROZO + j
-			var a := datos.punto(ix, iz)
-			var b := datos.punto(ix + 1, iz)
-			var c := datos.punto(ix, iz + 1)
-			var d := datos.punto(ix + 1, iz + 1)
-			triangulo(st, a, b, c, origen)
-			triangulo(st, b, d, c, origen)
-	return st.commit()
-
-
-func triangulo(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, origen: Vector3) -> void:
-	var normal := (c - a).cross(b - a).normalized()
-	var color := color_de((a + b + c) / 3.0, normal)
-	for p: Vector3 in [a, b, c]:
-		st.set_normal(normal)
-		st.set_color(color)
-		st.add_vertex(p - origen)
+			var p := datos.punto(ix, iz)
+			var normal := Vector3(datos.en(ix - 1, iz) - datos.en(ix + 1, iz), 2.0 * D.CELDA,
+				datos.en(ix, iz - 1) - datos.en(ix, iz + 1)).normalized()
+			puntos.append(p - origen)
+			normales.append(normal)
+			colores.append(color_de(p, normal))
+			if i < n - 1 and j < n - 1:
+				var a := j * n + i
+				indices.append_array(PackedInt32Array([a, a + 1, a + n, a + 1, a + n + 1, a + n]))
+	var partes := []
+	partes.resize(Mesh.ARRAY_MAX)
+	partes[Mesh.ARRAY_VERTEX] = puntos
+	partes[Mesh.ARRAY_NORMAL] = normales
+	partes[Mesh.ARRAY_COLOR] = colores
+	partes[Mesh.ARRAY_INDEX] = indices
+	var malla := ArrayMesh.new()
+	malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, partes)
+	return malla
 
 
 func color_de(p: Vector3, normal: Vector3) -> Color:
@@ -100,10 +106,8 @@ func color_de(p: Vector3, normal: Vector3) -> Color:
 	var lejos := absf(p.x - eje(p.z))
 	var color := arena.lerp(ocre, smoothstep(20.0, 150.0, p.y))
 	color = verde.lerp(color, clampf(smoothstep(30.0, 150.0, lejos) + smoothstep(18.0, 40.0, p.y), 0.35, 1.0))
-	if lejos < 20.0:
-		color = Color("e6cfa6")
+	color = color.lerp(Color("e6cfa6"), smoothstep(34.0, 12.0, lejos))
 	color = color.lerp(roca, smoothstep(0.90, 0.70, normal.y))
 	color = color.lerp(cumbre, smoothstep(400.0, 470.0, p.y) * smoothstep(0.6, 0.8, normal.y))
-	# Variación fija por cara: es lo que da el aspecto de papel doblado
-	var azar := fposmod(sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453, 1.0)
-	return color * (0.95 + 0.10 * azar)
+	# Manchas grandes y suaves, para que el suelo no sea de un solo color
+	return color * (1.0 + 0.10 * ruido_lomas.get_noise_2d(p.x * 1.7 + 500.0, p.z * 1.7))

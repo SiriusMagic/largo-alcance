@@ -79,3 +79,14 @@ union = np.linspace(0, 1, F)
 aire = base[:len(s)].copy()
 aire[:F] = base[:F] * np.sqrt(union) + base[len(s):] * np.sqrt(1 - union)
 guardar("ambiente", aire * (1 + 0.5 * np.sin(2 * np.pi * s / 6)), 0.6)
+
+# Recarga: sale el cargador, entra el nuevo y corre el cerrojo
+s = t(2.2)
+recarga = np.zeros_like(s)
+for cuando, f, fuerza in ((0.05, 700, .6), (0.30, 420, .8), (1.05, 520, 1), (1.22, 1300, .7), (1.70, 1000, .9), (1.92, 1700, 1)):
+    k = np.clip(s - cuando, 0, None)
+    recarga += (s >= cuando) * fuerza * (np.sin(2 * np.pi * f * k) + 1.3 * az.normal(size=len(s))) * np.exp(-k * 60)
+guardar("recarga", recarga, 0.7)
+
+s = t(0.09)
+guardar("vacio", (np.sin(2 * np.pi * 1200 * s) + .8 * az.normal(size=len(s))) * np.exp(-s * 90), 0.6)
