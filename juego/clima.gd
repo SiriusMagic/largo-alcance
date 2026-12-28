@@ -18,4 +18,4 @@ func viento() -> Vector3:
 
 
 func texto() -> String:
-	return "LLUVIA: %s  •  VIENTO: %s m/s NW  •  %d °C" % ["LIGERA" if lluvia == Lluvia.LIGERA else "NO", Hud.decimal(viento().length()), TEMPERATURA]
+	return "LLUVIA: %s • VIENTO: %s m/s NW • %d °C" % ["LIGERA" if lluvia == Lluvia.LIGERA else "NO", Hud.decimal(viento().length()), TEMPERATURA]

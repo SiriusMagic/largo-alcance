@@ -115,3 +115,143 @@ static func rayo(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	for q: Vector2 in [Vector2(0.15, -0.95), Vector2(-0.55, 0.12), Vector2(-0.08, 0.12), Vector2(-0.2, 0.95), Vector2(0.55, -0.2), Vector2(0.06, -0.2)]:
 		p.append(c + q * t)
 	d.draw_colored_polygon(p, color)
+
+
+static func casco(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var p := PackedVector2Array([c + Vector2(-t * 0.9, t * 0.25)])
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		p.append(c + Vector2(cos(a) * t * 0.82, t * 0.1 + sin(a) * t * 0.85))
+	p.append(c + Vector2(t * 0.9, t * 0.25))
+	d.draw_colored_polygon(p, color)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.66, t * 0.32), Vector2(t * 0.34, t * 0.42)), color)
+	d.draw_rect(Rect2(c + Vector2(t * 0.32, t * 0.32), Vector2(t * 0.34, t * 0.42)), color)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.16, -t * 0.32), Vector2(t * 0.32, t * 0.26)), Color(0.09, 0.11, 0.13))
+
+
+static func rifle(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(-t * 0.1, -t * 0.08), c + Vector2(t, -t * 0.08), color, t * 0.13)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.42, -t * 0.18), Vector2(t * 0.9, t * 0.24)), color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.42, -t * 0.14), c + Vector2(-t, -t * 0.02), c + Vector2(-t, t * 0.38), c + Vector2(-t * 0.42, t * 0.10)]), color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.34, 0), c + Vector2(-t * 0.14, 0), c + Vector2(-t * 0.24, t * 0.42), c + Vector2(-t * 0.44, t * 0.38)]), color)
+	d.draw_rect(Rect2(c + Vector2(t * 0.02, 0), Vector2(t * 0.2, t * 0.36)), color)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.26, -t * 0.42), Vector2(t * 0.62, t * 0.15)), color)
+
+
+static func chaleco(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var p := PackedVector2Array()
+	for q: Vector2 in [Vector2(-0.62, 0.85), Vector2(-0.70, -0.10), Vector2(-0.46, -0.85), Vector2(-0.22, -0.85), Vector2(0, -0.42), Vector2(0.22, -0.85), Vector2(0.46, -0.85), Vector2(0.70, -0.10), Vector2(0.62, 0.85)]:
+		p.append(c + q * t)
+	d.draw_colored_polygon(p, color)
+	for x: float in [-0.44, -0.14, 0.16]:
+		d.draw_rect(Rect2(c + Vector2(x, 0.18) * t, Vector2(0.24, 0.48) * t), Color(0.09, 0.11, 0.13), false, t * 0.08)
+
+
+static func botella(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-t * 0.62, -t * 0.92), Vector2(t * 0.34, t * 0.22)), color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.62, -t * 0.62), c + Vector2(-t * 0.28, -t * 0.62), c + Vector2(-t * 0.06, -t * 0.28), c + Vector2(-t * 0.06, t * 0.9), c + Vector2(-t * 0.84, t * 0.9), c + Vector2(-t * 0.84, -t * 0.28)]), color)
+	gota(d, c + Vector2(t * 0.46, t * 0.34), t * 0.52, color)
+
+
+static func maletin(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-t * 0.88, -t * 0.42), Vector2(t * 1.76, t * 1.22)), color)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.34, -t * 0.72), Vector2(t * 0.68, t * 0.34)), color, false, t * 0.15)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.10, -t * 0.16), Vector2(t * 0.20, t * 0.70)), Color(0.09, 0.11, 0.13))
+	d.draw_rect(Rect2(c + Vector2(-t * 0.35, t * 0.09), Vector2(t * 0.70, t * 0.20)), Color(0.09, 0.11, 0.13))
+
+
+static func herramientas(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(-t * 0.68, t * 0.68), c + Vector2(t * 0.40, -t * 0.40), color, t * 0.24)
+	d.draw_arc(c + Vector2(t * 0.52, -t * 0.52), t * 0.30, -0.15, PI * 1.5 + 0.15, 14, color, t * 0.22)
+	d.draw_line(c + Vector2(t * 0.70, t * 0.70), c + Vector2(-t * 0.30, -t * 0.30), color, t * 0.20)
+	d.draw_line(c + Vector2(-t * 0.80, -t * 0.40), c + Vector2(-t * 0.34, -t * 0.86), color, t * 0.36)
+
+
+static func ojo(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var p := PackedVector2Array()
+	for i in 13:
+		p.append(c + Vector2(lerpf(-t, t, i / 12.0), -sin(PI * i / 12.0) * t * 0.62))
+	for i in range(1, 12):
+		p.append(c + Vector2(lerpf(t, -t, i / 12.0), sin(PI * i / 12.0) * t * 0.62))
+	d.draw_colored_polygon(p, color)
+	d.draw_circle(c, t * 0.42, Color(0.10, 0.11, 0.13))
+	d.draw_circle(c, t * 0.27, color)
+	d.draw_circle(c, t * 0.12, Color(0.10, 0.11, 0.13))
+
+
+static func corredor(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c + Vector2(t * 0.36, -t * 0.76), t * 0.20, color)
+	for tramo: Array in [[[Vector2(0.18, -0.48), Vector2(-0.10, 0.12)], 0.32], [[Vector2(-0.08, 0.10), Vector2(0.34, 0.34), Vector2(0.18, 0.88)], 0.20],
+			[[Vector2(-0.12, 0.12), Vector2(-0.36, 0.52), Vector2(-0.90, 0.58)], 0.20], [[Vector2(0.16, -0.44), Vector2(-0.38, -0.42), Vector2(-0.56, -0.06)], 0.15],
+			[[Vector2(0.20, -0.40), Vector2(0.46, -0.08), Vector2(0.82, -0.20)], 0.15]]:
+		var p := PackedVector2Array()
+		for q: Vector2 in tramo[0]:
+			p.append(c + q * t)
+		d.draw_polyline(p, color, (tramo[1] as float) * t)
+
+
+static func parlante(d: CanvasItem, c: Vector2, t: float, color: Color, ondas: int) -> void:
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.9, -t * 0.28), c + Vector2(-t * 0.5, -t * 0.28), c + Vector2(-t * 0.05, -t * 0.70), c + Vector2(-t * 0.05, t * 0.70), c + Vector2(-t * 0.5, t * 0.28), c + Vector2(-t * 0.9, t * 0.28)]), color)
+	for i in 3:
+		d.draw_arc(c + Vector2(-t * 0.05, 0), t * (0.36 + i * 0.27), -0.85, 0.85, 10, color if i < ondas else Color(color, 0.25), t * 0.13)
+
+
+static func chevrones(d: CanvasItem, c: Vector2, t: float, color: Color, encendidos: int) -> void:
+	for i in 3:
+		var y := t * (0.62 - i * 0.55)
+		d.draw_polyline(PackedVector2Array([c + Vector2(-t * 0.72, y), c + Vector2(0, y - t * 0.58), c + Vector2(t * 0.72, y)]), Color(color, 1.0 if i < encendidos else 0.35 + 0.2 * i), t * 0.22)
+
+
+## Cuerpo visto de frente. Cada zona se pinta sola: solo cambia de color la que está mal.
+## `zonas`: cabeza, torso, brazos, piernas y corazon.
+static func silueta(d: CanvasItem, c: Vector2, alto: float, zonas: Dictionary) -> void:
+	var u := alto / 100.0
+	var borde := Color(0.86, 0.88, 0.88, 0.75)
+	var formas: Array = [
+		["cabeza", [Vector2(0, -50), Vector2(5, -48), Vector2(6.2, -42), Vector2(4.4, -36.5), Vector2(3, -34), Vector2(3, -31)]],
+		["torso", [Vector2(3, -31), Vector2(12, -28), Vector2(12, -18), Vector2(10, -8), Vector2(9.4, 0), Vector2(10.6, 6), Vector2(0, 8)]],
+		["brazos", [Vector2(12, -28), Vector2(16, -26), Vector2(18.4, -14), Vector2(21, 0), Vector2(23.5, 7), Vector2(21, 10), Vector2(18.6, 7), Vector2(16.6, 0), Vector2(13.6, -12), Vector2(12, -18)]],
+		["piernas", [Vector2(10.6, 6), Vector2(10.4, 20), Vector2(8.6, 30), Vector2(8.4, 42), Vector2(10, 49), Vector2(4, 50), Vector2(3.8, 42), Vector2(3, 30), Vector2(0.6, 10), Vector2(0.6, 8)]],
+	]
+	for lado: float in [-1.0, 1.0]:
+		for forma: Array in formas:
+			var p := PackedVector2Array()
+			for q: Vector2 in forma[1]:
+				p.append(c + Vector2(q.x * lado, q.y) * u)
+			if forma[0] == "cabeza":
+				p.append(c + Vector2(0, -31) * u)
+			elif forma[0] == "torso":
+				p.append(c + Vector2(0, -31) * u)
+			d.draw_colored_polygon(p, Color(zonas[forma[0]], 0.55))
+			d.draw_polyline(p, borde, u * 0.7, true)
+	# Costillas, columna, pelvis y huesos largos, como en una radiografía
+	var hueso := Color(0.92, 0.93, 0.90, 0.62)
+	d.draw_line(c + Vector2(0, -32) * u, c + Vector2(0, 2) * u, hueso, u * 1.3)
+	for k in 5:
+		for lado: float in [-1.0, 1.0]:
+			d.draw_polyline(PackedVector2Array([c + Vector2(0, -26 + k * 3.6) * u, c + Vector2(lado * 5.4, -27 + k * 3.6) * u, c + Vector2(lado * 7.6, -23.6 + k * 3.6) * u]), hueso, u * 0.7)
+	for lado: float in [-1.0, 1.0]:
+		d.draw_line(c + Vector2(lado * 1.5, 3) * u, c + Vector2(lado * 7.2, 0) * u, hueso, u * 2.0)
+		d.draw_line(c + Vector2(lado * 14, -25) * u, c + Vector2(lado * 16.4, -11) * u, hueso, u * 1.0)
+		d.draw_line(c + Vector2(lado * 16.6, -9) * u, c + Vector2(lado * 20, 3) * u, hueso, u * 1.0)
+		d.draw_line(c + Vector2(lado * 6.4, 7) * u, c + Vector2(lado * 6.0, 26) * u, hueso, u * 1.2)
+		d.draw_circle(c + Vector2(lado * 6.0, 28.5) * u, u * 1.6, hueso)
+		d.draw_line(c + Vector2(lado * 6.0, 31) * u, c + Vector2(lado * 6.2, 46) * u, hueso, u * 1.1)
+	d.draw_circle(c + Vector2(1.6, -20) * u, u * 2.5, zonas["corazon"])
+
+
+static func persona_corazon(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c + Vector2(-t * 0.40, -t * 0.28), t * 0.46, color)
+	d.draw_circle(c + Vector2(t * 0.40, -t * 0.28), t * 0.46, color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.80, -t * 0.06), c + Vector2(t * 0.80, -t * 0.06), c + Vector2(0, t * 0.86)]), color)
+
+
+static func termometro(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(0, -t * 0.80), c + Vector2(0, t * 0.40), color, t * 0.34)
+	d.draw_circle(c + Vector2(0, -t * 0.80), t * 0.17, color)
+	d.draw_circle(c + Vector2(0, t * 0.58), t * 0.36, color)
+	d.draw_line(c + Vector2(0, -t * 0.55), c + Vector2(0, t * 0.5), Color(0.09, 0.11, 0.13), t * 0.10)
+
+
+static func atras(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_polyline(PackedVector2Array([c + Vector2(t * 0.4, -t * 0.8), c + Vector2(-t * 0.4, 0), c + Vector2(t * 0.4, t * 0.8)]), color, t * 0.36)

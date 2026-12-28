@@ -1,5 +1,5 @@
 extends "res://herramientas/demo.gd"
-## Video y capturas de la pantalla inicial:
+## Video y capturas del valle, la mochila y la cámara que sigue a la bala:
 ##   godot --path . --fixed-fps 30 --write-movie salida/inicio.avi -s herramientas/demo_inicio.gd -- capturas
 
 
@@ -12,6 +12,61 @@ func girar(hasta: float, dura: float) -> void:
 		await process_frame
 
 
+## Empuja la palanca con el pulgar. `fuerza` 1 es el borde; más de 1,45 fija la carrera.
+func empujar(rumbo: Vector2, fuerza: float, dura: float) -> void:
+	var c := juego.hud.palanca_base()
+	dedo(0, c, true)
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = c + rumbo.normalized() * 125.0 * fuerza
+	juego.hud._input(e)
+	await esperar(dura)
+	dedo(0, e.position, false)
+
+
+func en_mochila(p: Vector2, baja: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 3
+	e.position = p
+	e.pressed = baja
+	juego.pantalla_mochila._input(e)
+
+
+func tocar_mochila(id: StringName) -> void:
+	var p := (juego.pantalla_mochila._botones[id] as Rect2).get_center()
+	en_mochila(p, true)
+	await esperar(0.1)
+	en_mochila(p, false)
+
+
+func celda(c: Contenedor, donde: Vector2i) -> Vector2:
+	var p := juego.pantalla_mochila
+	for zona: Array in p._zonas:
+		if zona[0] == c:
+			return (zona[1] as Vector2) + (Vector2(donde) + Vector2.ONE * 0.5) * p._celda
+	return Vector2.ZERO
+
+
+func llevar(de: Contenedor, desde: Vector2i, a: Contenedor, hasta: Vector2i, dura := 0.8) -> void:
+	var p0 := celda(de, desde)
+	var p1 := celda(a, hasta)
+	en_mochila(p0, true)
+	await esperar(0.15)
+	var pasos := ceili(dura * 30.0)
+	var antes := p0
+	for i in pasos:
+		var p := p0.lerp(p1, smoothstep(0.0, 1.0, float(i + 1) / pasos))
+		var e := InputEventScreenDrag.new()
+		e.index = 3
+		e.position = p
+		e.relative = p - antes
+		juego.pantalla_mochila._input(e)
+		antes = p
+		await process_frame
+	await esperar(0.15)
+	en_mochila(p1, false)
+
+
 func correr() -> void:
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
@@ -19,40 +74,85 @@ func correr() -> void:
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	var j := juego.jugador
+	var inv := juego.inventario
 	await esperar(0.2)
 	j.guinada = 0.0
-	j.cabeceo = -0.05
-	await esperar(1.6)
-	await foto("1-inicio")
-	await girar(-0.75, 1.8)
-	await esperar(0.3)
-	await girar(0.45, 2.2)
-	await caminar(Vector2(-0.25, -0.97), 1.6)
-	await esperar(0.5)
-	await foto("2-caminar")
-	await tocar(&"agacharse")
+	j.cabeceo = -0.06
 	await esperar(1.3)
-	await foto("3-agachado")
-	await tocar(&"acostarse")
-	await esperar(1.6)
-	await foto("4-acostado")
-	await tocar(&"acostarse")
+	await foto("1-valle")
+	# Hasta la mochila abandonada: despacio y corriendo
+	var hacia := inv.bultos[0].lugar - j.global_position
+	await girar(atan2(-hacia.x, -hacia.z), 0.6)
+	await empujar(Vector2(0, -1), 1.0, 1.0)
+	while j.global_position.distance_to(inv.bultos[0].lugar) > 1.9:
+		dedo(0, juego.hud.palanca_base(), true)
+		juego.hud.palanca = Vector2(0, -0.8)
+		await process_frame
+	dedo(0, juego.hud.palanca_base(), false)
+	await esperar(0.5)
+	await foto("2-registrar")
+	await tocar(&"registrar")
+	var p := juego.pantalla_mochila
+	var ajena: Contenedor = inv.bultos[0].dentro
+	await esperar(2.2)
+	ajena.vistos = 5
+	await foto("3-buscar")
+	while not ajena.buscado:
+		await process_frame
+	await esperar(0.4)
+	# El abrigo enrollado y la cantimplora, a la mochila propia
+	for o: Objeto in ajena.objetos.duplicate():
+		if o.id == &"abrigo":
+			en_mochila(celda(ajena, o.celda), true)
+			en_mochila(celda(ajena, o.celda), false)
+			await esperar(0.4)
+			await tocar_mochila(&"hacer_doblar")
+			await esperar(0.5)
+			await llevar(ajena, o.celda, inv.mochila, Vector2i(5, 2))
+	await esperar(0.4)
+	await tocar_mochila(&"ventana_x")
+	await esperar(0.5)
+	# La mochila de repuesto
+	en_mochila(celda(inv.mochila, Vector2i(2, 2)), true)
+	en_mochila(celda(inv.mochila, Vector2i(2, 2)), false)
 	await esperar(1.0)
-	await tocar(&"provisiones")
-	await esperar(1.0)
-	await tocar(&"usar_agua")
-	await esperar(1.0)
-	await foto("5-provisiones")
-	await tocar(&"seguir")
+	await foto("4-mochila")
+	await tocar_mochila(&"riel_medicina")
 	await esperar(0.9)
-	await tocar(&"menu")
+	await foto("5-filtro")
+	await tocar_mochila(&"riel_todo")
+	await tocar_mochila(&"pestana_vida")
 	await esperar(1.0)
-	await foto("6-menu")
-	await tocar(&"seguir")
-	await girar(0.0, 1.0)
-	await tocar(&"telemetro")
-	await esperar(1.2)
-	await foto("7-telemetro")
-	await tocar(&"salir")
+	await foto("6-vida")
+	await tocar_mochila(&"pestana_mapa")
 	await esperar(1.0)
+	await foto("7-mapa")
+	await tocar_mochila(&"cerrar")
+	await esperar(0.4)
+	# Carrera fija hacia el valle
+	await girar(0.0, 0.5)
+	await empujar(Vector2(0, -1), 1.6, 0.4)
+	await esperar(1.6)
+	await foto("8-carrera")
+	juego.hud.carrera = false
+	await esperar(0.5)
+	# Un tiro a la placa de 1200 m, con la cámara detrás de la bala
+	var media := juego.blancos[2]
+	await arrastrar_a(media.centro(), 0.6, true)
+	await tocar(&"mira")
+	await tocar(&"mas")
+	await arrastrar_a(media.centro(), 0.6)
+	await tocar(&"medir")
+	await esperar(0.7)
+	juego.foco = 1200.0
+	juego.torreta = snappedf(juego.hud.correccion_ideal, 0.1)
+	await esperar(0.6)
+	await tocar(&"disparar")
+	await esperar(0.5)
+	await foto("9-bala")
+	while juego.hud.siguiendo != null:
+		await process_frame
+	await esperar(1.0)
+	await foto("10-impacto")
+	await esperar(2.0)
 	quit()

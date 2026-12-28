@@ -92,6 +92,7 @@ func correr() -> void:
 	DirAccess.remove_absolute(Principal.ARCHIVO)
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
+	juego.camara_bala = false
 	var j := juego.jugador
 	var lejano := juego.blancos[4]
 	await esperar(0.3)

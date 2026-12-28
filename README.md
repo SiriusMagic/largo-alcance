@@ -15,10 +15,16 @@ Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Bu
 | `juego/balistica.gd` | Caída y freno de la bala. Cambia aquí la velocidad o el freno |
 | `juego/principal.gd` | Láser, torretas, paralaje, munición, disparo, guía y menú |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
-| `juego/hud.gd` | Pantalla inicial, brújula, botones, telémetro, retículo y tarjeta de tiro |
+| `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
+| `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
+| `juego/pantalla_mochila.gd` | Mochila, Vida, Misión y Mapa |
+| `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Agrega aquí las nuevas |
+| `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
+| `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
+| `juego/camara_bala.gd` | La cámara que sigue a la bala. No cambia el tiro |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/operador.gd` | El personaje: uniforme, casco, mochila y rifle, hechos por código |
-| `juego/supervivencia.gd` | Descanso, agua, comida, pila y peso de la mochila |
+| `juego/supervivencia.gd` | Temperatura, pulso, descanso, agua, comida, piernas, aire y ruido |
 | `juego/clima.gd` | Lluvia y viento. El viento es solo ambiente: no mueve la bala |
 | `juego/colores.gd` | Materiales PBR hechos con ruido (tela, metal, roca, madera) |
 | `juego/blanco.gd` | Las placas. Muévelas en `principal.tscn`: se posan solas en el suelo |
@@ -35,9 +41,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, menú, provisiones y botones.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, cámara de la bala y botones. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `bala`) corre solo esa parte.
 
-`herramientas/demo_inicio.gd` recorre la pantalla inicial y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_inicio.gd` recorre el valle, la mochila y un tiro y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

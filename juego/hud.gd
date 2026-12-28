@@ -1,18 +1,10 @@
 class_name Hud
-extends Control
+extends Lienzo
 ## Todo lo que se toca y se lee en pantalla. Maneja varios dedos a la vez.
 
 signal boton(id: StringName)
 signal rueda(id: StringName, pixeles: float)
 
-const LETRA := Color("f6ecd9")
-const NEGRO := Color("080808")
-const LED := Color("ff5a3c")
-const HUESO := Color("d3c9a6")
-const APAGADO := Color("b3b5ac")
-const PANEL := Color(0.085, 0.105, 0.125, 0.84)
-const BORDE := Color(0.62, 0.66, 0.68, 0.42)
-const DORADO := Color("ffcf6b")
 const TINTA_MIRA := Color(0.04, 0.04, 0.04, 0.95)
 
 var jugador: Jugador
@@ -40,7 +32,14 @@ var record := 0
 var guia := ""
 var aviso := ""
 var aviso_color := LETRA
-var hoja := &""               ## qué está abierto encima: nada, menu o provisiones
+var hoja := &""               ## qué está abierto encima: nada o menu
+var camara_bala := true
+var siguiendo: Bala              ## la bala que sigue la cámara, si hay una
+var cierre := 0.0                ## segundos que quedan viendo el impacto
+var inventario: Inventario
+var fotos: Maquetas
+var bulto_cerca := false
+var moviendose := false
 var con_sonido := true
 var a_la_vista: Array[Blanco] = []   ## blancos que el telémetro puede ver sin nada delante
 var caidas := PackedFloat32Array()   ## corrección para 100, 200, 300 m...
@@ -50,38 +49,18 @@ var _aviso_tiempo := 0.0
 var palanca := Vector2.ZERO
 var giro := Vector2.ZERO
 var mantenido := &""             ## flecha que se mantiene apretada
+var giro_libre := Vector2.ZERO   ## con el ojo: gira la cabeza, no el cuerpo
+var carrera := false             ## sigue corriendo aunque sueltes el pulgar
+var eligiendo := false           ## lista del acceso rápido abierta
 
 var _dedos := {}                 ## índice del dedo -> qué está tocando
 var _palanca_centro := Vector2.ZERO
 var _botones := {}               ## id -> Rect2
-var _margen := Vector2(48, 36)
 var _tarjeta: Array[Vector2] = []
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	mouse_filter = MOUSE_FILTER_IGNORE
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_viewport().size_changed.connect(_medir_margen)
-	var angosta := FontVariation.new()
-	angosta.base_font = ThemeDB.fallback_font
-	angosta.variation_transform = Transform2D(Vector2(0.86, 0), Vector2(0, 1), Vector2.ZERO)
-	angosta.variation_embolden = 0.2
-	angosta.spacing_glyph = -2
-	theme = Theme.new()
-	theme.default_font = angosta
-	_medir_margen()
-
-
-## Deja libre el agujero de la cámara y las esquinas redondeadas.
-func _medir_margen() -> void:
-	var ventana := DisplayServer.window_get_size()
-	var segura := DisplayServer.get_display_safe_area()
-	_margen = Vector2(48, 36)
-	if OS.has_feature("mobile") and ventana.x > 0:
-		var escala := get_viewport_rect().size.x / float(ventana.x)
-		var lado := maxf(segura.position.x, ventana.x - segura.end.x) * escala
-		_margen.x = clampf(lado + 24.0, 48.0, 180.0)
+	_preparar()
 
 
 func avisar(texto: String, color := LETRA, segundos := 4.0) -> void:
@@ -107,12 +86,16 @@ func _process(delta: float) -> void:
 	_aviso_tiempo -= delta
 	if _aviso_tiempo <= 0.0:
 		aviso = ""
+	_luz_arcos = move_toward(_luz_arcos, 1.0 if moviendose or tocando(&"aire") else 0.0, delta * 2.0)
 	jugador.desvio = (centro_mira().y - size.y * 0.5) / size.y
 	_ubicar_botones()
 	queue_redraw()
 
 
 func _ubicar_botones() -> void:
+	if siguiendo != null or cierre > 0.0:
+		_botones.clear()
+		return
 	var w := size.x
 	var h := size.y
 	var m := _margen
@@ -121,12 +104,7 @@ func _ubicar_botones() -> void:
 		if hoja != &"":
 			_ubicar_hoja()
 			return
-		_botones[&"menu"] = Rect2(m.x, m.y, 262, 68)
-		_botones[&"mira"] = Rect2(w - m.x - 232, h - m.y - 232, 232, 232)
-		_botones[&"telemetro"] = Rect2(w - m.x - 440, h - m.y - 184, 176, 176)
-		_botones[&"provisiones"] = Rect2(w - m.x - 722, h - m.y - 92, 262, 84)
-		_botones[&"agacharse"] = Rect2(w - m.x - 262, h - m.y - 446, 262, 82)
-		_botones[&"acostarse"] = Rect2(w - m.x - 262, h - m.y - 350, 262, 82)
+		_ubicar_valle()
 		return
 	_botones[&"salir"] = Rect2(m.x, m.y, 190, 92)
 	_botones[&"medir"] = Rect2(m.x, h - m.y - 210, 210, 210)
@@ -151,24 +129,59 @@ func _ubicar_botones() -> void:
 	_botones[&"disparar"] = Rect2(w - m.x - 240, h - m.y - 240, 240, 240)
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
+func _ubicar_valle() -> void:
+	var w := size.x
+	var h := size.y
+	var m := _margen
+	_botones[&"menu"] = Rect2(m.x - 6, m.y + 4, 142, 56)
+	# Derecha: las dos ruedas grandes en la esquina y lo demás alrededor
+	_botones[&"mira"] = Rect2(w - m.x - 252, h - m.y - 246, 234, 234)
+	_botones[&"telemetro"] = Rect2(w - m.x - 460, h - m.y - 184, 170, 170)
+	_botones[&"mirar"] = Rect2(w - m.x - 382, h - m.y - 319, 110, 110)
+	_botones[&"aire"] = Rect2(w - m.x - 596, h - m.y - 112, 110, 110)
+	_botones[&"agacharse"] = Rect2(w - m.x - 256, h - m.y - 456, 244, 76)
+	_botones[&"acostarse"] = Rect2(w - m.x - 256, h - m.y - 364, 244, 76)
+	# Izquierda: inclinarse, carrera, mochila y acceso rápido alrededor del pulgar
+	_botones[&"inclinar_izq"] = Rect2(m.x - 6, h - m.y - 456, 138, 78)
+	_botones[&"inclinar_der"] = Rect2(m.x + 220, h - m.y - 456, 138, 78)
+	var p := palanca_base()
+	_botones[&"carrera"] = Rect2(p.x - 47, p.y - 202, 94, 124)
+	_botones[&"mochila"] = Rect2(m.x + 316, h - m.y - 111, 106, 106)
+	_botones[&"rapido_mas"] = Rect2(m.x + 440, h - m.y - 148, 118, 36)
+	_botones[&"rapido"] = Rect2(m.x + 440, h - m.y - 111, 118, 106)
+	_botones[&"recargar_valle"] = Rect2(w * 0.5 - 200, h - m.y - 56, 386, 50)
+	if bulto_cerca:
+		_botones[&"registrar"] = Rect2(w * 0.5 - 150, h - m.y - 140, 300, 66)
+	if eligiendo:
+		var lista := opciones_rapidas()
+		for i in lista.size():
+			_botones[StringName("elegir_" + lista[i])] = Rect2(m.x + 440, h - m.y - 156 - (i + 1) * 78, 250, 72)
+
+
+func palanca_base() -> Vector2:
+	return Vector2(_margen.x + 173, size.y - _margen.y - 166)
+
+
+## Lo que se puede usar sin abrir la mochila.
+func opciones_rapidas() -> Array[StringName]:
+	var lista: Array[StringName] = []
+	for o in inventario.todo():
+		if o.dato("hace") != null and not o.plegado and not lista.has(o.id) and lista.size() < 7:
+			lista.append(o.id)
+	return lista
+
+
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"camara_bala", "CÁMARA DE BALA"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
 
 func _marco_hoja() -> Rect2:
-	var medida := Vector2(620, 660) if hoja == &"menu" else Vector2(860, 720)
+	var medida := Vector2(620, 770)
 	return Rect2((size - medida) * 0.5, medida)
 
 
 func _ubicar_hoja() -> void:
 	var marco := _marco_hoja()
-	if hoja == &"menu":
-		for i in MENU.size():
-			_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 130 + i * 124), Vector2(marco.size.x - 100, 100))
-		return
-	var i := 0
-	for cual: StringName in Supervivencia.PROVISIONES:
-		_botones[StringName("usar_" + cual)] = Rect2(marco.position + Vector2(marco.size.x - 234, 128 + i * 116), Vector2(194, 88))
-		i += 1
-	_botones[&"seguir"] = Rect2(marco.position + Vector2(40, marco.size.y - 116), Vector2(marco.size.x - 80, 84))
+	for i in MENU.size():
+		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 124 + i * 122), Vector2(marco.size.x - 100, 100))
 
 
 func _input(evento: InputEvent) -> void:
@@ -184,13 +197,18 @@ func _input(evento: InputEvent) -> void:
 const FLECHAS: Array[StringName] = [&"subir", &"bajar", &"izquierda", &"derecha"]
 
 func _bajar_dedo(dedo: int, donde: Vector2) -> void:
+	if siguiendo != null or cierre > 0.0:
+		_dedos[dedo] = &"nada"
+		boton.emit(&"saltar_bala")
+		return
 	for id: StringName in _botones:
-		if (_botones[id] as Rect2).grow(3 if id in FLECHAS or String(id).begins_with("rueda") else 12).has_point(donde):
+		if (_botones[id] as Rect2).grow(_holgura(id)).has_point(donde):
 			_dedos[dedo] = id
 			if id in FLECHAS:
 				mantenido = id
 			boton.emit(id)
 			return
+	eligiendo = false
 	if hoja != &"":
 		_dedos[dedo] = &"nada"
 	elif jugador.vista == Jugador.Vista.VALLE and donde.x < size.x * 0.42 and not _dedos.values().has(&"palanca"):
@@ -199,6 +217,14 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 		palanca = Vector2.ZERO
 	else:
 		_dedos[dedo] = &"vista"
+
+
+func _holgura(id: StringName) -> float:
+	return 3.0 if id in FLECHAS or String(id).begins_with("r") or String(id).begins_with("elegir") or id == &"mochila" else 10.0
+
+
+func tocando(id: StringName) -> bool:
+	return _dedos.values().has(id)
 
 
 func _levantar_dedo(dedo: int) -> void:
@@ -214,7 +240,15 @@ func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
 	var que: StringName = _dedos.get(dedo, &"")
 	match que:
 		&"palanca":
-			palanca = ((donde - _palanca_centro) / 130.0).limit_length(1.0)
+			var va := donde - _palanca_centro
+			palanca = (va / 125.0).limit_length(1.0)
+			# Más allá del borde, hacia arriba, se fija la carrera
+			if va.y < -178.0 and absf(va.x) < 120.0:
+				carrera = true
+			elif va.y > 45.0:
+				carrera = false
+		&"mirar":
+			giro_libre += cuanto
 		&"vista":
 			giro += cuanto
 		&"rueda_elevacion", &"rueda_deriva":
@@ -229,12 +263,17 @@ func soltar_todo() -> void:
 		_dedos[dedo] = &"nada"
 	palanca = Vector2.ZERO
 	giro = Vector2.ZERO
+	giro_libre = Vector2.ZERO
 	mantenido = &""
+	eligiendo = false
 
 
 # --- Dibujo ---------------------------------------------------------------
 
 func _draw() -> void:
+	if siguiendo != null or cierre > 0.0:
+		_dibujar_bala_en_vuelo()
+		return
 	if _botones.is_empty():
 		return
 	match jugador.vista:
@@ -263,66 +302,73 @@ func _dibujar_valle() -> void:
 		var p := camara.unproject_position(b.centro()) - Vector2(0, 34)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, 14), p + Vector2(-11, -4), p + Vector2(11, -4)]), LED)
 		_texto(str(i + 1), p - Vector2(0, 26), 30, LETRA, true)
+	# Mochilas tiradas cerca, con los metros que faltan
+	for b in inventario.bultos:
+		var metros := b.lugar.distance_to(jugador.global_position)
+		if metros > 70.0 or metros < 2.6 or camara.is_position_behind(b.lugar):
+			continue
+		var p := camara.unproject_position(b.lugar + Vector3(0, 0.75, 0))
+		draw_circle(p, 23, Color(0.09, 0.11, 0.13, 0.78))
+		draw_arc(p, 23, 0, TAU, 32, Color(HUESO, 0.6), 2, true)
+		Iconos.mochila(self, p, 13, HUESO)
+		_texto("%d m" % ceili(metros), p + Vector2(0, 38), 21, LETRA, true)
 	_cruz_pequena(size * 0.5)
 	_barra_superior()
-	_panel_vida()
+	_panel_cuerpo()
+	_arcos()
 	_palanca()
 	_accion(&"agacharse", "AGACHARSE", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO)
 	_accion(&"acostarse", "ACOSTARSE", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO)
-	_accion(&"provisiones", "PROVISIONES", Iconos.mochila, false)
+	_inclinar(&"inclinar_izq", "Inclinarse Izq.", -1.0)
+	_inclinar(&"inclinar_der", "Inclinarse Der.", 1.0)
+	_circulo(&"mirar", "MIRAR", 21)
+	Iconos.ojo(self, _centro(&"mirar") - Vector2(0, 12), 25, HUESO)
+	_circulo(&"aire", "", 20)
+	_texto("AGUANTAR", _centro(&"aire") - Vector2(0, 12), 20, LETRA)
+	_texto("AIRE", _centro(&"aire") + Vector2(0, 14), 20, LETRA)
 	_circulo(&"telemetro", "TELÉMETRO", 25)
-	Iconos.binoculares(self, _centro(&"telemetro") - Vector2(0, 18), 40, HUESO)
-	_circulo(&"mira", "MIRA", 36)
-	draw_arc(_centro(&"mira"), 108, 0, TAU, 72, Color(HUESO, 0.35), 2, true)
-	Iconos.reticula(self, _centro(&"mira") - Vector2(0, 24), 54, HUESO)
+	Iconos.binoculares(self, _centro(&"telemetro") - Vector2(0, 18), 38, HUESO)
+	_circulo(&"mira", "MIRA", 34)
+	Iconos.reticula(self, _centro(&"mira") - Vector2(0, 22), 50, HUESO)
+	_abajo()
 	if hoja == &"menu":
 		_hoja_menu()
-	elif hoja == &"provisiones":
-		_hoja_provisiones()
 
 
 func _centro(id: StringName) -> Vector2:
 	return (_botones[id] as Rect2).get_center() if _botones.has(id) else Vector2(-900, -900)
 
 
-func _panel(caja: Rect2, encendido := false) -> void:
-	var clave := &"panel_claro" if encendido else &"panel"
-	if not _estilos.has(clave):
-		var e := StyleBoxFlat.new()
-		e.bg_color = Color(0.33, 0.33, 0.24, 0.92) if encendido else PANEL
-		e.border_color = HUESO if encendido else BORDE
-		e.set_border_width_all(2)
-		e.set_corner_radius_all(10)
-		_estilos[clave] = e
-	draw_style_box(_estilos[clave], caja)
-
-
 func _barra_superior() -> void:
 	var m := _margen
 	if _botones.has(&"menu"):
 		var caja: Rect2 = _botones[&"menu"]
-		_panel(caja, _dedos.values().has(&"menu"))
-		Iconos.menu(self, caja.position + Vector2(38, 34), 14, LETRA)
-		_texto("MENÚ / PAUSA", caja.position + Vector2(156, 34), 26, LETRA)
-	# Pila del telémetro y señal de radio: baja al alejarse del Mirador
-	Iconos.pila(self, Vector2(m.x + 30, m.y + 96), 21, LETRA if vida.pila > 15.0 else LED, vida.pila / 100.0)
+		_panel(caja, tocando(&"menu"))
+		Iconos.menu(self, caja.position + Vector2(32, 28), 13, LETRA)
+		_texto("MENÚ", caja.position + Vector2(90, 28), 27, LETRA)
+	# Pila del telémetro, señal de radio, y casco y chaleco: solo cambian de color si algo anda mal
+	Iconos.pila(self, Vector2(m.x + 23, m.y + 89), 21, LETRA if vida.pila > 15.0 else LED, vida.pila / 100.0)
 	var lejos := Vector2(jugador.position.x, jugador.position.z - 1078.0).length()
-	Iconos.senal(self, Vector2(m.x + 86, m.y + 94), 17, LETRA, clampi(5 - int(lejos / 420.0), 1, 5))
+	Iconos.senal(self, Vector2(m.x + 72, m.y + 87), 16, LETRA, clampi(5 - int(lejos / 420.0), 1, 5))
+	var gris := Color(0.75, 0.77, 0.77, 0.55)
+	Iconos.casco(self, Vector2(m.x + 118, m.y + 88), 13, AZUL if vida.humedad > 0.5 else gris)
+	var carga := inventario.carga(cargador)
+	Iconos.chaleco(self, Vector2(m.x + 152, m.y + 88), 14, LED if carga > 1.0 else (AMBAR if carga > 0.85 else gris))
 	_brujula()
-	var linea := "%sPosición actual: Cota %s m" % [guia + "  •  " if guia != "" else "", miles(cota())]
-	var ancho := _ancho(linea, 24) + 40
+	var linea := "%sPosición: Cota %s m" % [guia + " • " if guia != "" else "", miles(cota())]
+	var ancho := _ancho(linea, 25) + 40
 	_panel(Rect2(size.x * 0.5 - ancho * 0.5, m.y + 90, ancho, 48))
-	_texto(linea, Vector2(size.x * 0.5, m.y + 114), 24, LETRA)
-	# Blancos y balas
-	var derecha := size.x - m.x
-	_panel(Rect2(derecha - 258, m.y, 258, 106))
-	_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 34), 32, LETRA)
-	_texto_der("BALAS: %d / %d" % [cargador, reserva], Vector2(derecha - 20, m.y + 78), 27, HUESO)
+	_texto(linea, Vector2(size.x * 0.5, m.y + 114), 25, LETRA)
+	# Blancos, balas y clima
+	var derecha := size.x - m.x + 6
+	_panel(Rect2(derecha - 270, m.y + 4, 270, 106))
+	_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 40), 34, LETRA)
+	_texto_der("BALAS: %d / %d" % [cargador, reserva], Vector2(derecha - 20, m.y + 82), 28, HUESO)
 	var tiempo := clima.texto()
-	var largo := _ancho(tiempo, 23) + 84
-	_panel(Rect2(derecha - largo, m.y + 122, largo, 48))
-	Iconos.nube(self, Vector2(derecha - largo + 34, m.y + 146), 17, LETRA, clima.lluvia != Clima.Lluvia.NADA)
-	_texto_der(tiempo, Vector2(derecha - 18, m.y + 146), 23, LETRA)
+	var largo := _ancho(tiempo, 23) + 80
+	_panel(Rect2(derecha - largo, m.y + 126, largo, 48))
+	Iconos.nube(self, Vector2(derecha - largo + 33, m.y + 150), 16, LETRA, clima.lluvia != Clima.Lluvia.NADA)
+	_texto_der(tiempo, Vector2(derecha - 18, m.y + 150), 23, LETRA)
 
 
 ## Metros sobre el nivel del mar. El Mirador queda a unos 1420.
@@ -334,7 +380,7 @@ const RUMBOS := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270:
 
 ## Rumbo hacia donde mira, en grados: 0 es el norte y crecen hacia el este.
 func rumbo() -> float:
-	return fposmod(-rad_to_deg(jugador.guinada), 360.0)
+	return fposmod(-rad_to_deg(jugador.guinada + jugador.mirada.x), 360.0)
 
 
 ## Brújula: grados y puntos cardinales en orden, cada 15 grados, con el rumbo actual al centro.
@@ -364,37 +410,182 @@ func _brujula() -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -34), c + Vector2(11, -34), c + Vector2(0, -19)]), LETRA)
 
 
-func _panel_vida() -> void:
-	var caja := Rect2(_margen.x, size.y * 0.5 - 118, 284, 214)
+## Colores de la silueta: gris mientras todo está bien.
+static func zonas(v: Supervivencia, carga: float) -> Dictionary:
+	var bien := Color(0.50, 0.52, 0.52)
+	var torso := bien if v.temperatura >= 35.9 and v.temperatura <= 37.6 else v.color_temperatura()
+	var late := 0.55 + 0.45 * maxf(0.0, Supervivencia.latido(v.fase))
+	return {
+		"cabeza": torso, "torso": torso,
+		"brazos": bien.lerp(Supervivencia.COLOR_AVISO, smoothstep(0.1, 0.6, v.brazos_mal())),
+		"piernas": bien.lerp(Supervivencia.COLOR_AVISO, smoothstep(0.1, 0.5, v.piernas_mal(carga))).lerp(Supervivencia.COLOR_MAL, smoothstep(0.7, 1.0, v.piernas_mal(carga))),
+		"corazon": Color(0.86, 0.36, 0.24, late)}
+
+
+## Silueta, temperatura, pulso y lo básico, todo de un vistazo.
+func _panel_cuerpo() -> void:
+	var carga := inventario.carga(cargador)
+	var caja := Rect2(_margen.x - 6, _margen.y + 127, 424, 286)
 	_panel(caja)
-	var filas: Array = [
-		["DESCANSO", vida.descanso, Color("8fb274"), Iconos.cama],
-		["AGUA", vida.agua, Color("6fb1dc"), Iconos.gota],
-		["COMIDA", vida.comida, Color("d59a4c"), Iconos.muslo],
-	]
-	for i in filas.size():
-		var y := caja.position.y + 30 + i * 51.0
-		var valor: float = filas[i][1]
-		var color: Color = filas[i][2] if valor > 20.0 else LED
-		(filas[i][3] as Callable).call(self, Vector2(caja.position.x + 32, y + 4), 15.0, color)
-		_texto_en("%s: %d %%" % [filas[i][0], roundi(valor)], Vector2(caja.position.x + 58, y - 5), 23, LETRA)
-		var barra := Rect2(caja.position.x + 58, y + 14, 204, 6)
-		draw_rect(barra, Color(1, 1, 1, 0.20))
-		draw_rect(Rect2(barra.position, Vector2(barra.size.x * valor / 100.0, 6)), color)
-	var base := Vector2(caja.position.x + 32, caja.end.y - 26)
-	Iconos.mochila(self, base, 15, HUESO)
-	_texto_en("MOCHILA: %s kg" % decimal(vida.kilos(cargador + reserva)), Vector2(caja.position.x + 58, base.y), 23, LETRA)
+	Iconos.silueta(self, caja.position + Vector2(67, 122), 202, zonas(vida, carga))
+	var x := caja.position.x + 131
+	var y := caja.position.y + 33
+	var grados := "%s °C " % decimal(vida.temperatura)
+	_texto_en(grados, Vector2(x, y), 30, LETRA)
+	_texto_en("• " + vida.texto_temperatura(), Vector2(x + _ancho(grados, 30) + 4, y), 30, vida.color_temperatura())
+	_electro(Rect2(x, caja.position.y + 56, 272, 80), vida.fase, vida.color_pulso())
+	_texto_en("PULSO: %d lpm • %s" % [roundi(vida.pulso), vida.texto_pulso()], Vector2(x, caja.position.y + 151), 24, vida.color_pulso())
+	draw_line(Vector2(x, caja.position.y + 174), Vector2(caja.end.x - 20, caja.position.y + 174), BORDE, 1)
+	for i in 3:
+		var fila: Array = [[vida.descanso, Color("8fb274"), Iconos.cama], [vida.agua, AZUL, Iconos.gota], [vida.comida, TAN, Iconos.muslo]][i]
+		var px := x + i * 95.0
+		var color := Supervivencia.color_barra(fila[0], fila[1])
+		(fila[2] as Callable).call(self, Vector2(px + 12, caja.position.y + 200), 12.0, color)
+		_texto_en("%d%%" % roundi(fila[0]), Vector2(px + 31, caja.position.y + 200), 24, LETRA)
+		draw_rect(Rect2(px, caja.position.y + 217, 80, 6), Color(1, 1, 1, 0.20))
+		draw_rect(Rect2(px, caja.position.y + 217, 80 * (fila[0] as float) / 100.0, 6), color)
+	draw_line(Vector2(caja.position.x + 18, caja.position.y + 239), Vector2(caja.end.x - 20, caja.position.y + 239), BORDE, 1)
+	y = caja.position.y + 262
+	_texto_en("CARGA:", Vector2(caja.position.x + 18, y), 23, APAGADO)
+	_texto_en("%s kg" % decimal(inventario.kilos(cargador)), Vector2(caja.position.x + 24 + _ancho("CARGA:", 23), y), 24, LED if carga > 1.0 else LETRA)
+	var fin := caja.end.x - 20
+	_texto_der(vida.texto_ruido(), Vector2(fin, y), 24, vida.color_ruido())
+	fin -= _ancho(vida.texto_ruido(), 24) + 24
+	Iconos.parlante(self, Vector2(fin, y), 13, vida.color_ruido(), 1 if vida.ruido < 0.3 else (2 if vida.ruido < 0.6 else 3))
+	_texto_der("OÍDO:", Vector2(fin - 20, y), 23, APAGADO)
+
+
+var _luz_arcos := 0.0
+
+## Dos arcos junto al operador: piernas a la izquierda, aire a la derecha. Se esconden si están llenos.
+func _arcos() -> void:
+	var c := size * 0.5 + Vector2(0, 100)
+	var r := 411.0
+	for lado: float in [-1.0, 1.0]:
+		var valor := vida.piernas if lado < 0.0 else vida.aire
+		var luz := clampf(maxf(_luz_arcos, (99.5 - valor) * 0.4), 0.0, 1.0)
+		if luz < 0.02:
+			continue
+		var desde := deg_to_rad(35.6)
+		var hasta := deg_to_rad(8.7)
+		if lado < 0.0:
+			desde = PI - desde
+			hasta = PI - hasta
+		var color := LETRA if valor > 30.0 else (AMBAR if valor > 12.0 else LED)
+		for borde: float in [r - 6.0, r + 6.0]:
+			draw_arc(c, borde, desde, hasta, 24, Color(LETRA, 0.45 * luz), 1.5, true)
+		draw_arc(c, r, desde, lerpf(desde, hasta, valor / 100.0), 24, Color(color, luz), 8, true)
+		var p := c + Vector2(lado * 362, 178)
+		if lado < 0.0:
+			_texto_der("PIERNAS", p + Vector2(-44, -10), 24, Color(LETRA, luz), true)
+			_texto_der("(ESTAMINA)", p + Vector2(-40, 15), 20, Color(APAGADO, luz), true)
+		else:
+			_texto_en("BRAZOS", p + Vector2(44, -10), 24, Color(LETRA, luz), true)
+			_texto_en("(PULSO/AIRE)", p + Vector2(40, 15), 20, Color(APAGADO, luz), true)
 
 
 func _palanca() -> void:
-	var centro := _palanca_centro if _dedos.values().has(&"palanca") else Vector2(_margen.x + 178, size.y - _margen.y - 158)
-	draw_circle(centro, 124, Color(0.10, 0.11, 0.12, 0.42))
-	draw_arc(centro, 124, 0, TAU, 72, Color(1, 1, 1, 0.42), 3, true)
-	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+	var centro := _palanca_centro if tocando(&"palanca") else palanca_base()
+	# Cápsula de carrera, encima del borde
+	var capsula := Rect2(centro.x - 47, centro.y - 202, 94, 160)
+	draw_style_box(_borde_capsula(carrera), capsula)
+	Iconos.chevrones(self, centro - Vector2(0, 170), 17, LETRA, 3 if carrera else (1 if not tocando(&"palanca") else 2))
+	var puede := vida.puede_correr(inventario.carga(cargador))
+	Iconos.corredor(self, centro - Vector2(0, 126), 20, NARANJA if puede else Color(APAGADO, 0.5))
+	_texto("FIJADA" if carrera else "SPRINT", centro - Vector2(0, 90), 21, NARANJA if carrera else LETRA)
+	draw_circle(centro, 125, Color(0.10, 0.11, 0.12, 0.44))
+	draw_arc(centro, 125, 0, TAU, 72, Color(1, 1, 1, 0.38), 3, true)
+	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN]:
 		var lado := Vector2(-eje.y, eje.x)
-		draw_colored_polygon(PackedVector2Array([centro + eje * 106, centro + eje * 92 + lado * 13, centro + eje * 92 - lado * 13]), Color(1, 1, 1, 0.75))
-	draw_circle(centro + palanca * 88, 52, Color(0.62, 0.64, 0.65, 0.42 if palanca == Vector2.ZERO else 0.7))
-	draw_arc(centro + palanca * 88, 52, 0, TAU, 48, Color(1, 1, 1, 0.45), 3, true)
+		draw_colored_polygon(PackedVector2Array([centro + eje * 106, centro + eje * 92 + lado * 13, centro + eje * 92 - lado * 13]), Color(1, 1, 1, 0.72))
+	var mando := centro + (Vector2(0, -0.3) if carrera else palanca) * 84
+	draw_circle(mando, 52, Color(NARANJA, 0.45) if carrera else Color(0.55, 0.56, 0.55, 0.42 if palanca == Vector2.ZERO else 0.7))
+	draw_arc(mando, 52, 0, TAU, 48, Color(1, 1, 1, 0.45), 3, true)
+
+
+func _borde_capsula(encendida: bool) -> StyleBoxFlat:
+	var clave := ["capsula", encendida]
+	if not _estilos.has(clave):
+		var e := StyleBoxFlat.new()
+		e.bg_color = Color(0.30, 0.17, 0.09, 0.72) if encendida else Color(0.20, 0.21, 0.21, 0.55)
+		e.border_color = NARANJA if encendida else Color(1, 1, 1, 0.34)
+		e.set_border_width_all(2)
+		e.set_corner_radius_all(46)
+		_estilos[clave] = e
+	return _estilos[clave]
+
+
+func _inclinar(id: StringName, texto: String, lado: float) -> void:
+	if not _botones.has(id):
+		return
+	var caja: Rect2 = _botones[id]
+	_panel(caja, jugador.ladeo == lado)
+	var c := caja.position + Vector2(caja.size.x * 0.5, 28)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(lado * 11, 0), c + Vector2(-lado * 10, -12), c + Vector2(-lado * 10, 12)]), LETRA)
+	_texto(texto, caja.position + Vector2(caja.size.x * 0.5, 58), 21, LETRA)
+
+
+## Mochila, acceso rápido, munición y lo que haya para registrar.
+func _abajo() -> void:
+	if not _botones.has(&"mochila"):
+		return
+	var caja: Rect2 = _botones[&"mochila"]
+	_panel(caja, tocando(&"mochila"))
+	Iconos.mochila(self, caja.get_center() - Vector2(0, 14), 27, HUESO)
+	_texto("MOCHILA", caja.get_center() + Vector2(0, 35), 21, LETRA)
+	var arriba: Rect2 = _botones[&"rapido_mas"]
+	caja = _botones[&"rapido"]
+	_panel(arriba.merge(caja), eligiendo)
+	draw_line(Vector2(arriba.position.x + 2, arriba.end.y), arriba.end - Vector2(2, 0), BORDE, 1)
+	_texto("Uso rápido", arriba.get_center() - Vector2(13, 0), 19, APAGADO)
+	var f := Vector2(arriba.end.x - 17, arriba.get_center().y)
+	draw_colored_polygon(PackedVector2Array([f + Vector2(-8, 6), f + Vector2(8, 6), f + Vector2(0, -8)]), LETRA)
+	var cual := inventario.rapido
+	var hay := inventario.cuantos(cual)
+	_foto(cual, Rect2(caja.position + Vector2(8, 4), Vector2(caja.size.x - 16, 70)), 1.0 if hay > 0 else 0.3)
+	_texto("%s ×%d" % [CORTOS.get(cual, "?"), hay], Vector2(caja.get_center().x, caja.end.y - 17), 20, LETRA if hay > 0 else Color(LETRA, 0.4))
+	for id: StringName in _botones:
+		if String(id).begins_with("elegir_"):
+			var opcion := StringName(String(id).trim_prefix("elegir_"))
+			caja = _botones[id]
+			_panel(caja, opcion == cual)
+			_foto(opcion, Rect2(caja.position + Vector2(8, 6), Vector2(64, caja.size.y - 12)))
+			_texto_en("%s ×%d" % [CORTOS.get(opcion, "?"), inventario.cuantos(opcion)], caja.position + Vector2(84, caja.size.y * 0.5), 25, LETRA)
+	caja = _botones[&"recargar_valle"]
+	_panel(caja, tocando(&"recargar_valle"))
+	var y := caja.get_center().y
+	_texto("RECARGANDO" if recargando > 0.0 else ".338 LAPUA", Vector2(caja.position.x + 68, y), 22, AMBAR if recargando > 0.0 else APAGADO)
+	_texto("%d / %d" % [cargador, reserva], Vector2(caja.get_center().x + 8, y), 34, LED if cargador == 0 else LETRA)
+	_texto("CERROJO", Vector2(caja.end.x - 62, y), 22, APAGADO)
+	for px: float in [caja.position.x + 136, caja.end.x - 122]:
+		draw_line(Vector2(px, caja.position.y + 11), Vector2(px, caja.end.y - 11), BORDE, 1)
+	if recargando > 0.0:
+		draw_rect(Rect2(caja.position + Vector2(8, caja.size.y - 6), Vector2((caja.size.x - 16) * (1.0 - recargando), 4)), AMBAR)
+	if _botones.has(&"registrar"):
+		_panel(_botones[&"registrar"], true)
+		_texto("REGISTRAR", (_botones[&"registrar"] as Rect2).get_center(), 30, LETRA)
+
+
+const CORTOS := {&"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"manta": "Manta", &"abrigo": "Abrigo"}
+
+func _foto(id: StringName, caja: Rect2, luz := 1.0) -> void:
+	var region := fotos.region_de(id)
+	if id == &"agua":  # Una sola cantimplora
+		region.size.x *= 0.5
+	var factor := minf(caja.size.x / region.size.x, caja.size.y / region.size.y)
+	draw_texture_rect_region(fotos.get_texture(), Rect2(caja.get_center() - region.size * factor * 0.5, region.size * factor), region, Color(1, 1, 1, luz))
+
+
+## Franjas de cine y la distancia que lleva la bala. Tocar la pantalla la salta.
+func _dibujar_bala_en_vuelo() -> void:
+	draw_rect(Rect2(0, 0, size.x, 96), NEGRO)
+	draw_rect(Rect2(0, size.y - 96, size.x, 96), NEGRO)
+	if siguiendo != null:
+		_texto("%s m" % miles(roundi(siguiendo.global_position.distance_to(siguiendo.origen))), Vector2(size.x * 0.5, size.y - 48), 46, LETRA)
+		_texto_der("%s s" % decimal(siguiendo.tiempo), Vector2(size.x - _margen.x, size.y - 48), 32, APAGADO)
+	elif aviso != "":
+		_texto(aviso, Vector2(size.x * 0.5, size.y - 48), 40, aviso_color)
+	_texto_en("Toca para saltar", Vector2(_margen.x, size.y - 48), 26, APAGADO)
 
 
 func _accion(id: StringName, texto: String, icono: Callable, encendido: bool) -> void:
@@ -402,8 +593,8 @@ func _accion(id: StringName, texto: String, icono: Callable, encendido: bool) ->
 		return
 	var caja: Rect2 = _botones[id]
 	_panel(caja, encendido or _dedos.values().has(id))
-	icono.call(self, Vector2(caja.position.x + 44, caja.get_center().y), 25.0, HUESO)
-	_texto(texto, Vector2(caja.position.x + 80 + (caja.size.x - 92) * 0.5, caja.get_center().y), 26, LETRA)
+	icono.call(self, Vector2(caja.position.x + 46, caja.get_center().y), 25.0, DORADO if encendido else HUESO)
+	_texto(texto, Vector2(caja.position.x + 82 + (caja.size.x - 94) * 0.5, caja.get_center().y), 27, LETRA)
 
 
 func _circulo(id: StringName, texto: String, tam: int) -> void:
@@ -412,8 +603,9 @@ func _circulo(id: StringName, texto: String, tam: int) -> void:
 	var r := (_botones[id] as Rect2).size.x * 0.5
 	var c := _centro(id)
 	draw_circle(c, r, Color(0.22, 0.21, 0.18, 0.92) if _dedos.values().has(id) else Color(0.10, 0.095, 0.085, 0.88))
-	draw_arc(c, r - 2, 0, TAU, 72, HUESO if id == &"mira" else Color(HUESO, 0.5), 5 if id == &"mira" else 3, true)
-	_texto(texto, c + Vector2(0, r * 0.52), tam, LETRA)
+	draw_arc(c, r - 2, 0, TAU, 72, HUESO if id == &"mira" else Color(HUESO, 0.42), 5 if id == &"mira" else 3, true)
+	if texto != "":
+		_texto(texto, c + Vector2(0, r * 0.52), tam, LETRA)
 
 
 func _fondo_hoja(titulo: String) -> Rect2:
@@ -434,30 +626,12 @@ func _hoja_menu() -> void:
 		var texto: String = fila[1]
 		if fila[0] == &"lluvia":
 			texto += ": %s" % ("LIGERA" if clima.lluvia != Clima.Lluvia.NADA else "NO")
+		elif fila[0] == &"camara_bala":
+			texto += ": %s" % ("SÍ" if camara_bala else "NO")
 		elif fila[0] == &"sonido":
 			texto += ": %s" % ("SÍ" if con_sonido else "NO")
 		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
 		_texto(texto, caja.get_center(), 30, LETRA)
-
-
-func _hoja_provisiones() -> void:
-	var marco := _fondo_hoja("PROVISIONES")
-	var iconos := {&"agua": Iconos.gota, &"racion": Iconos.muslo, &"manta": Iconos.cama, &"pila": Iconos.rayo}
-	var i := 0
-	for cual: StringName in Supervivencia.PROVISIONES:
-		var datos: Dictionary = Supervivencia.PROVISIONES[cual]
-		var y := marco.position.y + 172 + i * 116
-		(iconos[cual] as Callable).call(self, Vector2(marco.position.x + 76, y), 26.0, HUESO)
-		_texto_en("%s  ×%d" % [datos.nombre, vida.cantidad[cual]], Vector2(marco.position.x + 128, y - 18), 32, LETRA)
-		_texto_en("%s  •  %s kg" % [datos.hace, ("%.2f" % datos.kilos).replace(".", ",")], Vector2(marco.position.x + 128, y + 22), 24, APAGADO)
-		var id := StringName("usar_" + cual)
-		if _botones.has(id):
-			_panel(_botones[id], _dedos.values().has(id))
-			_texto("DESCANSAR" if cual == &"manta" else "USAR", _centro(id), 27, LETRA if vida.cantidad[cual] > 0 else Color(LETRA, 0.35))
-		i += 1
-	if _botones.has(&"seguir"):
-		_panel(_botones[&"seguir"], true)
-		_texto("CERRAR", _centro(&"seguir"), 30, LETRA)
 
 
 func _dibujar_mira() -> void:
@@ -721,55 +895,3 @@ func _cartel(texto: String, c: Vector2, tam: int, color: Color) -> void:
 	var ancho := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 	draw_style_box(_caja_estilo(Color(0.04, 0.04, 0.04, 0.78), 16), Rect2(c - Vector2(ancho * 0.5 + 26, tam * 0.82), Vector2(ancho + 52, tam * 1.64)))
 	_texto(texto, c, tam, color)
-
-
-func _ancho(texto: String, tam: int) -> float:
-	return get_theme_default_font().get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-
-
-## Texto que empieza en `p`, centrado en alto.
-func _texto_en(texto: String, p: Vector2, tam: int, color: Color) -> void:
-	_texto(texto, p + Vector2(_ancho(texto, tam) * 0.5, 0), tam, color)
-
-
-## Texto que termina en `p`.
-func _texto_der(texto: String, p: Vector2, tam: int, color: Color) -> void:
-	_texto(texto, p - Vector2(_ancho(texto, tam) * 0.5, 0), tam, color)
-
-
-## Texto centrado en `c`.
-func _texto(texto: String, c: Vector2, tam: int, color: Color, borde := false) -> void:
-	var fuente := get_theme_default_font()
-	var ancho := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-	var base := c + Vector2(-ancho * 0.5, (fuente.get_ascent(tam) - fuente.get_descent(tam)) * 0.5)
-	if borde:
-		draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(0, 0, 0, 0.6))
-	draw_string(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)
-
-
-func _texto_izq(texto: String, base: Vector2, tam: int, color: Color) -> void:
-	var fuente := get_theme_default_font()
-	draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(0, 0, 0, 0.55))
-	draw_string(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)
-
-
-static var _estilos := {}
-
-static func _caja_estilo(color: Color, radio: int) -> StyleBoxFlat:
-	var clave := [color, radio]
-	if not _estilos.has(clave):
-		var e := StyleBoxFlat.new()
-		e.bg_color = color
-		e.set_corner_radius_all(radio)
-		_estilos[clave] = e
-	return _estilos[clave]
-
-
-## 1998 -> "1 998"
-static func miles(n: int) -> String:
-	return "%d %03d" % [n / 1000, n % 1000] if n >= 1000 else str(n)
-
-
-## 19.8 -> "19,8"
-static func decimal(n: float) -> String:
-	return ("%.1f" % n).replace(".", ",")

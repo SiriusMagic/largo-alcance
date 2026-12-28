@@ -60,14 +60,37 @@ static func cobre() -> StandardMaterial3D:
 
 
 ## Lona y cordura de un solo color.
-static func tela(color: Color) -> StandardMaterial3D:
-	return _pbr("tela", color, 7.0, 0.26, 2.0, 0.95, 0.0, false)
+static func tela(color: Color, escala := 7.0) -> StandardMaterial3D:
+	return _pbr("tela", color, escala, 0.26, 2.0, 0.95, 0.0, false)
+
+
+static func polimero() -> StandardMaterial3D:
+	return _pbr("polimero", Color("34363a"), 2.0, 0.16, 0.7, 0.62, 0.1, false)
+
+
+## Color parejo con un poco de brillo: plástico, papel, piel.
+static func liso(color: Color, aspereza := 0.7, metal := 0.0) -> StandardMaterial3D:
+	var clave := ["liso", color, aspereza, metal]
+	if not _guardados.has(clave):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = aspereza
+		m.metallic = metal
+		m.metallic_specular = 0.4
+		_guardados[clave] = m
+	return _guardados[clave]
 
 
 ## Camuflaje: tres capas de manchas de ruido sobre un fondo arena, y la trama de la tela en el relieve.
-static func camuflaje() -> StandardMaterial3D:
-	if _guardados.has("camuflaje"):
-		return _guardados["camuflaje"]
+static func camuflaje(escala := 2.6) -> StandardMaterial3D:
+	var clave := "camuflaje%.2f" % escala
+	if _guardados.has(clave):
+		return _guardados[clave]
+	if escala != 2.6:
+		var otro := camuflaje().duplicate() as StandardMaterial3D
+		otro.uv1_scale = Vector3.ONE * escala
+		_guardados[clave] = otro
+		return otro
 	var capas: Array[PackedByteArray] = []
 	for i in 3:
 		var ruido := FastNoiseLite.new()
@@ -95,7 +118,7 @@ static func camuflaje() -> StandardMaterial3D:
 	m.albedo_color = Color.WHITE
 	m.albedo_texture = _textura(Image.create_from_data(192, 192, false, Image.FORMAT_RGB8, datos))
 	m.uv1_scale = Vector3.ONE * 2.6
-	_guardados["camuflaje"] = m
+	_guardados[clave] = m
 	return m
 
 
@@ -124,9 +147,35 @@ static func parche() -> StandardMaterial3D:
 
 ## `escala`: repeticiones por metro. `mancha`: cuánto varía el color. `relieve`: fuerza de la normal.
 static func _pbr(nombre: String, color: Color, escala: float, mancha: float, relieve: float, aspereza: float, metal: float, en_mundo := true) -> StandardMaterial3D:
-	var clave := [nombre, color]
+	var clave := [nombre, color, escala]
 	if _guardados.has(clave):
 		return _guardados[clave]
+	# Las texturas se hacen una vez por material; el color se pone encima
+	var claves := ["texturas", nombre]
+	if not _guardados.has(claves):
+		_guardados[claves] = _hacer_texturas(nombre, mancha, relieve, aspereza)
+	var texturas: Array = _guardados[claves]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.albedo_texture = texturas[0]
+	m.normal_enabled = true
+	m.normal_texture = texturas[1]
+	m.roughness_texture = texturas[2]
+	m.metallic = metal
+	m.metallic_specular = 0.35
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = en_mundo
+	m.uv1_scale = Vector3.ONE * escala
+	_guardados[clave] = m
+	return m
+
+
+static func _textura(imagen: Image) -> ImageTexture:
+	imagen.generate_mipmaps()
+	return ImageTexture.create_from_image(imagen)
+
+
+static func _hacer_texturas(nombre: String, mancha: float, relieve: float, aspereza: float) -> Array:
 	var ruido := FastNoiseLite.new()
 	ruido.seed = nombre.hash() % 1000
 	ruido.noise_type = FastNoiseLite.TYPE_CELLULAR if nombre == "roca" else FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -146,21 +195,5 @@ static func _pbr(nombre: String, color: Color, escala: float, mancha: float, rel
 	var normal := alturas.duplicate() as Image
 	normal.convert(Image.FORMAT_RGBA8)
 	normal.bump_map_to_normal_map(relieve)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.albedo_texture = _textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, tono))
-	m.normal_enabled = true
-	m.normal_texture = _textura(normal)
-	m.roughness_texture = _textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, aspero))
-	m.metallic = metal
-	m.metallic_specular = 0.35
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = en_mundo
-	m.uv1_scale = Vector3.ONE * escala
-	_guardados[clave] = m
-	return m
-
-
-static func _textura(imagen: Image) -> ImageTexture:
-	imagen.generate_mipmaps()
-	return ImageTexture.create_from_image(imagen)
+	return [_textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, tono)), _textura(normal),
+		_textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, aspero))]

@@ -19,10 +19,15 @@ const ARCHIVO := "user://record.cfg"
 @onready var hud: Hud = $Pantalla/Hud
 @onready var desenfoque: ColorRect = $Pantalla/Desenfoque
 @onready var lluvia: ColorRect = $Pantalla/Lluvia
+@onready var pantalla_mochila: PantallaMochila = $Pantalla/Mochila
 
 var clima := Clima.new()
 var vida := Supervivencia.new()
+var inventario := Inventario.new()
 var con_sonido := true
+var camara_bala := true         ## la cámara sigue a la bala
+var ultimo_uso := false         ## si lo último que se usó sirvió de algo
+var _siguiendo: CamaraBala
 
 var blancos: Array[Blanco] = []
 var torreta := 0.0
@@ -34,7 +39,12 @@ var _giro_tiempo := 0.0
 var deriva := 0.0
 var foco := 400.0
 var cargador := CARGADOR
-var reserva := RESERVA
+## Las balas de reserva son las que hay en la mochila, en cajas y cargadores
+var reserva: int:
+	get:
+		return inventario.balas()
+	set(n):
+		inventario.poner_balas(n)
 var recargando := 0.0
 var _clic_previo := 0
 var _mirando_a := 1000.0        ## metros hasta lo que está bajo la cruz
@@ -68,6 +78,14 @@ func _ready() -> void:
 	hud.blancos = blancos
 	hud.clima = clima
 	hud.vida = vida
+	hud.inventario = inventario
+	hud.fotos = pantalla_mochila._fotos
+	pantalla_mochila.juego = self
+	pantalla_mochila._fotos.retratar()
+	pantalla_mochila.cerrada.connect(func() -> void: get_tree().paused = false)
+	var sitio := Vector3(8.0, 0, 1070.0)
+	sitio.y = mundo.altura(sitio.x, sitio.z)
+	mostrar_bulto(inventario.dejar_mochila(sitio))
 	hud.boton.connect(_al_tocar)
 	hud.rueda.connect(_al_girar)
 	hud.cargador_lleno = CARGADOR
@@ -76,7 +94,8 @@ func _ready() -> void:
 	var vidrio := ShaderMaterial.new()
 	vidrio.shader = preload("res://juego/desenfoque.gdshader")
 	desenfoque.material = vidrio
-	jugador.piso.connect(func() -> void: sonar(&"paso", -14.0, randf_range(0.9, 1.1)))
+	jugador.piso.connect(func() -> void: sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1)))
+	jugador.cayo.connect(vida.caida)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = load("res://sonidos/%s.wav" % nombre)
@@ -130,17 +149,30 @@ func _physics_process(delta: float) -> void:
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	clima.tiempo += delta
 	mundo.mover_aire(clima.viento())
-	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente()
+	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and (not jugador.con_lente() or _siguiendo != null)
 	if lluvia.visible:
 		var gotas := lluvia.material as ShaderMaterial
 		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
 		gotas.set_shader_parameter("inclinar", -de_lado * 0.045)
 		gotas.set_shader_parameter("aspecto", lluvia.size.x / maxf(lluvia.size.y, 1.0))
-	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length(), jugador.postura == Jugador.Postura.ACOSTADO, delta)
-	jugador.aguante = vida.aguante()
-	jugador.girar(hud.giro)
+	var carga := inventario.carga(cargador)
+	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
+	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length(), jugador.postura, carga, jugador.subida(), ambiente(), delta)
+	jugador.aguante = vida.velocidad(carga)
+	if _siguiendo == null:
+		jugador.girar(hud.giro)
 	hud.giro = Vector2.ZERO
-	jugador.mover(hud.palanca if hud.palanca != Vector2.ZERO else teclas, delta)
+	jugador.mirar_libre(hud.giro_libre, hud.tocando(&"mirar"))
+	hud.giro_libre = Vector2.ZERO
+	# Carrera fija: sigue hacia adelante aunque se suelte el pulgar
+	if hud.carrera and not _puede_correr(carga):
+		hud.carrera = false
+	var palanca := hud.palanca if hud.palanca != Vector2.ZERO else teclas
+	if hud.carrera:
+		palanca = Vector2(palanca.x * 0.6, -1.0)
+	hud.moviendose = palanca != Vector2.ZERO
+	jugador.mover(palanca, delta, hud.carrera)
+	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position) != null
 	recarga = maxf(0.0, recarga - delta)
 	_mover_torretas(delta)
 	_enfocar(delta)
@@ -150,11 +182,57 @@ func _physics_process(delta: float) -> void:
 	hud.deriva = deriva
 	hud.foco = foco
 	hud.cargando = recarga / RECARGA
-	hud.recargando = recargando / TIEMPO_RECARGAR
+	hud.recargando = recargando / (TIEMPO_RECARGAR * vida.torpeza())
 	hud.cargador = cargador
 	hud.reserva = reserva
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
+
+
+func _puede_correr(carga: float) -> bool:
+	if jugador.con_lente() or jugador.postura != Jugador.Postura.DE_PIE:
+		return false
+	if vida.puede_correr(carga):
+		return true
+	hud.avisar("Vas con sobrecarga: suelta peso" if carga > 1.0 else ("Con esa torcedura no puedes correr" if vida.torcedura >= 50.0 else "Sin aliento: descansa las piernas"))
+	return false
+
+
+## Lo que rodea al operador, para la temperatura y el ruido.
+func ambiente() -> Dictionary:
+	return {"lluvia": 1.0 if clima.lluvia != Clima.Lluvia.NADA else 0.0, "viento": clima.viento().length(), "grados": float(Clima.TEMPERATURA), "cota": float(hud.cota())}
+
+
+## Usa una cosa. Verdadero si se gastó; los avisos dicen qué pasó.
+func usar(o: Objeto) -> bool:
+	var fue := vida.usar(o.id)
+	ultimo_uso = fue[0] or o.id in [&"manta", &"abrigo"]
+	hud.avisar(fue[1], Hud.LETRA, 2.5)
+	sonar(&"clic", -10.0, 0.8)
+	if fue[0]:
+		inventario.gastar_de(o)
+	return fue[0]
+
+
+func usar_rapido() -> void:
+	for o in inventario.todo():
+		if o.id == inventario.rapido and not o.plegado:
+			usar(o)
+			return
+	hud.avisar("Ya no te queda. Toca ▲ para elegir otra cosa")
+
+
+## Una mochila en el suelo que se ve en el valle.
+func mostrar_bulto(b: Inventario.Bulto) -> void:
+	if b.nodo != null:
+		return
+	b.nodo = Node3D.new()
+	add_child(b.nodo)
+	Maquetas.armar(&"mochila_verde", false, b.nodo)
+	b.nodo.scale = Vector3.ONE * 0.24
+	b.nodo.position = Vector3(b.lugar.x, mundo.altura(b.lugar.x, b.lugar.z) + 0.20, b.lugar.z)
+	b.nodo.rotation = Vector3(-0.95, 0.6, 0.12)
+	b.lugar = b.nodo.position
 
 
 ## Un toque mueve 0.1. Si se mantiene, corre cada vez más rápido.
@@ -207,7 +285,7 @@ func _enfocar(delta: float) -> void:
 			foco = exp(lerpf(log(foco), log(_mirando_a), 1.0 - exp(-5.0 * delta)))
 	var error := absf(log(foco / _mirando_a)) if con_mira else 0.0
 	hud.borroso = lerpf(hud.borroso, clampf((error - 0.16) * 6.0, 0.0, 7.0), 1.0 - exp(-12.0 * delta))
-	desenfoque.visible = con_mira and hud.borroso > 0.2
+	desenfoque.visible = con_mira and hud.borroso > 0.2 and _siguiendo == null
 	(desenfoque.material as ShaderMaterial).set_shader_parameter("radio", hud.borroso)
 
 
@@ -219,7 +297,7 @@ func empezar_a_recargar() -> void:
 			return
 		reserva = RESERVA
 		hud.avisar("Munición repuesta")
-	recargando = TIEMPO_RECARGAR
+	recargando = TIEMPO_RECARGAR * vida.torpeza()
 	sonar(&"recarga", -6.0)
 
 
@@ -229,9 +307,7 @@ func _recargar(delta: float) -> void:
 	recargando -= delta
 	if recargando <= 0.0:
 		recargando = 0.0
-		var pone := mini(CARGADOR - cargador, reserva)
-		cargador += pone
-		reserva -= pone
+		cargador += inventario.sacar_balas(CARGADOR - cargador)
 
 
 ## Con el telémetro puesto, qué blancos se ven sin nada delante.
@@ -251,14 +327,43 @@ func _se_ve(b: Blanco) -> bool:
 
 
 func _al_tocar(id: StringName) -> void:
+	if String(id).begins_with("elegir_"):
+		inventario.rapido = StringName(String(id).trim_prefix("elegir_"))
+		hud.eligiendo = false
+		return
+	# Apuntar, acostarse o disparar corta la carrera
+	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"registrar"]:
+		hud.carrera = false
 	match id:
+		&"saltar_bala":
+			if _siguiendo != null:
+				_siguiendo.terminar()
+		&"mochila":
+			_abrir_mochila(null)
+		&"registrar":
+			_abrir_mochila(inventario.bulto_cerca(jugador.global_position))
+		&"rapido":
+			usar_rapido()
+		&"rapido_mas":
+			hud.eligiendo = not hud.eligiendo
+		&"carrera":
+			hud.carrera = not hud.carrera
+		&"inclinar_izq":
+			jugador.inclinar(-1.0)
+		&"inclinar_der":
+			jugador.inclinar(1.0)
+		&"recargar_valle":
+			empezar_a_recargar()
+		&"camara_bala":
+			camara_bala = not camara_bala
+			hud.camara_bala = camara_bala
 		&"mira", &"mira_caja":
 			_cambiar_vista(Jugador.Vista.MIRA)
 		&"telemetro":
 			_cambiar_vista(Jugador.Vista.TELEMETRO)
 		&"salir":
 			_cambiar_vista(Jugador.Vista.VALLE)
-		&"menu", &"provisiones":
+		&"menu":
 			_abrir(id)
 		&"seguir":
 			_abrir(&"")
@@ -271,9 +376,6 @@ func _al_tocar(id: StringName) -> void:
 		&"reiniciar":
 			get_tree().paused = false
 			get_tree().reload_current_scene()
-		&"usar_agua", &"usar_racion", &"usar_manta", &"usar_pila":
-			hud.avisar(vida.usar(StringName(String(id).trim_prefix("usar_"))), Hud.LETRA, 2.5)
-			sonar(&"clic", -10.0, 0.8)
 		&"agacharse":
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
@@ -302,7 +404,14 @@ func _al_tocar(id: StringName) -> void:
 			disparar()
 
 
-## El menú y las provisiones detienen el juego mientras están abiertos.
+func _abrir_mochila(bulto: Inventario.Bulto) -> void:
+	hud.soltar_todo()
+	get_tree().paused = true
+	pantalla_mochila.abrir(bulto)
+	sonar(&"clic", -10.0)
+
+
+## El menú detiene el juego mientras está abierto.
 func _abrir(cual: StringName) -> void:
 	hud.hoja = cual
 	hud.soltar_todo()
@@ -322,7 +431,7 @@ func medir() -> void:
 	if hud.midiendo:
 		return
 	if vida.pila <= 0.0:
-		hud.avisar("Sin pila: usa una en PROVISIONES")
+		hud.avisar("Sin pila: usa una de la MOCHILA")
 		return
 	vida.pila = maxf(0.0, vida.pila - 1.0)
 	hud.midiendo = true
@@ -391,8 +500,45 @@ func disparar() -> void:
 	bala.choco.connect(_al_chocar.bind(_resultado_previsto(elevar)))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(jugador.ojos(), _salida(elevar) * Balistica.VELOCIDAD)
+	if camara_bala:
+		_seguir(bala)
 	# Agachado y acostado, el rifle salta menos
 	jugador.golpe_retroceso = jugador.campo() * ([0.14, 0.08, 0.04][jugador.postura] as float)
+
+
+## La cámara va detrás de la bala. Antes calcula cuándo llega, con el mismo vuelo, para frenar al final.
+func _seguir(bala: Bala) -> void:
+	var pos := bala.origen
+	var vel := bala.velocidad
+	var llega := 0.0
+	var espacio := get_world_3d().direct_space_state
+	while llega < Balistica.VIDA_MAXIMA and pos.y > -100.0:
+		var sig := Balistica.avanzar(pos, vel)
+		if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(pos, sig[0])).is_empty():
+			break
+		pos = sig[0]
+		vel = sig[1]
+		llega += Balistica.PASO
+	if llega < 0.12:
+		return
+	_siguiendo = CamaraBala.new()
+	add_child(_siguiendo)
+	_siguiendo.seguir(bala, llega)
+	_siguiendo.termino.connect(_volver_de_la_bala)
+	hud.siguiendo = bala
+	hud.cierre = 1.0
+	hud.soltar_todo()
+	bala.tree_exiting.connect(func() -> void: hud.siguiendo = null)
+	jugador.mostrar_figura(true)
+
+
+func _volver_de_la_bala() -> void:
+	_siguiendo = null
+	hud.siguiendo = null
+	hud.cierre = 0.0
+	hud.soltar_todo()
+	jugador.mostrar_figura(not jugador.con_lente())
+	jugador.camara_activa().make_current()
 
 
 ## Hacia dónde sale la bala: la línea de la mira, más la elevación y la deriva.

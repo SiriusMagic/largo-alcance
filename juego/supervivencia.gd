@@ -1,65 +1,215 @@
 class_name Supervivencia
 extends RefCounted
-## Descanso, agua, comida y peso de la mochila. Todo baja despacio y se repone desde PROVISIONES.
+## El cuerpo del operador: temperatura, pulso, descanso, agua, comida, piernas, aire y el ruido que hace.
+## Números de juego, para que se entiendan rápido. No son una guía médica.
 
-const PROVISIONES := {
-	&"agua": {"nombre": "Agua", "hace": "+35 % de agua", "kilos": 0.75},
-	&"racion": {"nombre": "Ración", "hace": "+30 % de comida", "kilos": 0.55},
-	&"manta": {"nombre": "Colchoneta", "hace": "Descansar 1 hora", "kilos": 1.10},
-	&"pila": {"nombre": "Pila", "hace": "Telémetro al 100 %", "kilos": 0.10},
-}
-const KILOS_FIJOS := 4.50        ## mochila, abrigo y botiquín
-const KILOS_BALA := 0.06
+const COLOR_BIEN := Color("8fc27a")
+const COLOR_AVISO := Color("e0a04a")
+const COLOR_MAL := Color("e2553d")
+const COLOR_FRIO := Color("86b8dd")
 
+var salud := 100.0
 var descanso := 82.0
-var agua := 74.0
+var agua := 100.0
 var comida := 85.0
 var pila := 100.0                ## la del telémetro
-var cantidad := {&"agua": 3, &"racion": 3, &"manta": 1, &"pila": 2}
+var temperatura := 36.4          ## °C
+var pulso := 64.0                ## latidos por minuto
+var piernas := 100.0             ## aguante para correr y subir
+var aire := 100.0                ## para aguantar la respiración
+var torcedura := 0.0             ## 0 a 100: cojea hasta vendarse
+var humedad := 0.0               ## ropa mojada, de 0 a 1
+var abrigo := 0.0                ## segundos de abrigo que quedan
+var aguantando := false
+var ruido := 0.0                 ## lo que oiría alguien, de 0 a 1
+var fase := 0.0                  ## por dónde va el latido, para dibujarlo
 
 
-func avanzar(rapidez: float, acostado: bool, delta: float) -> void:
-	var esfuerzo := rapidez / 13.0
-	agua = maxf(0.0, agua - delta * (0.020 + 0.10 * esfuerzo))
-	comida = maxf(0.0, comida - delta * (0.012 + 0.04 * esfuerzo))
-	if acostado and rapidez < 0.2:
+## `carga` es peso entre límite, `subida` la pendiente a favor (+) o en contra, `ambiente` {lluvia, viento, grados, cota}.
+func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente: Dictionary, delta: float) -> void:
+	var corre := smoothstep(6.5, 11.0, rapidez)
+	var esfuerzo := clampf(rapidez / 13.0 * (0.6 + 0.6 * carga) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * 0.6, 0.0, 1.4)
+	agua = maxf(0.0, agua - delta * (0.018 + 0.10 * esfuerzo))
+	comida = maxf(0.0, comida - delta * (0.010 + 0.04 * esfuerzo))
+	if postura == 2 and rapidez < 0.2:
 		descanso = minf(100.0, descanso + delta * 0.25)
 	else:
-		descanso = maxf(0.0, descanso - delta * (0.010 + 0.16 * esfuerzo))
+		descanso = maxf(0.0, descanso - delta * (0.008 + 0.14 * esfuerzo))
+	# Ropa y temperatura: la lluvia moja, el viento y la altura enfrían, el esfuerzo calienta
+	var llueve: float = ambiente.lluvia
+	humedad = clampf(humedad + delta * (llueve / 420.0 if abrigo <= 0.0 else 0.0) - delta * (0.0 if llueve > 0.0 else 1.0 / 300.0), 0.0, 1.0)
+	abrigo = maxf(0.0, abrigo - delta)
+	var frio: float = 0.9 * humedad + 0.035 * ambiente.viento + 0.0009 * maxf(0.0, ambiente.cota - 1400.0) + 0.02 * maxf(0.0, 20.0 - ambiente.grados)
+	if abrigo > 0.0:
+		frio *= 0.25
+	var meta := 36.75 - frio + 1.9 * esfuerzo + (0.4 if agua < 20.0 and esfuerzo > 0.4 else 0.0)
+	temperatura = lerpf(temperatura, clampf(meta, 34.5, 39.2), 1.0 - exp(-delta / 150.0))
+	# Aire y piernas
+	if aguantando:
+		aire = maxf(0.0, aire - delta * 9.0)
+		aguantando = aire > 0.0
+	else:
+		aire = minf(100.0, aire + delta * (14.0 - 12.0 * minf(esfuerzo, 1.0)))
+	var cansa := corre * (2.2 + 2.6 * carga) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * 7.0
+	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * (0.5 + descanso / 200.0)), 0.0, 100.0)
+	torcedura = maxf(0.0, torcedura - delta * 0.03)
+	# Pulso
+	var tranquilo := 60.0 + 5.5 * carga + (0.0 if agua > 25.0 else 12.0) + 10.0 * absf(temperatura - 36.4)
+	var latidos := tranquilo + 95.0 * minf(esfuerzo, 1.1) - (5.0 if aguantando else 0.0)
+	pulso = lerpf(pulso, latidos, 1.0 - exp(-delta / (4.0 if latidos > pulso else 9.0)))
+	fase = fposmod(fase + delta * pulso / 60.0, 1000.0)
+	# Vida: solo baja si algo está muy mal, y vuelve sola si todo está bien
+	var dano := 0.0
+	if agua <= 0.0:
+		dano += 0.30
+	if comida <= 0.0:
+		dano += 0.15
+	if temperatura < 35.0 or temperatura > 38.8:
+		dano += 0.35
+	if dano > 0.0:
+		salud = maxf(5.0, salud - dano * delta)
+	elif agua > 40.0 and comida > 40.0:
+		salud = minf(100.0, salud + 0.05 * delta)
+	# Ruido propio menos lo que tapan la lluvia y el viento
+	var pasos: float = clampf(rapidez / 13.0, 0.0, 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
+	if torcedura > 20.0:
+		pasos *= 1.35
+	if aguantando:
+		pasos -= 0.05
+	ruido = lerpf(ruido, clampf(0.10 + pasos * 1.3 - tapa(ambiente), 0.0, 1.0), 1.0 - exp(-4.0 * delta))
 
 
-## Sin descanso, agua o comida se corre menos: de 1 a 0,55.
-func aguante() -> float:
-	return lerpf(0.55, 1.0, smoothstep(0.0, 30.0, minf(descanso, minf(agua, comida))))
+## Cuánto tapan tus pasos la lluvia y el viento.
+static func tapa(ambiente: Dictionary) -> float:
+	return 0.22 * (ambiente.lluvia as float) + 0.025 * (ambiente.viento as float)
 
 
-func usar(cual: StringName) -> String:
-	if cantidad[cual] <= 0:
-		return "Ya no te queda"
+## Un golpe al caer: torcedura y algo de vida.
+func caida(rapidez: float) -> void:
+	if rapidez > 10.0:
+		torcedura = minf(100.0, torcedura + (rapidez - 10.0) * 9.0)
+		salud = maxf(5.0, salud - (rapidez - 10.0) * 2.5)
+
+
+# --- Efectos ---------------------------------------------------------------
+
+## Velocidad de movimiento, de 0,3 a 1: peso, cansancio, sed, hambre, frío y torcedura.
+func velocidad(carga: float) -> float:
+	var v := 1.0 - 0.2 * minf(carga, 1.0)
+	if carga > 1.0:
+		v *= maxf(0.45, 0.65 - (carga - 1.0))
+	v *= lerpf(0.55, 1.0, smoothstep(0.0, 30.0, minf(descanso, minf(agua, comida))))
+	if temperatura < 35.6:
+		v *= 0.85
+	return maxf(0.3, v * (1.0 - 0.45 * smoothstep(15.0, 80.0, torcedura)))
+
+
+func puede_correr(carga: float) -> bool:
+	return carga <= 1.0 and piernas > 0.0 and torcedura < 50.0
+
+
+## Con los brazos fríos o cansados se recarga más lento.
+func torpeza() -> float:
+	return 1.0 + 0.5 * brazos_mal()
+
+
+func brazos_mal() -> float:
+	return clampf(smoothstep(36.0, 35.2, temperatura) + smoothstep(30.0, 5.0, descanso) * 0.7, 0.0, 1.0)
+
+
+func piernas_mal(carga: float) -> float:
+	return clampf(maxf(torcedura / 60.0, maxf(1.0 - piernas / 35.0, 1.0 if carga > 1.0 else 0.0)), 0.0, 1.0)
+
+
+# --- Palabras y colores ----------------------------------------------------
+
+func texto_temperatura() -> String:
+	if temperatura < 35.0:
+		return "HIPOTERMIA"
+	if temperatura < 35.9:
+		return "FRÍO"
+	if temperatura <= 37.6:
+		return "NORMAL"
+	return "CALOR" if temperatura < 38.5 else "GOLPE DE CALOR"
+
+
+func color_temperatura() -> Color:
+	if temperatura < 35.9:
+		return COLOR_FRIO
+	if temperatura <= 37.6:
+		return COLOR_BIEN
+	return COLOR_AVISO if temperatura < 38.5 else COLOR_MAL
+
+
+func texto_pulso() -> String:
+	return "ESTABLE" if pulso < 100.0 else ("ALTO" if pulso < 145.0 else "MUY ALTO")
+
+
+func color_pulso() -> Color:
+	return COLOR_BIEN if pulso < 100.0 else (COLOR_AVISO if pulso < 145.0 else COLOR_MAL)
+
+
+func texto_ruido() -> String:
+	return "BAJO" if ruido < 0.30 else ("MEDIO" if ruido < 0.60 else "ALTO")
+
+
+func color_ruido() -> Color:
+	return COLOR_BIEN if ruido < 0.30 else (COLOR_AVISO if ruido < 0.60 else COLOR_MAL)
+
+
+static func color_barra(valor: float, normal: Color) -> Color:
+	return normal if valor > 30.0 else (COLOR_AVISO if valor > 12.0 else COLOR_MAL)
+
+
+## Altura del trazo del latido en el instante `f` (0 a 1): onda P, pico QRS y onda T.
+static func latido(f: float) -> float:
+	var t := fposmod(f, 1.0)
+	return 0.12 * exp(-pow((t - 0.18) / 0.035, 2)) - 0.16 * exp(-pow((t - 0.265) / 0.012, 2)) + 1.0 * exp(-pow((t - 0.30) / 0.018, 2)) \
+		- 0.30 * exp(-pow((t - 0.345) / 0.016, 2)) + 0.24 * exp(-pow((t - 0.56) / 0.055, 2))
+
+
+# --- Usar cosas ------------------------------------------------------------
+
+## Devuelve ["se gastó", texto].
+func usar(cual: StringName) -> Array:
 	match cual:
 		&"agua":
 			if agua > 95.0:
-				return "No tienes sed"
+				return [false, "No tienes sed"]
 			agua = minf(100.0, agua + 35.0)
-		&"racion":
+			return [true, "Agua: +35 %"]
+		&"racion", &"barrita":
 			if comida > 95.0:
-				return "No tienes hambre"
-			comida = minf(100.0, comida + 30.0)
+				return [false, "No tienes hambre"]
+			var sube := 30.0 if cual == &"racion" else 10.0
+			comida = minf(100.0, comida + sube)
+			return [true, "Comida: +%d %%" % sube]
+		&"pila":
+			if pila > 95.0:
+				return [false, "El telémetro ya tiene pila"]
+			pila = 100.0
+			return [true, "Telémetro al 100 %"]
+		&"venda":
+			if torcedura < 1.0:
+				return [false, "No tienes torceduras"]
+			torcedura = 0.0
+			return [true, "Torcedura vendada"]
+		&"torniquete", &"botiquin", &"kit_medico":
+			if salud > 99.0 and torcedura < 1.0:
+				return [false, "No te hace falta"]
+			salud = minf(100.0, salud + ({&"torniquete": 10.0, &"botiquin": 40.0, &"kit_medico": 100.0}[cual] as float))
+			if cual != &"torniquete":
+				torcedura = 0.0
+			return [true, "Curado: vida al %d %%" % roundi(salud)]
 		&"manta":  # No se gasta, pero pasa una hora
 			descanso = minf(100.0, descanso + 25.0)
 			agua = maxf(0.0, agua - 4.0)
 			comida = maxf(0.0, comida - 3.0)
-			return "Descansaste 1 hora"
-		&"pila":
-			if pila > 95.0:
-				return "La pila está llena"
-			pila = 100.0
-	cantidad[cual] -= 1
-	return "%s: %s" % [PROVISIONES[cual].nombre, PROVISIONES[cual].hace]
-
-
-func kilos(balas: int) -> float:
-	var total := KILOS_FIJOS + balas * KILOS_BALA
-	for cual: StringName in cantidad:
-		total += cantidad[cual] * (PROVISIONES[cual].kilos as float)
-	return total
+			temperatura = lerpf(temperatura, 36.6, 0.8)
+			humedad *= 0.4
+			piernas = 100.0
+			return [false, "Descansaste 1 hora"]
+		&"abrigo":
+			abrigo = 600.0
+			return [false, "Abrigado por 10 minutos"]
+	return [false, "Esto no se usa así"]

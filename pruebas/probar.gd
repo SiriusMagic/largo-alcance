@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | bala  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,12 +25,13 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "bala"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
+	juego.camara_bala = false    # la cámara lenta se prueba aparte
 	await esperar(1.0)
 	print("        pantalla ", juego.hud.size)
 	for parte in partes:
@@ -41,6 +42,8 @@ func correr() -> void:
 			"municion": await municion_y_deriva()
 			"tactil": await tactil()
 			"inicio": await inicio()
+			"mochila": await mochila()
+			"bala": await bala()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -232,16 +235,61 @@ func tactil() -> void:
 	await esperar(0.5)
 	revisar(absf(j.position.y - juego.mundo.altura(j.position.x, j.position.z)) < 0.3, "si cae bajo el terreno, vuelve arriba")
 	var inicio := j.position
-	dedo(0, Vector2(300, 800), true)
-	arrastrar(0, Vector2(300, 660), Vector2(0, -140))
+	# Poca palanca: paso silencioso
+	var base := juego.hud.palanca_base()
+	dedo(0, base, true)
+	arrastrar(0, base + Vector2(0, -50), Vector2(0, -50))
+	await esperar(1.5)
+	var lento := Vector2(j.velocity.x, j.velocity.z).length()
+	var ruido_lento := juego.vida.ruido
+	arrastrar(0, base + Vector2(0, -125), Vector2(0, -75))
+	await esperar(1.5)
+	var normal := Vector2(j.velocity.x, j.velocity.z).length()
+	revisar(lento > 0.5 and lento < 1.8 and normal > 3.5 and normal < 5.3, "paso silencioso %.1f m/s y normal %.1f m/s" % [lento, normal])
+	# Más arriba del borde: carrera fija, y sigue al soltar
+	arrastrar(0, base + Vector2(0, -200), Vector2(0, -75))
+	dedo(0, base + Vector2(0, -200), false)
 	var antes := j.guinada
-	dedo(1, Vector2(1300, 400), true)
-	arrastrar(1, Vector2(1400, 400), Vector2(100, 0))
+	dedo(1, Vector2(1100, 400), true)
+	arrastrar(1, Vector2(1200, 400), Vector2(100, 0))
 	await esperar(2.0)
-	revisar(j.position.distance_to(inicio) > 12.0, "corre con un dedo (%.0f m en 2 s)" % j.position.distance_to(inicio))
-	revisar(j.guinada < antes, "y mira con otro a la vez")
-	dedo(0, Vector2(300, 660), false)
-	dedo(1, Vector2(1400, 400), false)
+	var rapido := Vector2(j.velocity.x, j.velocity.z).length()
+	revisar(juego.hud.carrera and rapido > 9.0, "carrera fija sin el pulgar: %.1f m/s" % rapido)
+	revisar(j.guinada < antes, "y mira con otro dedo a la vez")
+	revisar(juego.vida.ruido > ruido_lento + 0.15 and juego.vida.pulso > 80.0, "correr hace más ruido y sube el pulso (%d)" % roundi(juego.vida.pulso))
+	revisar(j.position.distance_to(inicio) > 20.0, "avanzó %.0f m" % j.position.distance_to(inicio))
+	dedo(1, Vector2(1200, 400), false)
+	dedo(0, base, true)
+	arrastrar(0, base + Vector2(0, 80), Vector2(0, 80))
+	revisar(not juego.hud.carrera, "stick abajo corta la carrera")
+	dedo(0, base, false)
+	juego.hud.carrera = true
+	dedo(0, en_boton(&"acostarse"), true)
+	dedo(0, en_boton(&"acostarse"), false)
+	revisar(not juego.hud.carrera and j.postura == Jugador.Postura.ACOSTADO, "ACOSTARSE corta la carrera")
+	j.postura = Jugador.Postura.DE_PIE
+	await esperar(1.0)
+	# Inclinarse corre la cabeza, y mirar libre no mueve el cuerpo
+	var ojo := j.ojos()
+	dedo(0, en_boton(&"inclinar_der"), true)
+	dedo(0, en_boton(&"inclinar_der"), false)
+	await esperar(1.0)
+	var corrido := (j.ojos() - ojo).dot(Basis(Vector3.UP, j.guinada).x)
+	revisar(absf(corrido - Jugador.ASOMO) < 0.05, "inclinarse a la derecha asoma %.2f m" % corrido)
+	dedo(0, en_boton(&"inclinar_der"), true)
+	dedo(0, en_boton(&"inclinar_der"), false)
+	antes = j.guinada
+	dedo(0, en_boton(&"mirar"), true)
+	arrastrar(0, en_boton(&"mirar") + Vector2(-200, 0), Vector2(-200, 0))
+	await esperar(0.2)
+	revisar(j.mirada.x > 0.5 and j.guinada == antes, "MIRAR gira la cabeza %.0f grados y no el cuerpo" % rad_to_deg(j.mirada.x))
+	dedo(0, en_boton(&"mirar"), false)
+	await esperar(1.0)
+	revisar(j.mirada == Vector2.ZERO, "y al soltar vuelve al frente")
+	dedo(0, en_boton(&"aire"), true)
+	await esperar(1.0)
+	revisar(juego.vida.aire < 95.0, "AGUANTAR AIRE gasta aire (%d %%)" % roundi(juego.vida.aire))
+	dedo(0, en_boton(&"aire"), false)
 	await esperar(1.0)
 	dedo(0, en_boton(&"mira"), true)
 	dedo(0, en_boton(&"mira"), false)
@@ -309,17 +357,28 @@ func tactil() -> void:
 					limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
 			revisar(limpio, "botones sin encimarse, vista %d en %dx%d" % [vista, tam.x, tam.y])
 	j.vista = Jugador.Vista.VALLE
-	for hoja: StringName in [&"menu", &"provisiones"]:
-		juego.hud.hoja = hoja
-		juego.hud._ubicar_botones()
-		var cajas: Array = juego.hud._botones.values()
-		var limpio := cajas.size() >= 4
-		for a in cajas.size():
-			limpio = limpio and juego.hud._marco_hoja().encloses(cajas[a])
-			for c in range(a + 1, cajas.size()):
-				limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
-		revisar(limpio, "hoja de %s: botones dentro y sin encimarse" % hoja)
+	j.vista = Jugador.Vista.VALLE
+	juego.hud.bulto_cerca = true
+	juego.hud.eligiendo = true
+	juego.hud._ubicar_botones()
+	revisar(sin_encimar(juego.hud._botones, ["rapido"], Rect2(Vector2.ZERO, juego.hud.size)), "acceso rápido abierto y REGISTRAR sin encimarse")
+	juego.hud.eligiendo = false
+	juego.hud.hoja = &"menu"
+	juego.hud._ubicar_botones()
+	revisar(juego.hud._botones.size() == 5 and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
 	juego.hud.hoja = &""
+
+
+func sin_encimar(botones: Dictionary, _nada: Array, marco: Rect2) -> bool:
+	var cajas: Array = botones.values()
+	for a in cajas.size():
+		if not marco.encloses(cajas[a]):
+			return false
+		for c in range(a + 1, cajas.size()):
+			if (cajas[a] as Rect2).intersects(cajas[c]):
+				print("        se enciman: ", botones.keys()[a], " y ", botones.keys()[c])
+				return false
+	return true
 
 
 func tocar(id: StringName) -> void:
@@ -348,7 +407,6 @@ func inicio() -> void:
 	revisar(orden == [0, 45, 90, 135, 180, 225, 270, 315] and Hud.RUMBOS.values() == ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], "puntos cardinales en orden, cada 45 grados")
 	j.guinada = 0.0
 	revisar(juego.clima.texto().contains(",") and not juego.clima.texto().contains("."), "clima con coma: «%s»" % juego.clima.texto())
-	revisar(is_equal_approx(snappedf(Supervivencia.new().kilos(45), 0.1), 12.4), "la mochila empieza en %s kg" % Hud.decimal(Supervivencia.new().kilos(45)))
 	# Menú: detiene el juego de verdad
 	await tocar(&"menu")
 	revisar(paused and hud.hoja == &"menu", "MENÚ detiene el juego")
@@ -365,29 +423,25 @@ func inicio() -> void:
 	await tocar(&"sonido")
 	await tocar(&"seguir")
 	revisar(not paused and hud.hoja == &"", "CONTINUAR sigue la partida")
-	# Provisiones
+	# Acceso rápido
 	vida.agua = 50.0
-	var kilos := vida.kilos(45)
-	await tocar(&"provisiones")
-	revisar(paused, "PROVISIONES detiene el juego")
-	await tocar(&"usar_agua")
-	revisar(is_equal_approx(vida.agua, 85.0) and vida.cantidad[&"agua"] == 2, "beber sube 35 y gasta una botella")
-	revisar(is_equal_approx(kilos - vida.kilos(45), 0.75), "y la mochila pesa 0,75 kg menos")
-	vida.cantidad[&"racion"] = 0
-	vida.comida = 10.0
-	await tocar(&"usar_racion")
-	revisar(vida.comida == 10.0 and vida.cantidad[&"racion"] == 0, "sin raciones no se come")
-	await tocar(&"seguir")
-	# Cansancio
+	await tocar(&"rapido")
+	revisar(vida.agua > 84.0 and juego.inventario.cuantos(&"agua") == 1, "uso rápido: beber sube 35 y gasta una cantimplora")
+	await tocar(&"rapido_mas")
+	revisar(hud.eligiendo and hud.opciones_rapidas().size() >= 5, "▲ abre la lista con %d cosas" % hud.opciones_rapidas().size())
+	await tocar(&"elegir_racion")
+	revisar(juego.inventario.rapido == &"racion" and not hud.eligiendo, "y se elige otra")
+	# Cuerpo
 	vida.descanso = 0.0
-	revisar(vida.aguante() < 0.6, "sin descanso se corre menos")
+	revisar(vida.velocidad(0.7) < 0.55, "sin descanso se anda más lento")
 	vida.descanso = 80.0
-	vida.comida = 80.0
-	revisar(vida.aguante() == 1.0, "descansado corre normal")
+	revisar(is_equal_approx(snappedf(vida.velocidad(0.71), 0.01), 0.86), "con 28,4 kg la velocidad es 86 %")
+	revisar(not vida.puede_correr(1.05), "con sobrecarga no se corre")
 	j.postura = Jugador.Postura.ACOSTADO
 	await esperar(1.0)
 	revisar(vida.descanso > 80.0, "acostado y quieto se descansa")
 	j.postura = Jugador.Postura.DE_PIE
+	temperatura()
 	# Pila del telémetro
 	vida.pila = 1.0
 	j.cambiar_vista(Jugador.Vista.TELEMETRO)
@@ -399,3 +453,199 @@ func inicio() -> void:
 	juego.medir()
 	revisar("pila" in juego.hud.aviso, "sin pila avisa: «%s»" % juego.hud.aviso)
 	revisar(not juego.lluvia.visible, "con el telémetro no se dibuja lluvia encima")
+
+
+## El cuerpo en distintos ambientes, adelantando minutos.
+func temperatura() -> void:
+	var llueve := {"lluvia": 1.0, "viento": 6.0, "grados": 18.0, "cota": 1420.0}
+	var seco := {"lluvia": 0.0, "viento": 3.0, "grados": 18.0, "cota": 1420.0}
+	var casos: Array = [
+		["15 min quieto bajo la lluvia", 0.0, 0.71, llueve, 15, false], ["15 min quieto en seco", 0.0, 0.71, seco, 15, false],
+		["5 min corriendo en seco", 11.0, 0.71, seco, 5, false], ["15 min con abrigo bajo la lluvia", 0.0, 0.71, llueve, 9, true]]
+	var grados: Array[float] = []
+	for c: Array in casos:
+		var v := Supervivencia.new()
+		if c[5]:
+			v.usar(&"abrigo")
+		for i in (c[4] as int) * 60 * 5:
+			v.avanzar(c[1], 0, c[2], 0.0, c[3], 0.2)
+		grados.append(v.temperatura)
+		print("        %s: %.1f °C %s, pulso %d, agua %d" % [c[0], v.temperatura, v.texto_temperatura(), v.pulso, v.agua])
+	revisar(grados[0] < 35.9 and grados[1] > 35.9 and grados[2] > 37.2 and grados[3] > 35.9, "la lluvia enfría, correr calienta y el abrigo protege")
+
+
+# --- Mochila -----------------------------------------------------------------
+
+func ver_todo(c: Contenedor) -> bool:
+	for a in c.objetos:
+		if not c.cabe(a, a.celda):
+			return false
+	return true
+
+
+func mochila() -> void:
+	var inv := juego.inventario
+	var p := juego.pantalla_mochila
+	revisar(is_equal_approx(snappedf(inv.kilos(5), 0.1), 28.4), "empieza con %s kg" % Hud.decimal(inv.kilos(5)))
+	revisar(inv.balas() == 40, "40 balas de reserva: cargadores y caja")
+	revisar(inv.propios().all(ver_todo), "nada se encima al empezar")
+	for tam: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(1920, 1440)]:
+		p.abrir(inv.bultos[0])
+		p.size = tam
+		p._ubicar()
+		var marco := p._marco_ventana()
+		var botones := {}
+		for id: StringName in p._botones:
+			botones[id] = p._botones[id]
+		revisar(sin_encimar(botones, [], Rect2(Vector2.ZERO, tam)) and marco.end.x <= p._derecha().position.x and marco.position.x >= p._izquierda() + p._ancho_panel(),
+			"mochila en %dx%d: botones libres y la ventana no tapa el panel vital" % [tam.x, tam.y])
+	p.size = juego.hud.size
+	p.cerrar()
+	# Abrir desde el botón detiene el juego
+	await tocar(&"mochila")
+	revisar(paused and p.visible, "MOCHILA abre y detiene el juego")
+	p._ubicar()
+	var caja := inv.mochila
+	var rollo: Objeto = null
+	for o in caja.objetos:
+		if o.id == &"mochila_simple":
+			rollo = o
+	# Arrastrar con el dedo: el rollo a la última fila, a la derecha
+	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(4, 3))
+	revisar(rollo.celda == Vector2i(4, 3), "arrastrar mueve la cosa")
+	# Tocar y después tocar el destino
+	p.elegido = null
+	tocar_en(p, celda_de(p, caja, Vector2i(5, 3)))
+	revisar(p.elegido == rollo, "tocar elige")
+	tocar_en(p, celda_de(p, caja, Vector2i(3, 2)))
+	revisar(rollo.celda == Vector2i(3, 2), "y tocar un hueco la lleva")
+	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(0, 0))
+	revisar(rollo.celda == Vector2i(3, 2) and p._aviso == PantallaMochila.SIN_SITIO, "encima de otra cosa: «%s»" % p._aviso)
+	# Plegar
+	var pesa := rollo.kilos()
+	var linterna := inv.chaleco.en(Vector2i(2, 1))
+	revisar(p.mover(linterna, caja, Vector2i(6, 3), Vector2i(6, 3)), "del chaleco a la mochila")
+	p.elegido = rollo
+	p.hacer(&"desdoblar")
+	revisar(rollo.plegado and "espacio" in p._aviso, "sin sitio no se desdobla")
+	inv.soltar(inv.mochila.en(Vector2i(5, 0)), Vector3.ZERO)
+	inv.soltar(inv.mochila.en(Vector2i(3, 0)), Vector3.ZERO)
+	p.hacer(&"desdoblar")
+	revisar(not rollo.plegado and rollo.medida().x * rollo.medida().y == 6 and rollo.kilos() == pesa, "con sitio pasa de 3 a 6 celdas y pesa lo mismo")
+	revisar(p.mover(linterna, caja, rollo.celda, rollo.celda) and rollo.dentro.objetos.has(linterna), "soltar una cosa sobre la mochila la mete adentro")
+	p.elegido = rollo
+	p.hacer(&"doblar")
+	revisar(not rollo.plegado, "con cosas adentro no se dobla")
+	revisar(not rollo.dentro.cabe(rollo, Vector2i.ZERO), "una mochila no entra en sí misma")
+	# Munición
+	var cargador := inv.chaleco.en(Vector2i(0, 0))
+	p.elegido = cargador
+	p.hacer(&"quitar_municion")
+	revisar(cargador.balas == 0 and inv.balas() == 40, "quitar balas: pasan a la caja y no se pierde ninguna")
+	p.hacer(&"recargar_cargador")
+	revisar(cargador.balas == 10 and inv.balas() == 40, "y el cargador se vuelve a llenar")
+	revisar(inv.sacar_balas(3) == 3 and inv.balas() == 37, "recargar el rifle saca balas de la mochila")
+	# Ordenar no pierde nada y respeta la prioridad
+	var antes := inv.todo().size()
+	var kilos := inv.kilos(5)
+	p.hacer(&"ordenar")
+	revisar(inv.todo().size() == antes and is_equal_approx(inv.kilos(5), kilos) and inv.propios().all(ver_todo), "ordenar no pierde ni encima nada")
+	# Registrar lo ajeno: con pausa
+	var ajena: Contenedor = inv.bultos[0].dentro
+	p.ventana = ajena
+	p.ventana_bulto = inv.bultos[0]
+	p.buscando = true
+	await esperar(1.6)
+	revisar(ajena.vistos == 1 and not ajena.buscado, "registrar descubre una cosa a la vez")
+	p.buscando = false
+	await esperar(2.0)
+	revisar(ajena.vistos == 1, "PAUSA detiene la búsqueda")
+	p.buscando = true
+	await esperar(9.5)
+	revisar(ajena.buscado, "y al final se ve todo")
+	var habia := ajena.objetos.size()
+	p._ubicar()
+	p._tocar(&"ventana_todo")
+	print("        ", p._aviso)
+	revisar(p.ventana == null or ajena.objetos.size() < habia, "TOMAR TODO guarda lo que cabe")
+	# Sobrecarga
+	for i in 14:
+		inv.mochila.objetos.append(Objeto.nuevo(&"kit_medico"))
+	revisar(inv.carga(5) > 1.0 and not juego.vida.puede_correr(inv.carga(5)), "con %s kg hay sobrecarga" % Hud.decimal(inv.kilos(5)))
+	p.cerrar()
+	await process_frame
+	revisar(not paused, "cerrar sigue la partida")
+
+
+func celda_de(p: PantallaMochila, c: Contenedor, celda: Vector2i) -> Vector2:
+	p._ubicar()
+	for zona: Array in p._zonas:
+		if zona[0] == c:
+			return (zona[1] as Vector2) + (Vector2(celda) + Vector2.ONE * 0.5) * p._celda
+	return Vector2.ZERO
+
+
+func en_mochila(p: PantallaMochila, tipo: String, donde: Vector2, cuanto := Vector2.ZERO) -> void:
+	var e: InputEvent
+	if tipo == "arrastra":
+		e = InputEventScreenDrag.new()
+		e.relative = cuanto
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = tipo == "baja"
+	e.index = 0
+	e.position = donde
+	p._input(e)
+
+
+func tocar_en(p: PantallaMochila, donde: Vector2) -> void:
+	en_mochila(p, "baja", donde)
+	en_mochila(p, "sube", donde)
+
+
+func arrastrar_celda(p: PantallaMochila, de: Contenedor, desde: Vector2i, a: Contenedor, hasta: Vector2i) -> void:
+	var a_punto := celda_de(p, a, hasta)
+	en_mochila(p, "baja", celda_de(p, de, desde))
+	en_mochila(p, "arrastra", a_punto, Vector2(30, 0))
+	en_mochila(p, "sube", a_punto)
+
+
+# --- Cámara que sigue a la bala ---------------------------------------------------
+
+func bala() -> void:
+	var j := juego.jugador
+	var lejano := juego.blancos[4]
+	j.cambiar_vista(Jugador.Vista.MIRA)
+	j.mirar_a(lejano.centro())
+	await esperar(0.2)
+	juego.medir()
+	await esperar(0.6)
+	for con_camara: bool in [false, true]:
+		juego.camara_bala = con_camara
+		juego.torreta = snappedf(juego.hud.correccion_ideal, 0.1)
+		juego.recarga = 0.0
+		juego.disparar()
+		var aviso := ""
+		var vuelo := 0
+		while lejano.en_pie and vuelo < 1500:
+			await physics_frame
+			vuelo += 1
+			if con_camara and vuelo == 100:
+				revisar(root.get_camera_3d() is CamaraBala and juego.hud.siguiendo != null, "la cámara va con la bala")
+				revisar(root.get_camera_3d().global_position.distance_to(juego.hud.siguiendo.global_position) < 2.5, "pegada a ella, a %.1f m" % root.get_camera_3d().global_position.distance_to(juego.hud.siguiendo.global_position))
+		aviso = juego.hud.aviso
+		revisar(not lejano.en_pie, "%s cámara: impacto en %.1f s de pantalla. «%s»" % ["con" if con_camara else "sin", vuelo / 60.0, aviso])
+		await esperar(2.2)
+		lejano.levantar()
+		await esperar(0.7)
+	revisar(juego._siguiendo == null and root.get_camera_3d() == j.camara_activa(), "después vuelve a la mira")
+	# Un toque la salta y la bala sigue su vuelo
+	juego.recarga = 0.0
+	juego.disparar()
+	await esperar(0.8)
+	dedo(0, Vector2(900, 500), true)
+	dedo(0, Vector2(900, 500), false)
+	await process_frame
+	revisar(juego._siguiendo == null and root.get_camera_3d() == j.camara_activa(), "un toque la salta")
+	await esperar(4.5)
+	revisar(not lejano.en_pie, "y la bala llega igual")
