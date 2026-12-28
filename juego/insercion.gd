@@ -30,6 +30,7 @@ func _ready() -> void:
 	juego.hud.visible = false
 	juego.jugador.visible = false
 	_poner(0.0)
+	_mirar()
 
 
 func saltar() -> void:
@@ -62,19 +63,23 @@ func _process(delta: float) -> void:
 	_voz.volume_db = clampf(-3.0 - heli.global_position.distance_to(oye) / 11.0, -60.0, -4.0)
 	_voz.pitch_scale = 1.0
 	if activa:
-		# La cámara espera en el suelo y lo sigue con la mirada
-		var desde := lugar + Vector3(10.5, 0, -12.5).lerp(Vector3(7.5, 0, -9.5), smoothstep(0.0, SUELTA, tiempo))
-		desde.y = juego.mundo.altura(desde.x, desde.z) + 1.7
-		var a := heli.position + Vector3(0, 2.2, 0)
-		if tiempo > BAJA:
-			a = a.lerp(juego.jugador.global_position + Vector3(0, 1.2, 0), smoothstep(BAJA, BAJA + 1.4, tiempo) * 0.6)
-		_camara.global_position = desde
-		_camara.look_at(a)
+		_mirar()
 		juego.jugador.visible = tiempo > BAJA + 0.7
 		if tiempo >= SUELTA:
 			_entregar()
 	elif tiempo > FIN:
 		queue_free()
+
+
+## La cámara espera en el suelo y lo sigue con la mirada.
+func _mirar() -> void:
+	var desde := lugar + Vector3(10.5, 0, -12.5).lerp(Vector3(7.5, 0, -9.5), smoothstep(0.0, SUELTA, tiempo))
+	desde.y = juego.mundo.altura(desde.x, desde.z) + 1.7
+	var a := heli.position + Vector3(0, 2.2, 0)
+	if tiempo > BAJA:
+		a = a.lerp(juego.jugador.global_position + Vector3(0, 1.2, 0), smoothstep(BAJA, BAJA + 1.4, tiempo) * 0.6)
+	_camara.global_position = desde
+	_camara.look_at(a)
 
 
 func _entregar() -> void:
