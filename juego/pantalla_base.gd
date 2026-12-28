@@ -700,7 +700,10 @@ func _mapa_mision(caja: Rect2) -> void:
 	var parte := Rect2(Vector2(TerrenoDatos.MITAD - medio, TerrenoDatos.MITAD + medio_z - medio) / por_pixel, Vector2.ONE * medio * 2.0 / por_pixel)
 	var aire := caja.size.x / caja.size.y
 	parte = Rect2(parte.position + Vector2(parte.size.x * (1.0 - aire) * 0.5, 0), Vector2(parte.size.x * aire, parte.size.y))
-	draw_texture_rect_region(_mapa, caja, parte)
+	# Si la caja es más ancha que el valle, los lados quedan vacíos
+	var sobra := maxf(0.0, -parte.position.x) / parte.size.x * caja.size.x
+	draw_rect(caja, Color(0.055, 0.066, 0.076, 1))
+	draw_texture_rect_region(_mapa, caja.grow_individual(-sobra, 0, -sobra, 0), Rect2(maxf(0.0, parte.position.x), parte.position.y, minf(parte.size.x, _mapa.get_width()), parte.size.y))
 	var a := func(px: float, pz: float) -> Vector2: return caja.get_center() + Vector2(px, pz - medio_z) / (medio * 2.0) * caja.size.y
 	for k in range(-2, 3) if not noche else range(-3, 8):
 		draw_line(Vector2(caja.position.x, a.call(0, k * 500.0).y), Vector2(caja.end.x, a.call(0, k * 500.0).y), Color(0, 0, 0, 0.18), 1)
