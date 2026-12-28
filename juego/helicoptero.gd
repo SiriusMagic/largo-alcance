@@ -8,6 +8,7 @@ var _cola := Node3D.new()
 var _polvo := CPUParticles3D.new()
 var _luz := OmniLight3D.new()
 var _tiempo := 0.0
+var _voz := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -81,19 +82,40 @@ func _ready() -> void:
 	_polvo.scale_amount_min = 1.2
 	_polvo.scale_amount_max = 3.4
 	_polvo.top_level = true
-	var bruma := QuadMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _nube()
-	bruma.material = mat
-	_polvo.mesh = bruma
+	_polvo.mesh = bruma()
 	var tinte := Gradient.new()
 	tinte.set_color(0, Color(0.66, 0.60, 0.50, 0.55))
 	tinte.set_color(1, Color(0.62, 0.55, 0.45, 0.0))
 	_polvo.color_ramp = tinte
 	add_child(_polvo)
+	# Un sonido corto que se repite sin corte
+	var sonido := (load("res://sonidos/helicoptero.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+	sonido.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sonido.loop_end = int(sonido.get_length() * sonido.mix_rate)
+	_voz.stream = sonido
+	_voz.volume_db = -60.0
+	add_child(_voz)
+	_voz.play()
+
+
+## Más fuerte cuanto más cerca. De lejos llega sobre todo el golpe de las palas, más grave.
+func oir(desde: Vector3, delta: float) -> void:
+	var d := global_position.distance_to(desde)
+	var meta := clampf(-4.0 - 20.0 * maxf(0.0, log(maxf(d, 12.0) / 12.0) / log(10.0)) - d / 90.0, -60.0, -4.0) if visible else -60.0
+	_voz.volume_db = lerpf(_voz.volume_db, meta, 1.0 - exp(-4.0 * delta))
+	_voz.pitch_scale = lerpf(1.0, 0.86, clampf(d / 900.0, 0.0, 1.0))
+
+
+## Una bocanada blanda que siempre mira a la cámara: polvo o humo, según su color.
+static func bruma() -> QuadMesh:
+	var malla := QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _nube()
+	malla.material = mat
+	return malla
 
 
 static func _nube() -> GradientTexture2D:

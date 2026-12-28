@@ -12,7 +12,6 @@ var tiempo := 0.0
 var activa := true          ## mientras manda la cámara de la entrada
 var heli := Helicoptero.new()
 var _camara := Camera3D.new()
-var _voz := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -21,12 +20,6 @@ func _ready() -> void:
 	_camara.fov = 52.0
 	add_child(_camara)
 	_camara.make_current()
-	var sonido := (load("res://sonidos/helicoptero.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
-	sonido.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	sonido.loop_end = int(sonido.get_length() * sonido.mix_rate)
-	_voz.stream = sonido
-	add_child(_voz)
-	_voz.play()
 	juego.hud.visible = false
 	juego.jugador.visible = false
 	_poner(0.0)
@@ -60,8 +53,7 @@ func _process(delta: float) -> void:
 	tiempo += delta
 	_poner(delta)
 	var oye := _camara.global_position if activa else juego.jugador.global_position
-	_voz.volume_db = clampf(-3.0 - heli.global_position.distance_to(oye) / 11.0, -60.0, -4.0)
-	_voz.pitch_scale = 1.0
+	heli.oir(oye, delta)
 	if activa:
 		_mirar()
 		juego.jugador.visible = tiempo > BAJA + 0.7

@@ -2,7 +2,9 @@
 
 Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura, tu ropa y la lluvia.
 
-En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce hasta el punto de tiro, a 2 km del objetivo, disparas y sales por el Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla.
+En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce hasta el punto de tiro, a 2 km del objetivo, disparas y vuelves al Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla.
+
+Todos los encargos con guardias terminan igual: en el Mirador llamas al helicóptero por radio. Tarda 110 segundos, los guardias que lo oyen corren hacia allá, y espera 45 segundos en tierra. Si no subes se va, y hay que llamarlo otra vez.
 
 Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
 
@@ -22,6 +24,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/base_motor.gd` | Botones, listas y depósito que usan esas pantallas |
 | `juego/armeria.gd` | Todo lo que se vende: armas, balas, cargadores, protección, medicina, comida y telémetros, con sus números y sus modelos. Agrega aquí lo nuevo |
 | `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
+| `juego/recogida.gd` | El helicóptero que te recoge: cuánto tarda, cuánto espera y dónde baja |
 | `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `armeria.gd` y `PRECIOS` |
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
@@ -56,9 +59,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`) corre solo esa parte.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

@@ -34,6 +34,7 @@ var placas_caidas := 0          ## en esta salida
 var descubierto := false
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
+var recogida: Recogida
 var marcha := false              ## el tiempo pasa más rápido mientras caminas
 var _fogata: OmniLight3D
 var impactos := 0
@@ -199,6 +200,32 @@ func puede_marchar() -> bool:
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
 
 
+## Mientras manda una cámara de escena: la llegada o la salida en helicóptero.
+func en_escena() -> bool:
+	return insercion_activa() or (is_instance_valid(recogida) and recogida.en_escena())
+
+
+## Qué toca para salir: nada, llamarlo o subir.
+func paso_de_salida() -> StringName:
+	if campana.operacion == &"" or not con_guardias or en_escena() or not Operaciones.LISTA[campana.operacion].guardias or not Operaciones.cumplida(campana.operacion, self):
+		return &""
+	if is_instance_valid(recogida) and recogida.fase != Recogida.Fase.SE_VA:
+		return &"abordar" if recogida.se_puede_subir() else &""
+	return &"llamar" if en_salida() else &""
+
+
+func llamar_helicoptero() -> void:
+	if paso_de_salida() != &"llamar":
+		return
+	if is_instance_valid(recogida):
+		recogida.queue_free()
+	recogida = Recogida.new()
+	recogida.juego = self
+	add_child(recogida)
+	sonar(&"laser", -12.0, 0.6)
+	hud.avisar("Recibido. Dos minutos: aguanta en el Mirador", Colores.VERDE, 5.0)
+
+
 func insercion_activa() -> bool:
 	return is_instance_valid(insercion) and insercion.activa
 
@@ -268,7 +295,7 @@ func desplegar() -> void:
 	_recargar_escena()
 
 
-## `a_salvo`: llegó al Mirador, o era práctica. Si no, abandona y no cobra.
+## `a_salvo`: subió al helicóptero, o era práctica. Si no, abandona y no cobra.
 func volver_a_base(a_salvo: bool) -> void:
 	var datos: Dictionary = Operaciones.LISTA[campana.operacion]
 	var a := Operaciones.avance(campana.operacion, self)
@@ -396,7 +423,7 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	_marchar(delta)
-	if insercion_activa():
+	if en_escena():
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
@@ -455,7 +482,7 @@ func _physics_process(delta: float) -> void:
 	hud.abertura = abertura() if arma != &"rifle" else 0.0
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
-	hud.puede_salir = campana.operacion != &"" and con_guardias and Operaciones.cumplida(campana.operacion, self) and en_salida()
+	hud.salida = paso_de_salida()
 	hud.pasos_cerca = patrullas.pasos_cerca() if Inventario.en_ranura(inventario.oidos) != &"" else ([] as Array[Vector3])
 
 
@@ -728,9 +755,11 @@ func _al_tocar(id: StringName) -> void:
 		&"reiniciar":
 			reintentar()
 		&"a_la_base":
-			volver_a_base(not Operaciones.LISTA[campana.operacion].guardias or (en_salida() and hud.hoja != &"abatido"))
-		&"extraer":
-			volver_a_base(true)
+			volver_a_base(not Operaciones.LISTA[campana.operacion].guardias)
+		&"llamar":
+			llamar_helicoptero()
+		&"abordar":
+			recogida.subir()
 		&"agacharse":
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
@@ -1117,7 +1146,7 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 
 ## Un tiro de un guardia que ya llegó: te da, o levanta tierra cerca.
 func recibir_tiro(g: Guardia, dano: float) -> void:
-	if hud.hoja == &"abatido":
+	if hud.hoja == &"abatido" or en_escena():
 		return
 	var de := g.global_position - jugador.global_position
 	if dano <= 0.0:
@@ -1191,7 +1220,11 @@ func _guia() -> String:
 	if con_guardias and Operaciones.LISTA[campana.operacion].guardias:
 		var a := Operaciones.avance(campana.operacion, self)
 		if a[0] >= a[1] and a[1] > 0:
-			return "Objetivo cumplido: toca EXTRAER" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
+			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.VIENE:
+				return "Aterriza en %d:%02d" % [recogida.falta() / 60, recogida.falta() % 60]
+			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.POSADO:
+				return "Sube al helicóptero: se va en %d s" % recogida.falta()
+			return "Objetivo cumplido: llama al helicóptero" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
 		if de_noche():
 			var hasta := Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
 			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva boina roja"

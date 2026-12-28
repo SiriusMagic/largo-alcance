@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -50,6 +50,7 @@ func correr() -> void:
 			"tienda": await tienda()
 			"apoyo": await apoyo()
 			"noche": await noche()
+			"completa": await completa()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -1131,12 +1132,121 @@ func noche() -> void:
 	juego._cambiar_vista(Jugador.Vista.VALLE)
 	j.position = juego._inicio
 	await esperar(0.3)
-	revisar(juego.hud.puede_salir, "con el jefe abatido, el Mirador deja EXTRAER")
+	revisar(juego.hud.salida == &"llamar", "con el jefe abatido, en el Mirador sale LLAMAR HELICÓPTERO")
 	var tenia := c.presupuesto
-	juego._al_tocar(&"extraer")
+	juego._al_tocar(&"llamar")
+	var rec := juego.recogida
+	revisar(is_instance_valid(rec) and juego.paso_de_salida() == &"", "se lo llama una sola vez")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_INHERIT
+	await esperar(Recogida.SE_OYE + 1.0)
+	var van := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x._acude)
+	revisar(van.size() >= 1, "%d guardias corren hacia el helicóptero" % van.size())
+	for x: Guardia in juego.patrullas.guardias:
+		x.en_pie = false       # aquí solo se mide el helicóptero
+	await esperar(Recogida.LLEGA - Recogida.SE_OYE)
+	revisar(rec.fase == Recogida.Fase.POSADO and rec.heli.position.distance_to(rec.lugar) < 0.1, "a los %d s está en tierra" % Recogida.LLEGA)
+	j.position = rec.lugar + Vector3(20, 0.2, 0)
+	await esperar(0.2)
+	revisar(juego.hud.salida == &"", "de lejos no se puede subir")
+	await esperar(Recogida.ESPERA)
+	revisar(rec.fase == Recogida.Fase.SE_VA and juego.hud.salida == &"llamar", "si no subes se va, y se puede llamar otra vez")
+	juego._al_tocar(&"llamar")
+	rec = juego.recogida
+	rec.tiempo = Recogida.LLEGA - 1.0
+	await esperar(1.5)
+	j.position = rec.lugar + Vector3(3.4, 0.2, 0)
+	await esperar(0.2)
+	revisar(juego.hud.salida == &"abordar", "junto a la puerta sale SUBIR")
+	juego._al_tocar(&"abordar")
+	revisar(juego.en_escena() and not juego.hud.visible, "la cámara lo ve despegar")
+	await esperar(Recogida.SALIDA + 0.3)
 	await _otra_escena()
-	revisar(Principal.en_base and c.presupuesto == tenia + 8200, "paga 8200")
+	revisar(Principal.en_base and c.presupuesto == tenia + 8200 and c.informe.salvo, "vuelves a la base y paga 8200")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
+
+
+## Un robot juega la salida de noche de principio a fin, solo con los controles: palanca, giro y botones.
+func completa() -> void:
+	var c := Campana.new()
+	c.operacion = &"infiltrar"
+	Principal.campana = c
+	Principal.en_base = true
+	await _abrir_escena()
+	juego.base.ir(&"entrada")
+	await _pulsar(&"desplegar")
+	await _pulsar(&"confirmar")
+	await _otra_escena()
+	await esperar(10.5)
+	var j := juego.jugador
+	# Rodea por el este a las dos patrullas del camino y la loma del Mirador
+	var ruta: Array[Vector2] = []
+	for z in range(3400, 1400, -200):
+		ruta.append(Vector2(Mundo.camino(z) + (230.0 if z < 3100 else 90.0), z))
+	ruta.append_array([Vector2(250, 1200), Vector2(200, 900), Vector2(-60, 640), Operaciones.PUNTO_DE_TIRO])
+	var reloj := [0.0]
+	var bien := await _caminar(ruta, reloj, 3600.0)
+	revisar(bien, "camina de los 5 km al punto de tiro en %d min de juego, a %d m del objetivo; vida %d %%, agua %d %%" % [roundi(reloj[0] / 60.0), roundi(juego.falta_al_objetivo()), roundi(juego.vida.salud), roundi(juego.vida.agua)])
+	revisar(not juego.descubierto, "sin que nadie lo vea")
+	juego.hud.palanca = Vector2.ZERO
+	juego._al_tocar(&"acostarse")
+	await esperar(1.5)
+	# Mide, pone la torreta de la tarjeta y tira cuando el jefe se detiene
+	var g := juego.patrullas.jefe
+	juego._al_tocar(&"mira")
+	var tiros := 0
+	while g.en_pie and tiros < 5:
+		while g.moviendose or g._espera < 4.2:
+			await physics_frame
+		j.mirar_a(g.centro())
+		await physics_frame
+		juego._al_tocar(&"medir")
+		await esperar(0.6)
+		juego.torreta = snappedf(juego.hud._tarjeta[juego.hud._fila_cercana()].y, 0.1)
+		j.mirar_a(g.centro())
+		juego._al_tocar(&"disparar")
+		tiros += 1
+		await esperar(7.0)
+	revisar(not g.en_pie and juego.metros_al_jefe > 1900, "abate al jefe a %d m con %d tiros" % [juego.metros_al_jefe, tiros])
+	juego._al_tocar(&"salir")
+	juego._al_tocar(&"acostarse")
+	bien = await _caminar([Vector2(-60, 760), Vector2(-20, 1000), Vector2(0, 1070)] as Array[Vector2], reloj, 900.0)
+	revisar(bien and juego.hud.salida == &"llamar", "vuelve al Mirador")
+	juego._al_tocar(&"llamar")
+	juego._al_tocar(&"acostarse")
+	for i in ceili(Recogida.LLEGA + 1.0):
+		await esperar(1.0)
+	var cerca := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie and x.global_position.distance_to(j.position) < 330.0).size()
+	print("        al aterrizar: vida %d %%, guardias a menos de 330 m: %d, visto: %s" % [roundi(juego.vida.salud), cerca, juego.descubierto])
+	juego._al_tocar(&"acostarse")
+	var puerta := Recogida.LUGAR + Vector2(3.0, -0.5)
+	bien = await _caminar([puerta + Vector2(2, -9), puerta] as Array[Vector2], reloj, 40.0)
+	revisar(juego.hud.salida == &"abordar", "llega a la puerta a tiempo")
+	juego._al_tocar(&"abordar")
+	await esperar(Recogida.SALIDA + 0.3)
+	await _otra_escena()
+	revisar(Principal.en_base and c.informe.cumplida, "y vuelve a la base con el encargo cumplido: +%d" % c.informe.pago)
+	DirAccess.remove_absolute(Campana.ARCHIVO)
+
+
+## Sigue los puntos empujando la palanca. Usa MARCHA cuando el juego la ofrece.
+func _caminar(ruta: Array[Vector2], reloj: Array, tope: float) -> bool:
+	var j := juego.jugador
+	var inicio: float = reloj[0]
+	for p in ruta:
+		while Vector2(j.position.x, j.position.z).distance_to(p) > 1.6 * Engine.time_scale:
+			if juego.hud.hoja == &"abatido" or reloj[0] - inicio > tope:
+				print("        se quedó en ", j.position, " yendo a ", p, " ", juego.hud.hoja)
+				return false
+			var d := p - Vector2(j.position.x, j.position.z)
+			j.guinada = atan2(-d.x, -d.y)
+			juego.hud.palanca = Vector2(0, -1)
+			if juego.hud.puede_marchar and not juego.marcha:
+				juego._al_tocar(&"marcha")
+				juego.hud.carrera = false
+			await physics_frame
+			reloj[0] += Engine.time_scale / 60.0
+	juego.hud.palanca = Vector2.ZERO
+	return true
 
 
 func base() -> void:
@@ -1339,7 +1449,13 @@ func base() -> void:
 	revisar(not juego.en_salida(), "lejos del Mirador no se puede extraer")
 	juego.jugador.position += Vector3(0, 0, 300)
 	revisar(juego.en_salida(), "en el Mirador sí")
-	juego._al_tocar(&"extraer")
+	juego._al_tocar(&"llamar")
+	juego.recogida.tiempo = Recogida.LLEGA
+	await esperar(0.2)
+	juego.jugador.position = juego.recogida.lugar + Vector3(3.4, 0.2, 0)
+	await esperar(0.2)
+	juego._al_tocar(&"abordar")
+	await esperar(Recogida.SALIDA + 0.3)
 	await _otra_escena()
 	b = juego.base
 	revisar(Principal.en_base and c.informe.get("cumplida", false) and c.presupuesto == antes + 2600, "volver con la radio cumple y paga 2600")

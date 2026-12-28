@@ -39,7 +39,7 @@ var fotos: Maquetas
 var bulto_cerca := false
 var patrullas: Patrullas
 var con_guardias := true
-var puede_salir := false         ## objetivo cumplido y en el Mirador
+var salida := &""                ## `llamar` al helicóptero, `abordar`, o nada
 var pasos_cerca: Array[Vector3] = []   ## guardias que se oyen con el auricular
 var guardias_a_la_vista: Array[Guardia] = []
 var _golpe := 0.0                ## destello rojo al recibir un tiro
@@ -174,8 +174,8 @@ func _ubicar_valle() -> void:
 		_botones[&"filo"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
 	if puede_marchar or marcha:
 		_botones[&"marcha"] = Rect2(w * 0.5 - 150, h - m.y - 230, 300, 66)
-	if puede_salir:
-		_botones[&"extraer"] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
+	if salida != &"":
+		_botones[salida] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
 	if eligiendo:
 		var lista := opciones_rapidas()
 		for i in lista.size():
@@ -635,9 +635,9 @@ func _abajo() -> void:
 	if _botones.has(&"marcha"):
 		_panel(_botones[&"marcha"], marcha)
 		_texto("TIEMPO NORMAL" if marcha else "MARCHA ×4", (_botones[&"marcha"] as Rect2).get_center(), 28, NARANJA if marcha else LETRA)
-	if _botones.has(&"extraer"):
-		draw_style_box(_caja_estilo(Color("8c2a22"), 10), _botones[&"extraer"])
-		_texto("EXTRAER", (_botones[&"extraer"] as Rect2).get_center(), 34, LETRA)
+	if salida != &"" and _botones.has(salida):
+		draw_style_box(_caja_estilo(Color("8c2a22") if salida == &"llamar" else Color("3f6a34"), 10), _botones[salida])
+		_texto("LLAMAR HELICÓPTERO" if salida == &"llamar" else "SUBIR", _centro(salida), 34, LETRA)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		_texto("REGISTRAR", (_botones[&"registrar"] as Rect2).get_center(), 30, LETRA)
@@ -695,6 +695,8 @@ func _hoja_menu() -> void:
 			texto += ": %s" % ("SÍ" if con_guardias else "NO")
 		elif fila[0] == &"sonido":
 			texto += ": %s" % ("SÍ" if con_sonido else "NO")
+		elif fila[0] == &"a_la_base" and Operaciones.LISTA[Principal.campana.operacion].guardias:
+			texto = "ABANDONAR EL ENCARGO"
 		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
 		_texto(texto, caja.get_center(), 30, LETRA)
 

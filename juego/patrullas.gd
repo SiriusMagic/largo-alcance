@@ -3,6 +3,7 @@ extends Node3D
 ## Los guardias del valle: dónde están, qué oyen y qué pasa cuando te descubren.
 
 const OIDO_TIRO := 620.0         ## metros a los que se oye el rifle con silenciador, sin lluvia
+const OIDO_HELICOPTERO := 1100.0
 const OIDO_IMPACTO := 45.0       ## metros a los que alarma una bala que pega
 
 var guardias: Array[Guardia] = []
@@ -116,6 +117,17 @@ func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0) -> void:
 		var d := g.global_position.distance_to(lugar)
 		if d < radio:
 			g.oir_tiro(lugar, d * (0.03 if trazadora else 0.12), lerpf(92.0, 45.0, d / radio))
+
+
+## El helicóptero no se puede esconder: los que lo oyen corren hacia donde baja. Devuelve cuántos van.
+func oyeron_el_helicoptero(lugar: Vector3) -> int:
+	var radio := OIDO_HELICOPTERO * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
+	var van := 0
+	for g in guardias:
+		if g.en_pie and not g.es_jefe and g.global_position.distance_to(lugar) < radio:
+			g.acudir(lugar)
+			van += 1
+	return van
 
 
 ## Una bala que pega cerca los pone a cubierto, mirando más o menos hacia ti.

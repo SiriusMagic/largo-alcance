@@ -8,18 +8,18 @@ const LISTA := {
 	&"reconocer": {"nombre": "Ojos en el valle", "tipo": "Reconocimiento", "guardias": true, "pago": 3200, "por_uno": false,
 		"texto": "Marca con el láser a los seis guardias y vuelve al Mirador. Si te descubren, paga la mitad."},
 	&"recuperar": {"nombre": "Radio perdida", "tipo": "Recuperación", "guardias": true, "pago": 2600, "por_uno": false,
-		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador sin que te abatan."},
+		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador y llama al helicóptero."},
 	&"despejar": {"nombre": "Camino libre", "tipo": "Interdicción", "guardias": true, "pago": 4500, "por_uno": false,
 		"texto": "Abate a los seis guardias del valle y vuelve al Mirador. Dos llevan placa."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 8200, "por_uno": false, "noche": true, "cuantos": 11,
-		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y sal por el Mirador. Si tiras a menos de 1500 m, paga la mitad."},
+		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
 const ATERRIZAJE := Vector2(-20, 3558)
 const JEFE := Vector2(50, -1440)
 const PUNTO_DE_TIRO := Vector2(-195, 540)
 const LEJOS := 1500.0              ## metros desde los que paga completo
-const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se puede extraer
+const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
 
 
 ## [cuántos van, cuántos son, qué se cuenta]

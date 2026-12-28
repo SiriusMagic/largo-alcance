@@ -34,6 +34,7 @@ var _cuerpo := StaticBody3D.new()
 var _capsula := CapsuleShape3D.new()
 var _forma := CollisionShape3D.new()
 var _tramo := 0
+var _acude := false                      ## corre hacia el helicóptero
 var _espera := 0.0
 var _reloj := 0.0                        ## cuánto lleva en este estado
 var _sin_verte := 0.0
@@ -161,6 +162,16 @@ func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
 	_pasar(Estado.BUSCA if cuanto > 70.0 else Estado.SOSPECHA)
 
 
+## Corre hacia un sitio, aunque esté lejos, y al llegar busca.
+func acudir(donde: Vector3) -> void:
+	if not en_pie or estado == Estado.ALERTA:
+		return
+	ultimo = _cerca_de(donde, 14.0)
+	sospecha = maxf(sospecha, 45.0)
+	_pasar(Estado.SOSPECHA)
+	_acude = true
+
+
 func alertar(donde: Vector3, avisar: bool) -> void:
 	if not en_pie:
 		return
@@ -184,6 +195,7 @@ func _pasar(nuevo: Estado) -> void:
 	estado = nuevo
 	_reloj = 0.0
 	_espera = 0.0
+	_acude = false
 
 
 func _patrullar(delta: float) -> void:
@@ -204,7 +216,7 @@ func _investigar(delta: float) -> void:
 	_postura = 0
 	if _reloj < 1.6:
 		_quieto(delta, _rumbo(ultimo))
-	elif _ir(ultimo, 2.1, delta) or _reloj > 40.0:
+	elif _ir(ultimo, 4.4 if _acude else 2.1, delta) or _reloj > (240.0 if _acude else 40.0):
 		_pasar(Estado.BUSCA)
 
 
