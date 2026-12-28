@@ -30,6 +30,8 @@ godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 
 La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta.
 
+`herramientas/demo.gd` juega sola una partida corta y sirve para sacar videos y capturas.
+
 ## APK
 
 GitHub hace uno con cada cambio en `main` (`.github/workflows/apk.yml`) y lo deja en Releases. También compila solo el 1 de enero, cuando se renuevan los minutos.

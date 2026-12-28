@@ -58,6 +58,7 @@ func arrastrar_a(punto: Vector3, dura: float, desde_camara := false) -> void:
 
 func correr() -> void:
 	DirAccess.make_dir_recursive_absolute("res://salida")
+	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
 	DirAccess.remove_absolute(Principal.ARCHIVO)
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
