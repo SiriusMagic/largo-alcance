@@ -1159,7 +1159,9 @@ func _dibujar_vida() -> void:
 			["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos()), decimal(Inventario.LIMITE)], "Más peso: menos velocidad y más ruido.", carga > 1.0],
 			["Pasos", v.texto_ruido(), "Se oyen a %d m. La lluvia y el viento los tapan." % roundi(v.alcance_ruido()), v.ruido >= 0.6],
 			["Abrigo", "%d min" % ceili(v.abrigo / 60.0) if v.abrigo > 0.0 else "No puesto", "Úsalo desde la mochila." if juego.inventario.cuantos(&"abrigo") > 0 else "Hay uno en la mochila abandonada, cerca del inicio.", false],
-			["Torcedura", "%d %%" % roundi(v.torcedura) if v.torcedura >= 1.0 else "Ninguna", "Por caer de alto. Se cura con una venda.", v.torcedura > 20.0]]:
+			["Torcedura", "%d %%" % roundi(v.torcedura) if v.torcedura >= 1.0 else "Ninguna", "Por caer de alto. Se cura con una venda.", v.torcedura > 20.0],
+			["Heridas sucias" if v.sucia >= 1.0 or v.estomago <= 0.0 else "Estómago", "%d %%" % ceili(v.sucia) if v.sucia >= 1.0 else ("Mal, %d min" % ceili(v.estomago / 60.0) if v.estomago > 0.0 else "Ninguna"),
+				"Por tiros. Límpialas con desinfectante." if v.sucia >= 1.0 or v.estomago <= 0.0 else "Por agua sin purificar. Se pasa solo.", v.sucia > 30.0 or v.estomago > 0.0]]:
 		var caja := Rect2(x, y - 26, size.x - _margen.x - x, 104)
 		draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.9), Color(AMBAR, 0.8) if fila[3] else LINEA, 1, 6), caja)
 		_texto_en(fila[0], Vector2(x + 24, y + 6), 28, LETRA)
@@ -1168,8 +1170,44 @@ func _dibujar_vida() -> void:
 		y += 118
 
 
+## Texto en varias líneas. Devuelve dónde termina.
+func parrafo(texto: String, p: Vector2, ancho: float, tam := 23, color := APAGADO, salto := 1.32) -> float:
+	var y := p.y
+	for fila in _partir(texto, ancho, tam):
+		_texto_en(fila, Vector2(p.x, y), tam, color)
+		y += tam * salto
+	return y
+
+
+## El encargo en curso, con sus pasos y cuáles ya están.
+func _dibujar_encargo(d: Dictionary, x: float) -> void:
+	var a := Operaciones.avance(juego.campana.operacion, juego)
+	var hecho: bool = a[0] >= a[1]
+	_texto_en(d.nombre, Vector2(x, 140), 40, LETRA)
+	_texto_en("%s • paga %s" % [d.tipo, miles(d.pago)], Vector2(x, 186), 27, NARANJA)
+	var ancho := minf(1240.0, size.x - x - _margen.x - 40)
+	parrafo(d.texto, Vector2(x, 236), ancho, 27, APAGADO)
+	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al Mirador y toca EXTRAER", hecho and juego.en_salida()]]
+	if juego.de_noche():
+		var falta := juego.falta_al_objetivo()
+		var hasta := Vector2(juego.jugador.position.x, juego.jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
+		pasos.push_front(["Camina hasta el punto de tiro" + (", a %s m" % miles(roundi(hasta)) if falta > 2060.0 and not hecho else ""), falta <= 2060.0 or hecho])
+	for i in pasos.size():
+		var caja := Rect2(x, 350 + i * 108, ancho, 94)
+		draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.9), LINEA, 1, 6), caja)
+		var color := VERDE if pasos[i][1] else APAGADO
+		draw_circle(caja.position + Vector2(50, 47), 26, Color(color, 0.22))
+		_texto(str(i + 1), caja.position + Vector2(50, 47), 32, color)
+		_texto_en(pasos[i][0], caja.position + Vector2(100, 47), 30, LETRA)
+		_texto_der("HECHO" if pasos[i][1] else "PENDIENTE", caja.position + Vector2(ancho - 24, 47), 26, color)
+
+
 func _dibujar_mision() -> void:
 	var x := _margen.x + 60
+	var encargo: Dictionary = Operaciones.LISTA[juego.campana.operacion]
+	if Principal.con_guardias and encargo.guardias:
+		_dibujar_encargo(encargo, x)
+		return
 	_texto_en("Largo Alcance: las cinco placas", Vector2(x, 140), 40, LETRA)
 	_texto_en("Encuéntralas con el telémetro, mide y derríbalas. La última está a unos 2 km.", Vector2(x, 192), 27, APAGADO)
 	var ancho := minf(1240.0, size.x - x - _margen.x - 40)

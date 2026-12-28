@@ -10,6 +10,16 @@ func poner(p: Vector2, mira: Vector2, cabeceo := -0.08) -> void:
 	j.cabeceo = cabeceo
 
 
+## Dónde se ve una cosa del depósito con el filtro puesto.
+func en_vista(id: StringName) -> Vector2:
+	for z: Array in b._zonas:
+		if z[0] == Principal.campana.deposito:
+			for o: Objeto in b._vista:
+				if o.id == id:
+					return (z[1] as Vector2) + (Vector2(b._vista[o]) + Vector2(o.medida()) * 0.5) * (z[2] as float)
+	return Vector2.ZERO
+
+
 func correr() -> void:
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
@@ -41,7 +51,8 @@ func correr() -> void:
 		await pulsar(&"cerrar_modal", 0.3)
 	await pulsar(&"volver", 0.3)
 	await pulsar(&"ir_personaje", 0.8)
-	await llevar(en_deposito(&"escopeta"), en_ranura(c.inventario.colgada), 0.6)
+	await pulsar(&"filtro_armas", 0.5)
+	await llevar(en_vista(&"escopeta"), en_ranura(c.inventario.colgada), 0.6)
 	await foto("tienda-14-equipado")
 	await pulsar(&"volver", 0.3)
 	await pulsar(&"ir_operaciones", 0.7)
@@ -53,6 +64,7 @@ func correr() -> void:
 	toque(p, true)
 	toque(p, false)
 	await escena()
+	juego.poner_lluvia(Clima.Lluvia.NADA)
 	var j := juego.jugador
 	await esperar(5.4)
 	await foto("noche-2-llega")

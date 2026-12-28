@@ -91,14 +91,6 @@ func lista(id: StringName, caja: Rect2, alto: float) -> float:
 	return corrido[id]
 
 
-func parrafo(texto: String, p: Vector2, ancho: float, tam := 23, color := APAGADO, salto := 1.32) -> float:
-	var y := p.y
-	for fila in _partir(texto, ancho, tam):
-		_texto_en(fila, Vector2(p.x, y), tam, color)
-		y += tam * salto
-	return y
-
-
 # --- Depósito ---------------------------------------------------------------------
 
 static func _del_filtro(o: Objeto, cual: StringName) -> bool:
@@ -227,7 +219,8 @@ func _input(evento: InputEvent) -> void:
 			_empezar_arrastre(evento.position - _inicio)
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	if is_inside_tree():      # DESPLEGAR cambia de escena en el mismo toque
+		get_viewport().set_input_as_handled()
 
 
 func _bajar(p: Vector2) -> void:

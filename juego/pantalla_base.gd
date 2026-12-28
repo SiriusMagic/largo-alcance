@@ -454,7 +454,11 @@ func _vida() -> void:
 		_texto_en(n[2], desde, 26, LETRA)
 		_texto_en(n[3], desde + Vector2(_ancho(n[2] + " ", 26), 0), 26, n[4])
 	var lesion := "Ninguna"
-	if v.torcedura >= 1.0:
+	if v.sucia >= 1.0:
+		lesion = "Herida sucia, %d %%" % ceili(v.sucia)
+	elif v.estomago > 0.0:
+		lesion = "Mal del estómago"
+	elif v.torcedura >= 1.0:
 		lesion = "Torcedura, %d %%" % roundi(v.torcedura)
 	elif v.salud < 99.0:
 		lesion = "Heridas, vida al %d %%" % roundi(v.salud)
