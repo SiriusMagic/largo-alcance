@@ -37,6 +37,7 @@ var _paso_acumulado := 0.0
 var _sombra := MeshInstance3D.new()
 var _ojos := OJOS[0]
 var mundo: Mundo
+var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
 signal piso
 signal cayo(rapidez: float)
@@ -69,6 +70,10 @@ func _ready() -> void:
 	_camara_mira.near = 6.0
 	_camara_mira.projection = Camera3D.PROJECTION_FRUSTUM
 	_camara.make_current()
+
+
+func vestir(traje: Dictionary) -> void:
+	_figura.rehacer(traje)
 
 
 func ojos() -> Vector3:
@@ -110,6 +115,10 @@ func poner_ambiente(ambiente: Environment) -> void:
 	var limpio := ambiente.duplicate() as Environment
 	limpio.fog_density = ambiente.fog_density * 0.5
 	_camara_mira.environment = limpio
+
+
+func ambiente_mira() -> Environment:
+	return _camara_mira.environment
 
 
 func cambiar_vista(nueva: Vista) -> void:

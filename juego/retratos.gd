@@ -1,0 +1,166 @@
+class_name Retratos
+extends Node
+## Fotos de una sola vez: los contactos y las tarjetas de PERSONALIZAR. Arma cada escena, la retrata y la desarma.
+
+const CONTACTOS: Array = [
+	{"id": &"mando", "nombre": "Tomás Arce", "rol": "Mando de operaciones", "icono": "tablero", "fondo": Color("59626a"),
+		"cara": {&"cabeza": &"gorra", &"oidos": &"auricular", &"pelo": Color("3a2a1e"), &"piel": Color("9a7357")}},
+	{"id": &"medico", "nombre": "Elías Moreno", "rol": "Médico de campaña", "icono": "maletin", "fondo": Color("6f7678"),
+		"cara": {&"cabeza": &"", &"oidos": &"", &"pelo": Color("4a4846"), &"piel": Color("5a3d2c"), &"lentes": true, &"barba": true}},
+	{"id": &"intendente", "nombre": "Inés Valdivia", "rol": "Intendente de equipo", "icono": "mochila", "fondo": Color("4c463c"),
+		"cara": {&"cabeza": &"coleta", &"oidos": &"auricular", &"pelo": Color("2f1f17"), &"piel": Color("b08a6e"), &"barba": false, &"patron": &"monte", &"torso": &"impermeable"}},
+	{"id": &"armero", "nombre": "Ramiro Haro", "rol": "Armero", "icono": "herramientas", "fondo": Color("42392c"),
+		"cara": {&"cabeza": &"gorra", &"oidos": &"", &"pelo": Color("6b6660"), &"piel": Color("a57f63"), &"lentes": true, &"patron": &"noche", &"torso": &"polar"}},
+	{"id": &"intel", "nombre": "Darío Vela", "rol": "Inteligencia y rotación", "icono": "reticula", "fondo": Color("46525a"),
+		"cara": {&"cabeza": &"capucha", &"oidos": &"", &"pelo": Color("4a3626"), &"piel": Color("a27a5f"), &"patron": &"noche", &"torso": &"impermeable"}},
+	{"id": &"apoyo", "nombre": "Gonzalo Páez", "rol": "Apoyo y extracción", "icono": "radio", "fondo": Color("66717a"),
+		"cara": {&"cabeza": &"rizos", &"oidos": &"auricular", &"pelo": Color("8a4f2a"), &"piel": Color("b58a70")}},
+	{"id": &"temporada", "nombre": "Mateo Rivas", "rol": "Suministros de temporada", "icono": "cumbres", "fondo": Color("8a949b"),
+		"cara": {&"cabeza": &"gorro", &"oidos": &"", &"cara": &"buff", &"pelo": Color("1d1715"), &"piel": Color("8f6446"), &"patron": &"roca", &"torso": &"polar"}},
+	{"id": &"observador", "nombre": "Observador", "rol": "Bloqueado: 4 misiones", "icono": "candado", "fondo": Color("15181b"), "pide": 4,
+		"cara": {&"cabeza": &"casco", &"oidos": &"auricular", &"patron": &"noche", &"piel": Color("17181a"), &"pelo": Color("101112")}},
+	{"id": &"meteorologo", "nombre": "Meteorólogo", "rol": "Bloqueado: 6 misiones", "icono": "candado", "fondo": Color("15181b"), "pide": 6,
+		"cara": {&"cabeza": &"boonie", &"oidos": &"", &"patron": &"noche", &"piel": Color("17181a"), &"pelo": Color("101112")}},
+]
+const TARJETAS: Array = [[&"arma", "Camuflaje de armas"], [&"parche", "Parches y distintivos"], [&"chaleco", "Equipo y chalecos"], [&"cuchillo", "Cuchillos y herramientas"], [&"uniforme", "Uniforme y camuflaje"]]
+
+var fotos := {}                 ## id -> textura
+var _pendientes: Array = []
+var _ocupado := false
+
+
+## Pide las fotos que falten de esa lista. Salen de a una por cuadro, para no trabar.
+func pedir(ids: Array, traje: Dictionary) -> void:
+	for id: StringName in ids:
+		if not fotos.has(id) and not _pendientes.any(func(p: Array) -> bool: return p[0] == id):
+			_pendientes.append([id, traje])
+	_siguiente()
+
+
+func olvidar(ids: Array) -> void:
+	for id: StringName in ids:
+		fotos.erase(id)
+
+
+func _siguiente() -> void:
+	if _ocupado or _pendientes.is_empty():
+		return
+	_ocupado = true
+	var p: Array = _pendientes.pop_front()
+	var vista := _estudio(p[0], p[1])
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var imagen := vista.get_texture().get_image()
+	if imagen != null and not imagen.is_empty():
+		fotos[p[0]] = ImageTexture.create_from_image(imagen)
+	vista.queue_free()
+	_ocupado = false
+	_siguiente()
+
+
+func _estudio(id: StringName, traje: Dictionary) -> SubViewport:
+	var v := SubViewport.new()
+	v.own_world_3d = true
+	v.transparent_bg = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var camara := Camera3D.new()
+	v.add_child(camara)
+	var mundo := WorldEnvironment.new()
+	var a := Environment.new()
+	a.background_mode = Environment.BG_CLEAR_COLOR
+	a.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	a.ambient_light_color = Color(0.74, 0.80, 0.90)
+	a.ambient_light_energy = 0.42
+	mundo.environment = a
+	v.add_child(mundo)
+	for luz: Array in [[Vector3(-32, -48, 0), 1.25, Color(1.0, 0.95, 0.88)], [Vector3(-12, 128, 0), 0.75, Color(0.72, 0.83, 1.0)]]:
+		var sol := DirectionalLight3D.new()
+		sol.rotation_degrees = luz[0]
+		sol.light_energy = luz[1]
+		sol.light_color = luz[2]
+		v.add_child(sol)
+	for c: Dictionary in CONTACTOS:
+		if c.id == id:
+			v.size = Vector2i(420, 420)
+			var o := Operador.new()
+			var t := Operador.TRAJE.duplicate()
+			t[&"parche"] = &"sin_parche"
+			t.merge(c.cara, true)
+			o.traje = t
+			v.add_child(o)
+			o.posar(false)
+			o.rotation.y = PI - 0.42
+			camara.fov = 20.0
+			camara.look_at_from_position(Vector3(0, 1.66, 1.95), Vector3(0, 1.58, 0))
+			return v
+	_tarjeta(id, traje, v, camara)
+	return v
+
+
+func _tarjeta(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D) -> void:
+	var m := Molde.new()
+	var nodo := Node3D.new()
+	v.add_child(nodo)
+	match id:
+		&"arma":
+			v.size = Vector2i(960, 520)
+			var r := Operador.hacer_rifle(traje.merged({&"arma": &"arpillera", &"rejilla": true}, true), true)
+			r.basis = Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+			r.position = Vector3(0.05, 0.27, 0)
+			nodo.add_child(r)
+			m.poner(Molde.bloque(Vector3(2.4, 0.03, 1.5), 14.0), Colores.tela(Color("4b4a39"), 2.5), Transform3D(Basis(), Vector3(0, -0.02, 0)))
+			camara.fov = 30.0
+			camara.look_at_from_position(Vector3(-0.75, 0.95, 1.75), Vector3(0.0, 0.20, 0.0))
+		&"parche":
+			v.size = Vector2i(520, 520)
+			m.poner(Molde.bloque(Vector3(1.5, 1.7, 0.4), 6.0), Colores.tela(Color("4f4e3b"), 3.0), Transform3D(Basis(), Vector3(0, 0, -0.22)))
+			for k in 4:
+				m.poner(Molde.bloque(Vector3(1.44, 0.10, 0.03), 5.0), Colores.tela(Color("3f3e2f"), 5.0), Transform3D(Basis(), Vector3(0, 0.55 - k * 0.34, -0.005)))
+			for x: float in [-0.56, -0.28, 0.28, 0.56]:
+				m.poner(Molde.bloque(Vector3(0.02, 1.2, 0.04), 5.0), Colores.tela(Color("34332a"), 5.0), Transform3D(Basis(), Vector3(x, 0.05, 0.0)))
+			var q := MeshInstance3D.new()
+			var tela := QuadMesh.new()
+			var cual: StringName = traje[&"parche"] if traje[&"parche"] != &"sin_parche" else &"cumbre"
+			tela.size = Vector2(0.72, 0.42) if cual == &"bandera" else Vector2(0.72, 0.72)
+			q.mesh = tela
+			q.material_override = Colores.parche_propio(cual)
+			q.position = Vector3(0.05, 0.02, 0.03)
+			nodo.add_child(q)
+			nodo.rotation = Vector3(-0.10, -0.35, 0.05)
+			camara.fov = 28.0
+			camara.look_at_from_position(Vector3(0, 0.05, 2.7), Vector3(0, 0.0, 0))
+		&"cuchillo":
+			v.size = Vector2i(820, 520)
+			var hoja: Color = {&"pavonado": Color("4a4e52"), &"arena": Color("9a8560"), &"satinado": Color("c8ccd0")}[traje[&"cuchillo"]]
+			var giro := Transform3D(Basis(Vector3.BACK, 0.62), Vector3(0.10, 0.12, 0.05))
+			m.poner(Molde.tubo([[0.0, 0.15, 0.028], [0.95, 0.16, 0.028], [1.28, 0.10, 0.02, -0.05], [1.48, 0.008, 0.008, -0.13]], 1.6, 18), Colores.liso(hoja, 0.35, 0.55), giro)
+			m.poner(Molde.bloque(Vector3(0.46, 0.09, 0.12), 5.0), Colores.metal(), giro)
+			m.poner(Molde.tubo([[-0.98, 0.14, 0.09], [-0.92, 0.12, 0.09], [-0.45, 0.145, 0.10], [-0.03, 0.12, 0.09]], 2.6, 18), Colores.tela(Color("8d7a55") if traje[&"cuchillo"] == &"arena" else Color("3c3d31"), 6.0), giro)
+			var funda := Transform3D(Basis(Vector3.BACK, -0.75), Vector3(-0.30, -0.18, -0.16))
+			m.poner(Molde.tubo([[-0.75, 0.06, 0.03], [-0.60, 0.17, 0.05], [0.45, 0.24, 0.06], [0.55, 0.24, 0.05]], 4.0, 20), Colores.liso(Color("23262b"), 0.55), funda)
+			for k in 4:
+				for lado: float in [-1.0, 1.0]:
+					m.poner(Molde.bola(0.022, 0.022, 0.02), Colores.liso(Color("7b8084"), 0.4, 0.5), funda.translated_local(Vector3(lado * (0.15 + 0.012 * k), -0.45 + k * 0.27, 0.05)))
+			# Sobre la lona doblada de la mesa
+			m.poner(Molde.bloque(Vector3(4.2, 2.8, 0.1), 8.0), Colores.tela(Color("4a4836"), 2.2), Transform3D(Basis(), Vector3(0, 0, -0.34)))
+			m.poner(Molde.bloque(Vector3(2.2, 2.8, 0.08), 8.0), Colores.tela(Color("565340"), 2.2), Transform3D(Basis(Vector3.BACK, 0.10), Vector3(-1.25, 0, -0.28)))
+			camara.fov = 38.0
+			camara.look_at_from_position(Vector3(0.05, -0.15, 3.5), Vector3(0.0, 0.0, 0))
+		_:
+			var o := Operador.new()
+			o.traje = traje
+			v.add_child(o)
+			o.posar(id == &"uniforme")
+			if id == &"uniforme":
+				v.size = Vector2i(620, 940)
+				o.rotation.y = PI - 0.25
+				camara.fov = 22.0
+				camara.look_at_from_position(Vector3(0, 1.45, 3.3), Vector3(0, 1.30, 0))
+			else:
+				v.size = Vector2i(700, 540)
+				o.rotation.y = PI + 0.35
+				camara.fov = 17.0
+				camara.look_at_from_position(Vector3(0, 1.42, 2.3), Vector3(0, 1.32, 0))
+	m.en(nodo)

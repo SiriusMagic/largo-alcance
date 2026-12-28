@@ -21,6 +21,9 @@ var torcedura := 0.0             ## 0 a 100: cojea hasta vendarse
 var humedad := 0.0               ## ropa mojada, de 0 a 1
 var abrigo := 0.0                ## segundos de abrigo que quedan
 var aguantando := false
+var ropa_frio := 1.0            ## lo que visten multiplica el frío, el agua que cala y los pasos
+var ropa_moja := 1.0
+var ropa_ruido := 1.0
 var ruido := 0.0                 ## lo que oiría alguien, de 0 a 1
 var fase := 0.0                  ## por dónde va el latido, para dibujarlo
 
@@ -37,9 +40,10 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		descanso = maxf(0.0, descanso - delta * (0.008 + 0.14 * esfuerzo))
 	# Ropa y temperatura: la lluvia moja, el viento y la altura enfrían, el esfuerzo calienta
 	var llueve: float = ambiente.lluvia
-	humedad = clampf(humedad + delta * (llueve / 420.0 if abrigo <= 0.0 else 0.0) - delta * (0.0 if llueve > 0.0 else 1.0 / 300.0), 0.0, 1.0)
+	humedad = clampf(humedad + delta * (llueve / 420.0 * ropa_moja if abrigo <= 0.0 else 0.0) - delta * (0.0 if llueve > 0.0 else 1.0 / 300.0), 0.0, 1.0)
 	abrigo = maxf(0.0, abrigo - delta)
 	var frio: float = 0.9 * humedad + 0.035 * ambiente.viento + 0.0009 * maxf(0.0, ambiente.cota - 1400.0) + 0.02 * maxf(0.0, 20.0 - ambiente.grados)
+	frio *= ropa_frio
 	if abrigo > 0.0:
 		frio *= 0.25
 	var meta := 36.75 - frio + 1.9 * esfuerzo + (0.4 if agua < 20.0 and esfuerzo > 0.4 else 0.0)
@@ -72,6 +76,7 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		salud = minf(100.0, salud + 0.05 * delta)
 	# Ruido propio menos lo que tapan la lluvia y el viento
 	var pasos: float = clampf(rapidez / 13.0, 0.0, 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
+	pasos *= ropa_ruido
 	if torcedura > 20.0:
 		pasos *= 1.35
 	if aguantando:

@@ -23,12 +23,21 @@ const ARCHIVO := "user://record.cfg"
 @onready var pantalla_mochila: PantallaMochila = $Pantalla/Mochila
 
 static var con_guardias := true   ## se recuerda al empezar de nuevo
+static var campana: Campana       ## lo que pasa de una salida a otra
+static var en_base := true        ## al abrir, primero la base
+static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 
 var clima := Clima.new()
 var vida := Supervivencia.new()
 var inventario := Inventario.new()
 var con_sonido := true
 var patrullas := Patrullas.new()
+var base: PantallaBase
+var campamento: Campamento
+var placas_caidas := 0          ## en esta salida
+var descubierto := false
+var impactos := 0
+var _inicio := Vector3.ZERO     ## el Mirador: de aquí sales y aquí te recogen
 var ultimo_uso := false         ## si lo último que se usó sirvió de algo
 
 var blancos: Array[Blanco] = []
@@ -53,6 +62,7 @@ var reserva: int:
 	set(n):
 		inventario.poner_balas(n)
 var recargando := 0.0
+var _ciclo := RECARGA
 var _entra: Objeto               ## el cargador que va a entrar; nada = de una en una
 var _tarda := TIEMPO_RECARGAR
 var _clic_previo := 0
@@ -62,6 +72,14 @@ var _voces := {}
 
 
 func _ready() -> void:
+	if campana == null:
+		campana = Campana.cargar()
+	inventario = campana.inventario
+	inventario.bultos.clear()
+	inventario.ropa = campana.vestuario
+	vida = campana.vida
+	clima.lluvia = Clima.Lluvia.LIGERA if campana.lluvia else Clima.Lluvia.NADA
+	clima.grados = campana.grados
 	for nodo in $Blancos.get_children():
 		var b := nodo as Blanco
 		b.position.y = mundo.altura(b.position.x, b.position.z)
@@ -75,6 +93,8 @@ func _ready() -> void:
 	mundo.rumbo_sombra = Vector3(luz.x, 0, luz.z).normalized()
 	mundo.largo_sombra = Vector2(luz.x, luz.z).length() / -luz.y
 	jugador.position.y = mundo.altura(jugador.position.x, jugador.position.z) + 0.1
+	_inicio = jugador.position
+	vestir()
 	var lugares: Array[Vector3] = []
 	for b in blancos:
 		lugares.append(b.position)
@@ -88,7 +108,7 @@ func _ready() -> void:
 	hud.con_guardias = con_guardias
 	patrullas.principal = self
 	add_child(patrullas)
-	if con_guardias:
+	if con_guardias and not en_base:
 		patrullas.desplegar(self)
 	hud.blancos = blancos
 	hud.clima = clima
@@ -98,9 +118,14 @@ func _ready() -> void:
 	pantalla_mochila.juego = self
 	pantalla_mochila._fotos.retratar()
 	pantalla_mochila.cerrada.connect(func() -> void: get_tree().paused = false)
-	var sitio := Vector3(8.0, 0, 1070.0)
+	var sitio := Vector3(8.0, 0, 1070.0) if campana.operacion != &"recuperar" or en_base else Vector3(-118.0, 0, 262.0)
 	sitio.y = mundo.altura(sitio.x, sitio.z)
-	mostrar_bulto(inventario.dejar_mochila(sitio))
+	mostrar_bulto(inventario.dejar_mochila(sitio, campana.operacion == &"recuperar"))
+	if campana.alijo and not en_base:
+		campana.alijo = false
+		var alijo := Vector3(Mundo.camino(700.0) - 14.0, 0, 700.0)
+		alijo.y = mundo.altura(alijo.x, alijo.z)
+		mostrar_bulto(inventario.dejar_alijo(alijo))
 	hud.boton.connect(_al_tocar)
 	hud.rueda.connect(_al_girar)
 	hud.cargador_lleno = CARGADOR
@@ -127,6 +152,150 @@ func _ready() -> void:
 		hud.record = guardado.get_value("record", "metros", 0)
 		aciertos = guardado.get_value("record", "aciertos", 0)
 	_rehacer_tarjeta()
+	poner_hora(campana.hora())
+	if en_base:
+		campamento = Campamento.new()
+		campamento.juego = self
+		add_child(campamento)
+		base = PantallaBase.new()
+		base.juego = self
+		$Pantalla.add_child(base)
+		base.entrar()
+	elif foto == "":
+		foto = campana.a_texto()
+
+
+# --- Base y salidas ----------------------------------------------------------
+
+## Todo lo que viste el operador, junto: ropa, casco, auricular y buff.
+func traje() -> Dictionary:
+	var t := campana.vestuario.puesto.duplicate()
+	t[&"cabeza"] = Inventario.en_ranura(inventario.cabeza)
+	t[&"oidos"] = Inventario.en_ranura(inventario.oidos)
+	t[&"cara"] = Inventario.en_ranura(inventario.cara)
+	return t
+
+
+## Cambia la figura del valle y lo que la ropa hace: cuánto te ven, el frío, el agua y el ruido.
+func vestir() -> void:
+	var ropa := campana.vestuario
+	jugador.vestir(traje())
+	pantalla_mochila.poner_traje(traje())
+	var noche := campana.es_noche()
+	var se_ve := ropa.se_ve(&"noche" if noche else &"arido") * (0.55 if noche else 1.0)
+	if not inventario.cara.objetos.is_empty():
+		se_ve *= 0.96
+	if Inventario.en_ranura(inventario.cabeza) == &"boonie":
+		se_ve *= 0.94
+	jugador.se_nota = se_ve / 0.96
+	vida.ropa_frio = ropa.frio() * (1.0 if not inventario.cara.objetos.is_empty() else 1.06)
+	vida.ropa_moja = ropa.moja()
+	vida.ropa_ruido = ropa.ruido()
+
+
+## Sale de la base al valle con el encargo elegido. Vuelve a cargar la escena para empezar limpio.
+func desplegar() -> void:
+	campana.pasar(20)
+	campana.informe = {}
+	campana.inventario.almacen = null
+	con_guardias = Operaciones.LISTA[campana.operacion].guardias
+	foto = campana.a_texto()
+	campana.guardar()
+	en_base = false
+	_recargar_escena()
+
+
+## `a_salvo`: llegó al Mirador, o era práctica. Si no, abandona y no cobra.
+func volver_a_base(a_salvo: bool) -> void:
+	var datos: Dictionary = Operaciones.LISTA[campana.operacion]
+	var a := Operaciones.avance(campana.operacion, self)
+	var cumplio := a_salvo and Operaciones.cumplida(campana.operacion, self)
+	var pago := Operaciones.pago(campana.operacion, self) if a_salvo else 0
+	campana.pasar(30 + int(clima.tiempo / 6.0))
+	campana.presupuesto += pago
+	campana.informe = {"nombre": datos.nombre, "cumplida": cumplio, "salvo": a_salvo, "avance": "%d de %d %s" % a, "pago": pago, "disparos": disparos, "impactos": impactos,
+		"descubierto": descubierto, "minutos": int(clima.tiempo / 60.0)}
+	vida.salud = maxf(vida.salud, 30.0)
+	if cumplio and datos.guardias:
+		for quien: StringName in [&"mando", &"intel", &"apoyo"]:
+			campana.confianza[quien] = mini(5, campana.confianza.get(quien, 0) + 1)
+	while inventario.gastar(&"radio"):
+		pass
+	campana.anotar("%s: %s" % [datos.nombre, "cumplida" if cumplio else ("de vuelta" if a_salvo else "abandonada")], pago)
+	campana.guardar()
+	foto = ""
+	en_base = true
+	_recargar_escena()
+
+
+func reintentar() -> void:
+	if foto != "":
+		campana = Campana.de_texto(foto)
+	con_guardias = hud.con_guardias
+	_recargar_escena()
+
+
+func _recargar_escena() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## Guarda al salir de la app, y el botón Atrás del teléfono hace lo mismo que el de la pantalla.
+func _notification(que: int) -> void:
+	if not is_node_ready():
+		return
+	if que == NOTIFICATION_APPLICATION_PAUSED and en_base:
+		campana.guardar()
+	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if en_base:
+			if not base.atras():
+				campana.guardar()
+				get_tree().quit()
+		elif pantalla_mochila.visible:
+			pantalla_mochila._tocar(&"cerrar")
+		elif hud.hoja == &"":
+			_al_tocar(&"menu")
+		elif hud.hoja == &"menu":
+			_al_tocar(&"seguir")
+
+
+func en_salida() -> bool:
+	return Vector2(jugador.position.x - _inicio.x, jugador.position.z - _inicio.z).length() < Operaciones.RADIO_SALIDA
+
+
+## Luz según la hora: amanecer y tarde cálidos, noche azul. [hora, luz ambiente, color, sol, color del sol, niebla, claro, oscuro, horizonte]
+const LUCES: Array = [
+	[0.0, 0.30, "6f86b4", 0.10, "9fb4e0", "1b2230", "2a3344", "11161f", "202838"],
+	[5.0, 0.32, "7488b4", 0.10, "9fb4e0", "222a38", "313b4e", "141a24", "2a3344"],
+	[6.6, 0.62, "b9a9a6", 0.62, "ffc99a", "8d8480", "b49c8e", "4d4a52", "b79a86"],
+	[9.0, 0.86, "bdc9db", 0.78, "edf2ff", "9ea7ab", "b3babf", "4d5761", "a8b0b3"],
+	[16.5, 0.86, "bdc9db", 0.78, "edf2ff", "9ea7ab", "b3babf", "4d5761", "a8b0b3"],
+	[18.4, 0.60, "b99f92", 0.80, "ffb27a", "93796a", "c79a7a", "4a4048", "c08e6c"],
+	[20.0, 0.32, "7186b4", 0.12, "9fb4e0", "232b3a", "333d50", "151b26", "2c3546"],
+	[24.0, 0.30, "6f86b4", 0.10, "9fb4e0", "1b2230", "2a3344", "11161f", "202838"]]
+
+func poner_hora(hora: float) -> void:
+	var i := 0
+	while i < LUCES.size() - 2 and hora >= LUCES[i + 1][0]:
+		i += 1
+	var a: Array = LUCES[i]
+	var b: Array = LUCES[i + 1]
+	var t := smoothstep(0.0, 1.0, inverse_lerp(a[0], b[0], hora))
+	var mezcla := func(k: int) -> Color: return Color(a[k] as String).lerp(Color(b[k] as String), t)
+	var sol := $Sol as DirectionalLight3D
+	sol.light_energy = lerpf(a[3], b[3], t)
+	sol.light_color = mezcla.call(4)
+	var limpio := jugador.ambiente_mira()
+	for e: Environment in [($Ambiente as WorldEnvironment).environment, limpio]:
+		if e == null:
+			continue
+		e.ambient_light_energy = lerpf(a[1], b[1], t)
+		e.ambient_light_color = mezcla.call(2)
+		e.fog_light_color = mezcla.call(5)
+	var cielo := ($Ambiente as WorldEnvironment).environment.sky.sky_material as ShaderMaterial
+	cielo.set_shader_parameter("claro", mezcla.call(6))
+	cielo.set_shader_parameter("oscuro", mezcla.call(7))
+	cielo.set_shader_parameter("horizonte", mezcla.call(8))
 
 
 ## Ruido para las nubes: se calcula al abrir, sin imágenes guardadas.
@@ -196,13 +365,15 @@ func _physics_process(delta: float) -> void:
 	hud.torreta = torreta
 	hud.deriva = deriva
 	hud.foco = foco
-	hud.cargando = recarga / RECARGA
+	hud.cargando = recarga / _ciclo
 	hud.recargando = recargando / (_tarda * vida.torpeza())
 	hud.cargador = cargador
 	hud.tiros = inventario.puesto.tiros
 	hud.reserva = reserva
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
+	hud.puede_salir = campana.operacion != &"" and con_guardias and Operaciones.cumplida(campana.operacion, self) and en_salida()
+	hud.pasos_cerca = patrullas.pasos_cerca() if Inventario.en_ranura(inventario.oidos) != &"" else ([] as Array[Vector3])
 
 
 func _puede_correr(carga: float) -> bool:
@@ -216,7 +387,7 @@ func _puede_correr(carga: float) -> bool:
 
 ## Lo que rodea al operador, para la temperatura y el ruido.
 func ambiente() -> Dictionary:
-	return {"lluvia": 1.0 if clima.lluvia != Clima.Lluvia.NADA else 0.0, "viento": clima.viento().length(), "grados": float(Clima.TEMPERATURA), "cota": float(hud.cota())}
+	return {"lluvia": 1.0 if clima.lluvia != Clima.Lluvia.NADA else 0.0, "viento": clima.viento().length(), "grados": float(clima.grados), "cota": float(hud.cota())}
 
 
 ## Usa una cosa. Verdadero si se gastó; los avisos dicen qué pasó.
@@ -416,8 +587,11 @@ func _al_tocar(id: StringName) -> void:
 			else:
 				patrullas.retirar()
 		&"reiniciar":
-			get_tree().paused = false
-			get_tree().reload_current_scene()
+			reintentar()
+		&"a_la_base":
+			volver_a_base(not Operaciones.LISTA[campana.operacion].guardias or (en_salida() and hud.hoja != &"abatido"))
+		&"extraer":
+			volver_a_base(true)
 		&"agacharse":
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
@@ -540,8 +714,16 @@ func disparar() -> void:
 		hud.avisar("Sin balas: toca RECARGAR")
 		return
 	var tipo: StringName = inventario.puesto.tiros.pop_back()
-	recarga = RECARGA
 	disparos += 1
+	# El rifle se ensucia: con el cerrojo seco se acciona más lento, y con el cañón sucio a veces se traba
+	campana.canon = maxf(0.0, campana.canon - 1.0)
+	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
+	campana.supresor = minf(100.0, campana.supresor + 0.3)
+	_ciclo = RECARGA * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
+	if campana.canon < 30.0 and randf() < 0.15:
+		_ciclo += 2.0
+		hud.avisar("Se trabó el cerrojo: el rifle está sucio", Hud.AMBAR, 2.5)
+	recarga = _ciclo
 	sonar(&"disparo", 0.0, randf_range(0.97, 1.03))
 	get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
 	var elevar := Balistica.angulo_cero() + torreta * Balistica.MIL
@@ -595,6 +777,8 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		_chispas(punto, metros)
 		(contra.get_meta(&"blanco") as Blanco).golpear()
 		aciertos += 1
+		impactos += 1
+		placas_caidas += 1
 		var marca := metros > hud.record
 		if marca:
 			hud.record = metros
@@ -608,6 +792,7 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		return
 	if contra.has_meta(&"guardia"):
 		var g := contra.get_meta(&"guardia") as Guardia
+		impactos += 1
 		if not g.recibir_bala(bala.tipo == &"perforante"):
 			sonar(&"roce", -10.0)
 			hud.avisar("Su placa paró la bala a %s m" % Hud.miles(metros), Hud.AMBAR, 4.0)
@@ -642,6 +827,8 @@ func recibir_tiro(g: Guardia, dano: float) -> void:
 	dano = paro[0]
 	hud.avisar(paro[1], Hud.LETRA if dano < 6.0 else Hud.AMBAR, 3.0)
 	hud.carrera = false
+	if inventario.cabeza.objetos.is_empty() or Inventario.en_ranura(inventario.cabeza) != &"casco":
+		dano *= 1.15
 	if vida.herir(dano):
 		_cambiar_vista(Jugador.Vista.VALLE)
 		pantalla_mochila.visible = false
@@ -696,6 +883,11 @@ func _bola(punto: Vector3, radio: float, color: Color, dura: float, sube: float)
 # --- Guía de los primeros tiros ---------------------------------------------
 
 func _guia() -> String:
+	if con_guardias and Operaciones.LISTA[campana.operacion].guardias:
+		var a := Operaciones.avance(campana.operacion, self)
+		if a[0] >= a[1] and a[1] > 0:
+			return "Objetivo cumplido: toca EXTRAER" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
+		return "%s: %d de %d %s" % [Operaciones.LISTA[campana.operacion].nombre, a[0], a[1], a[2]]
 	if aciertos > 0:
 		return ""
 	if not jugador.con_lente():

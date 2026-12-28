@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,11 +25,13 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
 	Principal.con_guardias = false    # solo salen en su parte
+	Principal.campana = Campana.new()
+	Principal.en_base = "base" in partes
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	await esperar(1.0)
@@ -44,6 +46,7 @@ func correr() -> void:
 			"inicio": await inicio()
 			"mochila": await mochila()
 			"guardias": await guardias()
+			"base": await base()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -371,7 +374,7 @@ func tactil() -> void:
 	juego.hud.eligiendo = false
 	juego.hud.hoja = &"menu"
 	juego.hud._ubicar_botones()
-	revisar(juego.hud._botones.size() == 5 and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
+	revisar(juego.hud._botones.size() == 6 and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
 	juego.hud.hoja = &""
 
 
@@ -803,3 +806,268 @@ func guardias() -> void:
 	juego._al_tocar(&"guardias")
 	revisar(p.guardias.is_empty() and not Principal.con_guardias, "GUARDIAS: NO los quita, para practicar con las placas")
 	paused = false
+
+
+# --- Base de operaciones ----------------------------------------------------------
+
+func _otra_escena() -> void:
+	await esperar(0.2)
+	while current_scene == null or not current_scene is Principal or not (current_scene as Principal).is_node_ready():
+		await process_frame
+	juego = current_scene
+	await esperar(0.5)
+
+
+func _hay(id: StringName) -> int:
+	var n := 0
+	for o in Principal.campana.deposito.todo():
+		if o.id == id:
+			n += o.cantidad
+	return n
+
+
+func _pulsar(id: StringName) -> void:
+	await process_frame
+	await process_frame
+	var b := juego.base
+	if not b._botones.has(id):
+		revisar(false, "no está el botón %s en %s %s" % [id, b.seccion, b.sub])
+		return
+	var p: Vector2 = (b._botones[id] as Rect2).get_center()
+	b._bajar(p)
+	b._soltar(p)
+	await process_frame
+	await process_frame
+
+
+## Dos botones encimados: se tocaría el que no es.
+func _encimados() -> String:
+	var b := juego.base
+	var ids := b._botones.keys()
+	for i in ids.size():
+		var a: Rect2 = b._botones[ids[i]]
+		if a.position.x < 0:
+			continue
+		if not Rect2(Vector2.ZERO, b.size).grow(1).encloses(a) and not b._recortes.has(ids[i]):
+			return "%s se sale" % ids[i]
+		for k in range(i + 1, ids.size()):
+			var otro: Rect2 = b._botones[ids[k]]
+			if String(ids[k]).begins_with("favorito_") or otro.position.x < 0 or b._recortes.has(ids[i]) or b._recortes.has(ids[k]):
+				continue
+			if a.grow(-2).intersects(otro.grow(-2)):
+				return "%s con %s" % [ids[i], ids[k]]
+	return ""
+
+
+func base() -> void:
+	# Con change_scene la escena es la actual, como en el teléfono
+	juego.queue_free()
+	await process_frame
+	paused = false
+	change_scene_to_file("res://juego/principal.tscn")
+	await _otra_escena()
+	var b := juego.base
+	var c := Principal.campana
+	revisar(b != null and b.visible and paused, "el juego abre en la base, con el valle en pausa")
+	# Todas las pantallas, sin botones encimados
+	var malas: Array[String] = []
+	for s: Array in [[&"entrada", &""], [&"personaje", &"equipamiento"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
+			[&"suministros", &"comprar"], [&"suministros", &"devolver"], [&"suministros", &"historial"], [&"personalizar", &""], [&"uniforme", &""], [&"pieza", &"arma"], [&"pieza", &"parche"], [&"pieza", &"chaleco"], [&"pieza", &"cuchillo"]]:
+		b.ir(s[0], s[1])
+		await process_frame
+		await process_frame
+		var mal := _encimados() if s[0] != &"uniforme" else ""
+		if mal != "":
+			malas.append("%s/%s: %s" % [s[0], s[1], mal])
+		if s[0] == &"uniforme":
+			for k in 90:        # la cámara llega a su sitio
+				await process_frame
+			mal = _encimados()
+			if mal != "":
+				malas.append("uniforme: " + mal)
+			for n: Array in PantallaBase.NODOS:
+				b.nodo = n[0]
+				await process_frame
+				await process_frame
+				if _encimados() != "":
+					malas.append("nodo %s: %s" % [n[0], _encimados()])
+	for modal: StringName in [&"salida", &"informe", &"ficha"]:
+		b.ir(&"entrada")
+		b.articulo = &"casco"
+		b.modal = modal
+		await process_frame
+		await process_frame
+		if _encimados() != "":
+			malas.append("%s: %s" % [modal, _encimados()])
+	revisar(malas.is_empty(), "ningún botón encimado ni fuera de la pantalla %s" % [malas])
+	# Pedir y devolver
+	b.ir(&"entrada")
+	await _pulsar(&"ir_suministros")
+	await _pulsar(&"categoria_equipo")
+	revisar(b._articulos().has(&"casco") and not b._articulos().has(&"agua"), "las categorías filtran el catálogo")
+	b._busca.text = "PLACA"
+	revisar(b._articulos() == [&"placa_ceramica", &"placa_ligera"], "la búsqueda encuentra por nombre")
+	b._busca.text = ""
+	await _pulsar(&"articulo_placa_ceramica")
+	revisar(b.modal == &"ficha" and c.presupuesto == 18500, "la tarjeta abre la ficha antes de pedir")
+	var habia := _hay(&"placa_ceramica")
+	var cuesta := c.precio(&"placa_ceramica")
+	await _pulsar(&"pedir")
+	revisar(_hay(&"placa_ceramica") == habia + 1 and c.presupuesto == 18500 - cuesta, "pedir una placa la deja en el depósito y descuenta %d" % cuesta)
+	await _pulsar(&"cerrar_modal")
+	await _pulsar(&"sub_devolver")
+	var cual: Objeto = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"placa_ceramica")[0]
+	b._al_tocar_objeto(cual)
+	var antes := c.presupuesto
+	await _pulsar(&"confirmar_devolver")
+	revisar(c.presupuesto == antes + 475 and _hay(&"placa_ceramica") == habia, "devolverla entera regresa la mitad")
+	c.presupuesto = 100
+	revisar(not c.comprar(&"casco") and c.presupuesto == 100, "sin presupuesto no se pide")
+	c.presupuesto = 18500
+	# Depósito: filtro, arrastrar, llevar y dejar
+	b.ir(&"personaje")
+	await _pulsar(&"filtro_municion")
+	revisar(b._vista.size() == 3, "el filtro Munición deja las tres cajas (%d)" % b._vista.size())
+	await _pulsar(&"filtro_todo")
+	var gorra: Objeto = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"gorra")[0]
+	var zona: Array = b._zonas.filter(func(z: Array) -> bool: return z[0] == c.deposito)[0]
+	var de: Vector2 = zona[1] + (Vector2(gorra.celda) + Vector2(gorra.medida()) * 0.5) * (zona[2] as float)
+	var hacia: Vector2 = (b._zonas.filter(func(z: Array) -> bool: return z[0] == c.inventario.cabeza)[0][3] as Rect2).get_center()
+	b._bajar(de)
+	b._apretado = 1.0
+	b._dedo = 0
+	for k in 10:
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.position = de.lerp(hacia, (k + 1) / 10.0)
+		e.relative = (hacia - de) / 10.0
+		b._input(e)
+	b._soltar(hacia)
+	b._dedo = -1
+	revisar(Inventario.en_ranura(c.inventario.cabeza) == &"gorra" and _hay(&"casco") == 1, "arrastrar la gorra a la cabeza la cambia por el casco")
+	b.elegido = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"torniquete")[0]
+	var llevaba := c.inventario.cuantos(&"torniquete")
+	b.hacer(&"llevar")
+	revisar(c.inventario.cuantos(&"torniquete") == llevaba + 1 and _hay(&"torniquete") == 0, "LLEVAR pasa una cosa del depósito a tu equipo")
+	var balas: Objeto = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"caja_balas")[0]
+	var todas := _hay(&"caja_balas")
+	b.elegido = balas
+	b.hacer(&"separar")
+	revisar(_hay(&"caja_balas") == todas and c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"caja_balas").size() == 2, "SEPARAR parte la pila sin perder balas")
+	# Paquetes
+	b.ir(&"personaje", &"paquetes")
+	await _pulsar(&"guardar_kit")
+	revisar(c.kits.size() == 1 and c.falta(c.kits[0]).is_empty(), "se guarda un paquete y está completo")
+	var kilos := c.inventario.kilos(5)
+	c.vaciar_equipo()
+	revisar(c.inventario.todo().is_empty() and c.inventario.cabeza.objetos.is_empty(), "vaciar el equipo lo deja todo en el depósito")
+	await _pulsar(&"kit_0")
+	revisar(absf(c.inventario.kilos(5) - kilos) < 0.02 and Inventario.en_ranura(c.inventario.cabeza) == &"gorra", "equipar el paquete lo deja igual: %.2f y %.2f kg" % [kilos, c.inventario.kilos(5)])
+	# Recarga y taller
+	b.ir(&"armero", &"recarga")
+	await _pulsar(&"cargador_1")
+	var o1 := b.cargando
+	revisar(o1 != null and o1 != c.inventario.puesto, "se elige un cargador de la lista")
+	await _pulsar(&"cargador_vaciar")
+	for i in 400:
+		b._avanzar_tarea(0.1)
+	revisar(o1.balas == 0, "el cargador se vacía en el taller")
+	await _pulsar(&"bala_perforante")
+	for i in 100:
+		b._avanzar_tarea(0.1)
+	revisar(o1.balas == 1 and o1.tiros[0] == &"perforante", "una perforante del depósito entra al cargador")
+	await _pulsar(&"cargador_llenar")
+	for i in 400:
+		b._avanzar_tarea(0.1)
+	revisar(o1.balas == 5, "y se llena")
+	b.ir(&"armero")
+	c.canon = 20.0
+	await _pulsar(&"limpiar")
+	for i in 60:
+		b._avanzar_tarea(0.1)
+	revisar(c.canon == 100.0 and _hay(&"kit_limpieza") == 1, "limpiar el rifle gasta un kit")
+	# Dormir adelanta el reloj y cambia la luz
+	b.ir(&"personaje", &"vida")
+	juego.vida.descanso = 20.0
+	var reloj := c.minutos
+	var luz := (juego.get_node("Sol") as DirectionalLight3D).light_energy
+	await _pulsar(&"dormir")
+	for i in 40:
+		b._avanzar_tarea(0.1)
+	revisar(c.minutos == reloj + 480 and juego.vida.descanso == 100.0, "dormir pasa 8 horas: son las %s" % c.texto_hora())
+	revisar((juego.get_node("Sol") as DirectionalLight3D).light_energy < luz * 0.5, "y afuera ya es de noche")
+	# Ropa: efecto y guardar
+	juego.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	revisar(b.seccion == &"entrada", "el botón Atrás del teléfono vuelve a la entrada")
+	b.ir(&"uniforme")
+	var se_ve := c.vestuario.se_ve(&"arido")
+	await _pulsar(&"patron_noche")
+	revisar(c.vestuario.se_ve(&"arido") > se_ve and c.vestuario.se_ve(&"noche") < c.vestuario.se_ve(&"arido"), "el patrón de noche se ve más de día en lo árido")
+	await _pulsar(&"volver")
+	revisar(c.vestuario.puesto[&"patron"] == &"arido", "salir sin Guardar no cambia la ropa")
+	b.ir(&"uniforme")
+	await _pulsar(&"nodo_torso")
+	await _pulsar(&"ropa_impermeable")
+	await _pulsar(&"guardar_ropa")
+	await _pulsar(&"volver")
+	revisar(c.vestuario.puesto[&"torso"] == &"impermeable" and c.vestuario.moja() < 1.0 and c.vestuario.ruido() > 1.0, "la capa impermeable moja menos y suena más")
+	# Guardar y cargar
+	var copia := Campana.de_texto(c.a_texto())
+	var uno := c.a_texto().split("\n")
+	var dos := copia.a_texto().split("\n")
+	revisar(uno == dos, "la partida guardada vuelve igual")
+	for i in mini(uno.size(), dos.size()):
+		if uno[i] != dos[i]:
+			print("        ", uno[i].left(200), "  |  ", dos[i].left(200))
+			break
+	revisar(Campana.de_texto("basura").presupuesto == 18500, "un archivo dañado empieza de nuevo en vez de fallar")
+	# Alertas
+	b.ir(&"entrada")
+	c.operacion = &"recuperar"
+	revisar(b._alertas().is_empty() or not "Sin agua" in b._alertas(), "sin alertas falsas: %s" % [b._alertas()])
+	while c.inventario.gastar(&"agua"):
+		pass
+	c.inventario.frente.objetos[0].estado = 0.0
+	revisar("Sin agua" in b._alertas() and "Placa del frente rota" in b._alertas(), "avisa sin agua y con placa rota: %s" % [b._alertas()])
+	# Salir, recuperar la radio y volver
+	c.alijo = true
+	antes = c.presupuesto
+	await _pulsar(&"desplegar")
+	revisar(b.modal == &"salida", "DESPLEGAR muestra el resumen antes de salir")
+	await _pulsar(&"confirmar")
+	await _otra_escena()
+	revisar(not Principal.en_base and juego.patrullas.guardias.size() == 6 and not paused, "se despliega en el valle con los seis guardias")
+	revisar(juego.jugador.ambiente_mira() != null and Principal.campana == c, "el equipo es el mismo de la base")
+	var bultos := juego.inventario.bultos.map(func(x: Inventario.Bulto) -> String: return x.dentro.nombre)
+	revisar("Alijo" in bultos and not c.alijo and bultos.size() == 2, "el alijo espera en el valle: %s" % [bultos])
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	var radio: Objeto = null
+	for x: Inventario.Bulto in juego.inventario.bultos:
+		for o in x.dentro.objetos:
+			if o.id == &"radio":
+				radio = o
+				x.dentro.quitar(o)
+				break
+	revisar(radio != null and juego.inventario.guardar(radio), "la radio está en la mochila perdida y se puede tomar")
+	juego.jugador.position += Vector3(0, 0, -300)
+	revisar(not juego.en_salida(), "lejos del Mirador no se puede extraer")
+	juego.jugador.position += Vector3(0, 0, 300)
+	revisar(juego.en_salida(), "en el Mirador sí")
+	juego._al_tocar(&"extraer")
+	await _otra_escena()
+	b = juego.base
+	revisar(Principal.en_base and c.informe.get("cumplida", false) and c.presupuesto == antes + 2600, "volver con la radio cumple y paga 2600")
+	revisar(b.modal == &"informe" and c.confianza[&"mando"] == 1 and c.inventario.cuantos(&"radio") == 0, "se lee el informe, sube la confianza y se entrega la radio")
+	await _pulsar(&"cerrar_modal")
+	# El valle no se queda con cosas viejas
+	c.operacion = &"practica"
+	await _pulsar(&"desplegar")
+	await _pulsar(&"confirmar")
+	await _otra_escena()
+	revisar(juego.patrullas.guardias.is_empty() and juego.inventario.bultos.size() == 1, "la práctica sale sin guardias y con un solo bulto")
+	revisar(juego.inventario.bultos[0].dentro.objetos.all(func(o: Objeto) -> bool: return o.id != &"radio"), "la radio solo aparece en su encargo")
+	juego.placas_caidas = 2
+	juego._al_tocar(&"a_la_base")
+	await _otra_escena()
+	revisar(Principal.en_base and c.presupuesto == antes + 2600 + 300, "cada placa del campo de tiro paga 150")
+	DirAccess.remove_absolute(Campana.ARCHIVO)

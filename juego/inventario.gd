@@ -4,13 +4,18 @@ extends RefCounted
 
 const LIMITE := 40.0
 ## Lo puesto: uniforme, casco, chaleco sin placas, rifle, mochila, telémetro y pistolera. No ocupa celdas.
-const KILOS_PUESTO := 13.16
+const KILOS_PUESTO := 11.33
 
 var bolsillos := Contenedor.new("Bolsillos", 4, 1)
 var chaleco := Contenedor.new("Chaleco Táctico", 5, 2)
 var mochila := Contenedor.new("Mochila (35L)", 7, 4)
 var frente := Contenedor.new("Placa del frente", 2, 2)
 var espalda := Contenedor.new("Placa de la espalda", 2, 2)
+var cabeza := Contenedor.new("Casco", 2, 2)
+var oidos := Contenedor.new("Auricular", 2, 2)
+var cara := Contenedor.new("Máscara", 2, 2)
+var ropa: Vestuario                         ## para sumar lo que pesa de más
+var almacen: Contenedor                     ## el depósito, solo en la base
 var puesto := Objeto.nuevo(&"cargador")     ## el cargador que está en el rifle
 var bultos: Array[Bulto] = []        ## cosas en el suelo
 var rapido := &"agua"                ## lo que está en el acceso rápido
@@ -24,9 +29,9 @@ class Bulto extends RefCounted:
 
 
 func _init() -> void:
-	for c: Contenedor in ranuras():
-		c.ranura = &"placa"
-		c.poner(Objeto.nuevo(&"placa_ceramica"), Vector2i.ZERO)
+	for d: Array in [[frente, &"placa", &"placa_ceramica"], [espalda, &"placa", &"placa_ceramica"], [cabeza, &"cabeza", &"casco"], [oidos, &"oidos", &"auricular"], [cara, &"cara", &"buff"]]:
+		(d[0] as Contenedor).ranura = d[1]
+		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
 	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"venda", 1, 2, 0], [&"torniquete", 1, 3, 0], [&"linterna", 1, 2, 1]]:
@@ -47,9 +52,22 @@ func propios() -> Array[Contenedor]:
 	return [bolsillos, chaleco, mochila]
 
 
-## Lo que va puesto y se puede cambiar: las placas del chaleco.
+## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return [frente, espalda]
+	return [frente, espalda, cabeza, oidos, cara]
+
+
+## Qué hay en una ranura, o nada.
+static func en_ranura(c: Contenedor) -> StringName:
+	return &"" if c.objetos.is_empty() else c.objetos[0].id
+
+
+## En la base, el depósito también está a mano.
+func a_mano() -> Array[Objeto]:
+	var lista := todo()
+	if almacen != null:
+		lista.append_array(almacen.todo())
+	return lista
 
 
 func todo() -> Array[Objeto]:
@@ -61,7 +79,7 @@ func todo() -> Array[Objeto]:
 
 ## `en_rifle`: balas puestas en el rifle, que también pesan.
 func kilos(en_rifle := 0) -> float:
-	var total := KILOS_PUESTO + en_rifle * Objeto.KILOS_BALA
+	var total := KILOS_PUESTO + en_rifle * Objeto.KILOS_BALA + (ropa.kilos_de_mas() if ropa != null else 0.0)
 	for c in propios() + ranuras():
 		total += c.kilos()
 	return total
@@ -84,6 +102,8 @@ func contenedor_de(o: Objeto) -> Contenedor:
 	var pendientes: Array[Contenedor] = propios() + ranuras()
 	for b in bultos:
 		pendientes.append(b.dentro)
+	if almacen != null:
+		pendientes.append(almacen)
 	while not pendientes.is_empty():
 		var c: Contenedor = pendientes.pop_back()
 		if c.objetos.has(o):
@@ -96,7 +116,7 @@ func contenedor_de(o: Objeto) -> Contenedor:
 
 ## Gasta uno. Primero lo que está más a mano.
 func gastar(cual: StringName) -> bool:
-	for o in todo():
+	for o in a_mano():
 		if o.id == cual:
 			gastar_de(o)
 			return true
@@ -129,7 +149,11 @@ func balas() -> int:
 
 ## Las sueltas de un tipo.
 func sueltas(tipo: StringName) -> int:
-	return cuantos(Objeto.BALAS[tipo].caja)
+	var n := 0
+	for o in a_mano():
+		if o.id == Objeto.BALAS[tipo].caja:
+			n += o.cantidad
+	return n
 
 
 ## Saca hasta `n` balas: primero de los cargadores.
@@ -170,7 +194,10 @@ func meter_bala(o: Objeto, tipo: StringName) -> bool:
 
 ## Saca la de arriba y la devuelve a su caja. Falso si está vacío o si no hay dónde ponerla.
 func sacar_bala(o: Objeto) -> bool:
-	if o.balas == 0 or not guardar(Objeto.nuevo(Objeto.BALAS[o.tiros.back()].caja)):
+	if o.balas == 0:
+		return false
+	var suelta := Objeto.nuevo(Objeto.BALAS[o.tiros.back()].caja)
+	if not (almacen != null and almacen.guardar(suelta)) and not guardar(suelta):
 		return false
 	o.tiros.pop_back()
 	return true
@@ -209,10 +236,10 @@ func cambiar_cargador(o: Objeto) -> void:
 	puesto = o
 
 
-# --- Placas ------------------------------------------------------------------
+# --- Placas y lo que va puesto -------------------------------------------------
 
-## Pone esa placa y guarda la que había. Falso si la vieja no cabe en ningún lado.
-func cambiar_placa(o: Objeto, en: Contenedor) -> bool:
+## Pone esa pieza en su ranura y guarda la que había. Falso si la vieja no cabe en ningún lado.
+func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 	var de := contenedor_de(o)
 	if de == en:
 		return true
@@ -270,13 +297,26 @@ func soltar(o: Objeto, lugar: Vector3) -> Bulto:
 	return b
 
 
+## Lo que manda el enlace de apoyo: agua, balas y una placa.
+func dejar_alijo(lugar: Vector3) -> Bulto:
+	var b := Bulto.new()
+	b.lugar = lugar
+	b.dentro = Contenedor.new("Alijo", 4, 4)
+	for d: Array in [[&"agua", 2, 0, 0], [&"placa_ceramica", 1, 2, 0], [&"caja_balas", 20, 0, 2], [&"botiquin", 1, 2, 2]]:
+		_estrenar(b.dentro, d)
+	bultos.append(b)
+	return b
+
+
 ## Una mochila ajena en el valle, con cosas por registrar.
-func dejar_mochila(lugar: Vector3) -> Bulto:
+func dejar_mochila(lugar: Vector3, con_radio := true) -> Bulto:
 	var b := Bulto.new()
 	b.lugar = lugar
 	b.dentro = Contenedor.new("Mochila abandonada", 4, 6)
 	for d: Array in [[&"radio", 1, 0, 0], [&"agua", 1, 1, 0], [&"barrita", 2, 3, 0], [&"venda", 1, 3, 1], [&"abrigo", 1, 0, 2], [&"racion", 1, 2, 2], [&"pila", 1, 3, 2], [&"placa_ceramica", 1, 0, 4], [&"caja_perforante", 10, 2, 4], [&"caja_trazadora", 10, 2, 5]]:
 		_estrenar(b.dentro, d)
+	if not con_radio:
+		b.dentro.quitar(b.dentro.en(Vector2i.ZERO))
 	b.dentro.buscado = false
 	bultos.append(b)
 	return b

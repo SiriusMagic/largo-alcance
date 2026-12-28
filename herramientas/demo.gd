@@ -91,6 +91,8 @@ func correr() -> void:
 	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
 	DirAccess.remove_absolute(Principal.ARCHIVO)
 	Principal.con_guardias = false
+	Principal.campana = Campana.new()
+	Principal.en_base = false
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	var j := juego.jugador

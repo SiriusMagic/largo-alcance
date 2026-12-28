@@ -24,6 +24,7 @@ var mundo: Mundo
 var jugador: Jugador
 var companeros: Array[Guardia] = []
 var te_ve := false
+var moviendose := false
 var placa := false                       ## lleva placa: aguanta una bala común
 
 var _figura := FiguraGuardia.new()
@@ -122,7 +123,7 @@ func _sentir(paso: float, oido: float, tapa: float) -> void:
 
 
 func _limite(tapa: float) -> float:
-	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa)
+	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
 	return limite * (1.5 if estado == Estado.ALERTA else 1.0)
@@ -299,6 +300,7 @@ func _ir(p: Vector3, rapidez: float, delta: float) -> bool:
 
 
 func _mostrar(rapidez: float, delta: float) -> void:
+	moviendose = rapidez > 0.3
 	_figura.apunta = estado == Estado.ALERTA
 	_figura.animar(rapidez, delta, _postura)
 	_capsula.height = 1.80 if _postura == 0 else 1.25

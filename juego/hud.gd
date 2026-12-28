@@ -39,6 +39,8 @@ var fotos: Maquetas
 var bulto_cerca := false
 var patrullas: Patrullas
 var con_guardias := true
+var puede_salir := false         ## objetivo cumplido y en el Mirador
+var pasos_cerca: Array[Vector3] = []   ## guardias que se oyen con el auricular
 var guardias_a_la_vista: Array[Guardia] = []
 var _golpe := 0.0                ## destello rojo al recibir un tiro
 var _golpe_de := Vector3.ZERO    ## de dónde vino
@@ -153,6 +155,8 @@ func _ubicar_valle() -> void:
 	_botones[&"recargar_valle"] = Rect2(w * 0.5 - 200, h - m.y - 56, 386, 50)
 	if bulto_cerca:
 		_botones[&"registrar"] = Rect2(w * 0.5 - 150, h - m.y - 140, 300, 66)
+	if puede_salir:
+		_botones[&"extraer"] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
 	if eligiendo:
 		var lista := opciones_rapidas()
 		for i in lista.size():
@@ -172,10 +176,10 @@ func opciones_rapidas() -> Array[StringName]:
 	return lista
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "GUARDIAS"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "GUARDIAS"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
 
 func _marco_hoja() -> Rect2:
-	var medida := Vector2(620, 520) if hoja == &"abatido" else Vector2(620, 770)
+	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(620, 884)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -184,6 +188,7 @@ func _ubicar_hoja() -> void:
 	if hoja == &"abatido":
 		_botones[&"reiniciar"] = Rect2(marco.position + Vector2(50, 268), Vector2(520, 100))
 		_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
+		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 508), Vector2(520, 100))
 		return
 	for i in MENU.size():
 		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 124 + i * 122), Vector2(marco.size.x - 100, 100))
@@ -566,6 +571,9 @@ func _abajo() -> void:
 		draw_line(Vector2(px, caja.position.y + 11), Vector2(px, caja.end.y - 11), BORDE, 1)
 	if recargando > 0.0:
 		draw_rect(Rect2(caja.position + Vector2(8, caja.size.y - 6), Vector2((caja.size.x - 16) * (1.0 - recargando), 4)), AMBAR)
+	if _botones.has(&"extraer"):
+		draw_style_box(_caja_estilo(Color("8c2a22"), 10), _botones[&"extraer"])
+		_texto("EXTRAER", (_botones[&"extraer"] as Rect2).get_center(), 34, LETRA)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		_texto("REGISTRAR", (_botones[&"registrar"] as Rect2).get_center(), 30, LETRA)
@@ -632,7 +640,7 @@ func _hoja_abatido() -> void:
 	var medio := marco.position.x + marco.size.x * 0.5
 	_texto("Acércate acostado, con la lluvia a favor,", Vector2(medio, marco.position.y + 140), 28, APAGADO)
 	_texto("y cambia de sitio después de cada tiro.", Vector2(medio, marco.position.y + 180), 28, APAGADO)
-	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "GUARDIAS: %s" % ("SÍ" if con_guardias else "NO")]]:
+	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "GUARDIAS: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
 		if _botones.has(fila[0]):
 			_panel(_botones[fila[0]], fila[0] == &"reiniciar")
 			_texto(fila[1], _centro(fila[0]), 30, LETRA)
@@ -669,6 +677,9 @@ func _flecha_hacia(de: Vector3, radio: float, color: Color, medio_arco: float, g
 ## Quién sospecha y desde dónde: ámbar mientras duda, rojo cuando ya te vio.
 func _avisos_guardias() -> void:
 	var camara := jugador.camara_activa()
+	# Pasos que se oyen con el auricular: solo el lado, no la distancia
+	for p in pasos_cerca:
+		_flecha_hacia(p - jugador.global_position, 178.0, Color(HUESO, 0.35), 0.10, 4)
 	for g in patrullas.guardias:
 		if not g.en_pie:
 			continue

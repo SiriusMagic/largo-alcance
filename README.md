@@ -1,6 +1,8 @@
 # Largo Alcance (nombre provisional)
 
-Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura y la lluvia. Se quitan en Menú → Guardias.
+Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura, tu ropa y la lluvia.
+
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, pides y devuelves cosas, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
 
 ## Abrirlo
 
@@ -14,6 +16,13 @@ Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Bu
 |---|---|
 | `juego/balistica.gd` | Caída y freno de la bala. Cambia aquí la velocidad o el freno |
 | `juego/principal.gd` | Láser, torretas, paralaje, munición, disparo, guía y menú |
+| `juego/pantalla_base.gd` | Las pantallas de la base y qué hace cada botón |
+| `juego/base_motor.gd` | Botones, listas y depósito que usan esas pantallas |
+| `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `PRECIO` |
+| `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
+| `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
+| `juego/campamento.gd` | El campamento en 3D y sus tomas de cámara |
+| `juego/retratos.gd` | Los contactos y las fotos de Personalizar |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
@@ -43,9 +52,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones y guardias. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`) corre solo esa parte.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`) corre solo esa parte.
 
-`herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

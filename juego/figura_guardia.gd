@@ -23,6 +23,14 @@ func _ropa() -> Material:
 	return Colores.tela(Color("4a4c4e"))
 
 
+func _tela_mangas() -> Material:
+	return _ropa()
+
+
+func _cuchillo(_m: Molde) -> void:
+	pass
+
+
 func _torso() -> void:
 	var m := Molde.new()
 	var abrigo := Colores.tela(Color("3b4044"))
@@ -62,6 +70,10 @@ func _cabeza() -> void:
 
 ## Fusil corto, sin mira ni silenciador. A lo largo de Y, con la boca hacia abajo.
 func _rifle() -> Node3D:
+	return hacer_carabina()
+
+
+static func hacer_carabina() -> Node3D:
 	var nodo := Node3D.new()
 	var m := Molde.new()
 	var negro := Colores.metal()

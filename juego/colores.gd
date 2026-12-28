@@ -82,12 +82,12 @@ static func liso(color: Color, aspereza := 0.7, metal := 0.0) -> StandardMateria
 
 
 ## Camuflaje: tres capas de manchas de ruido sobre un fondo arena, y la trama de la tela en el relieve.
-static func camuflaje(escala := 2.6) -> StandardMaterial3D:
-	var clave := "camuflaje%.2f" % escala
+static func camuflaje(escala := 2.6, patron := &"arido") -> StandardMaterial3D:
+	var clave := "camuflaje%.2f%s" % [escala, patron]
 	if _guardados.has(clave):
 		return _guardados[clave]
 	if escala != 2.6:
-		var otro := camuflaje().duplicate() as StandardMaterial3D
+		var otro := camuflaje(2.6, patron).duplicate() as StandardMaterial3D
 		otro.uv1_scale = Vector3.ONE * escala
 		_guardados[clave] = otro
 		return otro
@@ -100,7 +100,9 @@ static func camuflaje(escala := 2.6) -> StandardMaterial3D:
 		var imagen := ruido.get_seamless_image(192, 192)
 		imagen.convert(Image.FORMAT_L8)
 		capas.append(imagen.get_data())
-	var tonos: Array[Color] = [Color("857b5c"), Color("5d6142"), Color("4c4130"), Color("a09874")]
+	var tonos: Array[Color] = []
+	for t: String in Vestuario.PATRONES[patron].tonos:
+		tonos.append(Color(t))
 	var datos := PackedByteArray()
 	datos.resize(192 * 192 * 3)
 	for i in 192 * 192:
@@ -142,6 +144,54 @@ static func parche() -> StandardMaterial3D:
 	m.roughness = 1.0
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_guardados["parche"] = m
+	return m
+
+
+## Parches de baja visibilidad: un escudo con tres cumbres, o una rosa de los vientos. Dibujados punto a punto.
+static func parche_propio(cual: StringName) -> StandardMaterial3D:
+	if cual == &"bandera":
+		return parche()
+	if _guardados.has(cual):
+		return _guardados[cual]
+	var imagen := Image.create_empty(96, 96, false, Image.FORMAT_RGBA8)
+	var fondo := Color("a08c62")
+	var tinta := Color("2c2a22")
+	for y in 96:
+		for x in 96:
+			var p := Vector2(x - 47.5, y - 47.5) / 48.0
+			var c := Color(0, 0, 0, 0)
+			var borde := 0.0
+			if cual == &"cumbre":
+				# Escudo: recto arriba y en punta abajo
+				var medio := 0.78 if p.y < 0.1 else 0.78 * sqrt(maxf(0.0, 1.0 - pow((p.y - 0.1) / 0.86, 2.0)))
+				borde = minf(medio - absf(p.x), minf(p.y + 0.90, 0.95 - p.y))
+			else:
+				borde = 0.92 - p.length()
+			if borde > 0.0:
+				c = fondo * (0.92 + 0.08 * ((x + y) % 2))
+				c.a = 1.0
+				if borde < 0.09:
+					c = tinta
+				elif cual == &"cumbre":
+					for m: Array in [[-0.34, 0.02, 0.42], [0.30, -0.06, 0.46], [0.0, -0.42, 0.62]]:
+						var cae: float = (p.y - (m[1] as float)) - absf(p.x - (m[0] as float)) * 1.35
+						if cae > 0.0 and cae < 0.11 and p.y < 0.40:
+							c = tinta
+					if p.y > 0.50 and p.y < 0.57 and absf(p.x) < 0.34:
+						c = tinta
+				else:
+					var a := p.angle()
+					var punta := 0.20 + 0.52 * pow(absf(cos(a * 2.0)), 9.0)
+					if p.length() < punta and p.length() > 0.10:
+						c = tinta
+			imagen.set_pixel(x, y, c)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _textura(imagen)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_guardados[cual] = m
 	return m
 
 

@@ -13,7 +13,7 @@ const RIEL: Array = [
 const TITULOS := {&"ropa": "Ropa y abrigo", &"armas": "Armas y munición", &"chaleco": "Chaleco y bolsillos", &"todo": "Todo", &"comida": "Comida y agua", &"medicina": "Medicinas", &"tactico": "Equipo táctico"}
 const ACCIONES := {&"abrir": "ABRIR", &"doblar": "DOBLAR", &"desdoblar": "DESDOBLAR", &"usar": "USAR", &"fijar": "FIJAR", &"girar": "GIRAR", &"soltar": "SOLTAR",
 	&"guardar": "GUARDAR", &"cargar": "CARGAR", &"recargar_cargador": "LLENAR", &"quitar_municion": "VACIAR",
-	&"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
+	&"poner": "PONERSE", &"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
 const FONDO := Color("14181b")
 const LINEA := Color(0.55, 0.60, 0.62, 0.30)
 const SEGUNDOS_BALA := 0.38         ## meter o sacar una bala del cargador
@@ -181,9 +181,33 @@ func sacar_balas(o: Objeto, cuantas := 99) -> void:
 			sacar_balas(o, cuantas - 1))
 
 
+## En el valle, casco, auricular y buff se ponen de una vez.
+func ponerse(o: Objeto) -> void:
+	for c in juego.inventario.ranuras():
+		if c.ranura == o.dato("ranura"):
+			if juego.inventario.cambiar_pieza(o, c):
+				juego.sonar(&"clic", -8.0, 0.8)
+				avisar("%s: %s" % [c.nombre, o.dato("nombre")], VERDE)
+				vestir()
+				elegido = null
+			else:
+				avisar(SIN_SITIO + " para lo que llevas puesto", LED)
+			return
+
+
+## El operador de la pantalla y el del valle llevan lo mismo.
+func vestir() -> void:
+	juego.vestir()
+
+
+func poner_traje(traje: Dictionary) -> void:
+	_operador.rehacer(traje)
+	_operador.posar()
+
+
 func poner_placa(o: Objeto, en: Contenedor) -> void:
 	empezar("Cambiando la placa", SEGUNDOS_PLACA, func() -> void:
-		if juego.inventario.cambiar_placa(o, en):
+		if juego.inventario.cambiar_pieza(o, en):
 			juego.sonar(&"recarga", -8.0, 0.8)
 			avisar("%s lista" % en.nombre, VERDE)
 			elegido = null
@@ -389,8 +413,11 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 		return false
 	if a.ranura != &"":
 		if o.dato("ranura") != a.ranura:
-			avisar("Ahí solo va una placa", LED)
+			avisar("Eso no va ahí", LED)
 			return false
+		if a.ranura != &"placa":
+			ponerse(o)
+			return true
 		poner_placa(o, a)
 		return true
 	if otro != null and otro != o and otro.id == &"cargador" and o.tipo_de_caja() != &"":
@@ -545,6 +572,8 @@ func hacer(accion: StringName) -> void:
 			meter_balas(o, tipo_bala if inv.sueltas(tipo_bala) > 0 else &"match")
 		&"quitar_municion":
 			sacar_balas(o)
+		&"poner":
+			ponerse(o)
 		&"al_frente":
 			poner_placa(o, inv.frente)
 		&"a_la_espalda":
@@ -666,7 +695,7 @@ func _dibujar_mochila() -> void:
 	var linea := "SOBRECARGA: no puedes correr" if pasa else ("Mostrando: %s" % TITULOS[filtro] if filtro != &"todo" else "Arrastra, o toca algo y luego su destino")
 	_texto_en(linea, Vector2(x + 17, 154), 22, LED if pasa else APAGADO)
 	for zona: Array in _zonas:
-		if zona[0] != ventana:
+		if zona[0] != ventana and (zona[0] as Contenedor).ranura == &"":
 			_dibujar_contenedor(zona[0], zona[1])
 	for id: StringName in [&"orden_chaleco", &"orden_mochila"]:
 		draw_style_box(_borde(Color(0.15, 0.17, 0.185, 0.95), LINEA), _botones[id])
@@ -1042,6 +1071,8 @@ func _ficha() -> void:
 		lineas.append(["Balas: %d de %d%s" % [o.balas, Objeto.BALAS_POR_CARGADOR, " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
 	elif o.tipo_de_caja() != &"":
 		lineas.append([Objeto.BALAS[o.tipo_de_caja()].hace, VERDE])
+	elif o.dato("ranura") != null and o.dato("ranura") != &"placa":
+		lineas.append([o.dato("hace_ver"), VERDE])
 	elif o.dato("ranura") == &"placa":
 		lineas.append(["%s • Estado: %d %%" % [o.dato("hace_ver"), ceili(o.estado)], VERDE if o.estado > 40.0 else AMBAR])
 	elif o.id == &"libreta":

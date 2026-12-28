@@ -71,6 +71,8 @@ func correr() -> void:
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
 	DirAccess.remove_absolute(Principal.ARCHIVO)
+	Principal.campana = Campana.new()
+	Principal.en_base = false
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	var j := juego.jugador

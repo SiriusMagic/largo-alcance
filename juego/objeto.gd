@@ -26,6 +26,17 @@ const CATALOGO := {
 	&"manta": {"nombre": "Manta térmica de campo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Descansar 1 hora sin enfriarte"},
 	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4},
 	&"libreta": {"nombre": "Libreta de tiro DOPE", "categoria": &"tactico", "kilos": 0.12, "w": 1, "h": 1, "max": 1},
+	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
+	&"casco": {"nombre": "Casco balístico", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Un tiro duele menos"},
+	&"gorra": {"nombre": "Gorra mate", "categoria": &"chaleco", "kilos": 0.10, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Pesa poco, no protege"},
+	&"boonie": {"nombre": "Sombrero de ala", "categoria": &"chaleco", "kilos": 0.14, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Rompe la silueta: te ven menos"},
+	&"auricular": {"nombre": "Auricular táctico", "categoria": &"chaleco", "kilos": 0.35, "w": 2, "h": 2, "max": 1, "ranura": &"oidos", "hace_ver": "Oyes pasos a 45 m"},
+	&"buff": {"nombre": "Buff de cuello", "categoria": &"chaleco", "kilos": 0.08, "w": 1, "h": 1, "max": 1, "ranura": &"cara", "hace_ver": "Tapa la cara y abriga"},
+	&"rifle": {"nombre": "Rifle .338", "categoria": &"arma", "kilos": 7.20, "w": 6, "h": 2, "max": 1, "fijo": true},
+	&"cuchillo": {"nombre": "Cuchillo de campo", "categoria": &"arma", "kilos": 0.32, "w": 3, "h": 1, "max": 1, "fijo": true},
+	&"chaleco": {"nombre": "Chaleco portaplacas", "categoria": &"chaleco", "kilos": 2.10, "w": 3, "h": 3, "max": 1, "fijo": true},
+	&"pistola": {"nombre": "Pistola", "categoria": &"arma", "kilos": 0.80, "w": 2, "h": 2, "max": 1, "fijo": true},
+	&"carabina": {"nombre": "Carabina", "categoria": &"arma", "kilos": 3.40, "w": 6, "h": 2, "max": 1, "fijo": true},
 	&"radio": {"nombre": "Radio", "categoria": &"tactico", "kilos": 0.60, "w": 1, "h": 2, "max": 1},
 }
 const KILOS_BALA := 0.045
@@ -130,6 +141,8 @@ func acciones(suelto := false) -> Array[StringName]:
 	if dato("ranura") == &"placa":
 		a.append(&"al_frente")
 		a.append(&"a_la_espalda")
+	elif dato("ranura") != null:
+		a.append(&"poner")
 	if dato("hace") != null and not (id == &"abrigo" and plegado):
 		a.append(&"usar")
 		a.append(&"fijar")

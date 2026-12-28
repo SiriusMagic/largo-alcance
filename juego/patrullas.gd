@@ -35,6 +35,7 @@ func desplegar(juego: Principal) -> void:
 		guardias.append(g)
 		add_child(g)
 		g.vio.connect(func(_g: Guardia) -> void:
+			juego.descubierto = true
 			juego.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
 			juego.sonar(&"alerta", -9.0))
 		g.tiro.connect(_al_disparar)
@@ -49,6 +50,15 @@ func retirar() -> void:
 
 func en_pie() -> int:
 	return guardias.filter(func(g: Guardia) -> bool: return g.en_pie).size()
+
+
+## Los que caminan a menos de 45 m: el auricular los deja oír.
+func pasos_cerca() -> Array[Vector3]:
+	var lista: Array[Vector3] = []
+	for g in guardias:
+		if g.en_pie and g.moviendose and g.global_position.distance_to(principal.jugador.global_position) < 45.0:
+			lista.append(g.global_position)
+	return lista
 
 
 ## El que más cerca está de encontrarte.

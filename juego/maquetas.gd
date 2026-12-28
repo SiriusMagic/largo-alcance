@@ -79,7 +79,12 @@ func _retratar(id: StringName, plegado: bool, celda: Vector2, medida: Vector2) -
 	var caja := AABB()
 	var primera := true
 	for malla: MeshInstance3D in giro.find_children("*", "MeshInstance3D", true, false):
-		var lugar := Transform3D(giro.basis, Vector3.ZERO) * malla.transform
+		var lugar := malla.transform
+		var padre := malla.get_parent() as Node3D
+		while padre != giro:
+			lugar = padre.transform * lugar
+			padre = padre.get_parent() as Node3D
+		lugar = Transform3D(giro.basis, Vector3.ZERO) * lugar
 		var suya := lugar * malla.mesh.get_aabb()
 		# El recuadro exacto, punto por punto, para que nada quede chico
 		var exacta := AABB()
@@ -247,6 +252,44 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 			m.poner(Molde.bloque(Vector3(0.94, 1.24, 0.13), 16.0), Colores.liso(Color("e3dac2"), 0.9), Transform3D(Basis(), Vector3(0.045, 0, 0)))
 			m.poner(Molde.bloque(Vector3(0.07, 1.33, 0.21), 10.0), Colores.liso(Color("2b211a"), 0.8), Transform3D(Basis(), Vector3(0.28, 0, 0)))
 			angulo = Vector3(18, -34, -10)
+		&"kit_limpieza":
+			m.poner(Molde.tubo([[0, 0.24, 0.24], [0.62, 0.24, 0.24], [0.72, 0.10, 0.10], [0.92, 0.08, 0.08], [1.1, 0.02, 0.02]], 2.0, 16), Colores.liso(Color("d3cdbb"), 0.5), Transform3D(Basis(), Vector3(1.05, -0.45, 0)))
+			m.poner(Molde.tubo([[0.18, 0.245, 0.245], [0.46, 0.245, 0.245]], 2.0, 16), Colores.liso(Color("9c4028"), 0.6), Transform3D(Basis(), Vector3(1.05, -0.45, 0)))
+			for k in 3:
+				var vara := Molde.barra(Vector3(-1.4, 0.34 - k * 0.34, 0.1 * k), Vector3(0.62, 0.10 - k * 0.26, 0.1 * k), 0.035, 0.035)
+				m.poner(vara[0], Colores.laton(), vara[1])
+				var cepillo := Molde.barra(Vector3(0.15, 0.156 - k * 0.27, 0.1 * k), Vector3(0.62, 0.10 - k * 0.26, 0.1 * k), 0.11, 0.09)
+				m.poner(cepillo[0], [Colores.cobre(), Colores.tela(Color("2c2a26"), 9.0), Colores.tela(Color("cfc6ae"), 9.0)][k], cepillo[1])
+			angulo = Vector3(14, -14, 0)
+		&"casco", &"gorra", &"boonie", &"auricular", &"buff":
+			_de_operador(id, en)
+			return Vector3(-8, 142, 0)
+		&"chaleco":
+			_de_operador(id, en)
+			return Vector3(-5, 158, 0)
+		&"rifle":
+			var r := Operador.hacer_rifle(Operador.TRAJE)
+			r.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+			en.add_child(r)
+			return Vector3(4, 0, 0)
+		&"carabina":
+			var g := FiguraGuardia.hacer_carabina()
+			g.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+			en.add_child(g)
+			return Vector3(4, 0, 0)
+		&"pistola":
+			m.poner(Molde.bloque(Vector3(1.75, 0.34, 0.26), 9.0), negro, Transform3D(Basis(), Vector3(-0.1, 0.46, 0)))
+			m.poner(Molde.bloque(Vector3(1.45, 0.20, 0.24), 9.0), Colores.polimero(), Transform3D(Basis(), Vector3(0.0, 0.22, 0)))
+			m.poner(Molde.bloque(Vector3(0.44, 1.05, 0.25), 7.0), Colores.polimero(), Transform3D(Basis(Vector3.BACK, 0.24), Vector3(0.60, -0.32, 0)))
+			for t: Array in [[Vector3(-0.06, 0.12, 0), Vector3(-0.02, -0.18, 0)], [Vector3(-0.02, -0.18, 0), Vector3(0.36, -0.18, 0)]]:
+				var aro := Molde.barra(t[0], t[1], 0.035, 0.035)
+				m.poner(aro[0], Colores.polimero(), aro[1])
+			angulo = Vector3(6, -14, 0)
+		&"cuchillo":
+			m.poner(Molde.tubo([[0.0, 0.17, 0.035], [1.10, 0.17, 0.035], [1.50, 0.10, 0.025, -0.05], [1.72, 0.01, 0.01, -0.12]], 1.6, 16), Colores.liso(Color("55595d"), 0.35, 0.6), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.05, 0, 0)))
+			m.poner(Molde.bloque(Vector3(0.10, 0.50, 0.14), 5.0), negro)
+			m.poner(Molde.tubo([[0.0, 0.13, 0.10], [0.5, 0.16, 0.12], [1.0, 0.12, 0.10], [1.06, 0.15, 0.12]], 2.6, 16), Colores.liso(Color("33352c"), 0.85), Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.05, 0, 0)))
+			angulo = Vector3(10, -10, -6)
 		&"radio":
 			m.poner(Molde.bloque(Vector3(0.62, 1.25, 0.36), 8.0), Colores.polimero(), Transform3D(Basis(), Vector3(0, -0.2, 0)))
 			var antena := Molde.barra(Vector3(-0.18, 0.4, 0), Vector3(-0.18, 1.35, 0), 0.055, 0.035)
@@ -267,3 +310,34 @@ static func _rollo(m: Molde, tela: Material, correa: Material, medio: float, r: 
 		m.poner(Molde.tubo([[-0.02, r * (0.72 - k * 0.22), r * (0.72 - k * 0.22)], [0.0, r * (0.74 - k * 0.22), r * (0.74 - k * 0.22)]], 2.0, 22), correa if k % 2 == 0 else tela, tumbado)
 	for x: float in [-0.5, 0.5]:
 		m.poner(Molde.tubo([[-0.07, r * 1.05, r * 1.05], [0.07, r * 1.05, r * 1.05]], 2.0, 26), correa, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x * medio, 0, 0)))
+
+
+## Una prenda sola, sacada del mismo operador que se ve en el valle.
+static func _de_operador(id: StringName, en: Node3D) -> void:
+	var o := Operador.new()
+	var solo := Operador.TRAJE.duplicate()
+	o.traje = solo
+	var m := Molde.new()
+	match id:
+		&"casco":
+			o._casco(m)
+		&"gorra", &"boonie":
+			solo[&"cabeza"] = id
+			o._sombrero(m)
+		&"auricular":
+			o._audifonos(m)
+			var arco: Vector3
+			for k in 13:
+				var a := PI * k / 12.0
+				var p := Vector3(cos(a) * 0.118, 0.115 + sin(a) * 0.115, 0.018)
+				if k > 0:
+					var b := Molde.barra(arco, p, 0.009, 0.009, 8)
+					m.poner(b[0], Colores.metal(), b[1])
+				arco = p
+		&"buff":
+			o._buff(m)
+		&"chaleco":
+			o._chaleco(m)
+	m.en(en)
+	for suelto: Node in [o._cuerpo, o._brazos, o._cuello, o._aparato, o]:
+		suelto.free()

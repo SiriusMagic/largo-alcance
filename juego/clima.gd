@@ -4,11 +4,11 @@ extends RefCounted
 
 enum Lluvia { NADA, LIGERA }
 
-const TEMPERATURA := 18
 const RUMBO := deg_to_rad(135.0)     ## hacia dónde va el aire: viene del noroeste
 
 var lluvia := Lluvia.LIGERA
 var tiempo := 0.0
+var grados := 18
 
 
 ## Metros por segundo en el plano, con rachas suaves. -Z es el norte.
@@ -18,4 +18,4 @@ func viento() -> Vector3:
 
 
 func texto() -> String:
-	return "LLUVIA: %s • VIENTO: %s m/s NW • %d °C" % ["LIGERA" if lluvia == Lluvia.LIGERA else "NO", Hud.decimal(viento().length()), TEMPERATURA]
+	return "LLUVIA: %s • VIENTO: %s m/s NW • %d °C" % ["LIGERA" if lluvia == Lluvia.LIGERA else "NO", Hud.decimal(viento().length()), grados]
