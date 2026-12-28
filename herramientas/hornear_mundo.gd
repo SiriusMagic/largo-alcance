@@ -30,8 +30,8 @@ func _init() -> void:
 	ruido_quebradas.fractal_octaves = 3
 
 	var datos := D.new()
-	datos.alturas.resize((D.LADO + 1) * (D.LADO + 1))
-	for iz in D.LADO + 1:
+	datos.alturas.resize((D.LADO + 1) * (D.LARGO + 1))
+	for iz in D.LARGO + 1:
 		for ix in D.LADO + 1:
 			var x := ix * D.CELDA - D.MITAD
 			var z := iz * D.CELDA - D.MITAD
@@ -39,11 +39,11 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://mundo/trozos")
 	ResourceSaver.save(datos, "res://mundo/alturas.res", ResourceSaver.FLAG_COMPRESS)
 
-	for tz in D.TROZOS:
+	for tz in D.TROZOS_LARGO:
 		for tx in D.TROZOS:
 			ResourceSaver.save(malla_trozo(datos, tx, tz),
 				"res://mundo/trozos/t_%d_%d.res" % [tx, tz], ResourceSaver.FLAG_COMPRESS)
-	print("Valle listo: ", D.TROZOS * D.TROZOS, " trozos")
+	print("Valle listo: ", D.TROZOS * D.TROZOS_LARGO, " trozos")
 	quit()
 
 
@@ -60,7 +60,7 @@ func forma(x: float, z: float) -> float:
 	h += maxf(0.0, ruido_lomas.get_noise_2d(x, z)) * 26.0 * smoothstep(90.0, 320.0, lejos)
 	# Sierra: cierra el valle por los cuatro costados
 	var pared := smoothstep(420.0, 1500.0, lejos)
-	pared = maxf(pared, smoothstep(1500.0, 2048.0, absf(z)) * 0.8)
+	pared = maxf(pared, (smoothstep(1500.0, 2048.0, -z) if z < 0.0 else smoothstep(D.SUR - 548.0, D.SUR, z)) * 0.8)
 	h += pared * (260.0 + 330.0 * (ruido_sierra.get_noise_2d(x, z) * 0.5 + 0.5))
 	# Barrancos en las laderas, lejos del fondo donde se dispara
 	h += smoothstep(480.0, 760.0, lejos) * 46.0 * ruido_quebradas.get_noise_2d(x, z)

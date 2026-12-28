@@ -2,7 +2,9 @@
 
 Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura, tu ropa y la lluvia.
 
-Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, pides y devuelves cosas, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
+En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce hasta el punto de tiro, a 2 km del objetivo, disparas y sales por el Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla.
+
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
 
 ## Abrirlo
 
@@ -18,7 +20,9 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/principal.gd` | Láser, torretas, paralaje, munición, disparo, guía y menú |
 | `juego/pantalla_base.gd` | Las pantallas de la base y qué hace cada botón |
 | `juego/base_motor.gd` | Botones, listas y depósito que usan esas pantallas |
-| `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `PRECIO` |
+| `juego/armeria.gd` | Todo lo que se vende: armas, balas, cargadores, protección, medicina, comida y telémetros, con sus números y sus modelos. Agrega aquí lo nuevo |
+| `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
+| `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `armeria.gd` y `PRECIOS` |
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
 | `juego/campamento.gd` | El campamento en 3D y sus tomas de cámara |
@@ -27,7 +31,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | Mochila, Vida, Misión y Mapa |
-| `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Agrega aquí las nuevas |
+| `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Lo que se compra está en `armeria.gd` |
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
@@ -39,7 +43,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/clima.gd` | Lluvia y viento. El viento es solo ambiente: no mueve la bala |
 | `juego/colores.gd` | Materiales PBR hechos con ruido (tela, metal, roca, madera) |
 | `juego/blanco.gd` | Las placas. Muévelas en `principal.tscn`: se posan solas en el suelo |
-| `juego/mundo.gd` | Rocas, árboles, arbustos, hierba, sombras y aldea |
+| `juego/mundo.gd` | Rocas, árboles, arbustos, hierba, sombras, aldea, pozo, charcas y el sur del valle |
 | `juego/planta.gd` | Árboles y arbustos |
 | `juego/*.gdshader` | Suelo, cielo, lluvia, hierba, sombras y desenfoque de la mira |
 | `herramientas/hornear_mundo.gd` | La forma del valle. Si la cambias, vuelve a correrlo |
@@ -52,9 +56,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`) corre solo esa parte.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`) corre solo esa parte.
 
-`herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

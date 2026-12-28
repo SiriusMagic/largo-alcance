@@ -677,8 +677,8 @@ func _operaciones() -> void:
 		_texto_en(d.nombre, caja.position + Vector2(24, 34), 32, LETRA)
 		_texto_en(d.tipo, caja.position + Vector2(24, 70), 23, NARANJA if id == _c.operacion else APAGADO)
 		_texto_der("%s%s" % [miles(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 36), 29, VERDE)
-		_texto_der("Sin guardias" if not d.guardias else "Seis guardias", Vector2(caja.end.x - 24, caja.position.y + 72), 22, APAGADO)
-		parrafo(d.texto, caja.position + Vector2(24, 112), ancho - 48, 24, LETRA)
+		_texto_der("Sin guardias" if not d.guardias else ("Once guardias • de noche" if d.has("noche") else "Seis guardias"), Vector2(caja.end.x - 24, caja.position.y + 72), 22, APAGADO)
+		parrafo(d.texto, caja.position + Vector2(24, 104), ancho - 48, 23, LETRA)
 	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
 	_texto_en("%s • %s" % [_c.texto_hora(), _clima()], Vector2(x, abajo.get_center().y), 22, APAGADO)
 	_boton_desplegar(Rect2(abajo.end.x - 280, abajo.position.y, 280, 90), &"desplegar")
@@ -689,20 +689,25 @@ func _mapa_mision(caja: Rect2) -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
 	# Solo el centro del valle, donde pasa todo
-	var medio := 1250.0
-	var n := _mapa.get_width()
-	var parte := Rect2(Vector2.ONE * n * 0.5 * (1.0 - medio / TerrenoDatos.MITAD), Vector2.ONE * n * medio / TerrenoDatos.MITAD)
+	var noche: bool = _c.operacion == &"infiltrar"
+	var medio := 2750.0 if noche else 1250.0
+	var medio_z := 1060.0 if noche else 0.0
+	var por_pixel := TerrenoDatos.MITAD * 2.0 / _mapa.get_width()
+	var parte := Rect2(Vector2(TerrenoDatos.MITAD - medio, TerrenoDatos.MITAD + medio_z - medio) / por_pixel, Vector2.ONE * medio * 2.0 / por_pixel)
 	var aire := caja.size.x / caja.size.y
 	parte = Rect2(parte.position + Vector2(parte.size.x * (1.0 - aire) * 0.5, 0), Vector2(parte.size.x * aire, parte.size.y))
 	draw_texture_rect_region(_mapa, caja, parte)
-	var a := func(px: float, pz: float) -> Vector2: return caja.get_center() + Vector2(px, pz) / (medio * 2.0) * caja.size.y
-	for k in range(-2, 3):
+	var a := func(px: float, pz: float) -> Vector2: return caja.get_center() + Vector2(px, pz - medio_z) / (medio * 2.0) * caja.size.y
+	for k in range(-2, 3) if not noche else range(-3, 8):
 		draw_line(Vector2(caja.position.x, a.call(0, k * 500.0).y), Vector2(caja.end.x, a.call(0, k * 500.0).y), Color(0, 0, 0, 0.18), 1)
 	var hay: bool = Operaciones.LISTA[_c.operacion].guardias
 	var marcas: Array = [[Vector2(0, 1078), "Mirador", VERDE]]
 	if hay:
 		marcas.append([Vector2(-190, 120), "Aldea", LED])
-		marcas.append([Vector2(Mundo.camino(480.0) + 12, 480), "Camino", LED])
+		if noche:
+			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro, 2 km", NARANJA], [Operaciones.JEFE, "Objetivo", LED]])
+		else:
+			marcas.append([Vector2(Mundo.camino(480.0) + 12, 480), "Camino", LED])
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])

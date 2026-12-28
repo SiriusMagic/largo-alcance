@@ -4,6 +4,7 @@ extends Operador
 
 var apunta := false        ## con el fusil al hombro; si no, lo lleva bajo
 var con_placa := false     ## chaleco con placa, para reconocerlo con el telémetro
+var es_jefe := false       ## abrigo claro y boina: se lo reconoce de lejos
 var _alzado := 0.0
 
 
@@ -20,7 +21,7 @@ func _agarre(lado: float) -> Array[Vector3]:
 
 
 func _ropa() -> Material:
-	return Colores.tela(Color("4a4c4e"))
+	return Colores.tela(Color("8a7f68") if es_jefe else Color("4a4c4e"))
 
 
 func _tela_mangas() -> Material:
@@ -37,7 +38,7 @@ func _armas_de_apoyo() -> void:
 
 func _torso() -> void:
 	var m := Molde.new()
-	var abrigo := Colores.tela(Color("3b4044"))
+	var abrigo := Colores.tela(Color("b3a688") if es_jefe else Color("3b4044"))
 	var correa := Colores.tela(Color("26282a"))
 	m.poner(Molde.tubo([[-0.16, 0.165, 0.125], [-0.04, 0.180, 0.135], [0.20, 0.180, 0.130], [0.36, 0.195, 0.135], [0.47, 0.210, 0.132], [0.54, 0.192, 0.115], [0.60, 0.118, 0.090], [0.655, 0.078, 0.082]]), abrigo)
 	if con_placa:
@@ -69,6 +70,8 @@ func _cabeza() -> void:
 	for lado: float in [-1.0, 1.0]:
 		m.poner(Molde.bola(0.007, 0.006, 0.004), Colores.liso(Color("1d1814"), 0.3), Transform3D(Basis(), Vector3(lado * 0.028, 0.082, -0.112)))
 	m.poner(Molde.tubo([[0.118, 0.087, 0.107, 0, -0.004], [0.150, 0.087, 0.107, 0, -0.004]], 2.1, 18), Colores.tela(Color("2f3336")))
+	if es_jefe:
+		m.poner(Molde.tubo([[0.170, 0.094, 0.112], [0.196, 0.128, 0.136, 0.016, 0], [0.226, 0.122, 0.128, 0.022, 0], [0.246, 0.060, 0.064, 0.018, 0]], 2.0, 20), Colores.tela(Color("8c2f2a")))
 	m.en(_cuello)
 
 

@@ -32,6 +32,10 @@ var base: PantallaBase
 var campamento: Campamento
 var placas_caidas := 0          ## en esta salida
 var descubierto := false
+var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
+var insercion: Insercion
+var marcha := false              ## el tiempo pasa más rápido mientras caminas
+var _fogata: OmniLight3D
 var impactos := 0
 var _inicio := Vector3.ZERO     ## el Mirador: de aquí sales y aquí te recogen
 var ultimo_uso := false         ## si lo último que se usó sirvió de algo
@@ -92,6 +96,7 @@ func _ready() -> void:
 	mundo.largo_sombra = Vector2(luz.x, luz.z).length() / -luz.y
 	jugador.position.y = mundo.altura(jugador.position.x, jugador.position.z) + 0.1
 	_inicio = jugador.position
+	Engine.time_scale = 1.0
 	vestir()
 	var lugares: Array[Vector3] = []
 	for b in blancos:
@@ -101,6 +106,15 @@ func _ready() -> void:
 		b.rotation.y = atan2(d.x, d.z)
 	mundo.construir(jugador.position, lugares)
 	_cielo()
+	if de_noche():
+		var a := Operaciones.ATERRIZAJE
+		jugador.position = Vector3(a.x + 3.2, mundo.altura(a.x + 3.2, a.y - 1.0) + 0.1, a.y - 1.0)
+		jugador.guinada = 0.0
+		# De noche no hay placas de práctica
+		for b in blancos:
+			b.queue_free()
+		blancos.clear()
+		_fogata = mundo.fogata(Operaciones.JEFE + Vector2(-2.4, -2.6))
 	hud.jugador = jugador
 	hud.patrullas = patrullas
 	hud.con_guardias = con_guardias
@@ -161,6 +175,46 @@ func _ready() -> void:
 		base.entrar()
 	elif foto == "":
 		foto = campana.a_texto()
+	if de_noche():
+		insercion = Insercion.new()
+		insercion.juego = self
+		insercion.lugar = Vector3(Operaciones.ATERRIZAJE.x, mundo.altura(Operaciones.ATERRIZAJE.x, Operaciones.ATERRIZAJE.y), Operaciones.ATERRIZAJE.y)
+		add_child(insercion)
+
+
+# --- La salida de noche --------------------------------------------------------
+
+func de_noche() -> bool:
+	return not en_base and con_guardias and campana.operacion == &"infiltrar"
+
+
+func falta_al_objetivo() -> float:
+	return Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.JEFE)
+
+
+## Se puede adelantar el tiempo si vas de pie, lejos del punto de tiro y nadie sospecha ni anda cerca.
+func puede_marchar() -> bool:
+	if not de_noche() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < 2080.0:
+		return false
+	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
+
+
+func insercion_activa() -> bool:
+	return is_instance_valid(insercion) and insercion.activa
+
+
+func _marchar(delta: float) -> void:
+	hud.puede_marchar = puede_marchar()
+	if marcha and (not hud.puede_marchar or not hud.moviendose):
+		if not hud.puede_marchar:
+			hud.avisar("Hay alguien cerca: el tiempo vuelve a su ritmo" if falta_al_objetivo() > 2080.0 else "Ya estás a 2 km: busca desde dónde verlo", Hud.AMBAR, 4.0)
+			hud.carrera = false
+		marcha = false
+	Engine.time_scale = 4.0 if marcha else 1.0
+	hud.marcha = marcha
+	hud.objetivo = falta_al_objetivo() if de_noche() and patrullas.jefe != null and patrullas.jefe.en_pie else -1.0
+	if _fogata != null:
+		_fogata.light_energy = 9.0 + 1.2 * sin(clima.tiempo * 9.0) + 0.8 * sin(clima.tiempo * 23.0)
 
 
 # --- Base y salidas ----------------------------------------------------------
@@ -202,6 +256,9 @@ func vestir() -> void:
 ## Sale de la base al valle con el encargo elegido. Vuelve a cargar la escena para empezar limpio.
 func desplegar() -> void:
 	campana.pasar(20)
+	# La infiltración sale siempre a las 23:00
+	if Operaciones.LISTA[campana.operacion].has("noche"):
+		campana.pasar(posmod(23 * 60 - campana.minutos, 24 * 60))
 	campana.informe = {}
 	campana.inventario.almacen = null
 	con_guardias = Operaciones.LISTA[campana.operacion].guardias
@@ -242,6 +299,7 @@ func reintentar() -> void:
 
 
 func _recargar_escena() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -302,6 +360,7 @@ func poner_hora(hora: float) -> void:
 	cielo.set_shader_parameter("claro", mezcla.call(6))
 	cielo.set_shader_parameter("oscuro", mezcla.call(7))
 	cielo.set_shader_parameter("horizonte", mezcla.call(8))
+	mundo.reflejar((mezcla.call(6) as Color).lerp(mezcla.call(8), 0.5))
 
 
 ## Ruido para las nubes: se calcula al abrir, sin imágenes guardadas.
@@ -336,6 +395,10 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_marchar(delta)
+	if insercion_activa():
+		hud.giro = Vector2.ZERO
+		hud.palanca = Vector2.ZERO
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	clima.tiempo += delta
 	mundo.mover_aire(clima.viento())
@@ -626,6 +689,11 @@ func _al_tocar(id: StringName) -> void:
 			cambiar_arma()
 		&"llenar":
 			llenar_agua()
+		&"marcha":
+			marcha = not marcha
+			if marcha:
+				hud.carrera = _puede_correr(inventario.carga())
+				hud.moviendose = true
 		&"filo":
 			usar_filo()
 		&"apuntar":
@@ -1034,7 +1102,9 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 			hud.avisar("Su placa paró la bala a %s m" % Hud.miles(metros), Hud.AMBAR, 4.0)
 			g.alertar(bala.origen, true)
 			return
-		hud.avisar("Guardia abatido a %s m en %s s" % [Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 4.0)
+		if g == patrullas.jefe:
+			metros_al_jefe = metros
+		hud.avisar("%s a %s m en %s s" % ["Objetivo abatido" if g == patrullas.jefe else "Guardia abatido", Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)
 		if patrullas.en_pie() == 0:
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan guardias", Colores.VERDE, 5.0))
 		return
@@ -1122,6 +1192,9 @@ func _guia() -> String:
 		var a := Operaciones.avance(campana.operacion, self)
 		if a[0] >= a[1] and a[1] > 0:
 			return "Objetivo cumplido: toca EXTRAER" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
+		if de_noche():
+			var hasta := Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
+			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva boina roja"
 		return "%s: %d de %d %s" % [Operaciones.LISTA[campana.operacion].nombre, a[0], a[1], a[2]]
 	if aciertos > 0:
 		return ""

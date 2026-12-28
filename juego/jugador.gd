@@ -224,7 +224,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if en_aire and is_on_floor() and bajando > 8.0:
 		cayo.emit(bajando)
 	position.x = clampf(position.x, -LIMITE, LIMITE)
-	position.z = clampf(position.z, -LIMITE, LIMITE)
+	position.z = clampf(position.z, -LIMITE, TerrenoDatos.SUR - 90.0)
 	# Red de seguridad: si algo lo mete bajo el terreno, vuelve a la superficie
 	var piso_y: float = suelo.call(position.x, position.z)
 	if position.y < piso_y - 0.5:
@@ -282,7 +282,7 @@ func _actualizar_camaras() -> void:
 	var pivote := global_position + Vector3(0, _ojos + 0.15, 0) + Basis(Vector3.UP, guinada) * Vector3(_ladeo * 0.35, 0, 0)
 	# Acostado, la cámara se aleja y sube para que las botas no tapen el valle
 	var tendido := clampf((1.02 - _ojos) / 0.66, 0.0, 1.0)
-	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.55, 0.06, 1.25), _apunta).lerp(Vector3(0.75, 0.62, 3.9), tendido * (1.0 - _apunta * 0.6))
+	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.70, 0.10, 1.55), _apunta).lerp(Vector3(0.75, 0.62, 3.9), tendido * (1.0 - _apunta * 0.6))
 	_camara.fov = lerpf(58.0, 40.0, _apunta)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)

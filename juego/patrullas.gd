@@ -7,6 +7,7 @@ const OIDO_IMPACTO := 45.0       ## metros a los que alarma una bala que pega
 
 var guardias: Array[Guardia] = []
 var principal: Principal
+var jefe: Guardia                ## el objetivo de la salida de noche
 
 
 func desplegar(juego: Principal) -> void:
@@ -25,13 +26,30 @@ func desplegar(juego: Principal) -> void:
 			tramo.append(Vector2(Mundo.camino(z) + 9.0 + i * 5.0, z + i * 7.0))
 		rutas.append(tramo)
 	rutas.append(PackedVector2Array([Vector2(95, -330), Vector2(120, -400), Vector2(70, -430)]))
+	var con_jefe := campana_de(juego) == &"infiltrar"
+	if con_jefe:
+		# Deja libre el punto de tiro: los del camino van más al sur, por donde llegas
+		rutas[3] = _tramo_del_camino(1760.0, 2050.0, 11.0)
+		rutas[4] = _tramo_del_camino(2620.0, 2860.0, -13.0)
+		var c := Operaciones.JEFE
+		rutas.append(PackedVector2Array([c, c + Vector2(4.5, 1.5), c + Vector2(1.0, 4.0)]))
+		for k in 3:
+			var vuelta := PackedVector2Array()
+			for q in 5:
+				var a := TAU * (q / 5.0 + k / 3.0) * (1.0 if k != 1 else -1.0)
+				vuelta.append(c + Vector2(cos(a), sin(a)) * (20.0 + k * 9.0))
+			rutas.append(vuelta)
+		rutas.append(_tramo_del_camino(-700.0, -420.0, 10.0))
 	for i in rutas.size():
 		var g := Guardia.new()
 		g.mundo = juego.mundo
 		g.jugador = juego.jugador
 		g.companeros = guardias
 		g.preparar(rutas[i], 31 + i)
-		g.placa = i in [1, 4]
+		g.placa = i in [1, 4, 8]
+		if con_jefe and i == 6:
+			jefe = g
+			g.es_jefe = true
 		guardias.append(g)
 		add_child(g)
 		g.vio.connect(func(_g: Guardia) -> void:
@@ -42,7 +60,20 @@ func desplegar(juego: Principal) -> void:
 		g.cayo.connect(func(caido: Guardia) -> void: _al_caer(caido))
 
 
+static func campana_de(juego: Principal) -> StringName:
+	return juego.campana.operacion
+
+
+static func _tramo_del_camino(desde: float, hasta: float, corrido: float) -> PackedVector2Array:
+	var tramo := PackedVector2Array()
+	for t: float in [0.0, 0.33, 0.66, 1.0, 0.66, 0.33]:
+		var z := lerpf(desde, hasta, t)
+		tramo.append(Vector2(Mundo.camino(z) + corrido, z))
+	return tramo
+
+
 func retirar() -> void:
+	jefe = null
 	for g in guardias:
 		g.queue_free()
 	guardias.clear()

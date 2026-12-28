@@ -61,6 +61,9 @@ var eligiendo := false           ## lista del acceso rápido abierta
 var arma := &"rifle"
 var apuntando := false
 var agua_cerca := false
+var puede_marchar := false
+var marcha := false
+var objetivo := -1.0              ## metros al objetivo de noche; -1 si no hay
 var filo_cerca := false          ## hay un guardia de espaldas al alcance del cuchillo
 var abertura := 0.0              ## radianes que se puede abrir el tiro de apoyo
 
@@ -169,6 +172,8 @@ func _ubicar_valle() -> void:
 		_botones[&"llenar"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
 	if filo_cerca:
 		_botones[&"filo"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
+	if puede_marchar or marcha:
+		_botones[&"marcha"] = Rect2(w * 0.5 - 150, h - m.y - 230, 300, 66)
 	if puede_salir:
 		_botones[&"extraer"] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
 	if eligiendo:
@@ -393,7 +398,10 @@ func _barra_superior() -> void:
 	# Blancos, balas y clima
 	var derecha := size.x - m.x + 6
 	_panel(Rect2(derecha - 270, m.y + 4, 270, 106))
-	_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 40), 34, LETRA)
+	if objetivo >= 0.0:
+		_texto_der("OBJETIVO: %s km" % decimal(objetivo / 1000.0), Vector2(derecha - 20, m.y + 40), 28, NARANJA if objetivo < 2060.0 else LETRA)
+	else:
+		_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 40), 34, LETRA)
 	_texto_der("BALAS: %d / %d" % [cargador, reserva], Vector2(derecha - 20, m.y + 82), 28, HUESO)
 	var tiempo := clima.texto()
 	var largo := _ancho(tiempo, 23) + 80
@@ -439,6 +447,12 @@ func _brujula() -> void:
 			draw_circle(p, 2.4, Color(APAGADO, luz * 0.8))
 		g += 5
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -34), c + Vector2(11, -34), c + Vector2(0, -19)]), LETRA)
+	if objetivo >= 0.0:
+		# Rombo naranja: el punto de tiro mientras caminas; después, el objetivo
+		var a: Vector2 = Operaciones.PUNTO_DE_TIRO if objetivo > 2060.0 else Operaciones.JEFE
+		var d := a - Vector2(jugador.position.x, jugador.position.z)
+		var x := clampf(rad_to_deg(angle_difference(deg_to_rad(ahora), atan2(d.x, -d.y))) * por_grado, -medio, medio)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(x, 20), c + Vector2(x + 9, 30), c + Vector2(x, 40), c + Vector2(x - 9, 30)]), NARANJA)
 
 
 ## Colores de la silueta: gris mientras todo está bien.
@@ -618,6 +632,9 @@ func _abajo() -> void:
 		_panel(_botones[&"filo"], true)
 		_foto(inventario.filo.objetos[0].id, Rect2(_centro(&"filo") - Vector2(100, 38), Vector2(200, 46)))
 		_texto("EN SILENCIO", _centro(&"filo") + Vector2(0, 25), 21, LETRA)
+	if _botones.has(&"marcha"):
+		_panel(_botones[&"marcha"], marcha)
+		_texto("TIEMPO NORMAL" if marcha else "MARCHA ×4", (_botones[&"marcha"] as Rect2).get_center(), 28, NARANJA if marcha else LETRA)
 	if _botones.has(&"extraer"):
 		draw_style_box(_caja_estilo(Color("8c2a22"), 10), _botones[&"extraer"])
 		_texto("EXTRAER", (_botones[&"extraer"] as Rect2).get_center(), 34, LETRA)

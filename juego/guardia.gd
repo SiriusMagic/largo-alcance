@@ -28,6 +28,7 @@ var moviendose := false
 var resiste := 1.0
 var placa := false                       ## lleva placa: aguanta una bala común
 
+var es_jefe := false
 var _figura := FiguraGuardia.new()
 var _cuerpo := StaticBody3D.new()
 var _capsula := CapsuleShape3D.new()
@@ -55,6 +56,7 @@ func preparar(camino: PackedVector2Array, semilla: int) -> void:
 
 func _ready() -> void:
 	_figura.con_placa = placa
+	_figura.es_jefe = es_jefe
 	add_child(_figura)
 	_capsula.radius = 0.30
 	_capsula.height = 1.80

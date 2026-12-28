@@ -13,7 +13,7 @@ const RIEL: Array = [
 const TITULOS := {&"ropa": "Ropa y abrigo", &"armas": "Armas y munición", &"chaleco": "Chaleco y bolsillos", &"todo": "Todo", &"comida": "Comida y agua", &"medicina": "Medicinas", &"tactico": "Equipo táctico"}
 const ACCIONES := {&"abrir": "ABRIR", &"doblar": "DOBLAR", &"desdoblar": "DESDOBLAR", &"usar": "USAR", &"fijar": "FIJAR", &"girar": "GIRAR", &"soltar": "SOLTAR",
 	&"guardar": "GUARDAR", &"cargar": "CARGAR", &"recargar_cargador": "LLENAR", &"quitar_municion": "VACIAR",
-	&"poner": "PONERSE", &"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
+	&"poner": "EQUIPAR", &"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
 const FONDO := Color("14181b")
 const LINEA := Color(0.55, 0.60, 0.62, 0.30)
 const SEGUNDOS_BALA := 0.38         ## meter o sacar una bala del cargador
@@ -1202,13 +1202,27 @@ func _dibujar_mapa() -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
 	var lado := size.y - 120.0
-	var marco := Rect2(size.x * 0.5 - lado * 0.5 - 150, 92, lado, lado)
-	draw_texture_rect(_mapa, marco, false)
-	var a_mapa := func(p: Vector3) -> Vector2: return marco.position + Vector2(p.x + TerrenoDatos.MITAD, p.z + TerrenoDatos.MITAD) / (TerrenoDatos.MITAD * 2.0) * lado
-	for k in range(1, 8):
-		var t := k * 500.0 / (TerrenoDatos.MITAD * 2.0) * lado
-		draw_line(marco.position + Vector2(t, 0), marco.position + Vector2(t, lado), Color(0, 0, 0, 0.16), 1)
-		draw_line(marco.position + Vector2(0, t), marco.position + Vector2(lado, t), Color(0, 0, 0, 0.16), 1)
+	# De noche se llega desde el sur: ahí se ve el valle entero
+	var todo := juego.campana.operacion == &"infiltrar"
+	var largo := TerrenoDatos.LARGO * TerrenoDatos.CELDA if todo else TerrenoDatos.MITAD * 2.0
+	var por_metro := lado / largo
+	var marco := Rect2(size.x * 0.5 - TerrenoDatos.MITAD * por_metro - 150, 92, TerrenoDatos.MITAD * 2.0 * por_metro, lado)
+	draw_texture_rect_region(_mapa, marco, Rect2(0, 0, _mapa.get_width(), _mapa.get_width() * largo / (TerrenoDatos.MITAD * 2.0)))
+	var a_mapa := func(p: Vector3) -> Vector2: return marco.position + Vector2(p.x + TerrenoDatos.MITAD, p.z + TerrenoDatos.MITAD) * por_metro
+	for k in range(1, int(largo / 500.0) + 1):
+		var t := k * 500.0 * por_metro
+		if t < marco.size.x:
+			draw_line(marco.position + Vector2(t, 0), marco.position + Vector2(t, lado), Color(0, 0, 0, 0.16), 1)
+		if t < lado:
+			draw_line(marco.position + Vector2(0, t), marco.position + Vector2(marco.size.x, t), Color(0, 0, 0, 0.16), 1)
+	if todo:
+		for d: Array in [[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro", NARANJA], [Operaciones.JEFE, "Objetivo", LED], [Vector2(0, 1078), "Mirador", VERDE]]:
+			var p: Vector2 = a_mapa.call(Vector3(d[0].x, 0, d[0].y))
+			draw_circle(p, 9, NEGRO)
+			draw_circle(p, 7, d[2])
+			_texto_en(d[1], p + Vector2(15, 0), 22, LETRA, true)
+	for f in juego.mundo.fuentes:
+		draw_circle(a_mapa.call(Vector3(f.x, 0, f.z)), 6, Color("7fb6d6"))
 	draw_rect(marco, LINEA, false, 2)
 	for i in juego.blancos.size():
 		var b := juego.blancos[i]
@@ -1230,12 +1244,12 @@ func _dibujar_mapa() -> void:
 	var lado_v := Vector2(-frente.y, frente.x)
 	draw_colored_polygon(PackedVector2Array([yo, yo + frente * 130 + lado_v * 62, yo + frente * 130 - lado_v * 62]), Color(1, 1, 1, 0.16))
 	draw_colored_polygon(PackedVector2Array([yo + frente * 20, yo - frente * 13 + lado_v * 13, yo - frente * 6, yo - frente * 13 - lado_v * 13]), Color.WHITE)
-	_texto("N", marco.position + Vector2(lado * 0.5, 24), 32, LETRA, true)
+	_texto("N", marco.position + Vector2(marco.size.x * 0.5, 24), 32, LETRA, true)
 	# Leyenda
 	var x := marco.end.x + 46
 	var y := 150.0
 	_texto_en("Valle", Vector2(x, y), 36, LETRA)
-	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Guardia marcado"], [DORADO, "Mochila en el suelo"]]:
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Guardia marcado"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
 		y += 52
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
 		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)
@@ -1246,28 +1260,4 @@ func _dibujar_mapa() -> void:
 
 
 func _hacer_mapa() -> ImageTexture:
-	var datos := juego.mundo.datos
-	var n := 384
-	var bytes := PackedByteArray()
-	bytes.resize(n * n * 3)
-	var paso := TerrenoDatos.MITAD * 2.0 / n
-	for iy in n:
-		var z := (iy + 0.5) * paso - TerrenoDatos.MITAD
-		var cauce := Mundo.camino(z)
-		for ix in n:
-			var x := (ix + 0.5) * paso - TerrenoDatos.MITAD
-			var h := datos.altura(x, z)
-			var dx := datos.altura(x + paso, z) - h
-			var dz := datos.altura(x, z + paso) - h
-			var luz := clampf(0.72 + (dx * 0.6 + dz * 0.6) / paso * 0.42, 0.42, 1.10)
-			var c := Color("7d7a58").lerp(Color("a08a68"), smoothstep(40.0, 160.0, h)).lerp(Color("c9c6c0"), smoothstep(300.0, 620.0, h))
-			if absf(x - cauce) < 13.0:
-				c = Color("d8cba6")
-			# Curvas de nivel cada 50 m
-			if int(floor(h / 50.0)) != int(floor((h + dx) / 50.0)) or int(floor(h / 50.0)) != int(floor((h + dz) / 50.0)):
-				luz *= 0.78
-			var i := (iy * n + ix) * 3
-			bytes[i] = int(clampf(c.r * luz, 0, 1) * 255)
-			bytes[i + 1] = int(clampf(c.g * luz, 0, 1) * 255)
-			bytes[i + 2] = int(clampf(c.b * luz, 0, 1) * 255)
-	return ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, bytes))
+	return Mundo.hacer_mapa(juego.mundo.datos)

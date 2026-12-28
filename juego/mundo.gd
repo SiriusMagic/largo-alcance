@@ -12,6 +12,7 @@ var _sombras: Array[Transform3D] = []
 var _menudos: Array[GeometryInstance3D] = []
 var _material_hierba: ShaderMaterial
 var _material_suelo: ShaderMaterial
+var _material_agua: ShaderMaterial
 var _polvos: Array[CPUParticles3D] = []
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
@@ -22,6 +23,7 @@ var largo_sombra := 1.7               ## metros de sombra por metro de alto
 func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 	for b in blancos:
 		_lineas.append(PackedVector2Array([Vector2(mirador.x, mirador.z), Vector2(b.x, b.z)]))
+	_lineas.append(PackedVector2Array([Operaciones.PUNTO_DE_TIRO, Operaciones.JEFE]))
 	add_child(_cuerpo)
 	_terreno()
 	_aldea()
@@ -34,6 +36,8 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 	_arboles()
 	_matas()
 	_piedritas(mirador)
+	_sur()
+	_aguas()
 	_poner_sombras()
 	_polvareda(Vector3(mirador.x, 0, mirador.z), 45.0)
 	for b in blancos.slice(2):
@@ -54,7 +58,7 @@ func _terreno() -> void:
 	imagen.generate_mipmaps()
 	material.set_shader_parameter("grano", ImageTexture.create_from_image(imagen))
 	_material_suelo = material
-	for tz in TerrenoDatos.TROZOS:
+	for tz in TerrenoDatos.TROZOS_LARGO:
 		for tx in TerrenoDatos.TROZOS:
 			var malla: Mesh = load("res://mundo/trozos/t_%d_%d.res" % [tx, tz])
 			var trozo := MeshInstance3D.new()
@@ -265,6 +269,202 @@ func _arboles() -> void:
 	_sembrar(Planta.arbol(3), arboles, Color.WHITE, Planta.material())
 
 
+# --- El sur del valle, por donde se llega de noche -------------------------------
+
+func _sur() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = SEMILLA + 8
+	var rocas: Array[Transform3D] = []
+	var arboles: Array[Transform3D] = []
+	var arbustos: Array[Transform3D] = []
+	var hierba: Array[Transform3D] = []
+	var libre := func(x: float, z: float, r: float) -> bool: return Vector2(x, z).distance_to(Operaciones.ATERRIZAJE) > 17.0 + r
+	for i in 620:
+		var z := azar.randf_range(1700, 3950)
+		var x := camino(z) + azar.randfn(0.0, 330.0)
+		var tam := 0.3 + 2.6 * pow(azar.randf(), 3.0)
+		if absf(x - camino(z)) < 7.0 + tam * 2.0 or not libre.call(x, z, tam):
+			continue
+		var giro := Basis.from_euler(Vector3(azar.randf() * 0.4, azar.randf() * TAU, azar.randf() * 0.4))
+		var lugar := Transform3D(giro.scaled(Vector3(tam * azar.randf_range(0.8, 1.5), tam * azar.randf_range(0.6, 1.0), tam)), Vector3(x, altura(x, z) + tam * 0.15, z))
+		rocas.append(lugar)
+		_sombra(x, z, tam * 1.15, tam * 0.9)
+		if tam > 0.9:
+			var forma := CollisionShape3D.new()
+			var esfera := SphereShape3D.new()
+			esfera.radius = tam * 0.85
+			forma.shape = esfera
+			forma.position = lugar.origin
+			_cuerpo.add_child(forma)
+	for i in 420:
+		var z := azar.randf_range(1650, 3950)
+		var x := camino(z) + azar.randfn(0.0, 150.0)
+		if altura(x, z) > 45.0 or absf(x - camino(z)) < 9.0 or not libre.call(x, z, 8.0):
+			continue
+		if i % 2 == 0:
+			var alto := azar.randf_range(3.4, 7.0)
+			arboles.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3.ONE * alto), Vector3(x, altura(x, z) - 0.1, z)))
+			_sombra(x, z, alto * 0.40, alto * 0.30)
+			var forma := CollisionShape3D.new()
+			var cilindro := CylinderShape3D.new()
+			cilindro.radius = 0.25
+			cilindro.height = alto * 0.8
+			forma.shape = cilindro
+			forma.position = Vector3(x, altura(x, z) + alto * 0.4, z)
+			_cuerpo.add_child(forma)
+		for k in azar.randi_range(4, 8):
+			var px := x + azar.randfn(0.0, 4.0)
+			var pz := z + azar.randfn(0.0, 4.0)
+			var suelo := Vector3(px, altura(px, pz), pz)
+			if k < 2:
+				var t := azar.randf_range(0.35, 0.85)
+				arbustos.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(t * 1.5, t * 1.35, t * 1.5)), suelo - Vector3(0, 0.05, 0)))
+			else:
+				hierba.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3.ONE * azar.randf_range(0.28, 0.62)), suelo))
+	var malla := SphereMesh.new()
+	malla.radius = 1.0
+	malla.height = 2.0
+	malla.radial_segments = 6
+	malla.rings = 3
+	_sembrar(_facetar(malla, 0.22), rocas, Color.WHITE, Colores.roca())
+	_sembrar(Planta.arbol(3), arboles, Color.WHITE, Planta.material())
+	_sembrar(Planta.arbusto(12), arbustos, Color.WHITE, Planta.material(), true)
+	_sembrar(_mechon(), hierba, Color.WHITE, _material_hierba, true)
+
+
+## Donde se puede recoger agua: un pozo en la aldea y charcas en lo más bajo del cauce.
+const CHARCAS: Array[float] = [3010.0, 2230.0, 1580.0, 760.0, -520.0]
+
+func _aguas() -> void:
+	_pozo(_sitio_del_pozo)
+	var agua := ShaderMaterial.new()
+	_material_agua = agua
+	agua.shader = preload("res://juego/agua.gdshader")
+	agua.set_shader_parameter("grano", _material_suelo.get_shader_parameter("grano"))
+	var azar := RandomNumberGenerator.new()
+	azar.seed = SEMILLA + 9
+	var juncos: Array[Transform3D] = []
+	for z in CHARCAS:
+		var x := camino(z)
+		# El punto más bajo de los alrededores
+		for i in 60:
+			var px := camino(z) + azar.randf_range(-14, 14)
+			if altura(px, z) < altura(x, z):
+				x = px
+		var alto := altura(x, z) + 0.34
+		var disco := PlaneMesh.new()
+		disco.size = Vector2(20, 26)
+		var charca := MeshInstance3D.new()
+		charca.mesh = disco
+		charca.material_override = agua
+		charca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		charca.position = Vector3(x, alto, z)
+		charca.rotation.y = azar.randf_range(-0.3, 0.3)
+		add_child(charca)
+		fuentes.append(Vector3(x, 13.0, z))
+		for i in 46:
+			var a := azar.randf() * TAU
+			var r := azar.randf_range(0.86, 1.12)
+			var p := Vector2(x + cos(a) * 8.6 * r, z + sin(a) * 11.4 * r)
+			juncos.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(0.7, azar.randf_range(1.1, 1.9), 0.7)), Vector3(p.x, altura(p.x, p.y) - 0.05, p.y)))
+	_sembrar(_mechon(), juncos, Color.WHITE, _material_hierba, true)
+
+
+var _sitio_del_pozo := Vector2(-190, 120)
+
+func _pozo(p: Vector2) -> void:
+	var nodo := Node3D.new()
+	nodo.position = Vector3(p.x, altura(p.x, p.y), p.y)
+	add_child(nodo)
+	var m := Molde.new()
+	var piedra := Colores.roca()
+	for fila in 4:
+		for k in 12:
+			var a := TAU * (k + 0.5 * (fila % 2)) / 12.0
+			m.poner(Molde.bloque(Vector3(0.44, 0.25, 0.30), 4.0), piedra, Transform3D(Basis(Vector3.UP, PI * 0.5 - a), Vector3(cos(a) * 0.85, 0.12 + fila * 0.24, sin(a) * 0.85)))
+	m.poner(Molde.tubo([[0.50, 0.74, 0.74], [0.52, 0.74, 0.74]], 2.0, 24), Colores.liso(Color("10191c"), 0.08, 0.2))
+	for lado: float in [-1.0, 1.0]:
+		var poste := Molde.barra(Vector3(lado * 0.98, 0, 0), Vector3(lado * 0.90, 2.25, 0), 0.075, 0.06)
+		m.poner(poste[0], Colores.madera(), poste[1])
+	var viga := Molde.barra(Vector3(-1.15, 2.2, 0), Vector3(1.15, 2.2, 0), 0.07, 0.07)
+	m.poner(viga[0], Colores.madera(), viga[1])
+	var soga := Molde.barra(Vector3(0.1, 1.45, 0), Vector3(0.1, 2.2, 0), 0.014, 0.014)
+	m.poner(soga[0], Colores.tela(Color("b59a68")), soga[1])
+	m.poner(Molde.tubo([[1.12, 0.13, 0.13], [1.42, 0.17, 0.17], [1.45, 0.16, 0.16]], 2.0, 18), Colores.liso(Color("6d7274"), 0.5, 0.5), Transform3D(Basis(), Vector3(0.1, 0, 0)))
+	m.en(nodo)
+	var forma := CollisionShape3D.new()
+	var cilindro := CylinderShape3D.new()
+	cilindro.radius = 1.0
+	cilindro.height = 1.0
+	forma.shape = cilindro
+	forma.position = nodo.position + Vector3(0, 0.5, 0)
+	_cuerpo.add_child(forma)
+	_sombra(p.x, p.y, 1.1, 1.0)
+	fuentes.append(Vector3(p.x, 3.2, p.y))
+
+
+## Fogata del campamento de noche: leña, brasas y una luz que titila.
+func fogata(p: Vector2) -> OmniLight3D:
+	var nodo := Node3D.new()
+	nodo.position = Vector3(p.x, altura(p.x, p.y), p.y)
+	add_child(nodo)
+	var m := Molde.new()
+	for k in 9:
+		var a := TAU * k / 9.0
+		m.poner(Molde.bloque(Vector3(0.30, 0.22, 0.24), 4.0), Colores.roca(), Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.62, 0.08, sin(a) * 0.62)))
+	for k in 5:
+		var a := TAU * k / 5.0
+		var tronco := Molde.barra(Vector3(cos(a) * 0.48, 0.05, sin(a) * 0.48), Vector3(cos(a) * 0.05, 0.52, sin(a) * 0.05), 0.055, 0.045)
+		m.poner(tronco[0], Colores.madera(), tronco[1])
+	m.en(nodo)
+	var fuego := StandardMaterial3D.new()
+	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fuego.albedo_color = Color(1.0, 0.62, 0.22)
+	fuego.disable_fog = true
+	for k in 3:
+		var llama := MeshInstance3D.new()
+		llama.mesh = Molde.tubo([[0.0, 0.20 - k * 0.05, 0.20 - k * 0.05], [0.28, 0.24 - k * 0.05, 0.24 - k * 0.05], [0.95 + k * 0.25, 0.01, 0.01]], 2.0, 8)
+		llama.material_override = fuego
+		llama.position = Vector3((k - 1) * 0.13, 0.10, (k % 2) * 0.12)
+		nodo.add_child(llama)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.60, 0.28)
+	luz.light_energy = 9.0
+	luz.omni_range = 34.0
+	luz.omni_attenuation = 0.7
+	luz.position.y = 1.9
+	nodo.add_child(luz)
+	return luz
+
+
+## Mapa de relieve de todo el valle: norte arriba, curvas de nivel cada 50 m.
+static func hacer_mapa(relieve: TerrenoDatos) -> ImageTexture:
+	var ancho := 384
+	var paso := TerrenoDatos.MITAD * 2.0 / ancho
+	var alto := int(TerrenoDatos.LARGO * TerrenoDatos.CELDA / paso)
+	var bytes := PackedByteArray()
+	bytes.resize(ancho * alto * 3)
+	for iy in alto:
+		var z := (iy + 0.5) * paso - TerrenoDatos.MITAD
+		var cauce := camino(z)
+		for ix in ancho:
+			var x := (ix + 0.5) * paso - TerrenoDatos.MITAD
+			var h := relieve.altura(x, z)
+			var dx := relieve.altura(x + paso, z) - h
+			var dz := relieve.altura(x, z + paso) - h
+			var luz := clampf(0.72 + (dx * 0.6 + dz * 0.6) / paso * 0.42, 0.42, 1.10)
+			var c := Color("7d7a58").lerp(Color("a08a68"), smoothstep(40.0, 160.0, h)).lerp(Color("c9c6c0"), smoothstep(300.0, 620.0, h))
+			if absf(x - cauce) < 13.0:
+				c = Color("d8cba6")
+			if int(floor(h / 50.0)) != int(floor((h + dx) / 50.0)) or int(floor(h / 50.0)) != int(floor((h + dz) / 50.0)):
+				luz *= 0.78
+			var i := (iy * ancho + ix) * 3
+			bytes[i] = int(clampf(c.r * luz, 0, 1) * 255)
+			bytes[i + 1] = int(clampf(c.g * luz, 0, 1) * 255)
+			bytes[i + 2] = int(clampf(c.b * luz, 0, 1) * 255)
+	return ImageTexture.create_from_image(Image.create_from_data(ancho, alto, false, Image.FORMAT_RGB8, bytes))
+
+
 ## Aldea de adobe abandonada, a media distancia. Sirve de referencia y para explorar.
 func _aldea() -> void:
 	var azar := RandomNumberGenerator.new()
@@ -284,6 +484,14 @@ func _aldea() -> void:
 			continue
 		puestas.append(p)
 		_casa(p, medida, azar.randf_range(-0.5, 0.5), azar)
+	# El pozo, en el hueco más céntrico
+	var mejor := INF
+	for dx in range(-70, 71, 5):
+		for dz in range(-80, 81, 5):
+			var p := Vector2(-190 + dx, 120 + dz)
+			if puestas.all(func(q: Vector2) -> bool: return q.distance_to(p) > 12.5) and Vector2(dx, dz).length() < mejor:
+				mejor = Vector2(dx, dz).length()
+				_sitio_del_pozo = p
 
 
 ## Casa de adobe: muros con textura calculada, borde de techo, vigas que asoman, puerta y ventana hundidas.
@@ -377,6 +585,10 @@ func _sembrar(malla: Mesh, lugares: Array[Transform3D], color: Color, material: 
 		if menudo:
 			_menudos.append(nodo)
 	ver_detalle_lejano(false)
+
+
+func reflejar(cielo: Color) -> void:
+	_material_agua.set_shader_parameter("cielo", cielo)
 
 
 func ver_detalle_lejano(si: bool) -> void:

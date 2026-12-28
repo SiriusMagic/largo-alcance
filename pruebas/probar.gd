@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -49,6 +49,7 @@ func correr() -> void:
 			"base": await base()
 			"tienda": await tienda()
 			"apoyo": await apoyo()
+			"noche": await noche()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -72,7 +73,7 @@ func balistica() -> void:
 		print("        %d m: caída %.2f m, torreta %.1f, vuelo %.2f s" % [d, -Balistica.altura_en(d, 0).x, Balistica.correccion(d), Balistica.altura_en(d, 0).y])
 	# La cuadrícula y el terreno que choca deben coincidir
 	var datos: TerrenoDatos = load("res://mundo/alturas.res")
-	revisar(datos.alturas.size() == pow(TerrenoDatos.LADO + 1, 2), "alturas completas")
+	revisar(datos.alturas.size() == (TerrenoDatos.LADO + 1) * (TerrenoDatos.LARGO + 1), "alturas completas")
 
 
 func partida() -> void:
@@ -1051,6 +1052,91 @@ func apoyo() -> void:
 	revisar(juego.alcance_laser() == 3000.0, "el telémetro militar llega a 3000 m")
 	inv.visor.objetos.assign([Objeto.nuevo(&"telemetro_500")])
 	revisar(juego.alcance_laser() == 500.0, "el chico, a 500 m")
+
+
+## La infiltración completa: helicóptero, caminata, agua, disparo a 2 km y salida.
+func noche() -> void:
+	var c := Campana.new()
+	c.operacion = &"infiltrar"
+	Principal.campana = c
+	Principal.en_base = true
+	await _abrir_escena()
+	juego.base.ir(&"entrada")
+	await _pulsar(&"desplegar")
+	await _pulsar(&"confirmar")
+	await _otra_escena()
+	var j := juego.jugador
+	revisar(c.es_noche() and c.texto_hora() == "23:00", "sale a las 23:00")
+	revisar(juego.insercion_activa() and not juego.hud.visible, "el helicóptero manda la cámara al llegar")
+	revisar(juego.patrullas.guardias.size() == 11 and juego.patrullas.jefe != null and juego.blancos.is_empty(), "once guardias, uno es el jefe, y sin placas de práctica")
+	await esperar(10.0)
+	revisar(not juego.insercion_activa() and juego.hud.visible and j.visible, "a los diez segundos tomas el control")
+	revisar(absf(juego.falta_al_objetivo() - 5000.0) < 40.0, "quedas a %d m del objetivo" % roundi(juego.falta_al_objetivo()))
+	# Marcha rápida
+	j.guinada = 0.0
+	juego.hud.carrera = true
+	await esperar(0.5)
+	juego._al_tocar(&"marcha")
+	var antes := juego.falta_al_objetivo()
+	await esperar(5.0)
+	revisar(Engine.time_scale == 4.0 and antes - juego.falta_al_objetivo() > 80.0, "la marcha ×4 avanza %d m en 5 s" % roundi(antes - juego.falta_al_objetivo()))
+	juego.hud.carrera = false
+	await esperar(0.3)
+	revisar(Engine.time_scale == 1.0, "al parar, el tiempo vuelve a su ritmo")
+	# El camino se puede andar: sin paredes en todo el cauce
+	var peor := 0.0
+	for z in range(560, 3560, 10):
+		if Vector2(Mundo.camino(z), z - 1100.0).length() < 190.0:
+			continue       # la loma del Mirador se rodea
+		peor = maxf(peor, absf(juego.mundo.altura(Mundo.camino(z), z) - juego.mundo.altura(Mundo.camino(z + 10), z + 10)) / 10.0)
+	revisar(peor < 0.7, "el cauce se camina entero: pendiente máxima %.2f" % peor)
+	revisar(juego.mundo.fuentes.size() == 6, "un pozo y cinco charcas")
+	var f: Vector3 = juego.mundo.fuentes[1]
+	j.position = Vector3(f.x, juego.mundo.altura(f.x, f.z) + 0.2, f.z)
+	juego.inventario.mochila.guardar(Objeto.nuevo(&"botella_vacia"))
+	await esperar(0.2)
+	revisar(juego.hud._botones.has(&"llenar"), "junto a la charca sale LLENAR")
+	juego._al_tocar(&"llenar")
+	revisar(juego.inventario.cuantos(&"botella_sucia") == 1, "y la botella se llena")
+	# El tiro
+	var p := Operaciones.PUNTO_DE_TIRO
+	j.position = Vector3(p.x, juego.mundo.altura(p.x, p.y) + 0.1, p.y)
+	j.cambiar_postura(Jugador.Postura.ACOSTADO)
+	await esperar(1.5)
+	var g := juego.patrullas.jefe
+	var d := g.global_position.distance_to(j.position)
+	revisar(absf(d - 2000.0) < 25.0 and not juego.hud.puede_marchar, "el punto de tiro está a %d m" % roundi(d))
+	var ve := 0
+	for i in 12:
+		ve += 1 if g.hay_linea(j.ojos()) else 0
+		await esperar(1.0)
+	revisar(ve >= 9, "acostado se ve al jefe (%d de 12)" % ve)
+	revisar(not juego.en_salida(), "todavía no se puede salir")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	g.process_mode = Node.PROCESS_MODE_ALWAYS
+	g._espera = 60.0      # parado junto al fuego
+	juego._cambiar_vista(Jugador.Vista.MIRA)
+	juego.empunar(&"rifle")
+	d = g.centro().distance_to(j.ojos())
+	juego.torreta = Balistica.correccion(d)
+	await esperar(0.6)
+	j.mirar_a(g.centro())
+	juego.vida.aire = 100.0
+	juego.disparar()
+	await esperar(8.0)
+	revisar(not g.en_pie and juego.metros_al_jefe > 1900, "un tiro con la torreta en %.1f lo abate a %d m" % [juego.torreta, juego.metros_al_jefe])
+	if g.en_pie:
+		juego.metros_al_jefe = 1996
+		g.caer()
+	juego._cambiar_vista(Jugador.Vista.VALLE)
+	j.position = juego._inicio
+	await esperar(0.3)
+	revisar(juego.hud.puede_salir, "con el jefe abatido, el Mirador deja EXTRAER")
+	var tenia := c.presupuesto
+	juego._al_tocar(&"extraer")
+	await _otra_escena()
+	revisar(Principal.en_base and c.presupuesto == tenia + 8200, "paga 8200")
+	DirAccess.remove_absolute(Campana.ARCHIVO)
 
 
 func base() -> void:

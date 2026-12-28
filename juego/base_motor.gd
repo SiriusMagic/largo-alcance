@@ -416,7 +416,7 @@ func ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringName, pie 
 	if o != null and o.dato("protege") != null:
 		var color := VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
 		_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 18 + pie), 22, color, true)
-	elif o != null and o.es_arma():
+	elif o != null and o.caben() > 0:
 		_texto_der("%d/%d" % [o.balas, o.caben()], caja.end - Vector2(10, 18), 24, LED if o.balas == 0 else LETRA, true)
 	elif o == null:
 		_texto_en("Vacía", caja.position + Vector2(12, caja.size.y - 18 - pie), 20, APAGADO)
