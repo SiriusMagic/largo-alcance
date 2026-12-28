@@ -3,23 +3,14 @@ extends RefCounted
 ## Una cosa de la mochila. Todas comparten la misma estructura: lo fijo está en CATALOGO y lo que cambia, aquí.
 
 ## w y h en celdas. `max` es lo que cabe apilado. `plegado` y `rejilla` solo si se pliega o si guarda cosas.
-const CATALOGO := {
+const PROPIOS := {
 	&"brujula": {"nombre": "Brújula", "categoria": &"tactico", "kilos": 0.08, "w": 1, "h": 1, "max": 1},
 	&"pila": {"nombre": "Pilas telémetro", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "Telémetro al 100 %"},
-	&"barrita": {"nombre": "Barrita energética", "categoria": &"comida", "kilos": 0.06, "w": 1, "h": 1, "max": 4, "hace": "+10 % de comida"},
-	&"cargador": {"nombre": "Cargador .338", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 2, "max": 1},
 	&"venda": {"nombre": "Venda táctica", "categoria": &"medicina", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "Cura una torcedura"},
 	&"torniquete": {"nombre": "Torniquete", "categoria": &"medicina", "kilos": 0.08, "w": 1, "h": 1, "max": 2, "hace": "+10 % de vida"},
 	&"linterna": {"nombre": "Linterna táctica", "categoria": &"tactico", "kilos": 0.18, "w": 1, "h": 1, "max": 1},
-	&"agua": {"nombre": "Cantimplora de agua (1L)", "categoria": &"comida", "kilos": 0.75, "w": 2, "h": 2, "max": 2, "hace": "+35 % de agua"},
-	&"racion": {"nombre": "Ración MRE", "categoria": &"comida", "kilos": 0.55, "w": 1, "h": 2, "max": 3, "hace": "+30 % de comida"},
 	&"botiquin": {"nombre": "Botiquín IFAK", "categoria": &"medicina", "kilos": 0.30, "w": 2, "h": 2, "max": 3, "hace": "+40 % de vida", "usos": true},
 	&"kit_medico": {"nombre": "Kit médico estuche", "categoria": &"medicina", "kilos": 1.20, "w": 2, "h": 2, "max": 1, "hace": "Vida completa"},
-	&"caja_balas": {"nombre": "Caja munición .338 Lapua", "categoria": &"municion", "kilos": 0.0, "w": 2, "h": 1, "max": 40},
-	&"caja_trazadora": {"nombre": "Caja .338 Trazadora", "categoria": &"municion", "kilos": 0.0, "w": 2, "h": 1, "max": 40},
-	&"caja_perforante": {"nombre": "Caja .338 Perforante", "categoria": &"municion", "kilos": 0.0, "w": 2, "h": 1, "max": 40},
-	&"placa_ceramica": {"nombre": "Placa cerámica", "categoria": &"chaleco", "kilos": 2.60, "w": 2, "h": 2, "max": 1, "ranura": &"placa", "protege": 0.80, "aguanta": 90.0, "hace_ver": "Para el 80 % del golpe"},
-	&"placa_ligera": {"nombre": "Placa ligera", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "max": 1, "ranura": &"placa", "protege": 0.50, "aguanta": 55.0, "hace_ver": "Para el 50 % del golpe"},
 	&"mochila_simple": {"nombre": "Mochila simple", "categoria": &"mochila", "kilos": 0.85, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"abrigo": {"nombre": "Abrigo enrollable", "categoria": &"chaleco", "kilos": 1.10, "w": 2, "h": 2, "max": 1, "plegado": Vector2i(2, 1), "hace": "Abriga 10 minutos"},
@@ -27,29 +18,25 @@ const CATALOGO := {
 	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4},
 	&"libreta": {"nombre": "Libreta de tiro DOPE", "categoria": &"tactico", "kilos": 0.12, "w": 1, "h": 1, "max": 1},
 	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
-	&"casco": {"nombre": "Casco balístico", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Un tiro duele menos"},
 	&"gorra": {"nombre": "Gorra mate", "categoria": &"chaleco", "kilos": 0.10, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Pesa poco, no protege"},
 	&"boonie": {"nombre": "Sombrero de ala", "categoria": &"chaleco", "kilos": 0.14, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Rompe la silueta: te ven menos"},
 	&"auricular": {"nombre": "Auricular táctico", "categoria": &"chaleco", "kilos": 0.35, "w": 2, "h": 2, "max": 1, "ranura": &"oidos", "hace_ver": "Oyes pasos a 45 m"},
 	&"buff": {"nombre": "Buff de cuello", "categoria": &"chaleco", "kilos": 0.08, "w": 1, "h": 1, "max": 1, "ranura": &"cara", "hace_ver": "Tapa la cara y abriga"},
-	&"rifle": {"nombre": "Rifle .338", "categoria": &"arma", "kilos": 7.20, "w": 6, "h": 2, "max": 1, "fijo": true},
-	&"cuchillo": {"nombre": "Cuchillo de campo", "categoria": &"arma", "kilos": 0.32, "w": 3, "h": 1, "max": 1, "fijo": true},
-	&"chaleco": {"nombre": "Chaleco portaplacas", "categoria": &"chaleco", "kilos": 2.10, "w": 3, "h": 3, "max": 1, "fijo": true},
-	&"pistola": {"nombre": "Pistola", "categoria": &"arma", "kilos": 0.80, "w": 2, "h": 2, "max": 1, "fijo": true},
-	&"carabina": {"nombre": "Carabina", "categoria": &"arma", "kilos": 3.40, "w": 6, "h": 2, "max": 1, "fijo": true},
 	&"radio": {"nombre": "Radio", "categoria": &"tactico", "kilos": 0.60, "w": 1, "h": 2, "max": 1},
 }
-const KILOS_BALA := 0.045
-## Tipos de bala. Todas caen igual, así la tarjeta de tiro sirve para las tres.
-const BALAS := {
-	&"match": {"nombre": "Match", "caja": &"caja_balas", "punta": Color("d08a4e"), "hace": "La de siempre"},
-	&"trazadora": {"nombre": "Trazadora", "caja": &"caja_trazadora", "punta": Color("ff5a3c"), "hace": "Ves su vuelo, y ellos ven de dónde salió"},
-	&"perforante": {"nombre": "Perforante", "caja": &"caja_perforante", "punta": Color("5d6a75"), "hace": "Atraviesa las placas de los guardias"},
-}
-const BALAS_POR_CARGADOR := 5
+## Lo de arriba más todo lo de Armeria.
+static var CATALOGO: Dictionary = _juntar()
+const BALAS := Armeria.BALAS
+
 const NOMBRE_CATEGORIA := {&"arma": "Arma", &"municion": "Munición", &"chaleco": "Ropa y chaleco", &"mochila": "Mochila", &"comida": "Comida y agua", &"medicina": "Medicina", &"tactico": "Equipo táctico"}
 ## Al ordenar: armas, munición, ropa, mochilas, comida, medicinas y equipo.
 const PRIORIDAD: Array[StringName] = [&"arma", &"municion", &"chaleco", &"mochila", &"comida", &"medicina", &"tactico"]
+
+static func _juntar() -> Dictionary:
+	var c := Armeria.catalogo()
+	c.merge(PROPIOS)
+	return c
+
 
 var id: StringName
 var cantidad := 1
@@ -68,9 +55,9 @@ static func nuevo(cual: StringName, cuantos := 1) -> Objeto:
 	var o := Objeto.new()
 	o.id = cual
 	o.cantidad = cuantos
-	if cual == &"cargador":
+	if o.caben() > 0:
 		o.cantidad = 1
-		o.llenar_de(&"match")
+		o.llenar_de(o.acepta()[0])
 	if CATALOGO[cual].has("rejilla"):
 		var r: Vector2i = CATALOGO[cual].rejilla
 		o.dentro = Contenedor.new(CATALOGO[cual].nombre, r.x, r.y)
@@ -78,10 +65,41 @@ static func nuevo(cual: StringName, cuantos := 1) -> Objeto:
 
 
 ## Lo deja lleno de un solo tipo, sin sacar balas de ningún lado.
-func llenar_de(tipo: StringName, n := BALAS_POR_CARGADOR) -> void:
+func llenar_de(tipo: StringName, n := -1) -> void:
 	tiros.clear()
-	for i in n:
+	for i in (caben() if n < 0 else n):
 		tiros.append(tipo)
+
+
+## Un cargador suelto, no el arma que lo usa.
+func es_cargador() -> bool:
+	return Armeria.CARGADORES.has(id)
+
+
+func es_arma() -> bool:
+	return Armeria.ARMAS.has(id)
+
+
+## Si se le pueden meter balas: un cargador, o un arma con lo que tiene puesto.
+func caben() -> int:
+	return _tabla().get("caben", 0)
+
+
+## Los tipos de bala que acepta.
+func acepta() -> Array:
+	return _tabla().get("tipos", [])
+
+
+func _tabla() -> Dictionary:
+	return Armeria.ARMAS[id] if es_arma() else Armeria.CARGADORES.get(id, {})
+
+
+func entra_en(arma: StringName) -> bool:
+	return es_cargador() and arma in _tabla().armas
+
+
+static func peso_bala(tipo: StringName) -> float:
+	return BALAS[tipo].kilos
 
 
 ## Qué bala trae esta caja, o nada si no es una caja.
@@ -119,12 +137,33 @@ func vacio() -> bool:
 
 ## Doblado pesa lo mismo y ocupa la mitad.
 func kilos() -> float:
-	var total: float = dato("kilos") * cantidad + balas * KILOS_BALA
+	var total: float = dato("kilos") * cantidad
+	for t in tiros:
+		total += peso_bala(t)
 	if tipo_de_caja() != &"":
-		total = 0.05 + cantidad * KILOS_BALA
+		total = 0.05 + cantidad * peso_bala(tipo_de_caja())
 	if dentro != null:
 		total += dentro.kilos()
 	return total
+
+
+## En qué estante de la tienda va.
+func seccion() -> StringName:
+	match dato("ranura"):
+		&"principal": return &"precision"
+		&"larga": return &"fusiles"
+		&"pistola": return &"pistolas"
+		&"filo": return &"cuchillos"
+		&"cabeza": return &"cascos"
+		&"placa", &"chaleco": return &"chalecos"
+		&"telemetro": return &"telemetros"
+	if es_cargador():
+		return &"cargadores"
+	if tipo_de_caja() != &"":
+		return &"municion"
+	if dato("reposo") != null or id == &"manta":
+		return &"descanso"
+	return {&"medicina": &"medicina", &"comida": &"comida", &"tactico": &"herramientas"}.get(categoria(), &"ropa")
 
 
 ## Lo que se puede hacer con esto. La barra de abajo lee esta lista y nada más.
@@ -134,7 +173,7 @@ func acciones(suelto := false) -> Array[StringName]:
 		a.append(&"abrir")
 	if se_pliega():
 		a.append(&"desdoblar" if plegado else &"doblar")
-	if id == &"cargador":
+	if caben() > 0:
 		a.append(&"cargar")
 		a.append(&"recargar_cargador")
 		a.append(&"quitar_municion")

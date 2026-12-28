@@ -13,6 +13,7 @@ var _menudos: Array[GeometryInstance3D] = []
 var _material_hierba: ShaderMaterial
 var _material_suelo: ShaderMaterial
 var _polvos: Array[CPUParticles3D] = []
+var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
 var largo_sombra := 1.7               ## metros de sombra por metro de alto
 

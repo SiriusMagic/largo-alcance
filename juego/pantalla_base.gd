@@ -6,7 +6,9 @@ extends BaseMotor
 const MODULOS: Array = [[&"personaje", "PERSONAJE", "Equipamiento y depósito", "chaleco"], [&"contactos", "CONTACTOS", "Encargos y apoyo", "personas"],
 	[&"operaciones", "OPERACIONES", "Elegir la misión", "tablero"], [&"armero", "ARMERO", "Rifle, cargadores y libreta", "rifle"],
 	[&"suministros", "SUMINISTROS", "Pedir y devolver", "caja"], [&"campo", "CAMPO DE TIRO", "Las cinco placas", "blanco"], [&"personalizar", "PERSONALIZAR", "Uniforme y camuflaje", "camisa"]]
-const CATEGORIAS: Array = [[&"favorito", "Favorito"], [&"equipo", "Equipamiento"], [&"cargadores", "Cargadores"], [&"municion", "Munición"], [&"medicina", "Artículos medicinales"], [&"comida", "Provisiones y agua"], [&"herramientas", "Óptica y herramientas"], [&"todo", "Todo"]]
+const CATEGORIAS: Array = [[&"favorito", "Favorito"], [&"precision", "Rifles de francotirador"], [&"fusiles", "Fusiles y escopetas"], [&"pistolas", "Pistolas"], [&"cuchillos", "Cuchillos"],
+	[&"cargadores", "Cargadores"], [&"municion", "Munición"], [&"cascos", "Cascos y gorras"], [&"chalecos", "Chalecos y placas"], [&"ropa", "Ropa y mochilas"], [&"medicina", "Medicina"],
+	[&"comida", "Comida y agua"], [&"telemetros", "Telémetros"], [&"descanso", "Para dormir"], [&"herramientas", "Herramientas"], [&"todo", "Todo"]]
 const NODOS: Array = [        ## ranura, icono, punto del cuerpo, dónde va la casilla (fracción del alto, desde el centro del operador)
 	[&"cabeza", "casco", Vector3(-0.10, 1.80, 0.0), Vector2(0.36, 0.20)], [&"torso", "camisa", Vector3(0.05, 1.38, 0.0), Vector2(-0.40, 0.31)],
 	[&"cuchillo", "navaja", Vector3(-0.20, 0.72, 0.0), Vector2(-0.40, 0.53)], [&"guantes", "guante", Vector3(0.30, 0.86, 0.0), Vector2(0.36, 0.53)],
@@ -189,7 +191,7 @@ func _arrastre_base() -> void:
 			var sitio := _celda_en(_donde - _agarre + Vector2.ONE * _celda * 0.5)
 			if not sitio.is_empty() and sitio[0] == a:
 				var otro := a.en(directo[1])
-				var va := a.cabe(o, sitio[1]) or (otro != null and otro != o and (otro.id == o.id and otro.cantidad < (o.dato("max") as int) or (otro.dentro != null and not otro.plegado) or (otro.id == &"cargador" and o.tipo_de_caja() != &"")))
+				var va := a.cabe(o, sitio[1]) or (otro != null and otro != o and (otro.id == o.id and otro.cantidad < (o.dato("max") as int) or (otro.dentro != null and not otro.plegado) or (otro.caben() > 0 and o.tipo_de_caja() in otro.acepta())))
 				var destino := Rect2((sitio[2] as Vector2) + Vector2(sitio[1] as Vector2i) * _celda, Vector2(o.medida()) * _celda)
 				draw_rect(destino, Color(VERDE if va else LED, 0.24))
 				draw_rect(destino, VERDE if va else LED, false, 3)
@@ -231,11 +233,11 @@ func _entrada() -> void:
 	panel(caja, 0.88)
 	var y := caja.position.y + 34
 	var inv := juego.inventario
-	var kilos := inv.kilos(juego.cargador)
+	var kilos := inv.kilos()
 	for f: Array in [["termometro", "Temp. corporal", "%s °C" % decimal(v.temperatura), v.color_temperatura()], ["cama", "Descanso", "%d %%" % roundi(v.descanso), Supervivencia.color_barra(v.descanso, LETRA)],
 			["gota", "Agua", "%d %%" % roundi(v.agua), Supervivencia.color_barra(v.agua, LETRA)], ["muslo", "Comida", "%d %%" % roundi(v.comida), Supervivencia.color_barra(v.comida, LETRA)],
 			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(Inventario.LIMITE)], VERDE if kilos <= 35.0 else (AMBAR if kilos <= Inventario.LIMITE else LED)],
-			["rifle", "Rifle .338", "%d / %d • %d de reserva" % [juego.cargador, Principal.CARGADOR, inv.balas()], LETRA if juego.cargador > 0 else LED]]:
+			["rifle", inv.puesto.nombre(), "%d / %d • %d de reserva" % [juego.cargador, inv.puesto.caben(), inv.balas()], LETRA if juego.cargador > 0 else LED]]:
 		icono(f[0], Vector2(caja.position.x + 36, y), 15)
 		_texto_en(f[1], Vector2(caja.position.x + 70, y), 25, APAGADO)
 		_texto_der(f[2], Vector2(caja.end.x - 22, y), 25, f[3])
@@ -270,7 +272,7 @@ func _equipamiento() -> void:
 	var caja := Rect2(m, 104, ancho, abajo - 104 - 8)
 	panel(caja, 1.0)
 	var inv := juego.inventario
-	var kilos := inv.kilos(juego.cargador)
+	var kilos := inv.kilos()
 	boton(&"ver_puesto", Rect2(caja.position + Vector2(10, 10), Vector2(170, 46)), "Puesto", not _ver_mochila, 26)
 	boton(&"ver_mochila", Rect2(caja.position + Vector2(190, 10), Vector2(170, 46)), "Mochila", _ver_mochila, 26)
 	_texto_der("%s / %s kg" % [decimal(kilos), decimal(Inventario.LIMITE)], caja.position + Vector2(ancho - 20, 33), 32, VERDE if kilos <= 35.0 else (AMBAR if kilos <= Inventario.LIMITE else LED))
@@ -301,14 +303,14 @@ func _ranuras(caja: Rect2) -> void:
 	var alto := (caja.size.y - 56 - h * 4) / 4.0
 	var x := caja.position.x
 	var y := caja.position.y
-	ranura(inv.cabeza, Rect2(x, y, lado, alto), "Casco", &"casco")
-	ranura(inv.cara, Rect2(x, y + alto + h, lado, alto), "Máscara", &"buff")
-	ranura(inv.oidos, Rect2(x + lado + medio + h * 2, y, lado, alto), "Auricular", &"auricular")
+	var tercio := (alto * 2 - h) / 3.0
+	ranura(inv.cabeza, Rect2(x, y, lado, tercio), "Casco", &"casco")
+	ranura(inv.cara, Rect2(x, y + tercio + h, lado, tercio), "Máscara", &"buff")
+	ranura(inv.oidos, Rect2(x, y + (tercio + h) * 2, lado, tercio), "Auricular", &"auricular")
+	ranura(inv.visor, Rect2(x + lado + medio + h * 2, y, lado, alto), "Telémetro", &"telemetro_3000")
 	# El chaleco con sus dos placas
 	var pecho := Rect2(x + lado + h, y, medio, alto * 2 + h)
-	draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.94), LINEA, 1), pecho)
-	_texto_der("Armadura corporal", pecho.position + Vector2(medio - 12, 20), 23, LETRA)
-	_foto_en(&"chaleco", Rect2(pecho.position + Vector2(10, 40), Vector2(medio - 20, alto * 2 - 160)))
+	ranura(inv.torso, pecho, "Chaleco", &"chaleco", 128.0)
 	var p := (medio - 30) * 0.5
 	ranura(inv.frente, Rect2(pecho.position.x + 10, pecho.end.y - 128, p, 118), "Frente", &"placa_ceramica")
 	ranura(inv.espalda, Rect2(pecho.position.x + 20 + p, pecho.end.y - 128, p, 118), "Espalda", &"placa_ceramica")
@@ -322,15 +324,10 @@ func _ranuras(caja: Rect2) -> void:
 	_texto_der("Armas", Vector2(caja.end.x - 12, y + 24), 27, LETRA)
 	y += 46 + h
 	var largo := lado + medio + h
-	for d: Array in [[Rect2(x, y, largo, alto), "En arnés", &"rifle", 1.0, ".338 Lapua", "%d/%d" % [juego.cargador, Principal.CARGADOR]], [Rect2(x + largo + h, y, lado, alto), "Pistola", &"pistola", 0.12, "Vacía", ""],
-			[Rect2(x, y + alto + h, largo, alto), "En la espalda", &"carabina", 0.12, "Vacía", ""], [Rect2(x + largo + h, y + alto + h, lado, alto), "Cuchillo", &"cuchillo", 1.0, "", ""]]:
-		var r: Rect2 = d[0]
-		draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.94), LINEA, 1), r)
-		_foto_en(d[2], r.grow(-18), d[3])
-		_texto_der(d[1], r.position + Vector2(r.size.x - 12, 20), 23, LETRA if d[3] == 1.0 else APAGADO)
-		_texto_en(d[4], r.position + Vector2(12, r.size.y - 18), 21, APAGADO)
-		_texto_der(d[5], r.end - Vector2(12, 18), 24, LED if juego.cargador == 0 else LETRA)
-	_botones[&"ir_armero"] = Rect2(x, y, largo, alto)
+	ranura(inv.arnes, Rect2(x, y, largo, alto), "En arnés", &"rifle")
+	ranura(inv.pistolera, Rect2(x + largo + h, y, lado, alto), "Pistola", &"pistola")
+	ranura(inv.colgada, Rect2(x, y + alto + h, largo, alto), "En la espalda", &"carabina")
+	ranura(inv.filo, Rect2(x + largo + h, y + alto + h, lado, alto), "Cuchillo", &"cuchillo")
 
 
 ## Franja de abajo: qué es lo elegido y qué se puede hacer con ello.
@@ -344,7 +341,7 @@ func _acciones_abajo(y: float) -> void:
 	_foto_en(StringName(String(o.id) + ("_plegado" if o.plegado else "")), Rect2(m + 4, y + 4, 68, 68))
 	_texto_en(o.nombre(), Vector2(m + 92, y + 22), 28, LETRA)
 	var detalle := "%d×%d • %s kg" % [o.medida().x, o.medida().y, _centesimas(o.kilos())]
-	if o.id == &"cargador" and o.balas > 0:
+	if o.caben() > 0 and o.balas > 0:
 		detalle += " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre
 	elif o.tipo_de_caja() != &"":
 		detalle += " • %s" % Objeto.BALAS[o.tipo_de_caja()].hace
@@ -367,14 +364,15 @@ func _acciones_de(o: Objeto) -> Array[StringName]:
 	for sobra: StringName in [&"soltar", &"guardar", &"abrir", &"fijar"]:
 		a.erase(sobra)
 	if en == _c.deposito:
-		if o.dato("ranura") == null or o.dato("ranura") == &"placa":
+		if a.size() < 4:
 			a.push_front(&"llevar")
 		a.erase(&"girar")
 	else:
 		if en != null and en.ranura != &"":
 			a.erase(&"poner")
 			a.erase(&"al_frente" if en == juego.inventario.frente else &"a_la_espalda")
-		a.append(&"dejar")
+		if en != juego.inventario.arnes:
+			a.append(&"dejar")
 	if o.cantidad > 1:
 		a.append(&"separar")
 	return a
@@ -431,7 +429,7 @@ func _vida() -> void:
 	velo(0.84)
 	var v := juego.vida
 	var m := _margen.x
-	var carga := juego.inventario.carga(juego.cargador)
+	var carga := juego.inventario.carga()
 	var der := Rect2(size.x - m - 560, 116, 560, 620)
 	var alto := size.y - 270.0
 	var c := Vector2((der.position.x + m) * 0.5, 112 + alto * 0.5)
@@ -726,14 +724,20 @@ func _alertas() -> Array[String]:
 	var inv := juego.inventario
 	var v := juego.vida
 	var a: Array[String] = []
-	var kilos := inv.kilos(juego.cargador)
+	var kilos := inv.kilos()
 	if juego.cargador == 0 and inv.balas() == 0:
 		a.append("Rifle sin munición")
 	elif juego.cargador == 0:
 		a.append("El cargador del rifle está vacío")
-	if inv.cuantos(&"agua") == 0:
+	for arma: StringName in [&"pistola", &"larga"]:
+		var o := inv.cargado(arma)
+		if o != null and o.balas + inv.balas(arma) == 0:
+			a.append("%s sin balas" % o.nombre())
+	if inv.cuantos(&"agua") + inv.cuantos(&"botella") == 0:
 		a.append("Sin agua")
-	if v.pila < 20.0 and inv.cuantos(&"pila") == 0:
+	if inv.visor.objetos.is_empty():
+		a.append("Sin telémetro")
+	elif v.pila < 20.0 and inv.cuantos(&"pila") == 0:
 		a.append("Sin pilas para el telémetro")
 	if kilos > Inventario.LIMITE:
 		a.append("Sobrecarga: %s kg, no podrás correr" % decimal(kilos))
@@ -769,7 +773,7 @@ func _salida() -> void:
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
-	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos(juego.cargador)), decimal(Inventario.LIMITE)]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
+	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(Inventario.LIMITE)]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
 			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y), 27, LETRA)
@@ -832,9 +836,9 @@ func _mantenimiento() -> void:
 	var y := der.position.y + 40
 	_texto_en("MANTENIMIENTO", Vector2(x, y), 32, LETRA)
 	draw_line(Vector2(x, y + 30), Vector2(der.end.x - 28, y + 30), LINEA, 1)
-	_texto_en("RIFLE: .338 LAPUA", Vector2(x, y + 72), 28, LETRA)
+	_texto_en(juego.inventario.puesto.nombre().to_upper(), Vector2(x, y + 72), 28, LETRA)
 	var lento := 1.0 + 0.8 * maxf(0.0, (50.0 - _c.cerrojo) / 50.0)
-	_texto_en("Cerrojo: %s s por tiro" % decimal(Principal.RECARGA * lento), Vector2(x, y + 114), 25, APAGADO if lento < 1.05 else AMBAR)
+	_texto_en("Cerrojo: %s s por tiro" % decimal((Armeria.ARMAS[juego.inventario.puesto.id].cada as float) * lento), Vector2(x, y + 114), 25, APAGADO if lento < 1.05 else AMBAR)
 	_texto_en("Se puede trabar" if _c.canon < 30.0 else "No se traba", Vector2(x, y + 150), 25, AMBAR if _c.canon < 30.0 else APAGADO)
 	draw_line(Vector2(x, y + 184), Vector2(der.end.x - 28, y + 184), LINEA, 1)
 	var hay := {}
@@ -871,26 +875,35 @@ func _marco_cargador() -> Rect2:
 func _recarga() -> void:
 	velo(0.78)
 	var m := _margen.x
-	var todos: Array[Objeto] = [juego.inventario.puesto]
-	for o in juego.inventario.a_mano():
-		if o.id == &"cargador":
-			todos.append(o)
+	var todos := _cargadores()
 	if cargando == null or not cargando in todos:
 		cargando = todos[0]
-	_texto_en("Cargadores", Vector2(m, 134), 32, LETRA)
 	var ancho := size.x - m * 2 - 680
 	var columnas := maxi(2, int(ancho / 270.0))
 	var w := (ancho - (columnas - 1) * 16) / columnas
-	for i in mini(todos.size(), columnas * 3):
+	var dentro := Rect2(m, 168, ancho, size.y - 168 - 124)
+	var sube := lista(&"cargadores", dentro, ceilf(todos.size() / float(columnas)) * 206.0)
+	for i in todos.size():
 		var o := todos[i]
-		var caja := Rect2(m + (i % columnas) * (w + 16), 168 + (i / columnas) * 276, w, 260)
+		var caja := Rect2(m + (i % columnas) * (w + 16), dentro.position.y + (i / columnas) * 206 - sube, w, 192)
+		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
+			continue
 		boton(StringName("cargador_%d" % i), caja, "", o == cargando)
-		_foto_en(&"cargador", Rect2(caja.position + Vector2(16, 24), Vector2(104, 200)))
-		var donde := "En el rifle" if i == 0 else ("Depósito" if _c.deposito.objetos.has(o) else "Contigo")
-		_texto_en(donde, caja.position + Vector2(136, 40), 24, NARANJA if i == 0 else APAGADO)
-		_texto_en("%d / %d" % [o.balas, Objeto.BALAS_POR_CARGADOR], caja.position + Vector2(136, 80), 32, LED if o.balas == 0 else LETRA)
+		_recortes[StringName("cargador_%d" % i)] = dentro
+		_foto_en(o.id, Rect2(caja.position + Vector2(12, 24), Vector2(100, 144)))
+		var donde := o.nombre() if juego.inventario.contenedor_de(o) in juego.inventario.ranuras() else "%s • %s" % [o.nombre().trim_prefix("Cargador "), "depósito" if _c.deposito.objetos.has(o) else "contigo"]
+		_texto_max_izq(donde, caja.position + Vector2(126, 32), 24, NARANJA if i == 0 or o.es_arma() else APAGADO, w - 134)
+		_texto_en("%d / %d" % [o.balas, o.caben()], caja.position + Vector2(126, 68), 30, LED if o.balas == 0 else LETRA)
+		if o.caben() > 6:
+			_barrita(Rect2(caja.position + Vector2(126, 100), Vector2(w - 146, 8)), 100.0 * o.balas / o.caben(), DORADO)
+			_texto_max_izq(Objeto.BALAS[o.acepta()[0]].nombre, caja.position + Vector2(126, 134), 22, APAGADO, w - 134)
+			continue
 		for k in o.balas:
-			_bala_acostada(Rect2(caja.position + Vector2(136, 228 - (k + 1) * 26), Vector2(minf(w - 156, 110), 19)), Objeto.BALAS[o.tiros[k]].punta)
+			_bala_acostada(Rect2(caja.position + Vector2(126, 184 - (k + 1) * 19), Vector2(minf(w - 146, 100), 14)), Objeto.BALAS[o.tiros[k]].punta)
+	# Lo que asoma por encima y por debajo de la lista
+	draw_rect(Rect2(m - 4, 84, ancho + 8, dentro.position.y - 88), Color(0.06, 0.07, 0.08, 0.96))
+	_texto_en("Cargadores", Vector2(m, 134), 32, LETRA)
+	draw_rect(Rect2(m - 4, dentro.end.y, ancho + 8, size.y - dentro.end.y), Color(0.06, 0.07, 0.08, 0.96))
 	parrafo("Las balas sueltas salen del depósito y de tu mochila. Mezcla los tipos como quieras: sale primero la última que entró.", Vector2(m, size.y - 92), ancho, 24)
 	_ubicar_cargador()
 	_botones.erase(&"cargador_x")
@@ -954,7 +967,7 @@ func _comprar() -> void:
 		draw_line(Vector2(caja.position.x + 18, caja.end.y - 66), Vector2(caja.end.x - 18, caja.end.y - 66), LINEA, 1)
 		Iconos.billete(self, Vector2(caja.position.x + 38, caja.end.y - 34), 16)
 		_texto_en(miles(_c.precio(id)), Vector2(caja.position.x + 68, caja.end.y - 34), 28, LETRA if _c.presupuesto >= _c.precio(id) else LED)
-		var peso: float = d.kilos if Campana.lote(id) == 1 else Campana.lote(id) * Objeto.KILOS_BALA
+		var peso: float = d.kilos if Campana.lote(id) == 1 else Campana.lote(id) * Objeto.peso_bala(Objeto.nuevo(id).tipo_de_caja())
 		_texto_der("%s kg%s" % [_centesimas(peso), " • ×%d" % Campana.lote(id) if Campana.lote(id) > 1 else ""], Vector2(caja.end.x - 18, caja.end.y - 34), 23, APAGADO)
 	tapar(dentro)
 	if ids.is_empty():
@@ -963,13 +976,17 @@ func _comprar() -> void:
 	_busca.position = Vector2(m, 108)
 	_busca.size = Vector2(size.x - m * 2 - 262, 72)
 	boton(&"buscar", Rect2(size.x - m - 246, 108, 246, 72), "Buscar objetos", false, 27)
-	var alto := (size.y - 204 - 36) / CATEGORIAS.size()
+	var estantes := Rect2(m, 204, izq, size.y - 204 - 36)
+	var baja := lista(&"categorias", estantes, CATEGORIAS.size() * 80.0)
 	for i in CATEGORIAS.size():
 		var c: Array = CATEGORIAS[i]
-		var caja := Rect2(m, 204 + i * alto, izq, alto - 12)
+		var caja := Rect2(m, 204 + i * 80 - baja, izq, 70)
+		if caja.end.y < estantes.position.y or caja.position.y > estantes.end.y:
+			continue
 		boton(StringName("categoria_" + c[0]), caja, "", c[0] == categoria)
-		parrafo(c[1], Vector2(caja.position.x + 24, caja.get_center().y - (16 if _ancho(c[1], 28) > izq - 70 else 0)), izq - 70, 28, NARANJA if c[0] == categoria else LETRA, 1.15)
-		_texto("‹" if c[0] != categoria else "›", Vector2(caja.end.x - 26, caja.get_center().y), 34, APAGADO)
+		_recortes[StringName("categoria_" + c[0])] = estantes
+		_texto_max_izq(c[1], Vector2(caja.position.x + 18, caja.get_center().y), 26, NARANJA if c[0] == categoria else LETRA, izq - 34)
+	tapar(estantes)
 	cabecera("SUMINISTROS", PESTANAS_SUMINISTROS, &"comprar")
 
 
@@ -980,13 +997,13 @@ func _articulos() -> Array:
 			return texto in (Objeto.CATALOGO[id].nombre as String).to_lower()
 		if categoria == &"favorito":
 			return id in _c.favoritos
-		return _del_filtro(Objeto.nuevo(id), categoria))
+		return categoria == &"todo" or Objeto.nuevo(id).seccion() == categoria)
 
 
 func _ficha_articulo() -> void:
 	var d: Dictionary = Objeto.CATALOGO[articulo]
 	var o := Objeto.nuevo(articulo, Campana.lote(articulo))
-	var marco := _marco_modal(Vector2(980, 600), d.nombre)
+	var marco := _marco_modal(Vector2(1080, 680), d.nombre)
 	var foto := Rect2(marco.position + Vector2(36, 116), Vector2(360, 330))
 	draw_style_box(_borde(Color(0.055, 0.066, 0.076, 1), LINEA), foto)
 	_foto_en(articulo, foto.grow(-24))
@@ -1002,10 +1019,20 @@ func _ficha_articulo() -> void:
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
 	elif d.has("hace_ver") or d.has("hace"):
 		filas.append(["Sirve para", d.get("hace_ver", d.get("hace"))])
+	if o.es_cargador():
+		filas.append(["Caben", "%d balas, %s" % [o.caben(), " o ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))]])
+		filas.append(["Entra en", ", ".join(o._tabla().armas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].nombre))])
+	elif o.caben() > 0:
+		filas.append(["Munición", "%s • caben %d" % [", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre)), o.caben()]])
+	if d.has("material"):
+		filas.append(["Material", d.material])
+	if d.has("aguanta"):
+		filas.append(["Aguanta", "%d puntos de daño" % d.aguanta])
+	filas.insert(4, filas.pop_at(filas.size() - 1) if d.has("aguanta") else filas.pop_at(4))
 	for f: Array in filas:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, marco.end.x - x - 180)
-		y += 52
+		y += 50
 	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 112, 280, 82), "VOLVER", false, 28)
 	boton(&"pedir", Rect2(marco.end.x - 36 - 480, marco.end.y - 112, 480, 82), "PEDIR • %s" % miles(_c.precio(articulo)), _c.presupuesto >= _c.precio(articulo), 29)
 
@@ -1032,7 +1059,7 @@ func _devolver() -> void:
 		_recortes[StringName("quitar_%d" % i)] = dentro
 		_foto_en(o.id, Rect2(fila.position + Vector2(14, 10), Vector2(170, 100)))
 		_texto_en(o.nombre() + (" ×%d" % o.cantidad if o.cantidad > 1 else ""), fila.position + Vector2(206, 40), 29, LETRA)
-		_texto_en("Estado: %d %%" % roundi(o.estado) if o.id != &"cargador" else "Balas: %d" % o.balas, fila.position + Vector2(206, 80), 25, APAGADO)
+		_texto_en("Estado: %d %%" % roundi(o.estado) if not o.caben() > 0 else "Balas: %d" % o.balas, fila.position + Vector2(206, 80), 25, APAGADO)
 		_texto_der("+%s" % miles(Campana.reembolso(o)), Vector2(fila.end.x - 24, fila.get_center().y), 31, LETRA)
 	tapar(dentro)
 	draw_rect(caja, LINEA, false, 1)
@@ -1326,7 +1353,7 @@ func _tocar(id: StringName) -> void:
 				juego.poner_hora(_c.hora())
 				avisar("Son las %s del día %d" % [_c.texto_hora(), _c.dia()], VERDE))
 		&"comer": _usar_de([&"racion", &"barrita"])
-		&"beber": _usar_de([&"agua"])
+		&"beber": _usar_de([&"botella", &"agua"])
 		&"tratar": _usar_de([&"venda"] if juego.vida.torcedura >= 1.0 and juego.vida.salud > 95.0 else [&"torniquete" if juego.vida.salud > 88.0 else &"botiquin", &"botiquin", &"kit_medico"])
 		&"contacto_favorito":
 			if contacto in _c.favoritos:
@@ -1451,11 +1478,22 @@ func _tocar(id: StringName) -> void:
 		_busca.visible = false
 
 
+## Primero lo que está puesto en cada arma, luego los sueltos del rifle, la pistola y el fusil.
 func _cargadores() -> Array[Objeto]:
-	var todos: Array[Objeto] = [juego.inventario.puesto]
-	for o in juego.inventario.a_mano():
-		if o.id == &"cargador":
-			todos.append(o)
+	var inv := juego.inventario
+	var todos: Array[Objeto] = [inv.puesto]
+	for arma: StringName in [&"larga", &"pistola"]:
+		if inv.cargado(arma) != null:
+			todos.append(inv.cargado(arma))
+	# Primero los que entran en lo que llevas puesto
+	var otros: Array[Objeto] = []
+	for o in inv.a_mano():
+		if o.es_cargador():
+			if todos.slice(0, 3).any(func(a: Objeto) -> bool: return a.es_arma() and o.entra_en(a.id)):
+				todos.append(o)
+			else:
+				otros.append(o)
+	todos.append_array(otros)
 	return todos
 
 

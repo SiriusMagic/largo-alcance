@@ -25,6 +25,7 @@ var jugador: Jugador
 var companeros: Array[Guardia] = []
 var te_ve := false
 var moviendose := false
+var resiste := 1.0
 var placa := false                       ## lleva placa: aguanta una bala común
 
 var _figura := FiguraGuardia.new()
@@ -307,10 +308,14 @@ func _mostrar(rapidez: float, delta: float) -> void:
 	_forma.position.y = _capsula.height * 0.5
 
 
-## Verdadero si lo abatió. La placa para la primera bala, menos si es perforante.
-func recibir_bala(perforante: bool) -> bool:
-	if placa and not perforante:
+## Verdadero si lo abatió. La placa para la primera bala, menos si es perforante o si pega en la cabeza.
+## `fuerza` 1 es la del rifle; las armas de apoyo necesitan varios tiros.
+func recibir_bala(perforante: bool, fuerza := 1.0, a_la_cabeza := false) -> bool:
+	if placa and not perforante and not a_la_cabeza:
 		placa = false
+		return false
+	resiste -= 1.0 if a_la_cabeza else fuerza
+	if resiste > 0.001:
 		return false
 	caer()
 	return true

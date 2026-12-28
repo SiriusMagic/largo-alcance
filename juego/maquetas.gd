@@ -3,8 +3,7 @@ extends SubViewport
 ## Fotos de las cosas de la mochila: arma cada una en 3D por código y las retrata todas juntas, una sola vez.
 
 const CELDA := 128            ## píxeles por celda
-const COLUMNAS := 12
-const FILAS := 16
+const COLUMNAS := 16
 
 var _regiones := {}           ## id (o id + "_plegado") -> Rect2
 
@@ -12,13 +11,14 @@ var _regiones := {}           ## id (o id + "_plegado") -> Rect2
 func _ready() -> void:
 	own_world_3d = true
 	transparent_bg = true
-	size = Vector2i(COLUMNAS, FILAS) * CELDA
+	var filas := _acomodar()
+	size = Vector2i(COLUMNAS, filas) * CELDA
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	msaa_3d = Viewport.MSAA_4X
 	var camara := Camera3D.new()
 	camara.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camara.size = FILAS
-	camara.position = Vector3(COLUMNAS * 0.5, -FILAS * 0.5, 20)
+	camara.size = filas
+	camara.position = Vector3(COLUMNAS * 0.5, -filas * 0.5, 20)
 	camara.far = 40.0
 	add_child(camara)
 	var mundo := WorldEnvironment.new()
@@ -34,25 +34,35 @@ func _ready() -> void:
 		sol.rotation_degrees = luz[0]
 		sol.light_energy = luz[1]
 		add_child(sol)
-	# Acomoda cada maqueta en su recuadro, como en una bandeja
+	for pose: Array in _poses:
+		_retratar(pose[0], pose[1], pose[2], pose[3])
+
+
+var _poses: Array = []       ## [id, plegado, celda, medida]
+
+## Acomoda cada maqueta en su recuadro, como en una bandeja: primero las altas. Devuelve cuántas filas ocupan.
+func _acomodar() -> int:
+	var todas: Array = []
+	for id: StringName in Objeto.CATALOGO:
+		var datos: Dictionary = Objeto.CATALOGO[id]
+		todas.append([id, false, Vector2i(datos.w, datos.h)])
+		if datos.has("plegado"):
+			todas.append([id, true, datos.plegado])
+	todas.sort_custom(func(a: Array, b: Array) -> bool: return a[2].y > b[2].y if a[2].y != b[2].y else a[2].x > b[2].x)
 	var x := 0
 	var y := 0
 	var alto_fila := 0
-	for id: StringName in Objeto.CATALOGO:
-		var datos: Dictionary = Objeto.CATALOGO[id]
-		var poses: Array = [[String(id), Vector2i(datos.w, datos.h), false]]
-		if datos.has("plegado"):
-			poses.append([String(id) + "_plegado", datos.plegado, true])
-		for pose: Array in poses:
-			var m: Vector2i = pose[1]
-			if x + m.x > COLUMNAS:
-				x = 0
-				y += alto_fila
-				alto_fila = 0
-			alto_fila = maxi(alto_fila, m.y)
-			_retratar(id, pose[2], Vector2(x, y), Vector2(m))
-			_regiones[StringName(pose[0])] = Rect2(Vector2(x, y) * CELDA, Vector2(m) * CELDA)
-			x += m.x
+	for t: Array in todas:
+		var m: Vector2i = t[2]
+		if x + m.x > COLUMNAS:
+			x = 0
+			y += alto_fila
+			alto_fila = 0
+		alto_fila = maxi(alto_fila, m.y)
+		_poses.append([t[0], t[1], Vector2(x, y), Vector2(m)])
+		_regiones[StringName(String(t[0]) + ("_plegado" if t[1] else ""))] = Rect2(Vector2(x, y) * CELDA, Vector2(m) * CELDA)
+		x += m.x
+	return y + alto_fila
 
 
 ## Una sola foto. Se llama al abrir la mochila por primera vez.
@@ -111,6 +121,15 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 	var correa := Colores.tela(Color("38372a"), 1.4)
 	var acostado := Basis(Vector3.RIGHT, PI * 0.5)
 	var angulo := Vector3(22, -28, 0)
+	if Armeria.ARMAS.has(id) and Armeria.ARMAS[id].ranura != &"filo":
+		var arma := Armeria.modelo(id, Operador.TRAJE)
+		arma.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+		en.add_child(arma)
+		return Vector3(4, -12 if Armeria.ARMAS[id].ranura == &"pistola" else 0, 0)
+	var de_tienda: Variant = Armeria.maqueta(id, m)
+	if de_tienda != null:
+		m.en(en)
+		return de_tienda
 	match id:
 		&"brujula":
 			m.poner(Molde.tubo([[0, 0.9, 0.9], [0.06, 1.0, 1.0], [0.26, 1.0, 1.0], [0.30, 0.92, 0.92]], 2.0, 28), Colores.laton())
@@ -146,16 +165,6 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 			m.poner(Molde.tubo([[0, 0.10, 0.10], [0.52, 0.10, 0.10], [0.60, 0.06, 0.06]], 2.0, 14), Colores.laton(), arriba)
 			m.poner(Molde.tubo([[0.60, 0.055, 0.055], [0.80, 0.035, 0.035], [0.92, 0.005, 0.005]], 2.0, 14), Colores.cobre(), arriba)
 			angulo = Vector3(12, -26, 0)
-		&"placa_ceramica", &"placa_ligera":
-			var cara := Colores.tela(Color("4a4c3c") if id == &"placa_ceramica" else Color("6b6450"), 1.4)
-			var gruesa := 0.17 if id == &"placa_ceramica" else 0.10
-			# Esquinas de arriba recortadas y un poco curva
-			m.poner(Molde.tubo([[-1.0, 0.72, gruesa * 0.8], [-0.94, 0.78, gruesa], [0.45, 0.78, gruesa], [0.92, 0.50, gruesa], [1.0, 0.44, gruesa * 0.8]], 6.0, 26), cara)
-			m.poner(Molde.tubo([[-0.86, 0.784, gruesa * 1.04], [-0.82, 0.784, gruesa * 1.04]], 6.0, 26), correa)
-			m.poner(Molde.bloque(Vector3(0.80, 0.42, 0.04), 8.0), Colores.liso(Color("d8d2bd"), 0.8), Transform3D(Basis(), Vector3(0, 0.05, gruesa)))
-			for k in 3:
-				m.poner(Molde.bloque(Vector3(0.62 - 0.14 * k, 0.04, 0.05), 6.0), Colores.liso(Color("3a3830"), 0.8), Transform3D(Basis(), Vector3(-0.07 * k, 0.15 - k * 0.10, gruesa)))
-			angulo = Vector3(10, -26, -4)
 		&"venda":
 			m.poner(Molde.tubo([[-0.7, 0.40, 0.03], [-0.6, 0.40, 0.16], [0.6, 0.40, 0.16], [0.7, 0.40, 0.03]], 4.0, 18), Colores.liso(Color("cfc7b4"), 0.8))
 			m.poner(Molde.bloque(Vector3(0.82, 0.34, 0.34), 5.0), Colores.liso(Color("a8483c"), 0.8))
@@ -176,9 +185,12 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 				m.poner(Molde.tubo([[0, 0.18, 0.18], [0.05, 0.18, 0.18]], 2.0, 20), negro, t.translated_local(Vector3(0, 0.25 + k * 0.11, 0)))
 			m.poner(Molde.tubo([[1.601, 0.22, 0.22], [1.61, 0.21, 0.21]], 2.0, 22), Colores.liso(Color("dfe9ee"), 0.1), t)
 			angulo = Vector3(18, 26, 0)
-		&"agua":
+		&"agua", &"agua_vacia", &"agua_sucia":
 			for i in 2:
 				var x := (i - 0.5) * 1.15
+				if id != &"agua":
+					# Una cinta: gris si está vacía, ocre si el agua es de charca
+					m.poner(Molde.tubo([[0.05, 0.475, 0.262], [0.24, 0.475, 0.262]], 2.7, 24), Colores.liso(Color("9aa0a2") if id == &"agua_vacia" else Color("c98d2e"), 0.7), Transform3D(Basis(), Vector3(x, 0, 0)))
 				m.poner(Molde.tubo([[-0.9, 0.36, 0.16], [-0.82, 0.46, 0.24], [0.42, 0.46, 0.25], [0.66, 0.36, 0.20], [0.76, 0.16, 0.14]], 2.7, 24), Colores.liso(Color("5b6140"), 0.75), Transform3D(Basis(), Vector3(x, 0, 0)))
 				m.poner(Molde.tubo([[0.76, 0.13, 0.13], [0.82, 0.13, 0.13], [0.83, 0.19, 0.19], [1.04, 0.19, 0.19], [1.06, 0.16, 0.16]], 2.0, 18), Colores.liso(Color("33362a"), 0.6), Transform3D(Basis(), Vector3(x, 0, 0)))
 				m.poner(Molde.tubo([[-0.12, 0.468, 0.255], [-0.06, 0.468, 0.255]], 2.7, 24), Colores.liso(Color("4c5136"), 0.8), Transform3D(Basis(), Vector3(x, 0, 0)))
@@ -206,16 +218,6 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 			if id == &"kit_medico":
 				m.poner(Molde.bloque(Vector3(0.26, 0.42, 0.05), 6.0), Colores.liso(Color("a2432c"), 0.8), Transform3D(Basis(), Vector3(0.72, -0.35, 0.49)))
 			angulo = Vector3(14, -20, 0)
-		&"caja_balas", &"caja_trazadora", &"caja_perforante":
-			var punta: Material = {&"caja_balas": Colores.cobre(), &"caja_trazadora": Colores.liso(Color("d8432c"), 0.4), &"caja_perforante": Colores.liso(Color("2b2f33"), 0.35, 0.4)}[id]
-			m.poner(Molde.bloque(Vector3(1.7, 0.72, 0.85), 14.0), Colores.liso({&"caja_balas": Color("47603a"), &"caja_trazadora": Color("7a3a2b"), &"caja_perforante": Color("3c454d")}[id], 0.75))
-			m.poner(Molde.bloque(Vector3(1.72, 0.26, 0.87), 14.0), Colores.liso(Color("c8b66a"), 0.75), Transform3D(Basis(), Vector3(0, -0.05, 0)))
-			m.poner(Molde.bloque(Vector3(0.7, 0.10, 0.88), 14.0), Colores.liso(Color("2d3a25"), 0.8), Transform3D(Basis(), Vector3(-0.3, -0.05, 0)))
-			for i in 3:
-				var t := Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, 0.12 * i), Vector3(1.55, -0.28, 0.35 - i * 0.24))
-				m.poner(Molde.tubo([[0, 0.09, 0.09], [0.52, 0.09, 0.09], [0.60, 0.06, 0.06]], 2.0, 12), Colores.laton(), t)
-				m.poner(Molde.tubo([[0.60, 0.055, 0.055], [0.78, 0.035, 0.035], [0.90, 0.005, 0.005]], 2.0, 12), punta, t)
-			angulo = Vector3(26, -30, 0)
 		&"mochila_simple", &"mochila_verde":
 			var tela := Colores.tela(Color("7b6c4c"), 1.4) if id == &"mochila_simple" else Colores.tela(Color("4f5a3a"), 1.4)
 			if plegado:
@@ -261,30 +263,12 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 				var cepillo := Molde.barra(Vector3(0.15, 0.156 - k * 0.27, 0.1 * k), Vector3(0.62, 0.10 - k * 0.26, 0.1 * k), 0.11, 0.09)
 				m.poner(cepillo[0], [Colores.cobre(), Colores.tela(Color("2c2a26"), 9.0), Colores.tela(Color("cfc6ae"), 9.0)][k], cepillo[1])
 			angulo = Vector3(14, -14, 0)
-		&"casco", &"gorra", &"boonie", &"auricular", &"buff":
+		&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"auricular", &"buff":
 			_de_operador(id, en)
 			return Vector3(-8, 142, 0)
-		&"chaleco":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado":
 			_de_operador(id, en)
 			return Vector3(-5, 158, 0)
-		&"rifle":
-			var r := Operador.hacer_rifle(Operador.TRAJE)
-			r.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
-			en.add_child(r)
-			return Vector3(4, 0, 0)
-		&"carabina":
-			var g := FiguraGuardia.hacer_carabina()
-			g.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
-			en.add_child(g)
-			return Vector3(4, 0, 0)
-		&"pistola":
-			m.poner(Molde.bloque(Vector3(1.75, 0.34, 0.26), 9.0), negro, Transform3D(Basis(), Vector3(-0.1, 0.46, 0)))
-			m.poner(Molde.bloque(Vector3(1.45, 0.20, 0.24), 9.0), Colores.polimero(), Transform3D(Basis(), Vector3(0.0, 0.22, 0)))
-			m.poner(Molde.bloque(Vector3(0.44, 1.05, 0.25), 7.0), Colores.polimero(), Transform3D(Basis(Vector3.BACK, 0.24), Vector3(0.60, -0.32, 0)))
-			for t: Array in [[Vector3(-0.06, 0.12, 0), Vector3(-0.02, -0.18, 0)], [Vector3(-0.02, -0.18, 0), Vector3(0.36, -0.18, 0)]]:
-				var aro := Molde.barra(t[0], t[1], 0.035, 0.035)
-				m.poner(aro[0], Colores.polimero(), aro[1])
-			angulo = Vector3(6, -14, 0)
 		&"cuchillo":
 			m.poner(Molde.tubo([[0.0, 0.17, 0.035], [1.10, 0.17, 0.035], [1.50, 0.10, 0.025, -0.05], [1.72, 0.01, 0.01, -0.12]], 1.6, 16), Colores.liso(Color("55595d"), 0.35, 0.6), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.05, 0, 0)))
 			m.poner(Molde.bloque(Vector3(0.10, 0.50, 0.14), 5.0), negro)
@@ -319,8 +303,8 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 	o.traje = solo
 	var m := Molde.new()
 	match id:
-		&"casco":
-			o._casco(m)
+		&"casco", &"casco_ligero", &"casco_pesado":
+			o._casco(m, id)
 		&"gorra", &"boonie":
 			solo[&"cabeza"] = id
 			o._sombrero(m)
@@ -336,7 +320,8 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 				arco = p
 		&"buff":
 			o._buff(m)
-		&"chaleco":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado":
+			solo[&"portaplacas"] = id
 			o._chaleco(m)
 	m.en(en)
 	for suelto: Node in [o._cuerpo, o._brazos, o._cuello, o._aparato, o]:

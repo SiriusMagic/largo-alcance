@@ -61,7 +61,7 @@ func vestir() -> void:
 	for hijo in _rifle.get_children():
 		_rifle.remove_child(hijo)
 		hijo.queue_free()
-	var r := Operador.hacer_rifle(juego.traje(), true)
+	var r := Armeria.modelo(juego.inventario.puesto.id, juego.traje(), true)
 	# Acostado sobre el bípode: la boca a la derecha y la mira arriba
 	r.basis = Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0))
 	r.position = MESA + Vector3(-0.05, _suelo(MESA) + ALTO_MESA + 0.275, 0.02)

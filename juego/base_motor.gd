@@ -5,7 +5,7 @@ extends PantallaMochila
 
 const ROJO := Color("7c2420")
 const LISO := Color("15191c")
-const FILTROS: Array = [[&"todo", "Todo", "cuadros"], [&"cargadores", "Cargadores", "cargador"], [&"municion", "Munición", "balas"], [&"equipo", "Equipo", "chaleco"],
+const FILTROS: Array = [[&"todo", "Todo", "cuadros"], [&"armas", "Armas", "rifle"], [&"cargadores", "Cargadores", "cargador"], [&"municion", "Munición", "balas"], [&"equipo", "Equipo", "chaleco"],
 	[&"medicina", "Medicina", "maletin"], [&"comida", "Provisiones", "botella"], [&"herramientas", "Herramientas", "herramientas"]]
 const SOSTENER := 0.16               ## segundos con el dedo quieto para levantar algo de una lista
 
@@ -103,12 +103,13 @@ func parrafo(texto: String, p: Vector2, ancho: float, tam := 23, color := APAGAD
 
 static func _del_filtro(o: Objeto, cual: StringName) -> bool:
 	match cual:
-		&"cargadores": return o.id == &"cargador"
+		&"armas": return o.es_arma()
+		&"cargadores": return o.es_cargador()
 		&"municion": return o.tipo_de_caja() != &""
-		&"equipo": return o.categoria() in [&"chaleco", &"mochila"]
+		&"equipo": return o.categoria() in [&"chaleco", &"mochila"] or o.seccion() == &"telemetros"
 		&"medicina": return o.categoria() == &"medicina"
 		&"comida": return o.categoria() == &"comida"
-		&"herramientas": return o.categoria() == &"tactico"
+		&"herramientas": return o.categoria() == &"tactico" and o.seccion() != &"telemetros"
 	return true
 
 
@@ -359,6 +360,9 @@ func al_deposito(o: Objeto) -> bool:
 	var d := Principal.campana.deposito
 	if c == d:
 		return true
+	if c == juego.inventario.arnes:
+		avisar("El rifle se cambia por otro, no se quita", AMBAR)
+		return false
 	if not d.guardar(o):
 		avisar(SIN_SITIO + " en el depósito", LED)
 		return false
@@ -402,18 +406,20 @@ func rejilla(c: Contenedor, esquina: Vector2) -> void:
 
 
 ## Una ranura del equipo: lo que hay puesto, o la sombra de lo que iría.
-func ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringName) -> void:
+func ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringName, pie := 0.0) -> void:
 	_zonas.append([c, caja.position, 1.0, caja])
 	var o: Objeto = null if c.objetos.is_empty() else c.objetos[0]
 	var suyo := o != null and o == elegido
 	draw_style_box(_borde(Color(0.24, 0.15, 0.09, 0.95) if suyo else Color(0.10, 0.12, 0.135, 0.94), NARANJA if suyo else LINEA, 2 if suyo else 1), caja)
-	_foto_en(o.id if o != null else sombra, caja.grow(-14), 1.0 if o != null and not (o == _agarrado and _moviendo) else 0.13)
+	_foto_en(o.id if o != null else sombra, Rect2(caja.position, caja.size - Vector2(0, pie)).grow(-14), 1.0 if o != null and not (o == _agarrado and _moviendo) else 0.13)
 	_texto_der(titulo, caja.position + Vector2(caja.size.x - 12, 20), 23, LETRA if o != null else APAGADO)
-	if o != null and o.dato("ranura") == &"placa":
+	if o != null and o.dato("protege") != null:
 		var color := VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
-		_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 18), 22, color, true)
+		_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 18 + pie), 22, color, true)
+	elif o != null and o.es_arma():
+		_texto_der("%d/%d" % [o.balas, o.caben()], caja.end - Vector2(10, 18), 24, LED if o.balas == 0 else LETRA, true)
 	elif o == null:
-		_texto_en("Vacía", caja.position + Vector2(12, caja.size.y - 18), 20, APAGADO)
+		_texto_en("Vacía", caja.position + Vector2(12, caja.size.y - 18 - pie), 20, APAGADO)
 
 
 func _foto_en(id: StringName, caja: Rect2, luz := 1.0) -> void:

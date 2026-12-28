@@ -3,11 +3,11 @@ extends RefCounted
 ## Lo que dura de una salida a otra: depósito, equipo, cuerpo, ropa, presupuesto, reloj y contactos. Se guarda en el teléfono.
 
 const ARCHIVO := "user://campana.dat"
-const PRECIO := {&"brujula": 90, &"pila": 25, &"barrita": 12, &"cargador": 220, &"venda": 18, &"torniquete": 45, &"linterna": 110, &"agua": 40, &"racion": 35,
-	&"botiquin": 184, &"kit_medico": 620, &"caja_balas": 9, &"caja_trazadora": 12, &"caja_perforante": 26, &"placa_ceramica": 950, &"placa_ligera": 480,
-	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"casco": 820, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120}
-## Las balas se piden de a diez.
-const LOTE := {&"caja_balas": 10, &"caja_trazadora": 10, &"caja_perforante": 10}
+const PRECIOS := {&"brujula": 90, &"pila": 25, &"venda": 18, &"torniquete": 45, &"linterna": 110, 
+	&"botiquin": 184, &"kit_medico": 620,
+	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120}
+## Todo lo que se vende y su precio: lo de aquí y lo que trae Armeria.
+static var PRECIO := _precios()
 const NOMBRES_KIT: Array[String] = ["Montaña alta", "Reconocimiento ligero", "Lluvia y viento", "Noche", "Tiro largo", "Reserva"]
 
 var presupuesto := 18500
@@ -32,7 +32,8 @@ var informe := {}                   ## el de la última salida, hasta que se lee
 
 func _init() -> void:
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
-			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1]]:
+			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
+			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2]]:
 		deposito.guardar(Objeto.nuevo(d[0], d[1]))
 	deposito.ordenar()
 
@@ -67,13 +68,23 @@ func pasar(cuantos: int) -> void:
 		grados = roundi(13.0 + 6.0 * sin((hora() - 9.0) / 24.0 * TAU) + azar.randf_range(-2.0, 2.0))
 
 
+## Hasta dónde recupera dormir, según en qué duermas.
+func reposo() -> float:
+	var mejor := 72.0
+	for o: Objeto in deposito.todo() + inventario.todo():
+		mejor = maxf(mejor, o.dato("reposo", 0))
+	return mejor
+
+
 func dormir() -> void:
 	pasar(8 * 60)
-	vida.descanso = 100.0
 	vida.piernas = 100.0
 	vida.agua = maxf(0.0, vida.agua - 14.0)
 	vida.comida = maxf(0.0, vida.comida - 12.0)
-	vida.salud = minf(100.0, vida.salud + 25.0)
+	vida.descanso = maxf(vida.descanso, reposo())
+	vida.salud = minf(100.0, vida.salud + 25.0 * (1.0 - vida.sucia / 100.0))
+	if vida.sucia > 0.0:
+		vida.sucia = minf(100.0, vida.sucia + 20.0)
 	vida.torcedura = maxf(0.0, vida.torcedura - 50.0)
 	vida.temperatura = 36.5
 	vida.pulso = 62.0
@@ -89,8 +100,16 @@ func anotar(texto: String, monto: int) -> void:
 
 # --- Compras -------------------------------------------------------------------
 
+static func _precios() -> Dictionary:
+	var p := PRECIOS.duplicate()
+	for id: StringName in Objeto.CATALOGO:
+		if Objeto.CATALOGO[id].has("precio"):
+			p[id] = Objeto.CATALOGO[id].precio
+	return p
+
+
 static func lote(id: StringName) -> int:
-	return LOTE.get(id, 1)
+	return Objeto.CATALOGO[id].get("lote", 1)
 
 
 func precio(id: StringName) -> int:
@@ -108,7 +127,7 @@ func comprar(id: StringName) -> bool:
 	if presupuesto < precio(id):
 		return false
 	var o := Objeto.nuevo(id, lote(id))
-	if id == &"cargador":
+	if o.caben() > 0:
 		o.tiros.clear()
 	if not deposito.guardar(o):
 		return false
@@ -144,11 +163,13 @@ func guardar_kit(nombre: String) -> void:
 	for i in sitios.size():
 		for o in sitios[i].objetos:
 			piezas.append([i, _a_datos(o)])
-	kits.append({"nombre": nombre, "piezas": piezas, "ropa": vestuario.puesto.duplicate(), "kilos": roundi(inventario.kilos(5) * 100.0) / 100.0})
+	kits.append({"nombre": nombre, "piezas": piezas, "ropa": vestuario.puesto.duplicate(), "kilos": roundi(inventario.kilos() * 100.0) / 100.0})
 
 
 func vaciar_equipo() -> void:
 	for c: Contenedor in inventario.propios() + inventario.ranuras():
+		if c == inventario.arnes:
+			continue                  # el rifle se cambia, no se quita
 		for o: Objeto in c.objetos.duplicate():
 			if deposito.guardar(o):
 				c.quitar(o)
@@ -180,10 +201,26 @@ func _en_ranuras() -> Array[Objeto]:
 func equipar_kit(kit: Dictionary) -> Array:
 	var faltan := falta(kit)
 	vaciar_equipo()
+	# Primero el chaleco, que dice cuántas celdas hay
+	for p: Array in kit.piezas:
+		if Objeto.CATALOGO[p[1].id].get("ranura") == &"chaleco":
+			for o: Objeto in deposito.objetos.duplicate():
+				if o.id == p[1].id and inventario.torso.objetos.is_empty():
+					deposito.quitar(o)
+					inventario.torso.poner(o, Vector2i.ZERO)
+	inventario.ajustar_chaleco()
 	var sitios := inventario.propios() + inventario.ranuras()
 	for p: Array in kit.piezas:
 		var quiere := _de_datos(p[1])
 		var a: Contenedor = sitios[p[0]]
+		if a == inventario.torso:
+			continue
+		if a == inventario.arnes:
+			if inventario.puesto.id != quiere.id:
+				for o: Objeto in deposito.objetos.duplicate():
+					if o.id == quiere.id and inventario.puesto.id != quiere.id:
+						inventario.cambiar_pieza(o, a)
+			continue
 		var quedan := quiere.cantidad
 		for o: Objeto in deposito.objetos.duplicate():
 			if quedan == 0 or o.id != quiere.id:
@@ -225,10 +262,10 @@ static func _de_datos(d: Dictionary) -> Objeto:
 
 
 const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe"]
-const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "temperatura", "torcedura", "humedad"]
+const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
-	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "rifle": _a_datos(inventario.puesto), "deposito": deposito.objetos.map(_a_datos)}
+	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
 	for n in SUELTOS:
 		d[n] = get(n)
 	d["cuerpo"] = {}
@@ -246,14 +283,14 @@ static func de_texto(texto: String) -> Campana:
 	for n in SUELTOS:
 		c.set(n, d[n])
 	for n in CUERPO:
-		c.vida.set(n, d.cuerpo[n])
+		c.vida.set(n, d.cuerpo.get(n, c.vida.get(n)))
 	c.vestuario.puesto = d.ropa
 	c.inventario.rapido = d.rapido
-	c.inventario.puesto = _de_datos(d.rifle)
 	c.deposito.objetos.assign(d.deposito.map(_de_datos))
 	var sitios := c.inventario.propios() + c.inventario.ranuras()
-	for i in sitios.size():
+	for i in mini(sitios.size(), d.equipo.size()):
 		sitios[i].objetos.assign(d.equipo[i].map(_de_datos))
+	c.inventario.ajustar_chaleco()
 	return c
 
 

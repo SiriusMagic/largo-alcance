@@ -26,6 +26,11 @@ var aguante := 1.0             ## cansado, con sed o con hambre se corre menos
 var desvio := 0.0              ## cuánto baja el centro de la mira en la pantalla, en fracción del alto
 var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
 
+var arma := &"rifle"           ## con la pistola o el fusil de apoyo se dispara desde el valle
+var apuntando := false
+var encarado := 0.0            ## segundos que el cuerpo sigue a la mirada después de disparar
+var _apunta := 0.0
+
 var _figura := Operador.new()
 var _camara := Camera3D.new()
 var _camara_mira := Camera3D.new()
@@ -74,6 +79,21 @@ func _ready() -> void:
 
 func vestir(traje: Dictionary) -> void:
 	_figura.rehacer(traje)
+
+
+func empunar(cual: StringName) -> void:
+	arma = cual
+	apuntando = false
+	_figura.empunar(cual)
+
+
+func de_apoyo() -> bool:
+	return arma != &"rifle"
+
+
+## De dónde sale el fogonazo del arma de apoyo.
+func boca() -> Vector3:
+	return global_position + Vector3(0, _ojos - 0.10, 0) + Basis(Vector3.UP, guinada) * Vector3(_ladeo * ASOMO + 0.06, 0, -0.78)
 
 
 func ojos() -> Vector3:
@@ -157,7 +177,7 @@ func mirar_a(punto: Vector3) -> void:
 
 ## `giro` en píxeles de pantalla de 1080 de alto.
 func girar(giro: Vector2) -> void:
-	var por_pixel := campo() / 1080.0 * 0.7 if con_lente() else 0.0032
+	var por_pixel := campo() / 1080.0 * 0.7 if con_lente() else lerpf(0.0032, 0.0016, _apunta)
 	guinada = wrapf(guinada - giro.x * por_pixel, -PI, PI)
 	cabeceo = clampf(cabeceo - giro.y * por_pixel, -1.2, 1.0)
 
@@ -185,7 +205,9 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope = PASO_LENTO * fuerza / 0.5 if fuerza < 0.5 else lerpf(PASO_LENTO, PASO, (fuerza - 0.5) / 0.5)
 	elif postura != Postura.DE_PIE:
 		tope *= fuerza
-	tope *= aguante
+	tope *= aguante * (0.45 if apuntando else 1.0)
+	encarado = maxf(0.0, encarado - delta)
+	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-12.0 * delta))
 	if fuerza > 0.05:
 		ladeo = 0.0
 	_ladeo = lerpf(_ladeo, ladeo, 1.0 - exp(-9.0 * delta))
@@ -208,7 +230,12 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if position.y < piso_y - 0.5:
 		position.y = piso_y + 0.1
 		velocity.y = 0.0
-	if plana.length() > 0.4:
+	var encara := de_apoyo() and (apuntando or encarado > 0.0)
+	_figura.alzada = encara
+	_figura.apunte = cabeceo
+	if encara:
+		_figura.rotation.y = lerp_angle(_figura.rotation.y, guinada, 1.0 - exp(-16.0 * delta))
+	elif plana.length() > 0.4:
 		_figura.rotation.y = lerp_angle(_figura.rotation.y, atan2(-plana.x, -plana.z), 1.0 - exp(-10.0 * delta))
 	elif _ladeo != 0.0 or postura != Postura.ACOSTADO:
 		# Quieto, el cuerpo acompaña a la mirada si se aleja mucho
@@ -251,11 +278,12 @@ func _actualizar_camaras() -> void:
 		_camara_mira.set_frustum(alto, Vector2(0, desvio * alto), cerca, 6000.0)
 		_camara_mira.global_transform = Transform3D(giro, ojos())
 		return
-	var base := Basis.from_euler(Vector3(clampf(cabeceo + mirada.y, -1.25, 1.1), guinada + mirada.x, -_ladeo * 0.05))
+	var base := Basis.from_euler(Vector3(clampf(cabeceo + mirada.y + golpe_retroceso, -1.25, 1.1), guinada + mirada.x, -_ladeo * 0.05))
 	var pivote := global_position + Vector3(0, _ojos + 0.15, 0) + Basis(Vector3.UP, guinada) * Vector3(_ladeo * 0.35, 0, 0)
 	# Acostado, la cámara se aleja y sube para que las botas no tapen el valle
 	var tendido := clampf((1.02 - _ojos) / 0.66, 0.0, 1.0)
-	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.75, 0.62, 3.9), tendido)
+	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.55, 0.06, 1.25), _apunta).lerp(Vector3(0.75, 0.62, 3.9), tendido * (1.0 - _apunta * 0.6))
+	_camara.fov = lerpf(58.0, 40.0, _apunta)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)
 	if not pared.is_empty():

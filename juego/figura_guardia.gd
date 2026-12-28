@@ -31,6 +31,10 @@ func _cuchillo(_m: Molde) -> void:
 	pass
 
 
+func _armas_de_apoyo() -> void:
+	pass
+
+
 func _torso() -> void:
 	var m := Molde.new()
 	var abrigo := Colores.tela(Color("3b4044"))

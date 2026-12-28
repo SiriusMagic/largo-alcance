@@ -78,8 +78,9 @@ func avanzar(delta: float) -> void:
 
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.
-func se_oyo_un_tiro(lugar: Vector3, trazadora := false) -> void:
-	var radio := OIDO_TIRO * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
+## `fuerte` 1 es el rifle con silenciador.
+func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0) -> void:
+	var radio := OIDO_TIRO * fuerte * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	for g in guardias:
 		var d := g.global_position.distance_to(lugar)
 		if d < radio:

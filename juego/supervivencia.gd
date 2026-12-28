@@ -19,6 +19,9 @@ var piernas := 100.0             ## aguante para correr y subir
 var aire := 100.0                ## para aguantar la respiración
 var torcedura := 0.0             ## 0 a 100: cojea hasta vendarse
 var humedad := 0.0               ## ropa mojada, de 0 a 1
+var sucia := 0.0                 ## 0 a 100: heridas sin limpiar, que empeoran
+var estomago := 0.0              ## segundos mal del estómago por agua sin purificar
+var calmante := 0.0              ## segundos sin cojear
 var abrigo := 0.0                ## segundos de abrigo que quedan
 var aguantando := false
 var ropa_frio := 1.0            ## lo que visten multiplica el frío, el agua que cala y los pasos
@@ -57,6 +60,14 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	var cansa := corre * (2.2 + 2.6 * carga) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * 7.0
 	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * (0.5 + descanso / 200.0)), 0.0, 100.0)
 	torcedura = maxf(0.0, torcedura - delta * 0.03)
+	calmante = maxf(0.0, calmante - delta)
+	if estomago > 0.0:
+		estomago = maxf(0.0, estomago - delta)
+		agua = maxf(0.0, agua - delta * 0.05)
+		comida = maxf(0.0, comida - delta * 0.03)
+		descanso = maxf(0.0, descanso - delta * 0.02)
+	if sucia > 0.0:
+		sucia = minf(100.0, sucia + delta * 0.03)
 	# Pulso
 	var tranquilo := 60.0 + 5.5 * carga + (0.0 if agua > 25.0 else 12.0) + 10.0 * absf(temperatura - 36.4)
 	var latidos := tranquilo + 95.0 * minf(esfuerzo, 1.1) - (5.0 if aguantando else 0.0)
@@ -70,14 +81,16 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		dano += 0.15
 	if temperatura < 35.0 or temperatura > 38.8:
 		dano += 0.35
+	if sucia > 60.0:
+		dano += 0.05
 	if dano > 0.0:
 		salud = maxf(minf(salud, 5.0), salud - dano * delta)
-	elif agua > 40.0 and comida > 40.0:
+	elif sucia < 1.0 and agua > 40.0 and comida > 40.0:
 		salud = minf(100.0, salud + 0.05 * delta)
 	# Ruido propio menos lo que tapan la lluvia y el viento
 	var pasos: float = clampf(rapidez / 13.0, 0.0, 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
 	pasos *= ropa_ruido
-	if torcedura > 20.0:
+	if cojera() > 20.0:
 		pasos *= 1.35
 	if aguantando:
 		pasos -= 0.05
@@ -97,6 +110,8 @@ func alcance_ruido() -> float:
 ## Un disparo que te da. Verdadero si te dejó fuera de combate.
 func herir(dano: float) -> bool:
 	salud = maxf(0.0, salud - dano)
+	if dano > 2.0:
+		sucia = minf(100.0, sucia + dano * 0.6)
 	pulso = minf(pulso + 25.0, 185.0)
 	return salud <= 0.0
 
@@ -118,11 +133,16 @@ func velocidad(carga: float) -> float:
 	v *= lerpf(0.55, 1.0, smoothstep(0.0, 30.0, minf(descanso, minf(agua, comida))))
 	if temperatura < 35.6:
 		v *= 0.85
-	return maxf(0.3, v * (1.0 - 0.45 * smoothstep(15.0, 80.0, torcedura)))
+	return maxf(0.3, v * (1.0 - 0.45 * smoothstep(15.0, 80.0, cojera())))
+
+
+## La torcedura que se nota: con un analgésico, casi nada.
+func cojera() -> float:
+	return torcedura * (0.25 if calmante > 0.0 else 1.0)
 
 
 func puede_correr(carga: float) -> bool:
-	return carga <= 1.0 and piernas > 0.0 and torcedura < 50.0
+	return carga <= 1.0 and piernas > 0.0 and cojera() < 50.0
 
 
 ## Con los brazos fríos o cansados se recarga más lento.
@@ -135,7 +155,7 @@ func brazos_mal() -> float:
 
 
 func piernas_mal(carga: float) -> float:
-	return clampf(maxf(torcedura / 60.0, maxf(1.0 - piernas / 35.0, 1.0 if carga > 1.0 else 0.0)), 0.0, 1.0)
+	return clampf(maxf(cojera() / 60.0, maxf(1.0 - piernas / 35.0, 1.0 if carga > 1.0 else 0.0)), 0.0, 1.0)
 
 
 # --- Palabras y colores ----------------------------------------------------
@@ -185,22 +205,33 @@ static func latido(f: float) -> float:
 		- 0.30 * exp(-pow((t - 0.345) / 0.016, 2)) + 0.24 * exp(-pow((t - 0.56) / 0.055, 2))
 
 
+# --- Comer y beber ---------------------------------------------------------
+
+func _comer(p: Dictionary) -> Array:
+	var da_agua: float = p.get("agua", 0)
+	var da_comida: float = p.get("comida", 0)
+	if da_agua <= 0.0 and da_comida <= 0.0:
+		return [false, p.get("hace_ver", "Está vacía")]
+	if da_agua > 0.0 and agua > 95.0:
+		return [false, "No tienes sed"]
+	if da_comida > 0.0 and comida > 95.0:
+		return [false, "No tienes hambre"]
+	agua = clampf(agua + da_agua, 0.0, 100.0)
+	comida = minf(100.0, comida + da_comida)
+	descanso = minf(100.0, descanso + (p.get("descanso", 0) as float))
+	if p.get("sucia", false):
+		estomago = 480.0
+		return [true, "Agua: +%d %%, pero te cayó mal" % da_agua]
+	return [true, "Agua: +%d %%" % da_agua if da_agua > 0.0 else "Comida: +%d %%" % da_comida]
+
+
 # --- Usar cosas ------------------------------------------------------------
 
 ## Devuelve ["se gastó", texto].
 func usar(cual: StringName) -> Array:
+	if Armeria.PROVISIONES.has(cual):
+		return _comer(Armeria.PROVISIONES[cual])
 	match cual:
-		&"agua":
-			if agua > 95.0:
-				return [false, "No tienes sed"]
-			agua = minf(100.0, agua + 35.0)
-			return [true, "Agua: +35 %"]
-		&"racion", &"barrita":
-			if comida > 95.0:
-				return [false, "No tienes hambre"]
-			var sube := 30.0 if cual == &"racion" else 10.0
-			comida = minf(100.0, comida + sube)
-			return [true, "Comida: +%d %%" % sube]
 		&"pila":
 			if pila > 95.0:
 				return [false, "El telémetro ya tiene pila"]
@@ -211,18 +242,31 @@ func usar(cual: StringName) -> Array:
 				return [false, "No tienes torceduras"]
 			torcedura = 0.0
 			return [true, "Torcedura vendada"]
-		&"torniquete", &"botiquin", &"kit_medico":
-			if salud > 99.0 and torcedura < 1.0:
+		&"analgesico":
+			if torcedura < 1.0 and salud > 80.0:
+				return [false, "No te duele nada"]
+			calmante = 600.0
+			return [true, "Sin dolor por 10 minutos"]
+		&"desinfectante":
+			if sucia < 1.0:
+				return [false, "No tienes heridas que limpiar"]
+			sucia = 0.0
+			return [true, "Heridas limpias"]
+		&"torniquete", &"botiquin", &"kit_medico", &"primeros_auxilios":
+			if salud > 99.0 and torcedura < 1.0 and sucia < 1.0 and estomago <= 0.0:
 				return [false, "No te hace falta"]
-			salud = minf(100.0, salud + ({&"torniquete": 10.0, &"botiquin": 40.0, &"kit_medico": 100.0}[cual] as float))
+			salud = minf(100.0, salud + ({&"torniquete": 10.0, &"botiquin": 40.0, &"kit_medico": 100.0, &"primeros_auxilios": 60.0}[cual] as float))
 			if cual != &"torniquete":
 				torcedura = 0.0
+			if cual in [&"kit_medico", &"primeros_auxilios"]:
+				sucia = 0.0
+				estomago = 0.0
 			return [true, "Curado: vida al %d %%" % roundi(salud)]
-		&"manta":  # No se gasta, pero pasa una hora
-			descanso = minf(100.0, descanso + 25.0)
+		&"manta", &"colchoneta", &"colchon_inflable", &"saco":  # No se gasta, pero pasa una hora
+			descanso = minf(100.0, descanso + ({&"manta": 25.0, &"colchoneta": 30.0, &"colchon_inflable": 40.0, &"saco": 35.0}[cual] as float))
 			agua = maxf(0.0, agua - 4.0)
 			comida = maxf(0.0, comida - 3.0)
-			temperatura = lerpf(temperatura, 36.6, 0.8)
+			temperatura = lerpf(temperatura, 36.6, 0.8 if cual in [&"manta", &"saco"] else 0.2)
 			humedad *= 0.4
 			piernas = 100.0
 			return [false, "Descansaste 1 hora"]

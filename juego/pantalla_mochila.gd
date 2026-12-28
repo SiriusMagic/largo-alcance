@@ -27,7 +27,12 @@ var elegido: Objeto
 var ventana: Contenedor             ## lo que está abierto en la ventana flotante
 var ventana_bulto: Inventario.Bulto
 var buscando := false
-var cargando: Objeto                ## el cargador abierto para meterle balas
+## El cargador o el arma que se está llenando
+var cargando: Objeto:
+	set(o):
+		cargando = o
+		if o != null and not tipo_bala in o.acepta():
+			tipo_bala = o.acepta()[0]
 var tipo_bala := &"match"           ## con cuál se llena
 var tarea := {}                     ## {texto, falta, total, hacer}: lo que toma tiempo
 
@@ -156,7 +161,9 @@ func _avanzar_tarea(delta: float) -> void:
 
 ## Bala por bala hasta llenar, vaciar o quedarse sin sueltas. `cuantas` 1 es un solo toque.
 func meter_balas(o: Objeto, tipo: StringName, cuantas := 99) -> void:
-	if o.balas >= Objeto.BALAS_POR_CARGADOR:
+	if not tipo in o.acepta():
+		avisar("Esas balas no son para eso", LED)
+	elif o.balas >= o.caben():
 		avisar("El cargador ya está lleno")
 	elif juego.inventario.sueltas(tipo) == 0:
 		avisar("No te quedan balas %s sueltas" % Objeto.BALAS[tipo].nombre, AMBAR)
@@ -164,7 +171,7 @@ func meter_balas(o: Objeto, tipo: StringName, cuantas := 99) -> void:
 		empezar("Metiendo balas", SEGUNDOS_BALA, func() -> void:
 			if juego.inventario.meter_bala(o, tipo):
 				juego.sonar(&"clic", -8.0, 0.9 + o.balas * 0.06)
-			if cuantas > 1 and o.balas < Objeto.BALAS_POR_CARGADOR and juego.inventario.sueltas(tipo) > 0:
+			if cuantas > 1 and o.balas < o.caben() and juego.inventario.sueltas(tipo) > 0:
 				meter_balas(o, tipo, cuantas - 1))
 
 
@@ -262,14 +269,19 @@ func _ubicar() -> void:
 	var lista: Array[StringName] = [&"ordenar"]
 	if elegido != null:
 		lista = elegido.acciones(_es_ajeno(elegido))
+		var en := juego.inventario.contenedor_de(elegido)
+		if en != null and en.ranura in [&"pistola", &"larga"]:
+			lista.erase(&"poner")
+			lista.erase(&"girar")
+			lista.append(&"guardar")
 	var hueco := 12.0
 	var ancho := minf(170.0, (_ancho_panel() - hueco * (lista.size() - 1)) / lista.size())
 	for i in lista.size():
 		_botones[StringName("hacer_" + lista[i])] = Rect2(_izquierda() + i * (ancho + hueco), size.y - 80, ancho, 62)
 	if ventana == null and cargando == null:
-		for i in 2:
+		for i in 4:
 			var caja := _caja_placa(i)
-			_zonas.append([juego.inventario.ranuras()[i], caja.position, caja.size.x * 0.5])
+			_zonas.append([_al_lado()[i], caja.position, caja.size.x * 0.5])
 	if cargando != null:
 		_ubicar_cargador()
 	elif ventana != null:
@@ -282,10 +294,16 @@ func _ubicar() -> void:
 		_botones[&"ventana_todo"] = Rect2(marco.position.x + 28 + medio, marco.end.y - 72, medio, 56)
 
 
-## Frente a la izquierda del operador y espalda a la derecha.
+## Las cuatro ranuras junto al operador: placas arriba, pistola y fusil abajo.
+func _al_lado() -> Array[Contenedor]:
+	var inv := juego.inventario
+	return [inv.frente, inv.espalda, inv.pistolera, inv.colgada]
+
+
+## Frente y pistola a la izquierda del operador, espalda y fusil a la derecha.
 func _caja_placa(i: int) -> Rect2:
 	var libre := _centro_libre()
-	return Rect2(libre.position.x + 4 if i == 0 else libre.end.x - 154, libre.position.y + 70, 150, 150)
+	return Rect2(libre.position.x + 4 if i % 2 == 0 else libre.end.x - 154, libre.position.y + (70 if i < 2 else 290), 150, 150)
 
 
 func _marco_cargador() -> Rect2:
@@ -297,7 +315,7 @@ func _ubicar_cargador() -> void:
 	var marco := _marco_cargador()
 	_botones[&"cargador_x"] = Rect2(marco.end.x - 62, marco.position.y + 6, 56, 52)
 	var i := 0
-	for t: StringName in Objeto.BALAS:
+	for t: StringName in cargando.acepta():
 		_botones[StringName("bala_" + t)] = Rect2(marco.position + Vector2(270, 84 + i * 128), Vector2(330, 116))
 		i += 1
 	var ancho := (marco.size.x - 40 - 24) / 3.0
@@ -411,6 +429,9 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 	if not a.buscado:
 		avisar("Primero termina de registrar")
 		return false
+	if desde == juego.inventario.arnes and a != desde and (otro == null or otro.dato("ranura") != desde.ranura):
+		avisar("El rifle se cambia por otro, no se quita", AMBAR)
+		return false
 	if a.ranura != &"":
 		if o.dato("ranura") != a.ranura:
 			avisar("Eso no va ahí", LED)
@@ -420,12 +441,15 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 			return true
 		poner_placa(o, a)
 		return true
-	if otro != null and otro != o and otro.id == &"cargador" and o.tipo_de_caja() != &"":
+	if otro != null and otro != o and otro.caben() > 0 and o.tipo_de_caja() != &"":
 		elegido = otro
 		tipo_bala = o.tipo_de_caja()
 		meter_balas(otro, tipo_bala)
 		return true
 	if desde.ranura != &"" and otro != null and otro != o and otro.dato("ranura") == desde.ranura:
+		if desde.ranura != &"placa":
+			ponerse(otro)
+			return true
 		poner_placa(otro, desde)
 		return true
 	if otro != null and otro != o and Contenedor._apilar(o, otro):
@@ -448,6 +472,8 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 			if desde != a:
 				desde.quitar(o)
 			a.poner(o, celda)
+	if bien and desde.ranura != &"" and desde.ranura != &"placa":
+		vestir()
 	juego.sonar(&"clic", -10.0, 0.9 if bien else 0.6)
 	if not bien:
 		avisar(SIN_SITIO, LED)
@@ -569,7 +595,7 @@ func hacer(accion: StringName) -> void:
 			cargando = o
 			tarea = {}
 		&"recargar_cargador":
-			meter_balas(o, tipo_bala if inv.sueltas(tipo_bala) > 0 else &"match")
+			meter_balas(o, tipo_bala if tipo_bala in o.acepta() and inv.sueltas(tipo_bala) > 0 else o.acepta()[0])
 		&"quitar_municion":
 			sacar_balas(o)
 		&"poner":
@@ -584,12 +610,15 @@ func hacer(accion: StringName) -> void:
 			if ventana == o.dentro and o.dentro != null:
 				ventana = null
 			avisar("Quedó en el suelo, junto a ti")
+			vestir()
 			elegido = null
 		&"guardar":
 			if inv.guardar(o):
 				c.quitar(o)
 				elegido = null
 				_limpiar_bultos()
+				if c.ranura != &"":
+					vestir()
 			else:
 				avisar(SIN_SITIO, LED)
 
@@ -682,7 +711,7 @@ func _dibujar_mochila() -> void:
 	var panel := Rect2(x, 84, _ancho_panel(), size.y - 84 - 92)
 	draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.94), LINEA), panel)
 	# Título y peso
-	var kilos := inv.kilos(juego.cargador)
+	var kilos := inv.kilos()
 	var pasa := kilos > Inventario.LIMITE
 	_texto_en("Mochila Táctica de Expedición", Vector2(x + 17, 108), 28, LETRA)
 	var limite := " / %s kg" % decimal(Inventario.LIMITE)
@@ -691,7 +720,7 @@ func _dibujar_mochila() -> void:
 	_texto_der(decimal(kilos), Vector2(fin - _ancho(limite, 28), 108), 28, LED if pasa else LETRA)
 	var barra := Rect2(x + 17, 129, _ancho_panel() - 34, 6)
 	draw_rect(barra, Color(1, 1, 1, 0.14))
-	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(juego.cargador), 1.0), 6)), LED if pasa else (AMBAR if kilos > 34.0 else Color("b9bdb8")))
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(), 1.0), 6)), LED if pasa else (AMBAR if kilos > 34.0 else Color("b9bdb8")))
 	var linea := "SOBRECARGA: no puedes correr" if pasa else ("Mostrando: %s" % TITULOS[filtro] if filtro != &"todo" else "Arrastra, o toca algo y luego su destino")
 	_texto_en(linea, Vector2(x + 17, 154), 22, LED if pasa else APAGADO)
 	for zona: Array in _zonas:
@@ -716,7 +745,7 @@ func _dibujar_mochila() -> void:
 	elif ventana != null:
 		_dibujar_ventana()
 	else:
-		for i in 2:
+		for i in 4:
 			_dibujar_placa(i)
 	if _moviendo and _agarrado != null:
 		_dibujar_arrastre()
@@ -787,26 +816,26 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 		_texto_en(lineas[i], caja.position + Vector2(5, 13 + i * 17), tam, Color(LETRA, luz), true)
 	var abajo := ""
 	match o.id:
-		&"cargador":
-			abajo = "%d/%d" % [o.balas, Objeto.BALAS_POR_CARGADOR]
-		&"placa_ceramica", &"placa_ligera":
-			abajo = "%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA"
-		&"caja_balas", &"caja_trazadora", &"caja_perforante":
-			abajo = "%d balas" % o.cantidad
 		&"botiquin":
 			abajo = "%d usos" % o.cantidad if o.cantidad != 1 else "1 uso"
 		&"agua", &"racion":
 			abajo = "%s kg" % _centesimas(o.kilos())
 		_:
-			if o.plegado:
+			if o.caben() > 0:
+				abajo = "%d/%d" % [o.balas, o.caben()]
+			elif o.dato("protege") != null or o.id == &"purificador":
+				abajo = "%d %%" % ceili(o.estado) if o.estado > 0.0 else ("ROTA" if o.id != &"purificador" else "GASTADO")
+			elif o.tipo_de_caja() != &"":
+				abajo = "%d balas" % o.cantidad
+			elif o.plegado:
 				abajo = "enrollado" if o.id == &"abrigo" else "plegada"
 			elif o.dentro != null:
 				abajo = "%d cosas" % o.dentro.objetos.size() if not o.dentro.objetos.is_empty() else "vacía"
 			elif o.cantidad > 1 or (o.dato("max") as int) > 1:
 				abajo = "×%d" % o.cantidad
 	if abajo != "":
-		_texto_der(abajo, caja.end - Vector2(6, 12), 18, Color(LED if (o.id == &"cargador" and o.balas == 0) or o.estado <= 0.0 else LETRA, luz), true)
-	if o.id == &"cargador":
+		_texto_der(abajo, caja.end - Vector2(6, 12), 18, Color(LED if (o.caben() > 0 and o.balas == 0) or o.estado <= 0.0 else LETRA, luz), true)
+	if o.es_cargador() and o.caben() <= 5:
 		# Una raya por bala, del color de su punta: arriba, la próxima en salir
 		for i in o.balas:
 			draw_rect(Rect2(caja.position + Vector2(6, caja.size.y - 12 - i * 9), Vector2(16, 6)), Color(Objeto.BALAS[o.tiros[i]].punta, luz))
@@ -817,7 +846,7 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 func _foto(o: Objeto, caja: Rect2, luz := 1.0) -> void:
 	var region := _fotos.region(o)
 	var textura := _fotos.get_texture()
-	if o.cantidad == 1 and o.id == &"agua":
+	if o.cantidad == 1 and o.id in [&"agua", &"agua_vacia", &"agua_sucia", &"botella", &"botella_vacia", &"botella_sucia"]:
 		# La foto trae dos: si queda uno, se muestra media
 		region.size.x *= 0.5
 		if o.girado:
@@ -912,18 +941,21 @@ func _dibujar_ventana() -> void:
 
 ## Una placa puesta en el chaleco, a los lados del operador.
 func _dibujar_placa(i: int) -> void:
-	var c := juego.inventario.ranuras()[i]
+	var c := _al_lado()[i]
 	var caja := _caja_placa(i)
 	var o: Objeto = null if c.objetos.is_empty() else c.objetos[0]
 	var suya := o != null and o == elegido
 	draw_style_box(_borde(Color(0.26, 0.19, 0.13, 0.96) if suya else Color(0.12, 0.14, 0.155, 0.94), NARANJA if suya else LINEA, 2), caja)
-	_texto("PLACA FRENTE" if i == 0 else "PLACA ESPALDA", caja.position + Vector2(75, -16), 20, HUESO)
+	_texto(["PLACA FRENTE", "PLACA ESPALDA", "PISTOLA", "EN LA ESPALDA"][i], caja.position + Vector2(75, -16), 20, HUESO)
 	if o == null:
-		_texto("VACÍA", caja.get_center(), 24, LED)
+		_texto("VACÍA", caja.get_center(), 24, LED if i < 2 else APAGADO)
 		return
 	if o == _agarrado and _moviendo:
 		return
 	_foto(o, caja.grow(-8), 1.0 if o.estado > 0.0 else 0.35)
+	if i > 1:
+		_texto_der("%d/%d" % [o.balas, o.caben()], caja.end - Vector2(10, 20), 24, LED if o.balas == 0 else LETRA, true)
+		return
 	var color := VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
 	_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 20), 24, color, true)
 	_barrita(Rect2(caja.position + Vector2(8, caja.size.y - 7), Vector2(caja.size.x - 16, 4)), o.estado, color)
@@ -933,8 +965,8 @@ func _dibujar_placa(i: int) -> void:
 func _dibujar_cargador() -> void:
 	var marco := _marco_cargador()
 	draw_style_box(_borde(Color(0.085, 0.10, 0.115, 0.98), Color(NARANJA, 0.8), 2, 6), marco)
-	_texto_en("Cargador .338", marco.position + Vector2(20, 32), 28, LETRA)
-	_texto_der("%d / %d" % [cargando.balas, Objeto.BALAS_POR_CARGADOR], marco.position + Vector2(marco.size.x - 84, 32), 28, LED if cargando.balas == 0 else VERDE)
+	_texto_en(cargando.nombre(), marco.position + Vector2(20, 32), 28, LETRA)
+	_texto_der("%d / %d" % [cargando.balas, cargando.caben()], marco.position + Vector2(marco.size.x - 84, 32), 28, LED if cargando.balas == 0 else VERDE)
 	_texto("×", (_botones[&"cargador_x"] as Rect2).get_center(), 44, LETRA)
 	draw_line(marco.position + Vector2(0, 62), marco.position + Vector2(marco.size.x, 62), LINEA, 1)
 	var cuerpo := Rect2(marco.position + Vector2(24, 84), Vector2(222, 430))
@@ -942,15 +974,19 @@ func _dibujar_cargador() -> void:
 	draw_rect(Rect2(cuerpo.position + Vector2(14, 0), Vector2(cuerpo.size.x - 28, 5)), Color("85898c"))
 	draw_style_box(_borde(Color("1a1c1e"), Color("4a4e52"), 2, 6), Rect2(cuerpo.position + Vector2(-8, cuerpo.size.y - 16), Vector2(cuerpo.size.x + 16, 26)))
 	# Las balas suben por el muelle: la de arriba es la próxima
-	var n := Objeto.BALAS_POR_CARGADOR
+	var n := cargando.caben()
+	var paso := minf(72.0, 392.0 / ceilf(n / (2.0 if n > 6 else 1.0)))
 	for i in n:
-		var lugar := Rect2(cuerpo.position + Vector2(20, 20 + i * 72), Vector2(cuerpo.size.x - 40, 60))
+		# Los cargadores largos llevan las balas en dos filas, en zigzag
+		var lugar := Rect2(cuerpo.position + Vector2(20, 20 + i * paso), Vector2(cuerpo.size.x - 40, paso - 12))
+		if n > 6:
+			lugar = Rect2(cuerpo.position + Vector2(16 + (i % 2) * 98, 16 + (i / 2) * paso + (i % 2) * paso * 0.3), Vector2(92, minf(paso - 8, 32)))
 		var k := cargando.balas - 1 - i
 		if k >= 0:
 			_bala_acostada(lugar, Objeto.BALAS[cargando.tiros[k]].punta)
 		else:
 			draw_rect(lugar.grow(-6), Color(1, 1, 1, 0.035))
-	for t: StringName in Objeto.BALAS:
+	for t: StringName in cargando.acepta():
 		var caja: Rect2 = _botones[StringName("bala_" + t)]
 		var hay := juego.inventario.sueltas(t)
 		var datos: Dictionary = Objeto.BALAS[t]
@@ -1034,7 +1070,7 @@ func _panel_vital() -> void:
 	y -= 6
 	draw_line(Vector2(caja.position.x + 18, y), Vector2(fin, y), LINEA, 1)
 	y += 28
-	var carga := juego.inventario.carga(juego.cargador)
+	var carga := juego.inventario.carga()
 	var rapidez := v.velocidad(carga)
 	for fila: Array in [["Resistencia:", "%d %%" % roundi(v.piernas), Supervivencia.color_barra(v.piernas, LETRA)],
 			["Vel. de movimiento:", "%d %%" % roundi(rapidez * 100.0), LETRA if rapidez > 0.7 else (AMBAR if rapidez > 0.5 else LED)],
@@ -1067,8 +1103,8 @@ func _ficha() -> void:
 		lineas.append(["Capacidad desplegada: %d L" % o.dato("litros"), APAGADO])
 	elif o.dato("hace") != null:
 		lineas.append([o.dato("hace"), VERDE])
-	elif o.id == &"cargador":
-		lineas.append(["Balas: %d de %d%s" % [o.balas, Objeto.BALAS_POR_CARGADOR, " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
+	elif o.caben() > 0:
+		lineas.append(["Balas: %d de %d%s" % [o.balas, o.caben(), " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
 	elif o.tipo_de_caja() != &"":
 		lineas.append([Objeto.BALAS[o.tipo_de_caja()].hace, VERDE])
 	elif o.dato("ranura") != null and o.dato("ranura") != &"placa":
@@ -1098,7 +1134,7 @@ const NOMBRES_CORTOS := {&"mochila_simple": "Mochila plegada", &"mochila_verde":
 
 func _dibujar_vida() -> void:
 	var v := juego.vida
-	var carga := juego.inventario.carga(juego.cargador)
+	var carga := juego.inventario.carga()
 	var alto := size.y - 150.0
 	var c := Vector2(size.x * 0.25, 90 + alto * 0.5)
 	Iconos.silueta(self, c, alto * 0.94, Hud.zonas(v, carga))
@@ -1120,7 +1156,7 @@ func _dibujar_vida() -> void:
 	for fila: Array in [
 			["Ropa mojada", "%d %%" % roundi(v.humedad * 100.0), "Enfría. Se seca sin lluvia, o con el abrigo.", v.humedad > 0.5],
 			["Viento y altura", "%s m/s • %s m" % [decimal(amb.viento), miles(roundi(amb.cota))], "Más viento y más cota, más frío.", amb.viento > 9.0],
-			["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos(juego.cargador)), decimal(Inventario.LIMITE)], "Más peso: menos velocidad y más ruido.", carga > 1.0],
+			["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos()), decimal(Inventario.LIMITE)], "Más peso: menos velocidad y más ruido.", carga > 1.0],
 			["Pasos", v.texto_ruido(), "Se oyen a %d m. La lluvia y el viento los tapan." % roundi(v.alcance_ruido()), v.ruido >= 0.6],
 			["Abrigo", "%d min" % ceili(v.abrigo / 60.0) if v.abrigo > 0.0 else "No puesto", "Úsalo desde la mochila." if juego.inventario.cuantos(&"abrigo") > 0 else "Hay uno en la mochila abandonada, cerca del inicio.", false],
 			["Torcedura", "%d %%" % roundi(v.torcedura) if v.torcedura >= 1.0 else "Ninguna", "Por caer de alto. Se cura con una venda.", v.torcedura > 20.0]]:

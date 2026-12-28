@@ -58,6 +58,12 @@ var giro_libre := Vector2.ZERO   ## con el ojo: gira la cabeza, no el cuerpo
 var carrera := false             ## sigue corriendo aunque sueltes el pulgar
 var eligiendo := false           ## lista del acceso rápido abierta
 
+var arma := &"rifle"
+var apuntando := false
+var agua_cerca := false
+var filo_cerca := false          ## hay un guardia de espaldas al alcance del cuchillo
+var abertura := 0.0              ## radianes que se puede abrir el tiro de apoyo
+
 var _dedos := {}                 ## índice del dedo -> qué está tocando
 var _palanca_centro := Vector2.ZERO
 var _botones := {}               ## id -> Rect2
@@ -138,10 +144,12 @@ func _ubicar_valle() -> void:
 	var m := _margen
 	_botones[&"menu"] = Rect2(m.x - 6, m.y + 4, 142, 56)
 	# Derecha: las dos ruedas grandes en la esquina y lo demás alrededor
-	_botones[&"mira"] = Rect2(w - m.x - 252, h - m.y - 246, 234, 234)
+	# Con un arma de apoyo, la rueda grande dispara y la chica apunta
+	var apoyo := arma != &"rifle"
+	_botones[&"fuego" if apoyo else &"mira"] = Rect2(w - m.x - 252, h - m.y - 246, 234, 234)
 	_botones[&"telemetro"] = Rect2(w - m.x - 460, h - m.y - 184, 170, 170)
 	_botones[&"mirar"] = Rect2(w - m.x - 382, h - m.y - 319, 110, 110)
-	_botones[&"aire"] = Rect2(w - m.x - 596, h - m.y - 112, 110, 110)
+	_botones[&"apuntar" if apoyo else &"aire"] = Rect2(w - m.x - 596, h - m.y - 112, 110, 110)
 	_botones[&"agacharse"] = Rect2(w - m.x - 256, h - m.y - 456, 244, 76)
 	_botones[&"acostarse"] = Rect2(w - m.x - 256, h - m.y - 364, 244, 76)
 	# Izquierda: inclinarse, carrera, mochila y acceso rápido alrededor del pulgar
@@ -153,8 +161,14 @@ func _ubicar_valle() -> void:
 	_botones[&"rapido_mas"] = Rect2(m.x + 440, h - m.y - 148, 118, 36)
 	_botones[&"rapido"] = Rect2(m.x + 440, h - m.y - 111, 118, 106)
 	_botones[&"recargar_valle"] = Rect2(w * 0.5 - 200, h - m.y - 56, 386, 50)
+	if inventario.cargado(&"pistola") != null or inventario.cargado(&"larga") != null:
+		_botones[&"arma"] = Rect2(w * 0.5 + 194, h - m.y - 56, 104, 50)
 	if bulto_cerca:
 		_botones[&"registrar"] = Rect2(w * 0.5 - 150, h - m.y - 140, 300, 66)
+	if agua_cerca and not filo_cerca:
+		_botones[&"llenar"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
+	if filo_cerca:
+		_botones[&"filo"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
 	if puede_salir:
 		_botones[&"extraer"] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
 	if eligiendo:
@@ -319,7 +333,7 @@ func _dibujar_valle() -> void:
 		_texto("%d m" % ceili(metros), p + Vector2(0, 38), 21, LETRA, true)
 	_avisos_guardias()
 	_dibujar_golpe()
-	_cruz_pequena(size * 0.5)
+	_cruz_pequena(size * 0.5, abertura)
 	_barra_superior()
 	_panel_cuerpo()
 	_arcos()
@@ -330,13 +344,21 @@ func _dibujar_valle() -> void:
 	_inclinar(&"inclinar_der", "Inclinarse Der.", 1.0)
 	_circulo(&"mirar", "MIRAR", 21)
 	Iconos.ojo(self, _centro(&"mirar") - Vector2(0, 12), 25, HUESO)
-	_circulo(&"aire", "", 20)
-	_texto("AGUANTAR", _centro(&"aire") - Vector2(0, 12), 20, LETRA)
-	_texto("AIRE", _centro(&"aire") + Vector2(0, 14), 20, LETRA)
+	if arma == &"rifle":
+		_circulo(&"aire", "", 20)
+		_texto("AGUANTAR", _centro(&"aire") - Vector2(0, 12), 20, LETRA)
+		_texto("AIRE", _centro(&"aire") + Vector2(0, 14), 20, LETRA)
+	else:
+		_circulo(&"apuntar", "APUNTAR", 20)
+		Iconos.reticula(self, _centro(&"apuntar") - Vector2(0, 13), 23, DORADO if apuntando else HUESO)
 	_circulo(&"telemetro", "TELÉMETRO", 25)
 	Iconos.binoculares(self, _centro(&"telemetro") - Vector2(0, 18), 38, HUESO)
-	_circulo(&"mira", "MIRA", 34)
-	Iconos.reticula(self, _centro(&"mira") - Vector2(0, 22), 50, HUESO)
+	if arma == &"rifle":
+		_circulo(&"mira", "MIRA", 34)
+		Iconos.reticula(self, _centro(&"mira") - Vector2(0, 22), 50, HUESO)
+	else:
+		_circulo(&"fuego", "FUEGO", 34)
+		_foto(inventario.cargado(arma).id, Rect2(_centro(&"fuego") - Vector2(76, 70), Vector2(152, 92)))
 	_abajo()
 	if hoja == &"menu":
 		_hoja_menu()
@@ -361,7 +383,7 @@ func _barra_superior() -> void:
 	Iconos.senal(self, Vector2(m.x + 72, m.y + 87), 16, LETRA, clampi(5 - int(lejos / 420.0), 1, 5))
 	var gris := Color(0.75, 0.77, 0.77, 0.55)
 	Iconos.casco(self, Vector2(m.x + 118, m.y + 88), 13, AZUL if vida.humedad > 0.5 else gris)
-	var carga := inventario.carga(cargador)
+	var carga := inventario.carga()
 	Iconos.chaleco(self, Vector2(m.x + 152, m.y + 88), 14, LED if carga > 1.0 else (AMBAR if carga > 0.85 else gris))
 	_brujula()
 	var linea := "%sPosición: Cota %s m" % [guia + " • " if guia != "" else "", miles(cota())]
@@ -433,7 +455,7 @@ static func zonas(v: Supervivencia, carga: float) -> Dictionary:
 
 ## Silueta, temperatura, pulso y lo básico, todo de un vistazo.
 func _panel_cuerpo() -> void:
-	var carga := inventario.carga(cargador)
+	var carga := inventario.carga()
 	var caja := Rect2(_margen.x - 6, _margen.y + 127, 424, 286)
 	_panel(caja)
 	Iconos.silueta(self, caja.position + Vector2(67, 122), 202, zonas(vida, carga))
@@ -456,7 +478,7 @@ func _panel_cuerpo() -> void:
 	draw_line(Vector2(caja.position.x + 18, caja.position.y + 239), Vector2(caja.end.x - 20, caja.position.y + 239), BORDE, 1)
 	y = caja.position.y + 262
 	_texto_en("CARGA:", Vector2(caja.position.x + 18, y), 23, APAGADO)
-	_texto_en("%s kg" % decimal(inventario.kilos(cargador)), Vector2(caja.position.x + 24 + _ancho("CARGA:", 23), y), 24, LED if carga > 1.0 else LETRA)
+	_texto_en("%s kg" % decimal(inventario.kilos()), Vector2(caja.position.x + 24 + _ancho("CARGA:", 23), y), 24, LED if carga > 1.0 else LETRA)
 	var fin := caja.end.x - 20
 	var oido := "%s %d m" % [vida.texto_ruido(), roundi(vida.alcance_ruido())]
 	_texto_der(oido, Vector2(fin, y), 24, vida.color_ruido())
@@ -500,7 +522,7 @@ func _palanca() -> void:
 	var capsula := Rect2(centro.x - 47, centro.y - 202, 94, 160)
 	draw_style_box(_borde_capsula(carrera), capsula)
 	Iconos.chevrones(self, centro - Vector2(0, 170), 17, LETRA, 3 if carrera else (1 if not tocando(&"palanca") else 2))
-	var puede := vida.puede_correr(inventario.carga(cargador))
+	var puede := vida.puede_correr(inventario.carga())
 	Iconos.corredor(self, centro - Vector2(0, 126), 20, NARANJA if puede else Color(APAGADO, 0.5))
 	_texto("FIJADA" if carrera else "SPRINT", centro - Vector2(0, 90), 21, NARANJA if carrera else LETRA)
 	draw_circle(centro, 125, Color(0.10, 0.11, 0.12, 0.44))
@@ -564,13 +586,38 @@ func _abajo() -> void:
 	caja = _botones[&"recargar_valle"]
 	_panel(caja, tocando(&"recargar_valle"))
 	var y := caja.get_center().y
-	_texto_max("RECARGANDO" if recargando > 0.0 else (".338 " + (Objeto.BALAS[tiros.back()].nombre as String).to_upper() if not tiros.is_empty() else ".338 VACÍO"), Vector2(caja.position.x + 68, y), 22, AMBAR if recargando > 0.0 else APAGADO, 124)
+	var datos: Dictionary = Armeria.ARMAS[inventario.cargado(arma).id]
+	var puesto: String = datos.breve
+	if tiros.is_empty():
+		puesto += " VACÍO"
+	elif datos.tipos.size() > 1:
+		var bala := (Objeto.BALAS[tiros.back()].nombre as String).to_upper()
+		puesto = "%s %s" % [datos.breve, bala] if bala.length() < 11 and arma == &"rifle" else bala
+	_texto_max("RECARGANDO" if recargando > 0.0 else puesto, Vector2(caja.position.x + 68, y), 22, AMBAR if recargando > 0.0 else APAGADO, 124)
 	_texto("%d / %d" % [cargador, reserva], Vector2(caja.get_center().x + 8, y), 34, LED if cargador == 0 else LETRA)
-	_texto("CERROJO", Vector2(caja.end.x - 62, y), 22, APAGADO)
+	_texto("CERROJO" if arma == &"rifle" else ("SEGUIDO" if datos.seguido else ("CORREDERA" if datos.has("despues") else "TIRO")), Vector2(caja.end.x - 62, y), 22, APAGADO)
 	for px: float in [caja.position.x + 136, caja.end.x - 122]:
 		draw_line(Vector2(px, caja.position.y + 11), Vector2(px, caja.end.y - 11), BORDE, 1)
 	if recargando > 0.0:
 		draw_rect(Rect2(caja.position + Vector2(8, caja.size.y - 6), Vector2((caja.size.x - 16) * (1.0 - recargando), 4)), AMBAR)
+	if _botones.has(&"arma"):
+		# La que saldría al tocar
+		var lista: Array[StringName] = [&"rifle"]
+		for otra: StringName in [&"larga", &"pistola"]:
+			if inventario.cargado(otra) != null:
+				lista.append(otra)
+		caja = _botones[&"arma"]
+		_panel(caja, tocando(&"arma"))
+		_foto(inventario.cargado(lista[(lista.find(arma) + 1) % lista.size()]).id, Rect2(caja.position + Vector2(6, 4), caja.size - Vector2(32, 8)))
+		Iconos.chevrones(self, Vector2(caja.end.x - 15, y), 8, HUESO, 1)
+	if _botones.has(&"llenar"):
+		_panel(_botones[&"llenar"], true)
+		Iconos.gota(self, _centro(&"llenar") - Vector2(76, 0), 20, LETRA)
+		_texto("LLENAR", _centro(&"llenar") + Vector2(24, 0), 28, LETRA)
+	if _botones.has(&"filo"):
+		_panel(_botones[&"filo"], true)
+		_foto(inventario.filo.objetos[0].id, Rect2(_centro(&"filo") - Vector2(100, 38), Vector2(200, 46)))
+		_texto("EN SILENCIO", _centro(&"filo") + Vector2(0, 25), 21, LETRA)
 	if _botones.has(&"extraer"):
 		draw_style_box(_caja_estilo(Color("8c2a22"), 10), _botones[&"extraer"])
 		_texto("EXTRAER", (_botones[&"extraer"] as Rect2).get_center(), 34, LETRA)
@@ -579,7 +626,7 @@ func _abajo() -> void:
 		_texto("REGISTRAR", (_botones[&"registrar"] as Rect2).get_center(), 30, LETRA)
 
 
-const CORTOS := {&"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"manta": "Manta", &"abrigo": "Abrigo"}
+const CORTOS := {&"botella": "Botella", &"snack": "Frutos secos", &"chocolate": "Chocolate", &"galletas": "Galletas", &"carne_seca": "Carne seca", &"lata": "Lata", &"purificador": "Filtro", &"analgesico": "Analgésico", &"desinfectante": "Desinfect.", &"primeros_auxilios": "Primeros aux.", &"botella_sucia": "Sin purificar", &"agua_sucia": "Sin purificar", &"colchoneta": "Colchoneta", &"colchon_inflable": "Colchón", &"saco": "Saco", &"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"manta": "Manta", &"abrigo": "Abrigo"}
 
 func _foto(id: StringName, caja: Rect2, luz := 1.0) -> void:
 	var region := fotos.region_de(id)
@@ -938,9 +985,11 @@ func _flecha(id: StringName, hacia: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([c + hacia * 20, c - hacia * 16 + lado * 26, c - hacia * 16 - lado * 26]), LETRA)
 
 
-func _cruz_pequena(c: Vector2) -> void:
+## Con un arma de apoyo, la cruz se abre tanto como se puede abrir el tiro.
+func _cruz_pequena(c: Vector2, abre := 0.0) -> void:
+	var hueco := 6.0 + abre * size.y / deg_to_rad(jugador.camara_activa().fov)
 	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-		draw_line(c + eje * 6, c + eje * 16, Color(1, 1, 1, 0.8), 3, true)
+		draw_line(c + eje * hueco, c + eje * (hueco + 10), Color(1, 1, 1, 0.8), 3, true)
 
 
 func _boton_redondo(id: StringName, texto: String, color: Color) -> void:

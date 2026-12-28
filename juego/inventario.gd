@@ -3,8 +3,8 @@ extends RefCounted
 ## Lo que lleva encima el operador, y lo que quedó tirado en el valle.
 
 const LIMITE := 40.0
-## Lo puesto: uniforme, casco, chaleco sin placas, rifle, mochila, telémetro y pistolera. No ocupa celdas.
-const KILOS_PUESTO := 11.33
+## Lo que siempre va: uniforme, botas, mochila y fundas. Lo demás está en ranuras y pesa aparte.
+const KILOS_PUESTO := 0.0
 
 var bolsillos := Contenedor.new("Bolsillos", 4, 1)
 var chaleco := Contenedor.new("Chaleco Táctico", 5, 2)
@@ -14,9 +14,18 @@ var espalda := Contenedor.new("Placa de la espalda", 2, 2)
 var cabeza := Contenedor.new("Casco", 2, 2)
 var oidos := Contenedor.new("Auricular", 2, 2)
 var cara := Contenedor.new("Máscara", 2, 2)
+var pistolera := Contenedor.new("Pistola", 3, 2)
+var colgada := Contenedor.new("En la espalda", 6, 2)
+var arnes := Contenedor.new("En arnés", 7, 2)
+var torso := Contenedor.new("Chaleco", 3, 3)
+var filo := Contenedor.new("Cuchillo", 4, 1)
+var visor := Contenedor.new("Telémetro", 2, 2)
 var ropa: Vestuario                         ## para sumar lo que pesa de más
 var almacen: Contenedor                     ## el depósito, solo en la base
-var puesto := Objeto.nuevo(&"cargador")     ## el cargador que está en el rifle
+## El rifle, que guarda las balas que tiene puestas. Siempre hay uno: se cambia, no se quita
+var puesto: Objeto:
+	get:
+		return arnes.objetos[0]
 var bultos: Array[Bulto] = []        ## cosas en el suelo
 var rapido := &"agua"                ## lo que está en el acceso rápido
 
@@ -29,12 +38,14 @@ class Bulto extends RefCounted:
 
 
 func _init() -> void:
-	for d: Array in [[frente, &"placa", &"placa_ceramica"], [espalda, &"placa", &"placa_ceramica"], [cabeza, &"cabeza", &"casco"], [oidos, &"oidos", &"auricular"], [cara, &"cara", &"buff"]]:
+	for d: Array in [[frente, &"placa", &"placa_ceramica"], [espalda, &"placa", &"placa_ceramica"], [cabeza, &"cabeza", &"casco"], [oidos, &"oidos", &"auricular"], [cara, &"cara", &"buff"], [pistolera, &"pistola", &"pistola"],
+			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"]]:
 		(d[0] as Contenedor).ranura = d[1]
 		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
-	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"venda", 1, 2, 0], [&"torniquete", 1, 3, 0], [&"linterna", 1, 2, 1]]:
+	colgada.ranura = &"larga"
+	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"venda", 1, 2, 0], [&"torniquete", 1, 3, 0], [&"linterna", 1, 2, 1], [&"cargador_pistola", 1, 4, 0]]:
 		_estrenar(chaleco, d)
 	for d: Array in [[&"agua", 2, 0, 0], [&"racion", 3, 2, 0], [&"botiquin", 3, 3, 0], [&"kit_medico", 1, 5, 0], [&"caja_balas", 30, 0, 2],
 			[&"mochila_simple", 1, 2, 2], [&"manta", 1, 0, 3], [&"pila_aa", 2, 2, 3], [&"libreta", 1, 3, 3]]:
@@ -54,7 +65,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return [frente, espalda, cabeza, oidos, cara]
+	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor]
 
 
 ## Qué hay en una ranura, o nada.
@@ -77,17 +88,17 @@ func todo() -> Array[Objeto]:
 	return lista
 
 
-## `en_rifle`: balas puestas en el rifle, que también pesan.
-func kilos(en_rifle := 0) -> float:
-	var total := KILOS_PUESTO + en_rifle * Objeto.KILOS_BALA + (ropa.kilos_de_mas() if ropa != null else 0.0)
+## Lo puesto, lo guardado y las balas.
+func kilos() -> float:
+	var total := KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)
 	for c in propios() + ranuras():
 		total += c.kilos()
 	return total
 
 
 ## 1 es el límite. Más de 1 es sobrecarga.
-func carga(en_rifle := 0) -> float:
-	return kilos(en_rifle) / LIMITE
+func carga() -> float:
+	return kilos() / LIMITE
 
 
 func cuantos(cual: StringName) -> int:
@@ -139,12 +150,31 @@ func guardar(o: Objeto) -> bool:
 
 # --- Balas -----------------------------------------------------------------
 
-## Las de reserva: sueltas en cajas y dentro de los cargadores.
-func balas() -> int:
+## Las de reserva de un arma: sueltas en cajas y dentro de sus cargadores.
+func balas(arma := &"rifle") -> int:
 	var n := 0
+	var a := cargado(arma)
+	if a == null:
+		return 0
 	for o in todo():
-		n += o.cantidad if o.tipo_de_caja() != &"" else o.balas
+		if o.entra_en(a.id):
+			n += o.balas
+		elif o.tipo_de_caja() != &"" and o.tipo_de_caja() in a.acepta():
+			n += o.cantidad
 	return n
+
+
+## Los tipos de bala del arma que llevas ahí.
+func tipos_de(arma: StringName) -> Array:
+	return [] if cargado(arma) == null else cargado(arma).acepta()
+
+
+## El arma de esa ranura (rifle, larga o pistola), que guarda sus propias balas. Nada si no la llevas.
+func cargado(arma: StringName) -> Objeto:
+	if arma == &"rifle":
+		return puesto
+	var c := pistolera if arma == &"pistola" else colgada
+	return null if c.objetos.is_empty() else c.objetos[0]
 
 
 ## Las sueltas de un tipo.
@@ -160,10 +190,10 @@ func sueltas(tipo: StringName) -> int:
 func sacar_balas(n: int) -> int:
 	var faltan := n
 	for o in todo():
-		while faltan > 0 and o.balas > 0:
+		while o.entra_en(puesto.id) and faltan > 0 and o.balas > 0:
 			o.tiros.pop_back()
 			faltan -= 1
-	for tipo: StringName in Objeto.BALAS:
+	for tipo: StringName in tipos_de(&"rifle"):
 		while faltan > 0 and gastar(Objeto.BALAS[tipo].caja):
 			faltan -= 1
 	return n - faltan
@@ -174,11 +204,12 @@ func poner_balas(n: int) -> void:
 	sacar_balas(balas())
 	var quedan := n
 	for o in todo():
-		if o.id == &"cargador":
-			o.llenar_de(&"match", mini(Objeto.BALAS_POR_CARGADOR, quedan))
+		if o.entra_en(puesto.id):
+			o.llenar_de(puesto.acepta()[0], mini(o.caben(), quedan))
 			quedan -= o.balas
 	while quedan > 0:
-		var caja := Objeto.nuevo(&"caja_balas", mini(quedan, 40))
+		var suya: StringName = Objeto.BALAS[puesto.acepta()[0]].caja
+		var caja := Objeto.nuevo(suya, mini(quedan, Objeto.CATALOGO[suya].max))
 		quedan -= caja.cantidad
 		if not guardar(caja):
 			break
@@ -186,7 +217,7 @@ func poner_balas(n: int) -> void:
 
 ## Mete una bala en el cargador. Verdadero si había una suelta y cabía.
 func meter_bala(o: Objeto, tipo: StringName) -> bool:
-	if o.balas >= Objeto.BALAS_POR_CARGADOR or not gastar(Objeto.BALAS[tipo].caja):
+	if o.balas >= o.caben() or not tipo in o.acepta() or not gastar(Objeto.BALAS[tipo].caja):
 		return false
 	o.tiros.append(tipo)
 	return true
@@ -203,7 +234,7 @@ func sacar_bala(o: Objeto) -> bool:
 	return true
 
 
-func llenar_cargador(o: Objeto, tipo := &"match") -> int:
+func llenar_cargador(o: Objeto, tipo: StringName = o.acepta()[0]) -> int:
 	var n := 0
 	while meter_bala(o, tipo):
 		n += 1
@@ -218,22 +249,47 @@ func vaciar_cargador(o: Objeto) -> int:
 	return n
 
 
-## El cargador con más balas de los que llevas, si trae más que el del rifle.
-func mejor_cargador() -> Objeto:
+## El cargador con más balas de los que llevas para esa arma, si trae más que el que tiene puesto.
+func mejor_cargador(arma := &"rifle") -> Objeto:
 	var mejor: Objeto = null
 	for o in todo():
-		if o.id == &"cargador" and o.balas > (puesto.balas if mejor == null else mejor.balas):
+		if o.entra_en(cargado(arma).id) and o.balas > (cargado(arma).balas if mejor == null else mejor.balas):
 			mejor = o
 	return mejor
 
 
-## El del rifle queda en el sitio del que entra.
-func cambiar_cargador(o: Objeto) -> void:
-	var c := contenedor_de(o)
-	c.quitar(o)
-	puesto.girado = o.girado
-	c.poner(puesto, o.celda)
-	puesto = o
+## El que sale queda en el sitio del que entra: se cambian las balas de uno por las del otro.
+func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
+	var tenia := cargado(arma).tiros
+	cargado(arma).tiros = o.tiros
+	o.tiros = tenia
+
+
+## Cuántas celdas tiene el chaleco puesto. Falso si lo que llevas no entra en uno más chico.
+func ajustar_chaleco() -> bool:
+	var bolsas: Vector2i = Vector2i(2, 1) if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas")
+	var antes := Vector2i(chaleco.ancho, chaleco.alto)
+	if bolsas == antes:
+		return true
+	chaleco.ancho = bolsas.x
+	chaleco.alto = bolsas.y
+	var sobran: Array[Objeto] = []
+	for o: Objeto in chaleco.objetos.duplicate():
+		if not Rect2i(0, 0, bolsas.x, bolsas.y).encloses(Rect2i(o.celda, o.medida())):
+			sobran.append(o)
+			chaleco.quitar(o)
+	var bien := true
+	for o in sobran:
+		if not bien or (not chaleco.guardar(o) and not mochila.guardar(o) and not (almacen != null and almacen.guardar(o))):
+			if bien:
+				chaleco.ancho = antes.x      # no hay sitio en ningún lado: se queda como estaba
+				chaleco.alto = antes.y
+				bien = false
+			if chaleco.hueco(o).x >= 0:
+				chaleco.guardar(o)
+			else:
+				chaleco.objetos.append(o)
+	return bien
 
 
 # --- Placas y lo que va puesto -------------------------------------------------
@@ -254,23 +310,52 @@ func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 			return false
 	o.girado = false
 	en.poner(o, Vector2i.ZERO)
+	if en == torso and not ajustar_chaleco():
+		# Lo del chaleco viejo no cabe en el nuevo: vuelve todo atrás
+		en.quitar(o)
+		var vuelve := contenedor_de(vieja) if vieja != null else null
+		if vuelve != null:
+			vuelve.quitar(vieja)
+			en.poner(vieja, Vector2i.ZERO)
+		de.poner(o, celda)
+		ajustar_chaleco()
+		return false
 	return true
 
 
-## Un tiro de un guardia. `de_frente` va de 1 (al pecho) a -1 (a la espalda); de costado no hay placa.
+## Un tiro de un guardia. `de_frente` va de 1 (al pecho) a -1 (a la espalda); de costado solo está la tela del chaleco.
 ## Devuelve [daño que pasa, texto].
 func parar_golpe(dano: float, de_frente: float) -> Array:
 	if absf(de_frente) < 0.35:
-		return [dano, "Te dieron de costado: ahí no hay placa"]
+		var tela: Objeto = null if torso.objetos.is_empty() else torso.objetos[0]
+		if tela == null or tela.estado <= 0.0 or tela.dato("protege") <= 0.0:
+			return [dano, "Te dieron de costado: ahí no hay placa"]
+		return [dano - _para(tela, dano), "De costado: el chaleco paró una parte"]
 	var c := frente if de_frente > 0.0 else espalda
-	if c.objetos.is_empty():
+	if c.objetos.is_empty() or torso.objetos.is_empty():
 		return [dano, "Sin %s" % c.nombre.to_lower()]
 	var o := c.objetos[0]
 	if o.estado <= 0.0:
 		return [dano, "%s: está rota, cámbiala" % c.nombre]
+	if randf() > (o.dato("cubre") as float):
+		return [dano, "Pasó junto a la placa chica"]
+	var para := _para(o, dano)
+	return [dano - para, "%s: %s" % [c.nombre, "se rompió" if o.estado <= 0.0 else "aguantó, queda al %d %%" % ceili(o.estado)]]
+
+
+## Cuánto para esa pieza, y se gasta con el golpe.
+func _para(o: Objeto, dano: float) -> float:
 	var para: float = dano * (o.dato("protege") as float) * (0.4 + 0.6 * o.estado / 100.0)
 	o.estado = maxf(0.0, o.estado - dano * 100.0 / (o.dato("aguanta") as float))
-	return [dano - para, "%s: %s" % [c.nombre, "se rompió" if o.estado <= 0.0 else "aguantó, queda al %d %%" % ceili(o.estado)]]
+	return para
+
+
+## El casco quita una parte de cualquier golpe y se gasta.
+func aliviar_casco(dano: float) -> float:
+	var c: Objeto = null if cabeza.objetos.is_empty() else cabeza.objetos[0]
+	if c == null or c.dato("protege") == null or c.estado <= 0.0:
+		return dano
+	return dano - _para(c, dano)
 
 
 # --- Suelo -----------------------------------------------------------------
