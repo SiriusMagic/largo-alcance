@@ -185,3 +185,12 @@ aire = az.normal(size=len(s))
 aire = np.fft.irfft(np.fft.rfft(aire) * np.exp(-np.fft.rfftfreq(len(s), 1 / F) / 700), len(s)) * 4   # sin costura al repetir
 turbina = .10 * np.sin(2 * np.pi * 1250 * s) + .06 * np.sin(2 * np.pi * 1870 * s)
 guardar("helicoptero", np.tanh(pala + aire * (.25 + .75 * np.exp(-fase * 5)) + turbina), 0.8)
+
+# Camioneta: 2 segundos que se repiten sin corte. Diésel a 34 explosiones por segundo, cada una un poco distinta
+s = t(2.0)
+fase = (s * 34) % 1.0
+desigual = 1 + .22 * np.sin(2 * np.pi * 8.5 * s) + .12 * np.sin(2 * np.pi * 17 * s + 1)
+golpe = np.exp(-fase * 5) * (np.sin(2 * np.pi * 68 * s) + .6 * np.sin(2 * np.pi * 136 * s) + .3 * np.sin(2 * np.pi * 272 * s)) * desigual
+aire = az.normal(size=len(s))
+aire = np.fft.irfft(np.fft.rfft(aire) * np.exp(-np.fft.rfftfreq(len(s), 1 / F) / 900), len(s)) * 3
+guardar("camioneta", np.tanh(golpe * 1.5 + aire * (.12 + .6 * np.exp(-fase * 9))), 0.8)

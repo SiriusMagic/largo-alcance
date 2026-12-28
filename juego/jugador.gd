@@ -42,6 +42,7 @@ var _paso_acumulado := 0.0
 var _sombra := MeshInstance3D.new()
 var _ojos := OJOS[0]
 var mundo: Mundo
+var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
 var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
 signal piso

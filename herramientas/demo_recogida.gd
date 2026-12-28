@@ -29,7 +29,7 @@ func correr() -> void:
 			poner(Vector2(8, 1084), Vector2(-9, 1087))
 			await esperar(1.2)
 			await foto("recogida-1-llamar")
-			juego._al_tocar(&"llamar")
+			juego._al_tocar(&"radio")
 			await esperar(4.6)
 			await foto("recogida-2-humo")
 		2:   # Se oye venir: un guardia corre hacia el Mirador

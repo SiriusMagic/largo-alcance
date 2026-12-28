@@ -15,7 +15,7 @@ const PROPIOS := {
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"abrigo": {"nombre": "Abrigo enrollable", "categoria": &"chaleco", "kilos": 1.10, "w": 2, "h": 2, "max": 1, "plegado": Vector2i(2, 1), "hace": "Abriga 10 minutos"},
 	&"manta": {"nombre": "Manta térmica de campo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Descansar 1 hora sin enfriarte"},
-	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4},
+	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4, "hace": "Radio al 100 %"},
 	&"libreta": {"nombre": "Libreta de tiro DOPE", "categoria": &"tactico", "kilos": 0.12, "w": 1, "h": 1, "max": 1},
 	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
 	&"gorra": {"nombre": "Gorra mate", "categoria": &"chaleco", "kilos": 0.10, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Pesa poco, no protege"},

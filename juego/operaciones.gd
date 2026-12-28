@@ -4,14 +4,14 @@ extends RefCounted
 
 const LISTA := {
 	&"practica": {"nombre": "Campo de tiro", "tipo": "Práctica", "guardias": false, "pago": 150, "por_uno": true,
-		"texto": "Cinco placas entre 400 y 2000 m, sin guardias. Paga por cada placa y sales cuando quieras."},
-	&"reconocer": {"nombre": "Ojos en el valle", "tipo": "Reconocimiento", "guardias": true, "pago": 3200, "por_uno": false,
-		"texto": "Marca con el láser a los seis guardias y vuelve al Mirador. Si te descubren, paga la mitad."},
+		"texto": "Cinco placas entre 400 y 2000 m, sin enemigos. Paga por cada placa y sales cuando quieras."},
+	&"reconocer": {"nombre": "Ojos en el valle", "meta": 12, "tipo": "Reconocimiento", "guardias": true, "pago": 3200, "por_uno": false,
+		"texto": "Marca con el láser a doce talibanes y vuelve al Mirador. Si te descubren, paga la mitad."},
 	&"recuperar": {"nombre": "Radio perdida", "tipo": "Recuperación", "guardias": true, "pago": 2600, "por_uno": false,
 		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador y llama al helicóptero."},
-	&"despejar": {"nombre": "Camino libre", "tipo": "Interdicción", "guardias": true, "pago": 4500, "por_uno": false,
-		"texto": "Abate a los seis guardias del valle y vuelve al Mirador. Dos llevan placa."},
-	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 8200, "por_uno": false, "noche": true, "cuantos": 11,
+	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 4500, "por_uno": false,
+		"texto": "Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
+	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 8200, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
@@ -24,14 +24,15 @@ const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se lla
 
 ## [cuántos van, cuántos son, qué se cuenta]
 static func avance(cual: StringName, juego: Principal) -> Array:
-	var guardias := juego.patrullas.guardias
+	var gente := juego.patrullas.del_encargo()
+	var meta: int = mini(LISTA[cual].get("meta", 0), gente.size())
 	match cual:
 		&"reconocer":
-			return [guardias.filter(func(g: Guardia) -> bool: return g.marcado or not g.en_pie).size(), guardias.size(), "marcados"]
+			return [mini(meta, gente.filter(func(g: Guardia) -> bool: return g.marcado or not g.en_pie).size()), meta, "marcados"]
 		&"recuperar":
 			return [mini(1, juego.inventario.cuantos(&"radio")), 1, "radio recuperada"]
 		&"despejar":
-			return [guardias.size() - juego.patrullas.en_pie(), guardias.size(), "abatidos"]
+			return [mini(meta, gente.filter(func(g: Guardia) -> bool: return not g.en_pie).size()), meta, "abatidos"]
 		&"infiltrar":
 			var jefe := juego.patrullas.jefe
 			return [0 if jefe == null or jefe.en_pie else 1, 1, "objetivo abatido"]

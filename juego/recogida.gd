@@ -5,6 +5,7 @@ extends Node3D
 
 const LLEGA := 110.0                     ## segundos desde la llamada hasta posarse
 const SE_OYE := 15.0                     ## segundos desde la llamada hasta que los guardias lo oyen
+const CAMIONETA := 21.0                  ## segundos desde la llamada hasta que sale la camioneta
 const VUELO := 30.0                      ## lo que se lo ve venir
 const ESPERA := 45.0                     ## lo que aguanta en el suelo
 const SALIDA := 9.0                      ## la escena final
@@ -22,6 +23,7 @@ var _humo := CPUParticles3D.new()
 var _choque := StaticBody3D.new()
 var _telon := ColorRect.new()
 var _avisado := false
+var _mandada := false
 var _desde := Vector3.ZERO               ## donde estaba al empezar a irse
 
 
@@ -142,7 +144,10 @@ func _process(delta: float) -> void:
 			if not _avisado and tiempo > SE_OYE:
 				_avisado = true
 				var van := juego.patrullas.oyeron_el_helicoptero(lugar)
-				juego.hud.avisar("Se oye el helicóptero: vienen %d guardias hacia aquí" % van if van > 1 else ("Se oye el helicóptero: viene un guardia hacia aquí" if van == 1 else "Se oye el helicóptero. Nadie más lo oyó"), Hud.AMBAR if van > 0 else Hud.LETRA, 5.0)
+				juego.hud.avisar("Se oye el helicóptero: vienen %d talibanes hacia aquí" % van if van > 1 else ("Se oye el helicóptero: viene un talibán hacia aquí" if van == 1 else "Se oye el helicóptero. Nadie más lo oyó"), Hud.AMBAR if van > 0 else Hud.LETRA, 5.0)
+			if not _mandada and tiempo > CAMIONETA:
+				_mandada = true
+				juego.patrullas.mandar_camioneta(lugar)
 			if tiempo >= LLEGA:
 				_pasar(Fase.POSADO)
 				_humo.emitting = false

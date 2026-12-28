@@ -14,6 +14,7 @@ var _material_hierba: ShaderMaterial
 var _material_suelo: ShaderMaterial
 var _material_agua: ShaderMaterial
 var _polvos: Array[CPUParticles3D] = []
+var cesped: Cesped
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
 var largo_sombra := 1.7               ## metros de sombra por metro de alto
@@ -38,6 +39,9 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 	_piedritas(mirador)
 	_sur()
 	_aguas()
+	_bosque()
+	cesped = Cesped.new(self, _material_hierba)
+	add_child(cesped)
 	_poner_sombras()
 	_polvareda(Vector3(mirador.x, 0, mirador.z), 45.0)
 	for b in blancos.slice(2):
@@ -120,6 +124,11 @@ func _rocas() -> void:
 ## Mismo cauce que dibuja herramientas/hornear_mundo.gd
 static func camino(z: float) -> float:
 	return 130.0 * sin(z / 520.0) + 60.0 * sin(z / 210.0 + 1.0)
+
+
+## El camino de tierra, el mismo que pinta terreno.gdshader: pasa al este de la aldea y sube al Mirador.
+static func pista(z: float) -> float:
+	return 8.0 + 46.0 * sin(z / 95.0 + 0.6) + 60.0 * sin(z / 340.0)
 
 
 ## Arbustos bajos y mechones de hierba seca, pocos y agrupados. No chocan: la bala y el láser los atraviesan.
@@ -266,7 +275,110 @@ func _arboles() -> void:
 	for lugar: Vector3 in [Vector3(-6.5, 2.9, 1071.5), Vector3(-9.8, 2.2, 1064.0), Vector3(11.5, 2.6, 1066.0)]:
 		arboles.append(Transform3D(Basis(Vector3.UP, lugar.x).scaled(Vector3.ONE * lugar.y), Vector3(lugar.x, altura(lugar.x, lugar.z) - 0.05, lugar.z)))
 		_sombra(lugar.x, lugar.z, lugar.y * 0.42, lugar.y * 0.3)
-	_sembrar(Planta.arbol(3), arboles, Color.WHITE, Planta.material())
+	_sembrar_doble(Planta.arbol(3), Planta.bulto(0.40, 0.62, Color("5b6442")), arboles)
+
+
+# --- Más vegetación -------------------------------------------------------------
+
+const CERCA := 380.0                     ## metros hasta donde los árboles se ven completos
+var _dobles: Array = []                  ## [de cerca, de lejos]
+var _tapan := {}                         ## celdas de 2 m con arbusto o pasto alto
+
+## Cedros en las laderas, arboledas junto al cauce y la aldea, y pasto alto. Lo tupido tapa a quien va agachado.
+func _bosque() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = SEMILLA + 21
+	var libre := func(x: float, z: float, tam: float) -> bool:
+		var p := Vector2(x, z)
+		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or p.distance_to(Operaciones.ATERRIZAJE) < 32.0:
+			return false
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0:
+			return false
+		return not _tapa_un_tiro(p, 5.0 + tam)
+	var cedros: Array[Transform3D] = []
+	var frondosos: Array[Transform3D] = []
+	var arbustos: Array[Transform3D] = []
+	var pasto: Array[Transform3D] = []
+	var cuerpos := {}
+	var planta := func(lista: Array[Transform3D], x: float, z: float, alto: float) -> void:
+		lista.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.15), alto, alto * azar.randf_range(0.85, 1.15))), Vector3(x, altura(x, z) - 0.12, z)))
+		_sombra(x, z, alto * 0.24, alto * 0.30)
+		var cuadro := Vector2i(floori(x / 256.0), floori(z / 256.0))
+		if not cuerpos.has(cuadro):
+			cuerpos[cuadro] = StaticBody3D.new()
+		var forma := CollisionShape3D.new()
+		var cilindro := CylinderShape3D.new()
+		cilindro.radius = 0.028 * alto
+		cilindro.height = alto * 0.8
+		forma.shape = cilindro
+		forma.position = Vector3(x, altura(x, z) + alto * 0.4, z)
+		(cuerpos[cuadro] as StaticBody3D).add_child(forma)
+	# Manchas de cedros en las laderas: más tupidas a media altura
+	for mancha in 430:
+		var z0 := azar.randf_range(-1900, 3900)
+		var lado := 1.0 if azar.randf() < 0.5 else -1.0
+		var x0 := camino(z0) + lado * azar.randf_range(120, 720)
+		for i in azar.randi_range(4, 11):
+			var x := x0 + azar.randfn(0.0, 24.0)
+			var z := z0 + azar.randfn(0.0, 24.0)
+			var y := altura(x, z)
+			if y < 3.0 or y > 230.0 or not libre.call(x, z, 6.0):
+				continue
+			planta.call(cedros, x, z, azar.randf_range(6.5, 15.0))
+	# Arboledas cerca del agua, la aldea y el camino
+	for grupo in 190:
+		var z0 := azar.randf_range(-1700, 3900)
+		var x0 := camino(z0) + (1.0 if azar.randf() < 0.5 else -1.0) * azar.randf_range(16, 95)
+		if grupo < 14:
+			var a := azar.randf() * TAU
+			x0 = -190 + cos(a) * azar.randf_range(120, 185)
+			z0 = 120 + sin(a) * azar.randf_range(130, 195)
+		for i in azar.randi_range(2, 5):
+			var x := x0 + azar.randfn(0.0, 8.0)
+			var z := z0 + azar.randfn(0.0, 8.0)
+			if altura(x, z) < 50.0 and libre.call(x, z, 4.0):
+				planta.call(frondosos, x, z, azar.randf_range(4.0, 8.5))
+	# Matorral y pasto alto en franjas, para acercarse a cubierto
+	for grupo in 1500:
+		var z0 := azar.randf_range(-1750, 3900)
+		var x0 := camino(z0) + azar.randfn(0.0, 130.0)
+		if altura(x0, z0) > 60.0:
+			continue
+		for i in azar.randi_range(6, 13):
+			var x := x0 + azar.randfn(0.0, 5.0)
+			var z := z0 + azar.randfn(0.0, 5.0)
+			if not libre.call(x, z, -3.0):
+				continue
+			var giro := Basis(Vector3.UP, azar.randf() * TAU)
+			if i < 3:
+				var t := azar.randf_range(0.55, 1.15)
+				arbustos.append(Transform3D(giro.scaled(Vector3(t * 1.5, t * 1.35, t * 1.5)), Vector3(x, altura(x, z) - 0.05, z)))
+				_sombra(x, z, t * 1.45, t * 0.9)
+			else:
+				var t := azar.randf_range(0.7, 1.25)
+				pasto.append(Transform3D(giro.scaled(Vector3(t, t * 0.95, t)), Vector3(x, altura(x, z) - 0.03, z)))
+			_tapan[Vector2i(floori(x / 2.0), floori(z / 2.0))] = true
+	for cuadro: Vector2i in cuerpos:
+		add_child(cuerpos[cuadro])
+	_sembrar_doble(Planta.cedro(5), Planta.bulto(0.17, 0.22, Color("3f4c35")), cedros)
+	_sembrar_doble(Planta.arbol(8), Planta.bulto(0.40, 0.62, Color("5b6442")), frondosos)
+	_sembrar(Planta.arbusto(14), arbustos, Color.WHITE, Planta.material(), true)
+	_sembrar(_mechon(), pasto, Color.WHITE, _material_hierba, true)
+
+
+## Verdadero si ahí hay arbustos o pasto alto que tapen a alguien agachado.
+func hay_maleza(p: Vector3) -> bool:
+	return _tapan.has(Vector2i(floori(p.x / 2.0), floori(p.z / 2.0)))
+
+
+## Lo mismo dos veces: completo de cerca y con pocos triángulos de lejos. Por la mira se ve siempre completo.
+func _sembrar_doble(cerca: Mesh, lejos: Mesh, lugares: Array[Transform3D]) -> void:
+	for cual: int in 2:
+		for nodo in _sembrar(cerca if cual == 0 else lejos, lugares, Color.WHITE, Planta.material(), false, 256.0 if cual == 0 else 512.0):
+			if cual == 1:
+				nodo.visibility_range_begin = CERCA
+			_dobles.append([nodo, cual])
+	ver_detalle_lejano(false)
 
 
 # --- El sur del valle, por donde se llega de noche -------------------------------
@@ -327,7 +439,7 @@ func _sur() -> void:
 	malla.radial_segments = 6
 	malla.rings = 3
 	_sembrar(_facetar(malla, 0.22), rocas, Color.WHITE, Colores.roca())
-	_sembrar(Planta.arbol(3), arboles, Color.WHITE, Planta.material())
+	_sembrar_doble(Planta.arbol(3), Planta.bulto(0.40, 0.62, Color("5b6442")), arboles)
 	_sembrar(Planta.arbusto(12), arbustos, Color.WHITE, Planta.material(), true)
 	_sembrar(_mechon(), hierba, Color.WHITE, _material_hierba, true)
 
@@ -563,10 +675,13 @@ func _facetar(origen: PrimitiveMesh, deformar: float) -> ArrayMesh:
 
 ## Agrupa por cuadros de 256 m, para que la cámara descarte lo que no ve.
 ## Lo `menudo` no se dibuja de lejos en el valle, pero sí con la mira o el telémetro.
-func _sembrar(malla: Mesh, lugares: Array[Transform3D], color: Color, material: Material = null, menudo := false) -> void:
+func _sembrar(malla: Mesh, lugares: Array[Transform3D], color: Color, material: Material = null, menudo := false, lado := 0.0) -> Array[GeometryInstance3D]:
+	var hechos: Array[GeometryInstance3D] = []
+	if lado == 0.0:
+		lado = 256.0 if menudo else 512.0
 	var cuadros := {}
 	for lugar in lugares:
-		var clave := Vector2i(floori(lugar.origin.x / 256.0), floori(lugar.origin.z / 256.0))
+		var clave := Vector2i(floori(lugar.origin.x / lado), floori(lugar.origin.z / lado))
 		if not cuadros.has(clave):
 			cuadros[clave] = []
 		cuadros[clave].append(lugar)
@@ -582,9 +697,11 @@ func _sembrar(malla: Mesh, lugares: Array[Transform3D], color: Color, material: 
 		nodo.material_override = material if material != null else Colores.mate(color)
 		nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(nodo)
+		hechos.append(nodo)
 		if menudo:
 			_menudos.append(nodo)
 	ver_detalle_lejano(false)
+	return hechos
 
 
 func reflejar(cielo: Color) -> void:
@@ -592,8 +709,17 @@ func reflejar(cielo: Color) -> void:
 
 
 func ver_detalle_lejano(si: bool) -> void:
+	for m: ShaderMaterial in [_material_hierba, Planta.material()]:
+		if m != null:
+			m.set_shader_parameter("despeje", 16.0 if si else 0.0)
+	for par: Array in _dobles:
+		var nodo: GeometryInstance3D = par[0]
+		if par[1] == 0:
+			nodo.visibility_range_end = 0.0 if si else CERCA
+		else:
+			nodo.visible = not si
 	for nodo in _menudos:
-		nodo.visibility_range_end = 0.0 if si else 650.0
+		nodo.visibility_range_end = 0.0 if si else 430.0
 
 
 ## Polvo que el viento arrastra a ras del suelo: su rumbo dice de dónde sopla allá lejos.

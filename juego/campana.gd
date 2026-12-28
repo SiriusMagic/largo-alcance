@@ -262,7 +262,7 @@ static func _de_datos(d: Dictionary) -> Objeto:
 
 
 const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe"]
-const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "temperatura", "torcedura", "humedad", "sucia"]
+const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "pila_radio", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
 	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}

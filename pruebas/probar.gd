@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -51,6 +51,7 @@ func correr() -> void:
 			"apoyo": await apoyo()
 			"noche": await noche()
 			"completa": await completa()
+			"camioneta": await camioneta()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -685,12 +686,12 @@ func guardias() -> void:
 	var j := juego.jugador
 	var p := juego.patrullas
 	p.desplegar(juego)
-	revisar(p.guardias.size() == 6 and p.en_pie() == 6, "salen seis guardias")
+	revisar(p.guardias.size() == Patrullas.TOTAL and p.en_pie() == Patrullas.TOTAL, "salen %d talibanes" % p.guardias.size())
 	var antes: Array = p.guardias.map(func(g: Guardia) -> Vector3: return g.global_position)
 	# Dos minutos de patrulla sin tocar nada
 	var adentro := 0
-	for i in 40:
-		await esperar(3.0)
+	for i in 20:
+		await esperar(6.0)
 		var espacio := j.get_world_3d().direct_space_state
 		for g in p.guardias:
 			var q := PhysicsPointQueryParameters3D.new()
@@ -776,7 +777,7 @@ func guardias() -> void:
 	juego.disparar()
 	await esperar(1.5)
 	revisar(not g.en_pie and "abatido" in juego.hud.aviso, "y cae: «%s»" % juego.hud.aviso)
-	revisar(p.en_pie() == 5, "quedan cinco")
+	revisar(p.en_pie() == Patrullas.TOTAL - 1, "queda uno menos")
 	var blindado := p.guardias[1]
 	revisar(blindado.placa and not blindado.recibir_bala(false) and blindado.en_pie and blindado.recibir_bala(false), "el que lleva placa aguanta una bala común y cae con la segunda")
 	revisar(p.guardias[4].placa and p.guardias[4].recibir_bala(true), "la perforante lo abate de una")
@@ -1069,7 +1070,7 @@ func noche() -> void:
 	var j := juego.jugador
 	revisar(c.es_noche() and c.texto_hora() == "23:00", "sale a las 23:00")
 	revisar(juego.insercion_activa() and not juego.hud.visible, "el helicóptero manda la cámara al llegar")
-	revisar(juego.patrullas.guardias.size() == 11 and juego.patrullas.jefe != null and juego.blancos.is_empty(), "once guardias, uno es el jefe, y sin placas de práctica")
+	revisar(juego.patrullas.guardias.size() == Patrullas.TOTAL and juego.patrullas.jefe != null and juego.blancos.is_empty(), "unos 50 talibanes, uno es el jefe, y sin placas de práctica")
 	await esperar(10.0)
 	revisar(not juego.insercion_activa() and juego.hud.visible and j.visible, "a los diez segundos tomas el control")
 	revisar(absf(juego.falta_al_objetivo() - 5000.0) < 40.0, "quedas a %d m del objetivo" % roundi(juego.falta_al_objetivo()))
@@ -1132,9 +1133,9 @@ func noche() -> void:
 	juego._cambiar_vista(Jugador.Vista.VALLE)
 	j.position = juego._inicio
 	await esperar(0.3)
-	revisar(juego.hud.salida == &"llamar", "con el jefe abatido, en el Mirador sale LLAMAR HELICÓPTERO")
+	revisar(juego.hud.salida == &"llamar", "con el jefe abatido, en el Mirador la RADIO puede llamar")
 	var tenia := c.presupuesto
-	juego._al_tocar(&"llamar")
+	juego._al_tocar(&"radio")
 	var rec := juego.recogida
 	revisar(is_instance_valid(rec) and juego.paso_de_salida() == &"", "se lo llama una sola vez")
 	juego.patrullas.process_mode = Node.PROCESS_MODE_INHERIT
@@ -1150,7 +1151,7 @@ func noche() -> void:
 	revisar(juego.hud.salida == &"", "de lejos no se puede subir")
 	await esperar(Recogida.ESPERA)
 	revisar(rec.fase == Recogida.Fase.SE_VA and juego.hud.salida == &"llamar", "si no subes se va, y se puede llamar otra vez")
-	juego._al_tocar(&"llamar")
+	juego._al_tocar(&"radio")
 	rec = juego.recogida
 	rec.tiempo = Recogida.LLEGA - 1.0
 	await esperar(1.5)
@@ -1162,6 +1163,115 @@ func noche() -> void:
 	await esperar(Recogida.SALIDA + 0.3)
 	await _otra_escena()
 	revisar(Principal.en_base and c.presupuesto == tenia + 8200 and c.informe.salvo, "vuelves a la base y paga 8200")
+	DirAccess.remove_absolute(Campana.ARCHIVO)
+
+
+## La radio, la camioneta que trae a cuatro, la maleza y los turnos de disparo.
+func camioneta() -> void:
+	var c := Campana.new()
+	c.operacion = &"despejar"
+	c.lluvia = false
+	Principal.campana = c
+	Principal.en_base = false
+	Principal.con_guardias = true
+	await _abrir_escena()
+	var p := juego.patrullas
+	var j := juego.jugador
+	var cam := p.camioneta
+	revisar(cam != null and cam.marcha == Camioneta.Marcha.QUIETA and p.guardias.size() == Patrullas.TOTAL, "%d talibanes y la camioneta estacionada junto a la aldea" % p.guardias.size())
+	# La radio antes de tiempo
+	juego._al_tocar(&"radio")
+	revisar("cuando cumplas" in juego.hud.aviso and juego.recogida == null, "la radio no llama antes: «%s»" % juego.hud.aviso)
+	for i in 15:
+		p.guardias[i].caer()
+	await esperar(0.2)
+	revisar(Operaciones.cumplida(&"despejar", juego) and juego.hud.salida == &"llamar", "con 15 abatidos ya se puede llamar")
+	juego.vida.pila_radio = 0.0
+	juego._al_tocar(&"radio")
+	revisar(juego.recogida == null and "sin batería" in juego.hud.aviso, "sin batería no llama")
+	revisar(juego.vida.usar(&"pila_aa")[0] and juego.vida.pila_radio == 100.0, "las Pilas AA la cargan")
+	juego._al_tocar(&"radio")
+	revisar(juego.recogida != null and juego.vida.pila_radio < 90.0, "llama al helicóptero y gasta batería")
+	# Los demás no estorban en esta parte, y acostado no te ven bajar
+	for g in p.guardias:
+		g.en_pie = false
+	juego._al_tocar(&"acostarse")
+	await esperar(Recogida.CAMIONETA + 1.0)
+	revisar(cam.marcha == Camioneta.Marcha.ANDA and p.guardias.size() == 50 and cam.tropa.size() == 4, "sale la camioneta con cuatro: ya son %d" % p.guardias.size())
+	revisar(Operaciones.cumplida(&"despejar", juego), "los que trae no deshacen el encargo")
+	var tardo := 0.0
+	var tope := 0.0
+	while cam.marcha == Camioneta.Marcha.ANDA and tardo < 150.0:
+		await esperar(1.0)
+		tardo += 1.0
+		tope = maxf(tope, cam.rapidez)
+	revisar(absf(cam._z - Camioneta.HASTA) < 1.0, "llega al pie del Mirador en %d s, a %d km/h como mucho" % [tardo, tope * 3.6])
+	await esperar(4.0)
+	revisar(cam.tropa.all(func(g: Guardia) -> bool: return g.a_bordo == null and g._acude), "bajan los cuatro y corren hacia el Mirador")
+	var antes: float = cam.tropa[1].global_position.distance_to(juego.recogida.lugar)
+	await esperar(10.0)
+	revisar(cam.tropa[1].global_position.distance_to(juego.recogida.lugar) < antes - 25.0, "en 10 s ya están %d m más cerca" % roundi(antes - cam.tropa[1].global_position.distance_to(juego.recogida.lugar)))
+
+	# Otra vez, con un tiro al motor en marcha
+	juego.set_process(true)
+	Principal.campana = Campana.new()
+	Principal.campana.operacion = &"despejar"
+	await _abrir_escena()
+	p = juego.patrullas
+	j = juego.jugador
+	cam = p.camioneta
+	for g in p.guardias:
+		g.en_pie = false
+	cam.arrancar(juego._inicio)
+	while cam._z < 420.0:
+		await physics_frame
+	var lugar := cam.to_global(Vector3(0, 1.0, -2.2))
+	revisar(not cam.recibir_bala(cam.to_global(Vector3(0, 1.0, 1.0)), 1.0) and cam.motor == 1.0, "un tiro a la caja no la detiene")
+	revisar(not cam.recibir_bala(lugar, 0.5) and cam.recibir_bala(lugar, 0.5), "dos balas comunes al motor la rompen")
+	await esperar(8.0)
+	revisar(cam.marcha == Camioneta.Marcha.PARADA and cam._z < 480.0 and cam.tropa.all(func(g: Guardia) -> bool: return g.a_bordo == null), "se queda a %d m y siguen a pie" % roundi(cam.global_position.distance_to(j.global_position)))
+	# La bala de verdad la encuentra
+	juego.set_physics_process(false)
+	var antes_i := juego.impactos
+	j.cambiar_vista(Jugador.Vista.MIRA)
+	var blanco := cam.to_global(Vector3(0, 0.95, -1.7))
+	j.mirar_a(blanco)
+	juego.torreta = Balistica.correccion(blanco.distance_to(j.ojos()))
+	juego.recarga = 0.0
+	juego.disparar()
+	await esperar(2.5)
+	revisar(juego.impactos == antes_i + 1, "la bala le pega a la chapa a %d m" % roundi(blanco.distance_to(j.ojos())))
+	juego.set_physics_process(true)
+	j.cambiar_vista(Jugador.Vista.VALLE)
+
+	# Maleza: agachado entre arbustos te ven a la mitad
+	var g := cam.tropa[0]
+	j.postura = Jugador.Postura.AGACHADO
+	j.entre_matas = false
+	var abierto := g._limite(0.0)
+	j.entre_matas = true
+	revisar(is_equal_approx(g._limite(0.0), abierto * 0.5), "entre la maleza te ven a %d m y no a %d" % [roundi(g._limite(0.0)), roundi(abierto)])
+	revisar(juego.mundo._tapan.size() > 3000, "hay %d rincones con maleza" % juego.mundo._tapan.size())
+	# Detalle: chico a simple vista, entero por el telémetro
+	var x0 := p.guardias[12]
+	x0.position = Vector3(-30, juego.mundo.altura(-30, 820), 820)
+	p.detallar()
+	var simple := x0._figura == null or not x0._figura.visible
+	j.cambiar_vista(Jugador.Vista.TELEMETRO)
+	j.aumento = 2
+	j.mirar_a(x0.centro())
+	await esperar(0.3)
+	p.detallar()
+	revisar(simple and x0._figura != null and x0._figura.visible, "a %d m es un bulto, y por el telémetro se ve entero" % roundi(x0.global_position.distance_to(j.position)))
+	j.cambiar_vista(Jugador.Vista.VALLE)
+	# Turnos: aunque te vean diez, tiran cuatro
+	for i in 10:
+		var x := p.guardias[20 + i]
+		x.en_pie = true
+		x.estado = Guardia.Estado.ALERTA
+		x.te_ve = true
+	p._repartir_turnos(j.global_position)
+	revisar(p.guardias.filter(func(x: Guardia) -> bool: return x.turno).size() == Patrullas.TIRAN, "si te ven diez, disparan cuatro a la vez")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
 
 
@@ -1211,7 +1321,7 @@ func completa() -> void:
 	juego._al_tocar(&"acostarse")
 	bien = await _caminar([Vector2(-60, 760), Vector2(-20, 1000), Vector2(0, 1070)] as Array[Vector2], reloj, 900.0)
 	revisar(bien and juego.hud.salida == &"llamar", "vuelve al Mirador")
-	juego._al_tocar(&"llamar")
+	juego._al_tocar(&"radio")
 	juego._al_tocar(&"acostarse")
 	for i in ceili(Recogida.LLEGA + 1.0):
 		await esperar(1.0)
@@ -1432,7 +1542,7 @@ func base() -> void:
 	revisar(b.modal == &"salida", "DESPLEGAR muestra el resumen antes de salir")
 	await _pulsar(&"confirmar")
 	await _otra_escena()
-	revisar(not Principal.en_base and juego.patrullas.guardias.size() == 6 and not paused, "se despliega en el valle con los seis guardias")
+	revisar(not Principal.en_base and juego.patrullas.guardias.size() == Patrullas.TOTAL and not paused, "se despliega en el valle con los talibanes")
 	revisar(juego.jugador.ambiente_mira() != null and Principal.campana == c, "el equipo es el mismo de la base")
 	var bultos := juego.inventario.bultos.map(func(x: Inventario.Bulto) -> String: return x.dentro.nombre)
 	revisar("Alijo" in bultos and not c.alijo and bultos.size() == 2, "el alijo espera en el valle: %s" % [bultos])
@@ -1449,7 +1559,7 @@ func base() -> void:
 	revisar(not juego.en_salida(), "lejos del Mirador no se puede extraer")
 	juego.jugador.position += Vector3(0, 0, 300)
 	revisar(juego.en_salida(), "en el Mirador sí")
-	juego._al_tocar(&"llamar")
+	juego._al_tocar(&"radio")
 	juego.recogida.tiempo = Recogida.LLEGA
 	await esperar(0.2)
 	juego.jugador.position = juego.recogida.lugar + Vector3(3.4, 0.2, 0)

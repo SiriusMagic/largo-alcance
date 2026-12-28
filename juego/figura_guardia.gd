@@ -1,10 +1,22 @@
 class_name FiguraGuardia
 extends Operador
-## Un guardia del valle: ropa gris sin insignias, pasamontañas y fusil corto en las manos.
+## Un talibán: túnica larga, chaleco con cargadores, turbante o pakol y fusil corto en las manos.
+
+const TONOS: Array[Dictionary] = [
+	{"ropa": "7f7862", "chaleco": "3a3f3a", "tocado": "1f1f21"},
+	{"ropa": "4e5650", "chaleco": "5d4a35", "tocado": "8e8066", "boina": true},
+	{"ropa": "34373a", "chaleco": "5a5a42", "tocado": "2b2a2c"},
+	{"ropa": "6b5a45", "chaleco": "33362f", "tocado": "a39a86"},
+	{"ropa": "8c877a", "chaleco": "2e2b27", "tocado": "4b3b2d", "boina": true},
+	{"ropa": "56503f", "chaleco": "46382c", "tocado": "5c5f63"},
+]
+const JEFE := {"ropa": "b9ae95", "chaleco": "7d6a4c", "tocado": "ded8c8"}
+
+var variante := 0
 
 var apunta := false        ## con el fusil al hombro; si no, lo lleva bajo
 var con_placa := false     ## chaleco con placa, para reconocerlo con el telémetro
-var es_jefe := false       ## abrigo claro y boina: se lo reconoce de lejos
+var es_jefe := false       ## ropa clara y turbante blanco: se lo reconoce de lejos
 var _alzado := 0.0
 
 
@@ -21,11 +33,23 @@ func _agarre(lado: float) -> Array[Vector3]:
 
 
 func _ropa() -> Material:
-	return Colores.tela(Color("8a7f68") if es_jefe else Color("4a4c4e"))
+	return Colores.tela(Color(_tono().ropa))
 
 
 func _tela_mangas() -> Material:
 	return _ropa()
+
+
+func _tela_guante() -> Material:
+	return Colores.liso(_piel(), 0.75)
+
+
+func _tono() -> Dictionary:
+	return JEFE if es_jefe else TONOS[variante % TONOS.size()]
+
+
+func _piel() -> Color:
+	return [Color("8a654d"), Color("9a7258"), Color("7a5641")][variante % 3]
 
 
 func _cuchillo(_m: Molde) -> void:
@@ -36,43 +60,118 @@ func _armas_de_apoyo() -> void:
 	pass
 
 
+## Túnica larga y chaleco con cargadores.
 func _torso() -> void:
 	var m := Molde.new()
-	var abrigo := Colores.tela(Color("b3a688") if es_jefe else Color("3b4044"))
+	var tela := _ropa()
+	var chaleco := Colores.tela(Color(_tono().chaleco))
 	var correa := Colores.tela(Color("26282a"))
-	m.poner(Molde.tubo([[-0.16, 0.165, 0.125], [-0.04, 0.180, 0.135], [0.20, 0.180, 0.130], [0.36, 0.195, 0.135], [0.47, 0.210, 0.132], [0.54, 0.192, 0.115], [0.60, 0.118, 0.090], [0.655, 0.078, 0.082]]), abrigo)
+	m.poner(Molde.tubo([[-0.20, 0.190, 0.150], [-0.04, 0.178, 0.134], [0.20, 0.180, 0.130], [0.36, 0.195, 0.135], [0.47, 0.208, 0.130], [0.54, 0.190, 0.114], [0.60, 0.112, 0.086], [0.640, 0.072, 0.076]]), tela)
+	m.poner(Molde.tubo([[0.06, 0.188, 0.142], [0.20, 0.190, 0.142], [0.44, 0.204, 0.142], [0.53, 0.150, 0.118]], 2.4), chaleco)
 	if con_placa:
-		m.poner(Molde.tubo([[0.12, 0.196, 0.152], [0.16, 0.206, 0.166], [0.47, 0.206, 0.166], [0.51, 0.176, 0.142]], 3.6), Colores.tela(Color("6d6650")))
-	# Pechera con cargadores
-	m.poner(Molde.tubo([[0.14, 0.190, 0.146], [0.34, 0.196, 0.148]], 3.0), correa)
+		m.poner(Molde.tubo([[0.12, 0.200, 0.156], [0.16, 0.210, 0.170], [0.47, 0.210, 0.170], [0.51, 0.180, 0.146]], 3.6), Colores.tela(Color("6d6650")))
 	for x: float in [-0.12, -0.04, 0.04, 0.12]:
-		m.poner(Molde.bloque(Vector3(0.068, 0.17, 0.045)), correa, Transform3D(Basis(), Vector3(x, 0.245, -0.182 if con_placa else -0.160)))
-	for lado: float in [-1.0, 1.0]:
-		m.poner(Molde.bloque(Vector3(0.040, 0.030, 0.28)), correa, Transform3D(Basis(Vector3.RIGHT, 0.08), Vector3(lado * 0.115, 0.555, 0.0)))
-	m.poner(Molde.tubo([[-0.01, 0.186, 0.142], [0.035, 0.186, 0.142]], 2.4), correa)
+		m.poner(Molde.bloque(Vector3(0.066, 0.17, 0.045)), correa, Transform3D(Basis(), Vector3(x, 0.235, -0.186 if con_placa else -0.158)))
+	m.poner(Molde.tubo([[-0.02, 0.184, 0.142], [0.025, 0.184, 0.142]], 2.4), correa)
+	if variante % 3 == 1 and not es_jefe:
+		# Manta cruzada al hombro
+		m.poner(Molde.tubo([[-0.26, 0.050, 0.170], [0.0, 0.060, 0.185], [0.26, 0.050, 0.170]], 3.0), Colores.tela(Color(_tono().tocado).darkened(0.25)), Transform3D(Basis(Vector3.BACK, 0.62), Vector3(0.02, 0.30, 0.0)))
 	m.en(_cuerpo)
 
 
-## Solo un bolso chico, para distinguirlo de lejos del operador.
 func _mochila() -> void:
+	pass
+
+
+## Pantalón ancho, con el faldón de la túnica sobre el muslo, y sandalias.
+func _pierna(lado: float) -> void:
+	var tela := _ropa()
+	var muslo := Node3D.new()
+	muslo.position = Vector3(lado * 0.088, -0.05, 0)
+	_cuerpo.add_child(muslo)
 	var m := Molde.new()
-	m.poner(Molde.tubo([[0.16, 0.12, 0.05, 0, 0.18], [0.20, 0.13, 0.06, 0, 0.18], [0.42, 0.13, 0.06, 0, 0.18], [0.47, 0.10, 0.04, 0, 0.17]], 3.5), Colores.tela(Color("33302a")))
-	m.en(_cuerpo)
+	m.poner(Molde.tubo([[-MUSLO, 0.078, 0.084], [-0.30, 0.090, 0.098], [0.02, 0.092, 0.104]]), tela)
+	m.poner(Molde.tubo([[-0.37, 0.112, 0.128], [-0.18, 0.104, 0.122], [0.03, 0.096, 0.112]]), tela)
+	m.en(muslo)
+	var rodilla := Node3D.new()
+	rodilla.position.y = -MUSLO
+	muslo.add_child(rodilla)
+	var c := Molde.new()
+	c.poner(Molde.tubo([[-0.36, 0.062, 0.068], [-0.31, 0.082, 0.088], [-0.12, 0.086, 0.092], [0.03, 0.076, 0.082]]), tela)
+	c.poner(Molde.tubo([[-CANILLA - 0.045, 0.044, 0.122, 0, -0.048], [-CANILLA, 0.044, 0.115, 0, -0.045], [-0.36, 0.040, 0.050, 0, 0.0]], 2.6), Colores.liso(Color("3a2c21"), 0.8))
+	c.en(rodilla)
+	_muslos.append(muslo)
+	_rodillas.append(rodilla)
 
 
 func _cabeza() -> void:
 	_cuello.position.y = 0.69
 	_cuerpo.add_child(_cuello)
 	var m := Molde.new()
-	var tejido := Colores.tela(Color("202224"))
-	m.poner(Molde.tubo([[-0.05, 0.062, 0.070], [0.0, 0.066, 0.082, 0, -0.012], [0.05, 0.080, 0.099, 0, -0.010], [0.13, 0.085, 0.104, 0, -0.004], [0.19, 0.070, 0.085], [0.222, 0.036, 0.044], [0.230, 0.008, 0.010]], 2.1, 18), tejido)
-	m.poner(Molde.bloque(Vector3(0.098, 0.026, 0.016), 4.0), Colores.liso(Color("8a654d"), 0.75), Transform3D(Basis(), Vector3(0, 0.082, -0.104)))
+	var piel := Colores.liso(_piel(), 0.75)
+	var pelo := Colores.tela(Color("77716a") if es_jefe or variante % 7 == 3 else Color("231b16"))
+	m.poner(Molde.tubo([[-0.05, 0.056, 0.060], [-0.015, 0.063, 0.080, 0, -0.014], [0.04, 0.074, 0.090, 0, -0.010], [0.11, 0.077, 0.094, 0, -0.008], [0.16, 0.074, 0.090, 0, -0.004]], 2.2, 16), piel)
+	m.poner(Molde.tubo([[-0.085, 0.026, 0.026, 0, -0.066], [-0.045, 0.052, 0.050, 0, -0.050], [0.000, 0.073, 0.088, 0, -0.018], [0.040, 0.0765, 0.0900, 0, -0.012]], 2.2, 16), pelo)
+	m.poner(Molde.tubo([[0.026, 0.012, 0.008, 0, -0.101], [0.033, 0.0135, 0.013, 0, -0.103], [0.062, 0.008, 0.009, 0, -0.101]], 2.0, 8), piel)
 	for lado: float in [-1.0, 1.0]:
-		m.poner(Molde.bola(0.007, 0.006, 0.004), Colores.liso(Color("1d1814"), 0.3), Transform3D(Basis(), Vector3(lado * 0.028, 0.082, -0.112)))
-	m.poner(Molde.tubo([[0.118, 0.087, 0.107, 0, -0.004], [0.150, 0.087, 0.107, 0, -0.004]], 2.1, 18), Colores.tela(Color("2f3336")))
-	if es_jefe:
-		m.poner(Molde.tubo([[0.170, 0.094, 0.112], [0.196, 0.128, 0.136, 0.016, 0], [0.226, 0.122, 0.128, 0.022, 0], [0.246, 0.060, 0.064, 0.018, 0]], 2.0, 20), Colores.tela(Color("8c2f2a")))
+		m.poner(Molde.bola(0.008, 0.006, 0.004), Colores.liso(Color("1d1814"), 0.3), Transform3D(Basis(), Vector3(lado * 0.029, 0.060, -0.098)))
+		m.poner(Molde.bloque(Vector3(0.030, 0.007, 0.012), 4.0), pelo, Transform3D(Basis(Vector3.BACK, lado * 0.08), Vector3(lado * 0.030, 0.073, -0.098)))
+	var tocado := Colores.tela(Color(_tono().tocado))
+	if _tono().get("boina", false):
+		# Pakol: lana enrollada con la copa plana
+		m.poner(Molde.tubo([[0.095, 0.088, 0.106], [0.110, 0.100, 0.118], [0.140, 0.101, 0.119], [0.155, 0.090, 0.108]], 2.0, 18), tocado)
+		m.poner(Molde.tubo([[0.150, 0.088, 0.106], [0.196, 0.092, 0.110], [0.206, 0.060, 0.074]], 2.0, 18), tocado)
+	else:
+		# Turbante: vueltas de tela cruzadas y la punta que cae atrás
+		for k in 3:
+			m.poner(Molde.tubo([[-0.026, 0.086, 0.104], [-0.010, 0.106, 0.124], [0.014, 0.106, 0.124], [0.030, 0.082, 0.098]], 2.0, 18), tocado, Transform3D(Basis(Vector3(0.4 - 0.4 * k, 0, 0.35 * (k - 1.0)).normalized(), 0.20) if k != 1 else Basis(), Vector3(0, 0.118 + k * 0.032, 0)))
+		m.poner(Molde.tubo([[0.17, 0.078, 0.094], [0.225, 0.050, 0.060], [0.236, 0.012, 0.015]], 2.0, 16), tocado)
+		m.poner(Molde.bloque(Vector3(0.060, 0.26, 0.016), 4.0), tocado, Transform3D(Basis(Vector3.RIGHT, 0.10), Vector3(0.045, 0.02, 0.122)))
 	m.en(_cuello)
+
+
+static var _lejanas := {}
+
+## La figura entera en una sola malla, para los que se ven chicos: un dibujo por persona y no treinta.
+static func lejana(tono: int, jefe: bool) -> ArrayMesh:
+	var clave := -1 if jefe else tono % TONOS.size()
+	if _lejanas.has(clave):
+		return _lejanas[clave]
+	var t: Dictionary = JEFE if jefe else TONOS[clave]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pon := func(malla: Mesh, color: Color, lugar: Transform3D) -> void:
+		st.set_color(color.srgb_to_linear())
+		var caras := malla.get_faces()
+		for i in range(0, caras.size(), 3):
+			var a := lugar * caras[i]
+			var b := lugar * caras[i + 1]
+			var c := lugar * caras[i + 2]
+			var n := (c - a).cross(b - a).normalized()
+			for v: Vector3 in [a, b, c]:
+				st.set_normal(n)
+				st.add_vertex(v)
+	var ropa := Color(t.ropa)
+	for lado: float in [-1.0, 1.0]:
+		pon.call(Molde.tubo([[0.0, 0.05, 0.10], [0.12, 0.075, 0.08], [0.52, 0.095, 0.105]], 2.0, 6), ropa, Transform3D(Basis(), Vector3(lado * 0.10, 0, 0)))
+		var brazo := Molde.barra(Vector3(lado * 0.21, 1.42, 0), Vector3(lado * 0.24, 1.18, -0.08), 0.066, 0.055, 6)
+		pon.call(brazo[0], ropa, brazo[1])
+		var mano := Molde.barra(Vector3(lado * 0.24, 1.18, -0.08), Vector3(lado * 0.04, 1.16, -0.30), 0.052, 0.036, 6)
+		pon.call(mano[0], ropa, mano[1])
+	pon.call(Molde.tubo([[0.50, 0.205, 0.17], [0.90, 0.180, 0.14], [1.30, 0.195, 0.13], [1.46, 0.185, 0.11], [1.53, 0.08, 0.08]], 2.0, 9), ropa, Transform3D.IDENTITY)
+	pon.call(Molde.tubo([[0.98, 0.192, 0.150], [1.36, 0.206, 0.150]], 2.4, 9), Color(t.chaleco), Transform3D.IDENTITY)
+	pon.call(Molde.tubo([[1.55, 0.05, 0.06], [1.60, 0.07, 0.085], [1.74, 0.075, 0.09]], 2.0, 8), Color("7a5641"), Transform3D(Basis(), Vector3(0, 0, -0.01)))
+	pon.call(Molde.tubo([[1.71, 0.09, 0.11], [1.76, 0.115, 0.13], [1.82, 0.10, 0.12], [1.86, 0.03, 0.04]], 2.0, 8), Color(t.tocado), Transform3D.IDENTITY)
+	var fusil := Molde.barra(Vector3(0.20, 1.22, 0.10), Vector3(-0.10, 1.10, -0.62), 0.030, 0.014, 5)
+	pon.call(fusil[0], Color("1c1b1a"), fusil[1])
+	var malla := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malla.surface_set_material(0, mat)
+	_lejanas[clave] = malla
+	return malla
 
 
 ## Fusil corto, sin mira ni silenciador. A lo largo de Y, con la boca hacia abajo.

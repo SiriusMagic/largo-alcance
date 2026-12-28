@@ -1187,7 +1187,7 @@ func _dibujar_encargo(d: Dictionary, x: float) -> void:
 	_texto_en("%s • paga %s" % [d.tipo, miles(d.pago)], Vector2(x, 186), 27, NARANJA)
 	var ancho := minf(1240.0, size.x - x - _margen.x - 40)
 	parrafo(d.texto, Vector2(x, 236), ancho, 27, APAGADO)
-	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al Mirador y llama al helicóptero", is_instance_valid(juego.recogida)], ["Aguanta hasta que aterrice y sube", false]]
+	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al Mirador y llama con la RADIO", is_instance_valid(juego.recogida)], ["Aguanta hasta que aterrice y sube", false]]
 	if juego.de_noche():
 		var falta := juego.falta_al_objetivo()
 		var hasta := Vector2(juego.jugador.position.x, juego.jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
@@ -1226,7 +1226,7 @@ func _dibujar_mision() -> void:
 		_texto_der(estado, Vector2(caja.end.x - 28, caja.get_center().y), 28, color)
 	var guardias := juego.patrullas.guardias.size()
 	var y := 240 + juego.blancos.size() * 108 + 34
-	_texto_en("Guardias: %d de %d abatidos. Oyen tus pasos y tus tiros, y te ven menos si vas acostado." % [guardias - juego.patrullas.en_pie(), guardias] if guardias > 0 else "Guardias apagados. Se encienden en el MENÚ.", Vector2(x, y + 46), 28, APAGADO)
+	_texto_en("Talibanes: %d de %d abatidos. Oyen tus pasos y tus tiros, y te ven menos si vas acostado." % [guardias - juego.patrullas.en_pie(), guardias] if guardias > 0 else "Talibanes apagados. Se encienden en el MENÚ.", Vector2(x, y + 46), 28, APAGADO)
 	_texto_en("Récord: %s m   •   Disparos: %d   •   Balas: %d / %d" % [miles(juego.hud.record), juego.disparos, juego.cargador, juego.reserva], Vector2(x, y), 28, HUESO)
 
 
@@ -1287,7 +1287,7 @@ func _dibujar_mapa() -> void:
 	var x := marco.end.x + 46
 	var y := 150.0
 	_texto_en("Valle", Vector2(x, y), 36, LETRA)
-	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Guardia marcado"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Talibán marcado"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
 		y += 52
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
 		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)

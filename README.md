@@ -1,10 +1,10 @@
 # Largo Alcance (nombre provisional)
 
-Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura, tu ropa y la lluvia.
+Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Unos 50 talibanes patrullan la aldea, el camino y el campamento del norte: te oyen y te ven según tu ruido, tu postura, tu ropa, la maleza y la lluvia.
 
 En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce hasta el punto de tiro, a 2 km del objetivo, disparas y vuelves al Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla.
 
-Todos los encargos con guardias terminan igual: en el Mirador llamas al helicóptero por radio. Tarda 110 segundos, los guardias que lo oyen corren hacia allá, y espera 45 segundos en tierra. Si no subes se va, y hay que llamarlo otra vez.
+Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llamas al helicóptero. Tarda 110 segundos y espera 45 en tierra. Mientras tanto, los que lo oyen corren hacia allá y una camioneta trae a cuatro más desde la aldea. Un tiro perforante al motor, o dos comunes, la detiene. Si no subes se va, y hay que llamarlo otra vez.
 
 Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
 
@@ -25,6 +25,8 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/armeria.gd` | Todo lo que se vende: armas, balas, cargadores, protección, medicina, comida y telémetros, con sus números y sus modelos. Agrega aquí lo nuevo |
 | `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
 | `juego/recogida.gd` | El helicóptero que te recoge: cuánto tarda, cuánto espera y dónde baja |
+| `juego/camioneta.gd` | La camioneta: por dónde va, dónde se bajan y cuánto aguanta el motor |
+| `juego/cesped.gd` | La hierba baja que se dibuja solo alrededor de ti |
 | `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `armeria.gd` y `PRECIOS` |
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
@@ -39,7 +41,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/operador.gd` | El personaje: uniforme, casco, mochila y rifle, hechos por código |
-| `juego/patrullas.gd` | Cuántos guardias hay, sus rutas y a qué distancia oyen un tiro |
+| `juego/patrullas.gd` | Cuántos talibanes hay (`TOTAL`), sus rutas, cuántos disparan a la vez y a qué distancia oyen un tiro |
 | `juego/guardia.gd` | Cómo ve, oye, sospecha, busca y dispara cada uno. La vista está en `VISTA` |
 | `juego/figura_guardia.gd` | Cómo se ven |
 | `juego/supervivencia.gd` | Temperatura, pulso, descanso, agua, comida, piernas, aire y ruido |
@@ -59,12 +61,14 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 
-GitHub hace uno con cada cambio en `main` (`.github/workflows/apk.yml`) y lo deja en Releases. También compila solo el 1 de enero, cuando se renuevan los minutos.
+Se arma en un minuto en cualquier PC con Java, las plantillas de exportación de Godot y las herramientas de Android: `godot --headless --path . --export-release Android salida/LargoAlcance.apk`, con las variables `GODOT_ANDROID_KEYSTORE_RELEASE_*` que están en el flujo de GitHub.
+
+GitHub también hace uno con cada cambio en `main` (`.github/workflows/apk.yml`) y lo deja en Releases, cuando la cuenta tiene minutos.
 
 La firma `pruebas/pruebas.keystore` es pública y solo para pruebas. Para la Tienda hay que usar la de la familia.

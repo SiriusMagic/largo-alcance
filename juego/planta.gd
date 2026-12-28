@@ -6,6 +6,8 @@ extends RefCounted
 const CORTEZA := Color("55483a")
 const HOJAS: Array[Color] = [Color("5a6440"), Color("6b7149"), Color("4a5539"), Color("7a7a56")]
 
+const CEDROS: Array[Color] = [Color("3d4a33"), Color("46533a"), Color("354230")]
+
 static var _material: ShaderMaterial
 
 
@@ -52,6 +54,51 @@ static func arbol(semilla: int) -> ArrayMesh:
 			var punta := codo + Vector3(cos(b) * 0.24, azar.randf_range(0.10, 0.30), sin(b) * 0.24)
 			_rama(st, codo, punta, 0.010, 0.004)
 			_follaje(st, azar, punta, 0.17, 26)
+	return st.commit()
+
+
+## Cedro de 1 m de alto: tronco recto y pisos de ramas caídas. Barato, porque va por cientos en las laderas.
+static func cedro(semilla: int) -> ArrayMesh:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = semilla
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rama(st, Vector3.ZERO, Vector3(0, 0.95, 0), 0.022, 0.004)
+	for piso in 9:
+		var alto := 0.16 + 0.092 * piso
+		var largo := 0.235 * pow(1.0 - piso / 10.0, 0.85)
+		for i in 13:
+			var a := TAU * (i + 0.5 * (piso % 2)) / 13.0 + azar.randf_range(-0.12, 0.12)
+			var fuera := Vector3(cos(a), 0, sin(a))
+			var lado := Vector3(-fuera.z, 0, fuera.x) * largo * 0.23
+			var l := largo * (1.0 if i % 2 == 0 else 0.74) * azar.randf_range(0.85, 1.15)
+			var base := Vector3(0, alto + 0.055, 0)
+			var medio := fuera * l * 0.6 + Vector3(0, alto + 0.02, 0)
+			var punta := fuera * l + Vector3(0, alto - 0.045 + azar.randf_range(-0.015, 0.02), 0)
+			st.set_color(CEDROS[azar.randi() % CEDROS.size()] * (0.72 + 0.045 * piso))
+			st.set_normal((fuera + Vector3(0, 0.9, 0)).normalized())
+			st.set_uv(Vector2(0, 1))
+			for p: Vector3 in [base, medio + lado, punta, base, punta, medio - lado]:
+				st.add_vertex(p)
+	return st.commit()
+
+
+## La misma silueta con muy pocos triángulos, para verla de lejos.
+static func bulto(copa: float, alto: float, color: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rama(st, Vector3.ZERO, Vector3(0, 0.5, 0), 0.03, 0.02)
+	st.set_uv(Vector2(0, 1))
+	for i in 5:
+		var a := TAU * i / 5.0
+		var b := TAU * (i + 1) / 5.0
+		var p := Vector3(cos(a) * copa, alto, sin(a) * copa)
+		var q := Vector3(cos(b) * copa, alto, sin(b) * copa)
+		for cara: Array in [[Vector3(0, 0.98, 0), 1.05], [Vector3(0, alto - 0.12, 0), 0.72]]:
+			st.set_color(color * (cara[1] as float) * (0.9 + 0.2 * (i % 2)))
+			st.set_normal((p + q + Vector3(0, 0.6 if cara[1] > 1.0 else -0.4, 0)).normalized())
+			for v: Vector3 in [p, q, cara[0]]:
+				st.add_vertex(v)
 	return st.commit()
 
 

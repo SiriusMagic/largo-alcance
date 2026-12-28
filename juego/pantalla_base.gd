@@ -652,7 +652,7 @@ func _ofrece(quien: StringName) -> Array:
 		&"temporada":
 			return ["Ropa según el clima. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_uniforme", "ELEGIR ROPA", true]]]
 	var pide := 4 if quien == &"observador" else 6
-	return ["Se une cuando cumplas %d encargos con guardias. Llevas %d. Lo que hará todavía no está en el juego." % [pide, _c.confianza.get(&"mando", 0)], []]
+	return ["Se une cuando cumplas %d encargos con talibanes. Llevas %d. Lo que hará todavía no está en el juego." % [pide, _c.confianza.get(&"mando", 0)], []]
 
 
 func _precio_cura() -> int:
@@ -681,7 +681,7 @@ func _operaciones() -> void:
 		_texto_en(d.nombre, caja.position + Vector2(24, 34), 32, LETRA)
 		_texto_en(d.tipo, caja.position + Vector2(24, 70), 23, NARANJA if id == _c.operacion else APAGADO)
 		_texto_der("%s%s" % [miles(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 36), 29, VERDE)
-		_texto_der("Sin guardias" if not d.guardias else ("Once guardias • de noche" if d.has("noche") else "Seis guardias"), Vector2(caja.end.x - 24, caja.position.y + 72), 22, APAGADO)
+		_texto_der("Sin enemigos" if not d.guardias else ("Unos 50 talibanes • de noche" if d.has("noche") else "Unos 50 talibanes"), Vector2(caja.end.x - 24, caja.position.y + 72), 22, APAGADO)
 		parrafo(d.texto, caja.position + Vector2(24, 104), ancho - 48, 23, LETRA)
 	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
 	_texto_en("%s • %s" % [_c.texto_hora(), _clima()], Vector2(x, abajo.get_center().y), 22, APAGADO)

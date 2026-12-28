@@ -1,13 +1,18 @@
 class_name Patrullas
 extends Node3D
-## Los guardias del valle: dónde están, qué oyen y qué pasa cuando te descubren.
+## Los talibanes del valle: dónde están, qué oyen y qué pasa cuando te descubren.
 
+const TOTAL := 46                ## con los cuatro de la camioneta son 50
+const TIRAN := 4                 ## cuántos te disparan a la vez; los demás se cubren
 const OIDO_TIRO := 620.0         ## metros a los que se oye el rifle con silenciador, sin lluvia
 const OIDO_HELICOPTERO := 1100.0
 const OIDO_IMPACTO := 45.0       ## metros a los que alarma una bala que pega
 
 var guardias: Array[Guardia] = []
 var principal: Principal
+var _cuadro := 0
+var _reloj := 0.0
+var camioneta: Camioneta
 var jefe: Guardia                ## el objetivo de la salida de noche
 
 
@@ -41,24 +46,88 @@ func desplegar(juego: Principal) -> void:
 				vuelta.append(c + Vector2(cos(a), sin(a)) * (20.0 + k * 9.0))
 			rutas.append(vuelta)
 		rutas.append(_tramo_del_camino(-700.0, -420.0, 10.0))
+	rutas.append_array(_mas(con_jefe))
 	for i in rutas.size():
-		var g := Guardia.new()
-		g.mundo = juego.mundo
-		g.jugador = juego.jugador
-		g.companeros = guardias
-		g.preparar(rutas[i], 31 + i)
-		g.placa = i in [1, 4, 8]
+		var g := _nuevo(rutas[i], 31 + i)
+		g.placa = i in [1, 4, 8] or (i > 10 and i % 6 == 0)
 		if con_jefe and i == 6:
 			jefe = g
 			g.es_jefe = true
-		guardias.append(g)
 		add_child(g)
-		g.vio.connect(func(_g: Guardia) -> void:
-			juego.descubierto = true
-			juego.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
-			juego.sonar(&"alerta", -9.0))
-		g.tiro.connect(_al_disparar)
-		g.cayo.connect(func(caido: Guardia) -> void: _al_caer(caido))
+	if juego.campana.operacion != &"" and Operaciones.LISTA[juego.campana.operacion].guardias:
+		camioneta = Camioneta.new()
+		camioneta.juego = juego
+		add_child(camioneta)
+
+
+## El resto, hasta 50: rondas alrededor de un punto y parejas por el camino, en cuadrillas.
+func _mas(de_noche: bool) -> Array[PackedVector2Array]:
+	var lista: Array[PackedVector2Array] = []
+	var aldea := Vector2(-190, 120)
+	# [centro, radio, cuántos]
+	var rondas: Array = [[aldea, 62.0, 5], [aldea + Vector2(-70, -150), 30.0, 4], [Vector2(150, -350), 26.0, 4], [Vector2(-330, -760), 34.0, 3], [Vector2(260, -1010), 30.0, 3]]
+	# [desde z, hasta z, a cuántos metros del eje, cuántos]
+	var tramos: Array = [[20.0, -230.0, 8.0, 4], [-900.0, -1180.0, 9.0, 4]]
+	if de_noche:
+		rondas.append_array([[Operaciones.JEFE, 46.0, 4]])
+		tramos.append_array([[1720.0, 1990.0, -9.0, 3], [2580.0, 2830.0, 10.0, 3]])
+	else:
+		rondas.append_array([[Operaciones.JEFE, 22.0, 4], [aldea + Vector2(60, 190), 24.0, 3]])
+		tramos.append_array([[-420.0, -700.0, 10.0, 4], [560.0, 330.0, -10.0, 2]])
+	for r: Array in rondas:
+		for k: int in r[2]:
+			var vuelta := PackedVector2Array()
+			var lejos: float = r[1] + (k % 3) * 7.0
+			for q in 6:
+				var a := TAU * (q / 6.0 + float(k) / (r[2] as int)) * (1.0 if k % 2 == 0 else -1.0)
+				vuelta.append((r[0] as Vector2) + Vector2(cos(a), sin(a)) * lejos)
+			lista.append(vuelta)
+	for t: Array in tramos:
+		for k: int in t[3]:
+			var tramo := _tramo_del_camino(t[0], t[1], t[2] + (k % 2) * 4.0)
+			# Van de a dos, cada pareja por su lado del tramo
+			for giro in (k / 2) * 3:
+				tramo.append(tramo[0])
+				tramo.remove_at(0)
+			lista.append(tramo)
+	while lista.size() + (11 if de_noche else 6) > TOTAL:
+		lista.pop_back()
+	return lista
+
+
+func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
+	var g := Guardia.new()
+	g.mundo = principal.mundo
+	g.jugador = principal.jugador
+	g.companeros = guardias
+	g.preparar(ruta, semilla)
+	g.variante = semilla
+	guardias.append(g)
+	g.vio.connect(func(_g: Guardia) -> void:
+		principal.descubierto = true
+		principal.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
+		principal.sonar(&"alerta", -9.0))
+	g.tiro.connect(_al_disparar)
+	g.cayo.connect(func(caido: Guardia) -> void: _al_caer(caido))
+	return g
+
+
+## Uno de los que trae la camioneta. Si no te encuentra, se queda dando vueltas al Mirador.
+func refuerzo(i: int) -> Guardia:
+	var vuelta := PackedVector2Array()
+	for k in 5:
+		var a := TAU * (k / 5.0 + i / 4.0) * (1.0 if i % 2 == 0 else -1.0)
+		vuelta.append(Recogida.LUGAR + Vector2(cos(a), sin(a)) * (42.0 + i * 9.0))
+	var g := _nuevo(vuelta, 71 + i)
+	g.refuerzo = true
+	g.placa = i == 0
+	add_child(g)
+	return g
+
+
+## Los del encargo, sin contar a los que trajo la camioneta.
+func del_encargo() -> Array[Guardia]:
+	return guardias.filter(func(g: Guardia) -> bool: return not g.refuerzo)
 
 
 static func campana_de(juego: Principal) -> StringName:
@@ -75,6 +144,8 @@ static func _tramo_del_camino(desde: float, hasta: float, corrido: float) -> Pac
 
 func retirar() -> void:
 	jefe = null
+	if is_instance_valid(camioneta):
+		camioneta.queue_free()
 	for g in guardias:
 		g.queue_free()
 	guardias.clear()
@@ -102,11 +173,41 @@ func peor() -> Guardia:
 	return mejor
 
 
+## Los que están lejos y tranquilos se actualizan uno de cada cuatro cuadros, para no cargar al teléfono.
 func avanzar(delta: float) -> void:
 	var tapa := 1.0 if principal.clima.lluvia != Clima.Lluvia.NADA else 0.0
 	var oido := principal.vida.alcance_ruido()
+	var yo := principal.jugador.global_position
+	_cuadro += 1
+	for i in guardias.size():
+		var g := guardias[i]
+		g.debe += delta
+		if i % 4 == _cuadro % 4 or g.estado == Guardia.Estado.ALERTA or g.global_position.distance_squared_to(yo) < 450.0 * 450.0:
+			g.avanzar(g.debe, oido, tapa)
+			g.debe = 0.0
+	_reloj -= delta
+	if _reloj <= 0.0:
+		_reloj = 0.2
+		_repartir_turnos(yo)
+		detallar()
+
+
+func _repartir_turnos(yo: Vector3) -> void:
+	var tiran := guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.te_ve and g.estado == Guardia.Estado.ALERTA)
+	tiran.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(yo) < b.global_position.distance_squared_to(yo))
+	for i in tiran.size():
+		tiran[i].turno = i < TIRAN
+
+
+## Cuánto detalle necesita cada uno según lo grande que se ve.
+func detallar() -> void:
+	var camara := principal.jugador.camara_activa()
+	# La mira y el telémetro no usan el `fov` de la cámara sino su propio campo
+	var campo := principal.jugador.campo() if principal.jugador.con_lente() else deg_to_rad(camara.fov)
+	var por_metro := 1080.0 / (2.0 * tan(campo * 0.5))
 	for g in guardias:
-		g.avanzar(delta, oido, tapa)
+		var d := camara.global_position.distance_to(g.global_position)
+		g.detallar(1.8 * por_metro / maxf(d, 0.5), d < 6.0 or camara.is_position_in_frustum(g.global_position + Vector3.UP) or camara.is_position_in_frustum(g.global_position + Vector3(0, 1.8, 0)))
 
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.
@@ -124,10 +225,20 @@ func oyeron_el_helicoptero(lugar: Vector3) -> int:
 	var radio := OIDO_HELICOPTERO * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	var van := 0
 	for g in guardias:
-		if g.en_pie and not g.es_jefe and g.global_position.distance_to(lugar) < radio:
+		if g.en_pie and g.a_bordo == null and not g.es_jefe and g.global_position.distance_to(lugar) < radio:
 			g.acudir(lugar)
 			van += 1
 	return van
+
+
+## También sale la camioneta, si todavía puede andar.
+func mandar_camioneta(lugar: Vector3) -> void:
+	if not is_instance_valid(camioneta) or camioneta.marcha != Camioneta.Marcha.QUIETA:
+		return
+	if camioneta.arrancar(lugar):
+		principal.hud.avisar("Se oye un motor: viene una camioneta por el camino", Hud.AMBAR, 5.0)
+	else:
+		principal.hud.avisar("La camioneta de la aldea no arranca", Colores.VERDE, 5.0)
 
 
 ## Una bala que pega cerca los pone a cubierto, mirando más o menos hacia ti.
@@ -139,7 +250,7 @@ func pego_una_bala(punto: Vector3, desde: Vector3) -> void:
 
 func _al_caer(caido: Guardia) -> void:
 	for g in guardias:
-		if g.en_pie and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)):
+		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)):
 			g.oir_tiro(principal.jugador.global_position, 60.0, 85.0)
 
 

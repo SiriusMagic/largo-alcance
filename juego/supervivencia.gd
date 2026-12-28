@@ -13,6 +13,7 @@ var descanso := 82.0
 var agua := 100.0
 var comida := 85.0
 var pila := 100.0                ## la del telémetro
+var pila_radio := 100.0          ## la de la radio: gasta un poco encendida y más al hablar
 var temperatura := 36.4          ## °C
 var pulso := 64.0                ## latidos por minuto
 var piernas := 100.0             ## aguante para correr y subir
@@ -237,6 +238,11 @@ func usar(cual: StringName) -> Array:
 				return [false, "El telémetro ya tiene pila"]
 			pila = 100.0
 			return [true, "Telémetro al 100 %"]
+		&"pila_aa":
+			if pila_radio > 95.0:
+				return [false, "La radio ya tiene batería"]
+			pila_radio = 100.0
+			return [true, "Radio al 100 %"]
 		&"venda":
 			if torcedura < 1.0:
 				return [false, "No tienes torceduras"]

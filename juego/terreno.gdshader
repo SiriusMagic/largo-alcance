@@ -31,6 +31,10 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 color = COLOR.rgb * (0.80 + 0.18 * fino + 0.22 * ancho + ondas);
+	// Pasto: verde a manchas en lo bajo y llano, más tupido junto al cauce
+	float cauce = abs(mundo.x - 130.0 * sin(mundo.z / 520.0) - 60.0 * sin(mundo.z / 210.0 + 1.0));
+	float pasto = smoothstep(0.36, 0.66, ancho * 0.75 + fino * 0.25 + 0.20 * smoothstep(190.0, 20.0, cauce)) * smoothstep(110.0, 40.0, mundo.y) * smoothstep(0.90, 0.98, normal_mundo.y) * smoothstep(4.0, 16.0, cauce);
+	color = mix(color, vec3(0.40, 0.43, 0.24) * (0.70 + 0.55 * fino), pasto * 0.62);
 	// Ladera empinada: roca con vetas que siguen la altura
 	float pared = smoothstep(0.93, 0.74, normal_mundo.y);
 	if (pared > 0.0) {

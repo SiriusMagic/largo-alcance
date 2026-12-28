@@ -214,6 +214,27 @@ func paso_de_salida() -> StringName:
 	return &"llamar" if en_salida() else &""
 
 
+## El botón de la radio: llama al helicóptero, o dice por qué todavía no.
+func usar_radio() -> void:
+	sonar(&"laser", -14.0, 0.6)
+	var paso := paso_de_salida()
+	if vida.pila_radio <= 0.0:
+		hud.avisar("Radio sin batería: usa Pilas AA de la MOCHILA", Hud.LED, 4.0)
+	elif is_instance_valid(recogida) and recogida.fase == Recogida.Fase.VIENE:
+		hud.avisar("Piloto: llego en %d:%02d. Aguanta" % [recogida.falta() / 60, recogida.falta() % 60], Colores.VERDE, 4.0)
+	elif is_instance_valid(recogida) and recogida.fase == Recogida.Fase.POSADO:
+		hud.avisar("Piloto: estoy en tierra. Sube", Colores.VERDE, 4.0)
+	elif paso == &"llamar":
+		vida.pila_radio = maxf(0.0, vida.pila_radio - 12.0)
+		llamar_helicoptero()
+	elif campana.operacion == &"" or not Operaciones.LISTA[campana.operacion].guardias or not con_guardias:
+		hud.avisar("Base: en la práctica no hace falta helicóptero", Hud.LETRA, 4.0)
+	elif not Operaciones.cumplida(campana.operacion, self):
+		hud.avisar("Base: el helicóptero sale cuando cumplas el objetivo", Hud.LETRA, 4.0)
+	else:
+		hud.avisar("Base: el helicóptero solo baja en el Mirador. Vuelve allí", Hud.AMBAR, 4.0)
+
+
 func llamar_helicoptero() -> void:
 	if paso_de_salida() != &"llamar":
 		return
@@ -222,8 +243,7 @@ func llamar_helicoptero() -> void:
 	recogida = Recogida.new()
 	recogida.juego = self
 	add_child(recogida)
-	sonar(&"laser", -12.0, 0.6)
-	hud.avisar("Recibido. Dos minutos: aguanta en el Mirador", Colores.VERDE, 5.0)
+	hud.avisar("Piloto: recibido, dos minutos. Aguanta en el Mirador", Colores.VERDE, 5.0)
 
 
 func insercion_activa() -> bool:
@@ -451,7 +471,10 @@ func _physics_process(delta: float) -> void:
 		palanca = Vector2(palanca.x * 0.6, -1.0)
 	hud.moviendose = palanca != Vector2.ZERO
 	jugador.mover(palanca, delta, hud.carrera)
+	mundo.cesped.seguir(jugador.global_position)
+	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
 	patrullas.avanzar(delta)
+	vida.pila_radio = maxf(0.0, vida.pila_radio - delta * 0.012)
 	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position) != null
 	recarga = maxf(0.0, recarga - delta)
 	_cambio = maxf(0.0, _cambio - delta)
@@ -756,8 +779,8 @@ func _al_tocar(id: StringName) -> void:
 			reintentar()
 		&"a_la_base":
 			volver_a_base(not Operaciones.LISTA[campana.operacion].guardias)
-		&"llamar":
-			llamar_helicoptero()
+		&"radio":
+			usar_radio()
 		&"abordar":
 			recogida.subir()
 		&"agacharse":
@@ -869,7 +892,7 @@ func medir() -> void:
 			hud.blanco_medido = blancos.find(b) + 1
 		elif eco.collider.has_meta(&"guardia"):
 			(eco.collider.get_meta(&"guardia") as Guardia).marcado = true
-			hud.avisar("Guardia marcado", Hud.AMBAR, 2.0)
+			hud.avisar("Talibán marcado", Hud.AMBAR, 2.0)
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
 
@@ -969,7 +992,7 @@ func usar_filo() -> void:
 	sonar(&"tajo", -12.0, randf_range(0.95, 1.05))
 	impactos += 1
 	g.caer()
-	hud.avisar("Guardia abatido en silencio", Colores.VERDE, 3.0)
+	hud.avisar("Talibán abatido en silencio", Colores.VERDE, 3.0)
 
 
 func empunar(cual: StringName) -> void:
@@ -1055,15 +1078,31 @@ func disparar_apoyo(con_toque: bool) -> void:
 		sonar(&"acero", -4.0)
 		return
 	patrullas.pego_una_bala(suelo[0].position, boca)
+	if suelo[0].collider.has_meta(&"camioneta"):
+		_golpear_camioneta(suelo[0].collider.get_meta(&"camioneta"), suelo[0].position, (datos.fuerza as float) * 0.25, roundi(suelo[0].position.distance_to(boca)))
+		return
 	for golpe: Dictionary in suelo.slice(0, 3):
 		_polvo(golpe.position + (golpe.normal as Vector3) * 0.1, 40)
+
+
+## Al motor la detiene: una bala perforante o dos comunes. En lo demás solo hace ruido.
+func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int) -> void:
+	impactos += 1
+	_chispas(punto, metros)
+	get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"acero", -6.0 - metros / 250.0, 0.6))
+	var andaba := c.motor > 0.0
+	var al_motor := c.to_local(punto).z < -0.95
+	if c.recibir_bala(punto, fuerza):
+		hud.avisar("Motor roto a %s m: la camioneta no sigue" % Hud.miles(metros), Colores.VERDE, 5.0)
+	elif andaba:
+		hud.avisar("Le diste al motor: falta otro tiro" if al_motor else "Le diste a la camioneta: el motor está adelante", Hud.AMBAR, 4.0)
 
 
 func _golpear_guardia(g: Guardia, fuerza: float, a_la_cabeza: bool, metros: int, perfora: bool) -> void:
 	impactos += 1
 	var tenia_placa := g.placa
 	if g.recibir_bala(perfora, fuerza, a_la_cabeza):
-		hud.avisar("Guardia abatido a %d m" % metros, Colores.VERDE, 3.0)
+		hud.avisar("Talibán abatido a %d m" % metros, Colores.VERDE, 3.0)
 		return
 	var paro := tenia_placa and not g.placa
 	sonar(&"roce" if paro else &"golpe", -10.0)
@@ -1133,11 +1172,14 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 			return
 		if g == patrullas.jefe:
 			metros_al_jefe = metros
-		hud.avisar("%s a %s m en %s s" % ["Objetivo abatido" if g == patrullas.jefe else "Guardia abatido", Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)
+		hud.avisar("%s a %s m en %s s" % ["Objetivo abatido" if g == patrullas.jefe else "Talibán abatido", Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)
 		if patrullas.en_pie() == 0:
-			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan guardias", Colores.VERDE, 5.0))
+			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan talibanes", Colores.VERDE, 5.0))
 		return
 	patrullas.pego_una_bala(punto, bala.origen)
+	if contra.has_meta(&"camioneta"):
+		_golpear_camioneta(contra.get_meta(&"camioneta"), punto, 1.0 if Objeto.BALAS[bala.tipo].get("perfora", false) or datos_arma().get("fuerte", 1.0) > 1.5 else 0.5, metros)
+		return
 	_polvo(punto + normal * 0.2, metros)
 	hud.avisar(previsto if previsto != "" else "Dio en el suelo a %s m" % Hud.miles(metros))
 	get_tree().create_timer(metros / SONIDO).timeout.connect(
@@ -1224,10 +1266,10 @@ func _guia() -> String:
 				return "Aterriza en %d:%02d" % [recogida.falta() / 60, recogida.falta() % 60]
 			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.POSADO:
 				return "Sube al helicóptero: se va en %d s" % recogida.falta()
-			return "Objetivo cumplido: llama al helicóptero" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
+			return "Objetivo cumplido: llama con la RADIO" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
 		if de_noche():
 			var hasta := Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
-			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva boina roja"
+			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva turbante blanco"
 		return "%s: %d de %d %s" % [Operaciones.LISTA[campana.operacion].nombre, a[0], a[1], a[2]]
 	if aciertos > 0:
 		return ""

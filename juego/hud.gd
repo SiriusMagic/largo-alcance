@@ -39,7 +39,7 @@ var fotos: Maquetas
 var bulto_cerca := false
 var patrullas: Patrullas
 var con_guardias := true
-var salida := &""                ## `llamar` al helicóptero, `abordar`, o nada
+var salida := &""                ## `llamar` por la radio, `abordar`, o nada
 var pasos_cerca: Array[Vector3] = []   ## guardias que se oyen con el auricular
 var guardias_a_la_vista: Array[Guardia] = []
 var _golpe := 0.0                ## destello rojo al recibir un tiro
@@ -145,7 +145,8 @@ func _ubicar_valle() -> void:
 	var w := size.x
 	var h := size.y
 	var m := _margen
-	_botones[&"menu"] = Rect2(m.x - 6, m.y + 4, 142, 56)
+	_botones[&"menu"] = Rect2(m.x - 6, m.y, 142, 72)
+	_botones[&"radio"] = Rect2(m.x + 146, m.y, 236, 72)
 	# Derecha: las dos ruedas grandes en la esquina y lo demás alrededor
 	# Con un arma de apoyo, la rueda grande dispara y la chica apunta
 	var apoyo := arma != &"rifle"
@@ -174,7 +175,7 @@ func _ubicar_valle() -> void:
 		_botones[&"filo"] = Rect2(w - m.x - 640, h - m.y - 330, 220, 84)
 	if puede_marchar or marcha:
 		_botones[&"marcha"] = Rect2(w * 0.5 - 150, h - m.y - 230, 300, 66)
-	if salida != &"":
+	if salida == &"abordar":
 		_botones[salida] = Rect2(w * 0.5 - 190, h - m.y - 230, 380, 76)
 	if eligiendo:
 		var lista := opciones_rapidas()
@@ -195,7 +196,7 @@ func opciones_rapidas() -> Array[StringName]:
 	return lista
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "GUARDIAS"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "TALIBANES"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
 
 func _marco_hoja() -> Rect2:
 	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(620, 884)
@@ -375,21 +376,46 @@ func _centro(id: StringName) -> Vector2:
 	return (_botones[id] as Rect2).get_center() if _botones.has(id) else Vector2(-900, -900)
 
 
+## Rayas de señal, de 1 a 5: cuanto más cerca del Mirador, mejor.
+func senal() -> int:
+	return clampi(5 - int(Vector2(jugador.position.x, jugador.position.z - 1078.0).length() / 420.0), 1, 5)
+
+
+## La radio, con su señal y su batería. Late en verde cuando ya puede llamar al helicóptero.
+func _boton_radio() -> void:
+	if not _botones.has(&"radio"):
+		return
+	var caja: Rect2 = _botones[&"radio"]
+	var lista := salida == &"llamar"
+	_panel(caja, tocando(&"radio"))
+	if lista:
+		var late := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
+		draw_rect(caja, Color(VERDE_RADIO, 0.20 + 0.25 * late))
+		draw_rect(caja.grow(2), Color(VERDE_RADIO, 0.5 + 0.5 * late), false, 3)
+	Iconos.radio(self, caja.position + Vector2(27, 39), 22, LETRA)
+	_texto_en("RADIO" if not lista else "LLAMAR", caja.position + Vector2(52, 36), 25, LETRA)
+	var poca := vida.pila_radio <= 15.0
+	Iconos.senal(self, caja.position + Vector2(164, 34), 16, LETRA, senal())
+	Iconos.pila(self, caja.position + Vector2(208, 36), 17, LED if poca else LETRA, vida.pila_radio / 100.0)
+
+
+const VERDE_RADIO := Color("6fbf5a")
+
 func _barra_superior() -> void:
 	var m := _margen
 	if _botones.has(&"menu"):
 		var caja: Rect2 = _botones[&"menu"]
 		_panel(caja, tocando(&"menu"))
-		Iconos.menu(self, caja.position + Vector2(32, 28), 13, LETRA)
-		_texto("MENÚ", caja.position + Vector2(90, 28), 27, LETRA)
-	# Pila del telémetro, señal de radio, y casco y chaleco: solo cambian de color si algo anda mal
-	Iconos.pila(self, Vector2(m.x + 23, m.y + 89), 21, LETRA if vida.pila > 15.0 else LED, vida.pila / 100.0)
-	var lejos := Vector2(jugador.position.x, jugador.position.z - 1078.0).length()
-	Iconos.senal(self, Vector2(m.x + 72, m.y + 87), 16, LETRA, clampi(5 - int(lejos / 420.0), 1, 5))
+		Iconos.menu(self, caja.position + Vector2(32, 36), 13, LETRA)
+		_texto("MENÚ", caja.position + Vector2(90, 36), 27, LETRA)
+	_boton_radio()
+	# Pila del telémetro, casco y chaleco: solo cambian de color si algo anda mal
+	Iconos.binoculares(self, Vector2(m.x + 16, m.y + 98), 14, LETRA if vida.pila > 15.0 else LED)
+	Iconos.pila(self, Vector2(m.x + 64, m.y + 99), 19, LETRA if vida.pila > 15.0 else LED, vida.pila / 100.0)
 	var gris := Color(0.75, 0.77, 0.77, 0.55)
-	Iconos.casco(self, Vector2(m.x + 118, m.y + 88), 13, AZUL if vida.humedad > 0.5 else gris)
+	Iconos.casco(self, Vector2(m.x + 112, m.y + 98), 13, AZUL if vida.humedad > 0.5 else gris)
 	var carga := inventario.carga()
-	Iconos.chaleco(self, Vector2(m.x + 152, m.y + 88), 14, LED if carga > 1.0 else (AMBAR if carga > 0.85 else gris))
+	Iconos.chaleco(self, Vector2(m.x + 146, m.y + 98), 14, LED if carga > 1.0 else (AMBAR if carga > 0.85 else gris))
 	_brujula()
 	var linea := "%sPosición: Cota %s m" % [guia + " • " if guia != "" else "", miles(cota())]
 	var ancho := _ancho(linea, 25) + 40
@@ -497,6 +523,10 @@ func _panel_cuerpo() -> void:
 	var oido := "%s %d m" % [vida.texto_ruido(), roundi(vida.alcance_ruido())]
 	_texto_der(oido, Vector2(fin, y), 24, vida.color_ruido())
 	fin -= _ancho(oido, 24) + 24
+	if jugador.entre_matas:
+		var franja := Rect2(caja.position.x, caja.end.y + 8, 268, 40)
+		_panel(franja)
+		_texto("ENTRE LA MALEZA", franja.get_center(), 22, Colores.VERDE)
 	Iconos.parlante(self, Vector2(fin, y), 13, vida.color_ruido(), 1 if vida.ruido < 0.3 else (2 if vida.ruido < 0.6 else 3))
 	_texto_der("OÍDO:", Vector2(fin - 20, y), 23, APAGADO)
 
@@ -635,15 +665,15 @@ func _abajo() -> void:
 	if _botones.has(&"marcha"):
 		_panel(_botones[&"marcha"], marcha)
 		_texto("TIEMPO NORMAL" if marcha else "MARCHA ×4", (_botones[&"marcha"] as Rect2).get_center(), 28, NARANJA if marcha else LETRA)
-	if salida != &"" and _botones.has(salida):
-		draw_style_box(_caja_estilo(Color("8c2a22") if salida == &"llamar" else Color("3f6a34"), 10), _botones[salida])
-		_texto("LLAMAR HELICÓPTERO" if salida == &"llamar" else "SUBIR", _centro(salida), 34, LETRA)
+	if _botones.has(&"abordar"):
+		draw_style_box(_caja_estilo(Color("3f6a34"), 10), _botones[salida])
+		_texto("SUBIR", _centro(salida), 34, LETRA)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		_texto("REGISTRAR", (_botones[&"registrar"] as Rect2).get_center(), 30, LETRA)
 
 
-const CORTOS := {&"botella": "Botella", &"snack": "Frutos secos", &"chocolate": "Chocolate", &"galletas": "Galletas", &"carne_seca": "Carne seca", &"lata": "Lata", &"purificador": "Filtro", &"analgesico": "Analgésico", &"desinfectante": "Desinfect.", &"primeros_auxilios": "Primeros aux.", &"botella_sucia": "Sin purificar", &"agua_sucia": "Sin purificar", &"colchoneta": "Colchoneta", &"colchon_inflable": "Colchón", &"saco": "Saco", &"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"manta": "Manta", &"abrigo": "Abrigo"}
+const CORTOS := {&"botella": "Botella", &"snack": "Frutos secos", &"chocolate": "Chocolate", &"galletas": "Galletas", &"carne_seca": "Carne seca", &"lata": "Lata", &"purificador": "Filtro", &"analgesico": "Analgésico", &"desinfectante": "Desinfect.", &"primeros_auxilios": "Primeros aux.", &"botella_sucia": "Sin purificar", &"agua_sucia": "Sin purificar", &"colchoneta": "Colchoneta", &"colchon_inflable": "Colchón", &"saco": "Saco", &"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"pila_aa": "Pilas AA", &"manta": "Manta", &"abrigo": "Abrigo"}
 
 func _foto(id: StringName, caja: Rect2, luz := 1.0) -> void:
 	var region := fotos.region_de(id)
@@ -706,7 +736,7 @@ func _hoja_abatido() -> void:
 	var medio := marco.position.x + marco.size.x * 0.5
 	_texto("Acércate acostado, con la lluvia a favor,", Vector2(medio, marco.position.y + 140), 28, APAGADO)
 	_texto("y cambia de sitio después de cada tiro.", Vector2(medio, marco.position.y + 180), 28, APAGADO)
-	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "GUARDIAS: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
+	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "TALIBANES: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
 		if _botones.has(fila[0]):
 			_panel(_botones[fila[0]], fila[0] == &"reiniciar")
 			_texto(fila[1], _centro(fila[0]), 30, LETRA)

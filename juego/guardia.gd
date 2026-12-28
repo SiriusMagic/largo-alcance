@@ -29,7 +29,15 @@ var resiste := 1.0
 var placa := false                       ## lleva placa: aguanta una bala común
 
 var es_jefe := false
-var _figura := FiguraGuardia.new()
+var refuerzo := false                    ## llegó en la camioneta: no cuenta para el encargo
+var a_bordo: Camioneta
+var variante := 0
+var debe := 0.0                          ## tiempo que le falta vivir, si se saltó cuadros
+var turno := false                       ## le toca disparar: no tiran todos a la vez
+var _pose := Node3D.new()                ## lo que cae al abatirlo
+var _figura: FiguraGuardia               ## la de cerca; se hace cuando hace falta
+var _lejos := MeshInstance3D.new()
+var _vaiven := 0.0
 var _cuerpo := StaticBody3D.new()
 var _capsula := CapsuleShape3D.new()
 var _forma := CollisionShape3D.new()
@@ -56,9 +64,10 @@ func preparar(camino: PackedVector2Array, semilla: int) -> void:
 
 
 func _ready() -> void:
-	_figura.con_placa = placa
-	_figura.es_jefe = es_jefe
-	add_child(_figura)
+	add_child(_pose)
+	_lejos.mesh = FiguraGuardia.lejana(variante, es_jefe)
+	_lejos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pose.add_child(_lejos)
 	_capsula.radius = 0.30
 	_capsula.height = 1.80
 	_forma.shape = _capsula
@@ -71,6 +80,20 @@ func _ready() -> void:
 	position.y = mundo.altura(position.x, position.z)
 
 
+## `alto`: cuántos píxeles mide en la pantalla. Cerca o por la mira se ve entero; chico, en una sola malla.
+func detallar(alto: float, a_la_vista: bool) -> void:
+	var entero := alto > (24.0 if _figura != null and _figura.visible else 30.0)
+	if entero and a_la_vista and _figura == null:
+		_figura = FiguraGuardia.new()
+		_figura.variante = variante
+		_figura.con_placa = placa
+		_figura.es_jefe = es_jefe
+		_pose.add_child(_figura)
+	if _figura != null:
+		_figura.visible = entero and a_la_vista
+	_lejos.visible = alto > 1.2 and not (_figura != null and _figura.visible)
+
+
 func centro() -> Vector3:
 	return global_position + Vector3(0, 1.1 if _postura == 0 else 0.7, 0)
 
@@ -81,7 +104,7 @@ func ojos() -> Vector3:
 
 ## `oido` son los metros a los que se oyen tus pasos, y `tapa` cuánto tapa la lluvia la vista (0 a 1).
 func avanzar(delta: float, oido: float, tapa: float) -> void:
-	if not en_pie:
+	if not en_pie or a_bordo != null:
 		return
 	_reloj += delta
 	_mirar -= delta
@@ -127,7 +150,7 @@ func _sentir(paso: float, oido: float, tapa: float) -> void:
 
 
 func _limite(tapa: float) -> float:
-	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota
+	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
 	return limite * (1.5 if estado == Estado.ALERTA else 1.0)
@@ -146,7 +169,7 @@ func _lo_ve(d: float, tapa: float) -> bool:
 
 ## Nada del valle entre sus ojos y ese punto.
 func hay_linea(punto: Vector3) -> bool:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), punto, 1)).is_empty()
+	return visible and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), punto, 1)).is_empty()
 
 
 func _cerca_de(p: Vector3, error: float) -> Vector3:
@@ -155,7 +178,7 @@ func _cerca_de(p: Vector3, error: float) -> Vector3:
 
 ## Un tiro que se oye, o una bala que pega cerca. `error` en metros.
 func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
-	if not en_pie or estado == Estado.ALERTA:
+	if not en_pie or a_bordo != null or estado == Estado.ALERTA:
 		return
 	sospecha = clampf(maxf(sospecha, cuanto), 0.0, 95.0)
 	ultimo = _cerca_de(origen, error)
@@ -172,8 +195,26 @@ func acudir(donde: Vector3) -> void:
 	_acude = true
 
 
+## Sentado en la camioneta. En la cabina no se lo ve ni se le puede dar.
+func viajar(donde: Vector3, rumbo: float, adentro: bool, delta: float) -> void:
+	global_position = donde
+	visible = not adentro
+	_cuerpo.collision_layer = 0 if adentro or not en_pie else CAPA
+	if en_pie:
+		rotation.y = rumbo
+		_postura = 1
+		_mostrar(0.0, delta)
+
+
+func bajar(donde: Vector3) -> void:
+	a_bordo = null
+	visible = true
+	_cuerpo.collision_layer = CAPA
+	global_position = Vector3(donde.x, mundo.altura(donde.x, donde.z), donde.z)
+
+
 func alertar(donde: Vector3, avisar: bool) -> void:
-	if not en_pie:
+	if not en_pie or a_bordo != null:
 		return
 	ultimo = donde
 	sospecha = 100.0
@@ -246,10 +287,12 @@ func _combatir(delta: float) -> void:
 		sospecha = 80.0
 		_pasar(Estado.BUSCA)
 		return
-	if te_ve and d < ALCANCE:
+	# Los que no disparan aprovechan para acercarse, y al quedar adelante les toca a ellos
+	if te_ve and d < ALCANCE and (turno or d < 70.0):
 		_postura = 1
 		_quieto(delta, _rumbo(jugador.global_position))
-		_gatillo -= delta
+		if turno:
+			_gatillo -= delta
 		if _gatillo <= 0.0:
 			_gatillo = _azar.randf_range(1.5, 2.7)
 			_disparar(d)
@@ -293,16 +336,17 @@ func _ir(p: Vector3, rapidez: float, delta: float) -> bool:
 	if _paso <= 0.0:
 		_paso = 0.25
 		var hacia := Vector3(falta.x, 0, falta.y).normalized()
-		var desde := global_position + Vector3(0, 0.9, 0)
-		if _rodeo <= 0.0 and not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * minf(4.0, falta.length()) + Vector3(0, 0.8, 0), 1)).is_empty():
+		if _rodeo <= 0.0 and not _libre(hacia, minf(4.0, falta.length())):
 			_rodeo = _azar.randf_range(1.4, 2.6)
+			_elegir_lado(hacia)
 	_rodeo = maxf(0.0, _rodeo - delta)
 	var rumbo := _rumbo(p) + (_lado * 1.25 if _rodeo > 0.0 else 0.0)
 	rotation.y = lerp_angle(rotation.y, rumbo, 1.0 - exp(-7.0 * delta))
 	var frente := -global_basis.z
 	# Si aun así hay un muro pegado, gira más en vez de atravesarlo
-	var pecho := global_position + Vector3(0, 0.9, 0)
-	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pecho, pecho + frente * 0.9 + Vector3(0, 0.3, 0), 1)).is_empty():
+	if not _libre(frente, 0.9):
+		if _rodeo <= 0.0:
+			_elegir_lado(frente)
 		rotation.y += _lado * 3.0 * delta
 		_rodeo = maxf(_rodeo, 0.8)
 		_mostrar(0.4, delta)
@@ -314,10 +358,29 @@ func _ir(p: Vector3, rapidez: float, delta: float) -> bool:
 	return false
 
 
+## Nada sólido en esa dirección, a la altura del pecho y siguiendo la cuesta: una ladera no es un muro.
+func _libre(hacia: Vector3, lejos: float) -> bool:
+	var desde := global_position + Vector3(0, 0.95, 0)
+	var hasta := global_position + hacia * lejos
+	hasta.y = maxf(mundo.altura(hasta.x, hasta.z), global_position.y - lejos) + 1.05
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1)).is_empty()
+
+
+## Por qué lado rodear: el que esté despejado. Si los dos lo están, el de siempre.
+func _elegir_lado(hacia: Vector3) -> void:
+	if not _libre(hacia.rotated(Vector3.UP, _lado * 1.25), 3.0) and _libre(hacia.rotated(Vector3.UP, -_lado * 1.25), 3.0):
+		_lado = -_lado
+
+
 func _mostrar(rapidez: float, delta: float) -> void:
 	moviendose = rapidez > 0.3
-	_figura.apunta = estado == Estado.ALERTA
-	_figura.animar(rapidez, delta, _postura)
+	if _figura != null and _figura.visible:
+		_figura.apunta = estado == Estado.ALERTA
+		_figura.animar(rapidez, delta, _postura)
+	else:
+		_vaiven += rapidez * delta * 1.45
+		_lejos.rotation = Vector3(-0.05 * rapidez if _postura == 0 else 0.0, 0, sin(_vaiven) * 0.035)
+		_lejos.scale.y = lerpf(_lejos.scale.y, 1.0 if _postura == 0 else 0.70, 1.0 - exp(-8.0 * delta))
 	_capsula.height = 1.80 if _postura == 0 else 1.25
 	_forma.position.y = _capsula.height * 0.5
 
@@ -345,6 +408,6 @@ func caer() -> void:
 	te_ve = false
 	_cuerpo.collision_layer = 0
 	var t := create_tween().set_parallel()
-	t.tween_property(_figura, "rotation:x", PI * 0.47, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(_figura, "position:y", 0.16, 0.75)
+	t.tween_property(_pose, "rotation:x", PI * 0.47, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(_pose, "position:y", 0.16, 0.75)
 	cayo.emit(self)
