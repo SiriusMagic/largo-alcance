@@ -27,7 +27,7 @@ def grave(x, corte):
 def guardar(nombre, x, pico=0.9):
     x = x / np.abs(x).max() * pico
     n = min(len(x) // 4, int(F * 0.01))
-    if nombre != "ambiente":
+    if nombre not in ("ambiente", "lluvia"):
         x[-n:] *= np.linspace(1, 0, n)
     with wave.open(str(DEST / f"{nombre}.wav"), "wb") as w:
         w.setnchannels(1)
@@ -90,3 +90,16 @@ guardar("recarga", recarga, 0.7)
 
 s = t(0.09)
 guardar("vacio", (np.sin(2 * np.pi * 1200 * s) + .8 * az.normal(size=len(s))) * np.exp(-s * 90), 0.6)
+
+# Lluvia ligera: siseo suave y gotas sueltas. Empieza y termina igual, para repetirse sin corte
+s = t(10)
+siseo = az.normal(size=len(s) + F)
+siseo = siseo - grave(siseo, 2200)
+lluvia = siseo[:len(s)].copy()
+lluvia[:F] = siseo[:F] * np.sqrt(union) + siseo[len(s):] * np.sqrt(1 - union)
+lluvia *= 0.35
+for cuando in az.uniform(0.1, 9.8, 420):
+    n = int(cuando * F)
+    k = np.arange(int(F * 0.02)) / F
+    lluvia[n:n + len(k)] += az.uniform(.4, 1.6) * np.sin(2 * np.pi * az.uniform(1400, 4200) * k) * np.exp(-k * 320)
+guardar("lluvia", lluvia, 0.6)

@@ -1,6 +1,7 @@
 class_name Colores
 extends RefCounted
-## Materiales sencillos, guardados para no repetirlos.
+## Colores y materiales. Los PBR (roca, adobe, madera, acero) se fabrican al abrir el juego:
+## el color, el relieve y la aspereza salen de ruido calculado, sin una sola imagen guardada.
 
 const TINTA := Color("141414")
 const ROJO := Color("ff4b33")
@@ -23,3 +24,143 @@ static func mate(color: Color, sin_luz := false) -> StandardMaterial3D:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_guardados[clave] = m
 	return _guardados[clave]
+
+
+static func roca() -> StandardMaterial3D:
+	return _pbr("roca", Color("a5846a"), 0.45, 0.55, 5.0, 0.92, 0.0)
+
+
+static func adobe(tono: float) -> StandardMaterial3D:
+	return _pbr("adobe", Color("c99a68").lerp(Color("b3784f"), snappedf(tono, 0.25)), 0.32, 0.30, 2.2, 0.95, 0.0)
+
+
+static func madera() -> StandardMaterial3D:
+	return _pbr("madera", Color("4a3526"), 1.4, 0.5, 3.0, 0.85, 0.0)
+
+
+## Acero pintado: crema gastada, con algo de brillo.
+static func placa() -> StandardMaterial3D:
+	return _pbr("placa", CREMA, 0.9, 0.14, 0.8, 0.55, 0.25)
+
+
+static func acero_golpeado() -> StandardMaterial3D:
+	return _pbr("golpe", Color("56524c"), 6.0, 0.4, 3.0, 0.35, 0.9)
+
+
+static func metal() -> StandardMaterial3D:
+	return _pbr("metal", Color("26282a"), 5.0, 0.22, 0.8, 0.52, 0.55, false)
+
+
+static func laton() -> StandardMaterial3D:
+	return _pbr("laton", Color("c79a4c"), 6.0, 0.18, 0.5, 0.35, 0.25, false)
+
+
+static func cobre() -> StandardMaterial3D:
+	return _pbr("cobre", Color("b8703f"), 6.0, 0.18, 0.5, 0.35, 0.25, false)
+
+
+## Lona y cordura de un solo color.
+static func tela(color: Color) -> StandardMaterial3D:
+	return _pbr("tela", color, 7.0, 0.26, 2.0, 0.95, 0.0, false)
+
+
+## Camuflaje: tres capas de manchas de ruido sobre un fondo arena, y la trama de la tela en el relieve.
+static func camuflaje() -> StandardMaterial3D:
+	if _guardados.has("camuflaje"):
+		return _guardados["camuflaje"]
+	var capas: Array[PackedByteArray] = []
+	for i in 3:
+		var ruido := FastNoiseLite.new()
+		ruido.seed = 40 + i
+		ruido.frequency = [0.020, 0.026, 0.036][i]
+		ruido.fractal_octaves = 3
+		var imagen := ruido.get_seamless_image(192, 192)
+		imagen.convert(Image.FORMAT_L8)
+		capas.append(imagen.get_data())
+	var tonos: Array[Color] = [Color("857b5c"), Color("5d6142"), Color("4c4130"), Color("a09874")]
+	var datos := PackedByteArray()
+	datos.resize(192 * 192 * 3)
+	for i in 192 * 192:
+		var c := tonos[0]
+		if capas[0][i] > 138:
+			c = tonos[1]
+		if capas[1][i] > 164:
+			c = tonos[2]
+		if capas[2][i] < 78:
+			c = tonos[3]
+		datos[i * 3] = int(c.r8)
+		datos[i * 3 + 1] = int(c.g8)
+		datos[i * 3 + 2] = int(c.b8)
+	var m := tela(Color.WHITE).duplicate() as StandardMaterial3D
+	m.albedo_color = Color.WHITE
+	m.albedo_texture = _textura(Image.create_from_data(192, 192, false, Image.FORMAT_RGB8, datos))
+	m.uv1_scale = Vector3.ONE * 2.6
+	_guardados["camuflaje"] = m
+	return m
+
+
+## Bandera de EE. UU. en tonos apagados, como un parche bordado.
+static func parche() -> StandardMaterial3D:
+	if _guardados.has("parche"):
+		return _guardados["parche"]
+	var imagen := Image.create_empty(78, 46, false, Image.FORMAT_RGB8)
+	imagen.fill(Color("6b6448"))
+	for y in 39:
+		var roja := (y / 3) % 2 == 0
+		for x in 70:
+			var c := Color("8e3f38") if roja else Color("cfc6ae")
+			if x < 30 and y < 21:
+				c = Color("2f3a52")
+				if x % 5 == 2 and y % 4 == 2:
+					c = Color("cfc6ae")
+			imagen.set_pixel(x + 4, y + 3, c * (0.93 + 0.07 * ((x + y) % 2)))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _textura(imagen)
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_guardados["parche"] = m
+	return m
+
+
+## `escala`: repeticiones por metro. `mancha`: cuánto varía el color. `relieve`: fuerza de la normal.
+static func _pbr(nombre: String, color: Color, escala: float, mancha: float, relieve: float, aspereza: float, metal: float, en_mundo := true) -> StandardMaterial3D:
+	var clave := [nombre, color]
+	if _guardados.has(clave):
+		return _guardados[clave]
+	var ruido := FastNoiseLite.new()
+	ruido.seed = nombre.hash() % 1000
+	ruido.noise_type = FastNoiseLite.TYPE_CELLULAR if nombre == "roca" else FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ruido.frequency = 0.016 if nombre == "roca" else 0.022
+	ruido.fractal_octaves = 4
+	var alturas := ruido.get_seamless_image(256, 256)
+	alturas.convert(Image.FORMAT_L8)
+	var datos := alturas.get_data()
+	var tono := PackedByteArray()
+	var aspero := PackedByteArray()
+	tono.resize(datos.size())
+	aspero.resize(datos.size())
+	for i in datos.size():
+		var h := datos[i] / 255.0
+		tono[i] = int(255.0 * (1.0 - mancha * (1.0 - h)))
+		aspero[i] = int(255.0 * clampf(aspereza + (h - 0.5) * 0.35, 0.05, 1.0))
+	var normal := alturas.duplicate() as Image
+	normal.convert(Image.FORMAT_RGBA8)
+	normal.bump_map_to_normal_map(relieve)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.albedo_texture = _textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, tono))
+	m.normal_enabled = true
+	m.normal_texture = _textura(normal)
+	m.roughness_texture = _textura(Image.create_from_data(256, 256, false, Image.FORMAT_L8, aspero))
+	m.metallic = metal
+	m.metallic_specular = 0.35
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = en_mundo
+	m.uv1_scale = Vector3.ONE * escala
+	_guardados[clave] = m
+	return m
+
+
+static func _textura(imagen: Image) -> ImageTexture:
+	imagen.generate_mipmaps()
+	return ImageTexture.create_from_image(imagen)

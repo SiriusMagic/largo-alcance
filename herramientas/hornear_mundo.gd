@@ -10,6 +10,7 @@ const SEMILLA := 2026
 var ruido_suave := FastNoiseLite.new()
 var ruido_sierra := FastNoiseLite.new()
 var ruido_lomas := FastNoiseLite.new()
+var ruido_quebradas := FastNoiseLite.new()
 
 
 func _init() -> void:
@@ -22,6 +23,11 @@ func _init() -> void:
 	ruido_lomas.seed = SEMILLA + 2
 	ruido_lomas.frequency = 1.0 / 230.0
 	ruido_lomas.fractal_octaves = 3
+
+	ruido_quebradas.seed = SEMILLA + 3
+	ruido_quebradas.frequency = 1.0 / 260.0
+	ruido_quebradas.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ruido_quebradas.fractal_octaves = 3
 
 	var datos := D.new()
 	datos.alturas.resize((D.LADO + 1) * (D.LADO + 1))
@@ -56,6 +62,8 @@ func forma(x: float, z: float) -> float:
 	var pared := smoothstep(420.0, 1500.0, lejos)
 	pared = maxf(pared, smoothstep(1500.0, 2048.0, absf(z)) * 0.8)
 	h += pared * (260.0 + 330.0 * (ruido_sierra.get_noise_2d(x, z) * 0.5 + 0.5))
+	# Barrancos en las laderas, lejos del fondo donde se dispara
+	h += smoothstep(480.0, 760.0, lejos) * 46.0 * ruido_quebradas.get_noise_2d(x, z)
 	# Cauce seco
 	h -= 6.0 * exp(-pow(lejos / 26.0, 2.0))
 	# El Mirador: una meseta donde empieza la partida
@@ -98,11 +106,11 @@ func malla_trozo(datos: D, tx: int, tz: int) -> ArrayMesh:
 
 
 func color_de(p: Vector3, normal: Vector3) -> Color:
-	var arena := Color("d9b27c")
-	var ocre := Color("bd8a55")
-	var roca := Color("8a6a50")
+	var arena := Color("c7a57b")
+	var ocre := Color("ab8762")
+	var roca := Color("7d6a59")
 	var cumbre := Color("e8dccb")
-	var verde := Color("a3a066")
+	var verde := Color("9b9468")
 	var lejos := absf(p.x - eje(p.z))
 	var color := arena.lerp(ocre, smoothstep(20.0, 150.0, p.y))
 	color = verde.lerp(color, clampf(smoothstep(30.0, 150.0, lejos) + smoothstep(18.0, 40.0, p.y), 0.35, 1.0))

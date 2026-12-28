@@ -18,6 +18,11 @@ const ARCHIVO := "user://record.cfg"
 @onready var jugador: Jugador = $Jugador
 @onready var hud: Hud = $Pantalla/Hud
 @onready var desenfoque: ColorRect = $Pantalla/Desenfoque
+@onready var lluvia: ColorRect = $Pantalla/Lluvia
+
+var clima := Clima.new()
+var vida := Supervivencia.new()
+var con_sonido := true
 
 var blancos: Array[Blanco] = []
 var torreta := 0.0
@@ -58,8 +63,11 @@ func _ready() -> void:
 		var d := jugador.position - b.position
 		b.rotation.y = atan2(d.x, d.z)
 	mundo.construir(jugador.position, lugares)
+	_cielo()
 	hud.jugador = jugador
 	hud.blancos = blancos
+	hud.clima = clima
+	hud.vida = vida
 	hud.boton.connect(_al_tocar)
 	hud.rueda.connect(_al_girar)
 	hud.cargador_lleno = CARGADOR
@@ -69,19 +77,46 @@ func _ready() -> void:
 	vidrio.shader = preload("res://juego/desenfoque.gdshader")
 	desenfoque.material = vidrio
 	jugador.piso.connect(func() -> void: sonar(&"paso", -14.0, randf_range(0.9, 1.1)))
-	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio"]:
+	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = load("res://sonidos/%s.wav" % nombre)
 		voz.max_polyphony = 3
+		voz.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(voz)
 		_voces[StringName(nombre)] = voz
 	(_voces[&"ambiente"] as AudioStreamPlayer).finished.connect(func() -> void: sonar(&"ambiente", -20.0))
 	sonar(&"ambiente", -20.0)
+	(_voces[&"lluvia"] as AudioStreamPlayer).finished.connect(func() -> void: poner_lluvia(clima.lluvia))
+	poner_lluvia(clima.lluvia)
 	var guardado := ConfigFile.new()
 	if guardado.load(ARCHIVO) == OK:
 		hud.record = guardado.get_value("record", "metros", 0)
 		aciertos = guardado.get_value("record", "aciertos", 0)
 	_rehacer_tarjeta()
+
+
+## Ruido para las nubes: se calcula al abrir, sin imágenes guardadas.
+func _cielo() -> void:
+	var ruido := FastNoiseLite.new()
+	ruido.seed = 9
+	ruido.frequency = 0.012
+	ruido.fractal_octaves = 5
+	var imagen := ruido.get_seamless_image(256, 256)
+	imagen.generate_mipmaps()
+	var ambiente := ($Ambiente as WorldEnvironment).environment
+	(ambiente.sky.sky_material as ShaderMaterial).set_shader_parameter("ruido", ImageTexture.create_from_image(imagen))
+
+
+func poner_lluvia(cual: Clima.Lluvia) -> void:
+	clima.lluvia = cual
+	var llueve := cual != Clima.Lluvia.NADA
+	mundo.mojar(1.0 if llueve else 0.0)
+	mundo.hay_polvo(not llueve)
+	var voz: AudioStreamPlayer = _voces[&"lluvia"]
+	if llueve:
+		sonar(&"lluvia", -21.0)
+	else:
+		voz.stop()
 
 
 func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
@@ -93,6 +128,16 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	clima.tiempo += delta
+	mundo.mover_aire(clima.viento())
+	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente()
+	if lluvia.visible:
+		var gotas := lluvia.material as ShaderMaterial
+		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
+		gotas.set_shader_parameter("inclinar", -de_lado * 0.045)
+		gotas.set_shader_parameter("aspecto", lluvia.size.x / maxf(lluvia.size.y, 1.0))
+	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length(), jugador.postura == Jugador.Postura.ACOSTADO, delta)
+	jugador.aguante = vida.aguante()
 	jugador.girar(hud.giro)
 	hud.giro = Vector2.ZERO
 	jugador.mover(hud.palanca if hud.palanca != Vector2.ZERO else teclas, delta)
@@ -213,6 +258,22 @@ func _al_tocar(id: StringName) -> void:
 			_cambiar_vista(Jugador.Vista.TELEMETRO)
 		&"salir":
 			_cambiar_vista(Jugador.Vista.VALLE)
+		&"menu", &"provisiones":
+			_abrir(id)
+		&"seguir":
+			_abrir(&"")
+		&"lluvia":
+			poner_lluvia(Clima.Lluvia.LIGERA if clima.lluvia == Clima.Lluvia.NADA else Clima.Lluvia.NADA)
+		&"sonido":
+			con_sonido = not con_sonido
+			hud.con_sonido = con_sonido
+			AudioServer.set_bus_mute(0, not con_sonido)
+		&"reiniciar":
+			get_tree().paused = false
+			get_tree().reload_current_scene()
+		&"usar_agua", &"usar_racion", &"usar_manta", &"usar_pila":
+			hud.avisar(vida.usar(StringName(String(id).trim_prefix("usar_"))), Hud.LETRA, 2.5)
+			sonar(&"clic", -10.0, 0.8)
 		&"agacharse":
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
@@ -241,6 +302,14 @@ func _al_tocar(id: StringName) -> void:
 			disparar()
 
 
+## El menú y las provisiones detienen el juego mientras están abiertos.
+func _abrir(cual: StringName) -> void:
+	hud.hoja = cual
+	hud.soltar_todo()
+	get_tree().paused = cual != &""
+	sonar(&"clic", -10.0)
+
+
 func _cambiar_vista(vista: Jugador.Vista) -> void:
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
@@ -252,6 +321,10 @@ func _cambiar_vista(vista: Jugador.Vista) -> void:
 func medir() -> void:
 	if hud.midiendo:
 		return
+	if vida.pila <= 0.0:
+		hud.avisar("Sin pila: usa una en PROVISIONES")
+		return
+	vida.pila = maxf(0.0, vida.pila - 1.0)
 	hud.midiendo = true
 	sonar(&"laser", -8.0)
 	# El rayo sale al tocar: si el pulso se mueve después, no cambia la lectura

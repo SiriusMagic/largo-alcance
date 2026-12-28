@@ -8,10 +8,16 @@ signal rueda(id: StringName, pixeles: float)
 const LETRA := Color("f6ecd9")
 const NEGRO := Color("080808")
 const LED := Color("ff5a3c")
+const HUESO := Color("d3c9a6")
+const APAGADO := Color("b3b5ac")
+const PANEL := Color(0.085, 0.105, 0.125, 0.84)
+const BORDE := Color(0.62, 0.66, 0.68, 0.42)
 const DORADO := Color("ffcf6b")
 const TINTA_MIRA := Color(0.04, 0.04, 0.04, 0.95)
 
 var jugador: Jugador
+var clima: Clima
+var vida: Supervivencia
 var blancos: Array[Blanco] = []
 
 # Lo que escribe el juego y la pantalla muestra
@@ -34,6 +40,8 @@ var record := 0
 var guia := ""
 var aviso := ""
 var aviso_color := LETRA
+var hoja := &""               ## qué está abierto encima: nada, menu o provisiones
+var con_sonido := true
 var a_la_vista: Array[Blanco] = []   ## blancos que el telémetro puede ver sin nada delante
 var caidas := PackedFloat32Array()   ## corrección para 100, 200, 300 m...
 var _aviso_tiempo := 0.0
@@ -53,7 +61,15 @@ var _tarjeta: Array[Vector2] = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().size_changed.connect(_medir_margen)
+	var angosta := FontVariation.new()
+	angosta.base_font = ThemeDB.fallback_font
+	angosta.variation_transform = Transform2D(Vector2(0.86, 0), Vector2(0, 1), Vector2.ZERO)
+	angosta.variation_embolden = 0.2
+	angosta.spacing_glyph = -2
+	theme = Theme.new()
+	theme.default_font = angosta
 	_medir_margen()
 
 
@@ -102,10 +118,15 @@ func _ubicar_botones() -> void:
 	var m := _margen
 	_botones.clear()
 	if jugador.vista == Jugador.Vista.VALLE:
-		_botones[&"mira"] = Rect2(w - m.x - 250, h - m.y - 250, 230, 230)
-		_botones[&"telemetro"] = Rect2(w - m.x - 530, h - m.y - 112, 250, 92)
-		_botones[&"agacharse"] = Rect2(w - m.x - 260, h - m.y - 478, 250, 92)
-		_botones[&"acostarse"] = Rect2(w - m.x - 260, h - m.y - 370, 250, 92)
+		if hoja != &"":
+			_ubicar_hoja()
+			return
+		_botones[&"menu"] = Rect2(m.x, m.y, 262, 68)
+		_botones[&"mira"] = Rect2(w - m.x - 232, h - m.y - 232, 232, 232)
+		_botones[&"telemetro"] = Rect2(w - m.x - 440, h - m.y - 184, 176, 176)
+		_botones[&"provisiones"] = Rect2(w - m.x - 722, h - m.y - 92, 262, 84)
+		_botones[&"agacharse"] = Rect2(w - m.x - 262, h - m.y - 446, 262, 82)
+		_botones[&"acostarse"] = Rect2(w - m.x - 262, h - m.y - 350, 262, 82)
 		return
 	_botones[&"salir"] = Rect2(m.x, m.y, 190, 92)
 	_botones[&"medir"] = Rect2(m.x, h - m.y - 210, 210, 210)
@@ -130,6 +151,26 @@ func _ubicar_botones() -> void:
 	_botones[&"disparar"] = Rect2(w - m.x - 240, h - m.y - 240, 240, 240)
 
 
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
+
+func _marco_hoja() -> Rect2:
+	var medida := Vector2(620, 660) if hoja == &"menu" else Vector2(860, 720)
+	return Rect2((size - medida) * 0.5, medida)
+
+
+func _ubicar_hoja() -> void:
+	var marco := _marco_hoja()
+	if hoja == &"menu":
+		for i in MENU.size():
+			_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 130 + i * 124), Vector2(marco.size.x - 100, 100))
+		return
+	var i := 0
+	for cual: StringName in Supervivencia.PROVISIONES:
+		_botones[StringName("usar_" + cual)] = Rect2(marco.position + Vector2(marco.size.x - 234, 128 + i * 116), Vector2(194, 88))
+		i += 1
+	_botones[&"seguir"] = Rect2(marco.position + Vector2(40, marco.size.y - 116), Vector2(marco.size.x - 80, 84))
+
+
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventScreenTouch:
 		if evento.pressed:
@@ -150,7 +191,9 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 				mantenido = id
 			boton.emit(id)
 			return
-	if jugador.vista == Jugador.Vista.VALLE and donde.x < size.x * 0.42 and not _dedos.values().has(&"palanca"):
+	if hoja != &"":
+		_dedos[dedo] = &"nada"
+	elif jugador.vista == Jugador.Vista.VALLE and donde.x < size.x * 0.42 and not _dedos.values().has(&"palanca"):
 		_dedos[dedo] = &"palanca"
 		_palanca_centro = donde
 		palanca = Vector2.ZERO
@@ -202,9 +245,11 @@ func _draw() -> void:
 		Jugador.Vista.TELEMETRO:
 			_dibujar_telemetro()
 	var con_mira := jugador.vista == Jugador.Vista.MIRA
-	if guia != "":
-		_cartel(guia, Vector2(size.x * 0.5, centro_mira().y - radio_mira() + 78 if con_mira else _margen.y + 34.0 + (120.0 if jugador.con_lente() else 0.0)), 30 if con_mira else 32, LETRA)
-	if aviso != "":
+	if guia != "" and jugador.con_lente():
+		_cartel(guia, Vector2(size.x * 0.5, centro_mira().y - radio_mira() + 78 if con_mira else _margen.y + 154.0), 30 if con_mira else 32, LETRA)
+	if aviso != "" and hoja != &"":
+		_cartel(aviso, Vector2(size.x * 0.5, _marco_hoja().end.y + 58), 34, aviso_color)
+	elif aviso != "":
 		_cartel(aviso, Vector2(size.x * 0.5, centro_mira().y - radio_mira() * 0.55 if jugador.con_lente() else size.y * 0.27), 40, aviso_color)
 
 
@@ -219,19 +264,200 @@ func _dibujar_valle() -> void:
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, 14), p + Vector2(-11, -4), p + Vector2(11, -4)]), LED)
 		_texto(str(i + 1), p - Vector2(0, 26), 30, LETRA, true)
 	_cruz_pequena(size * 0.5)
-	_texto_izq("Blancos  %d / %d" % [derribados, blancos.size()], Vector2(_margen.x, _margen.y + 40), 40, LETRA)
-	_texto_izq("Balas  %d / %d" % [cargador, reserva], Vector2(_margen.x, _margen.y + 88), 32, LETRA)
-	if record > 0:
-		_texto_izq("Récord  %s m" % miles(record), Vector2(_margen.x, _margen.y + 132), 32, LETRA)
-	# Palanca
-	var centro := _palanca_centro if _dedos.values().has(&"palanca") else Vector2(_margen.x + 190, size.y - _margen.y - 190)
-	draw_circle(centro, 130, Color(1, 1, 1, 0.10))
-	draw_arc(centro, 130, 0, TAU, 64, Color(1, 1, 1, 0.45), 4, true)
-	draw_circle(centro + palanca * 130, 54, Color(1, 1, 1, 0.55 if palanca == Vector2.ZERO else 0.8))
-	_boton_redondo(&"mira", "MIRA", Colores.TINTA)
-	_boton_caja(&"telemetro", "TELÉMETRO", false)
-	_boton_caja(&"agacharse", "AGACHARSE", jugador.postura == Jugador.Postura.AGACHADO)
-	_boton_caja(&"acostarse", "ACOSTARSE", jugador.postura == Jugador.Postura.ACOSTADO)
+	_barra_superior()
+	_panel_vida()
+	_palanca()
+	_accion(&"agacharse", "AGACHARSE", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO)
+	_accion(&"acostarse", "ACOSTARSE", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO)
+	_accion(&"provisiones", "PROVISIONES", Iconos.mochila, false)
+	_circulo(&"telemetro", "TELÉMETRO", 25)
+	Iconos.binoculares(self, _centro(&"telemetro") - Vector2(0, 18), 40, HUESO)
+	_circulo(&"mira", "MIRA", 36)
+	draw_arc(_centro(&"mira"), 108, 0, TAU, 72, Color(HUESO, 0.35), 2, true)
+	Iconos.reticula(self, _centro(&"mira") - Vector2(0, 24), 54, HUESO)
+	if hoja == &"menu":
+		_hoja_menu()
+	elif hoja == &"provisiones":
+		_hoja_provisiones()
+
+
+func _centro(id: StringName) -> Vector2:
+	return (_botones[id] as Rect2).get_center() if _botones.has(id) else Vector2(-900, -900)
+
+
+func _panel(caja: Rect2, encendido := false) -> void:
+	var clave := &"panel_claro" if encendido else &"panel"
+	if not _estilos.has(clave):
+		var e := StyleBoxFlat.new()
+		e.bg_color = Color(0.33, 0.33, 0.24, 0.92) if encendido else PANEL
+		e.border_color = HUESO if encendido else BORDE
+		e.set_border_width_all(2)
+		e.set_corner_radius_all(10)
+		_estilos[clave] = e
+	draw_style_box(_estilos[clave], caja)
+
+
+func _barra_superior() -> void:
+	var m := _margen
+	if _botones.has(&"menu"):
+		var caja: Rect2 = _botones[&"menu"]
+		_panel(caja, _dedos.values().has(&"menu"))
+		Iconos.menu(self, caja.position + Vector2(38, 34), 14, LETRA)
+		_texto("MENÚ / PAUSA", caja.position + Vector2(156, 34), 26, LETRA)
+	# Pila del telémetro y señal de radio: baja al alejarse del Mirador
+	Iconos.pila(self, Vector2(m.x + 30, m.y + 96), 21, LETRA if vida.pila > 15.0 else LED, vida.pila / 100.0)
+	var lejos := Vector2(jugador.position.x, jugador.position.z - 1078.0).length()
+	Iconos.senal(self, Vector2(m.x + 86, m.y + 94), 17, LETRA, clampi(5 - int(lejos / 420.0), 1, 5))
+	_brujula()
+	var linea := "%sPosición actual: Cota %s m" % [guia + "  •  " if guia != "" else "", miles(cota())]
+	var ancho := _ancho(linea, 24) + 40
+	_panel(Rect2(size.x * 0.5 - ancho * 0.5, m.y + 90, ancho, 48))
+	_texto(linea, Vector2(size.x * 0.5, m.y + 114), 24, LETRA)
+	# Blancos y balas
+	var derecha := size.x - m.x
+	_panel(Rect2(derecha - 258, m.y, 258, 106))
+	_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 34), 32, LETRA)
+	_texto_der("BALAS: %d / %d" % [cargador, reserva], Vector2(derecha - 20, m.y + 78), 27, HUESO)
+	var tiempo := clima.texto()
+	var largo := _ancho(tiempo, 23) + 84
+	_panel(Rect2(derecha - largo, m.y + 122, largo, 48))
+	Iconos.nube(self, Vector2(derecha - largo + 34, m.y + 146), 17, LETRA, clima.lluvia != Clima.Lluvia.NADA)
+	_texto_der(tiempo, Vector2(derecha - 18, m.y + 146), 23, LETRA)
+
+
+## Metros sobre el nivel del mar. El Mirador queda a unos 1420.
+func cota() -> int:
+	return roundi(jugador.position.y + 1347.0)
+
+
+const RUMBOS := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
+
+## Rumbo hacia donde mira, en grados: 0 es el norte y crecen hacia el este.
+func rumbo() -> float:
+	return fposmod(-rad_to_deg(jugador.guinada), 360.0)
+
+
+## Brújula: grados y puntos cardinales en orden, cada 15 grados, con el rumbo actual al centro.
+func _brujula() -> void:
+	var c := Vector2(size.x * 0.5, _margen.y + 38)
+	var medio := 400.0
+	var por_grado := 7.4
+	var fondo := Color(0.12, 0.14, 0.16, 0.42)
+	var nada := Color(fondo, 0.0)
+	for lado: float in [-1.0, 1.0]:
+		draw_polygon(PackedVector2Array([c + Vector2(0, -32), c + Vector2(lado * medio * 0.6, -32), c + Vector2(lado * medio * 0.6, 32), c + Vector2(0, 32)]), PackedColorArray([fondo, fondo, fondo, fondo]))
+		draw_polygon(PackedVector2Array([c + Vector2(lado * medio * 0.6, -32), c + Vector2(lado * medio * 1.12, -32), c + Vector2(lado * medio * 1.12, 32), c + Vector2(lado * medio * 0.6, 32)]), PackedColorArray([fondo, nada, nada, fondo]))
+	var ahora := rumbo()
+	var g := ceili((ahora - medio / por_grado) / 5.0) * 5
+	while g <= ahora + medio / por_grado:
+		var x := (g - ahora) * por_grado
+		var luz := 1.0 - smoothstep(medio * 0.62, medio, absf(x))
+		var grado := posmod(g, 360)
+		var p := c + Vector2(x, 4)
+		if RUMBOS.has(grado):
+			_texto(RUMBOS[grado], p, 34, Color(LETRA, luz))
+		elif grado % 15 == 0:
+			_texto("%03d" % grado, p, 27, Color(APAGADO, luz))
+		else:
+			draw_circle(p, 2.4, Color(APAGADO, luz * 0.8))
+		g += 5
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -34), c + Vector2(11, -34), c + Vector2(0, -19)]), LETRA)
+
+
+func _panel_vida() -> void:
+	var caja := Rect2(_margen.x, size.y * 0.5 - 118, 284, 214)
+	_panel(caja)
+	var filas: Array = [
+		["DESCANSO", vida.descanso, Color("8fb274"), Iconos.cama],
+		["AGUA", vida.agua, Color("6fb1dc"), Iconos.gota],
+		["COMIDA", vida.comida, Color("d59a4c"), Iconos.muslo],
+	]
+	for i in filas.size():
+		var y := caja.position.y + 30 + i * 51.0
+		var valor: float = filas[i][1]
+		var color: Color = filas[i][2] if valor > 20.0 else LED
+		(filas[i][3] as Callable).call(self, Vector2(caja.position.x + 32, y + 4), 15.0, color)
+		_texto_en("%s: %d %%" % [filas[i][0], roundi(valor)], Vector2(caja.position.x + 58, y - 5), 23, LETRA)
+		var barra := Rect2(caja.position.x + 58, y + 14, 204, 6)
+		draw_rect(barra, Color(1, 1, 1, 0.20))
+		draw_rect(Rect2(barra.position, Vector2(barra.size.x * valor / 100.0, 6)), color)
+	var base := Vector2(caja.position.x + 32, caja.end.y - 26)
+	Iconos.mochila(self, base, 15, HUESO)
+	_texto_en("MOCHILA: %s kg" % decimal(vida.kilos(cargador + reserva)), Vector2(caja.position.x + 58, base.y), 23, LETRA)
+
+
+func _palanca() -> void:
+	var centro := _palanca_centro if _dedos.values().has(&"palanca") else Vector2(_margen.x + 178, size.y - _margen.y - 158)
+	draw_circle(centro, 124, Color(0.10, 0.11, 0.12, 0.42))
+	draw_arc(centro, 124, 0, TAU, 72, Color(1, 1, 1, 0.42), 3, true)
+	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var lado := Vector2(-eje.y, eje.x)
+		draw_colored_polygon(PackedVector2Array([centro + eje * 106, centro + eje * 92 + lado * 13, centro + eje * 92 - lado * 13]), Color(1, 1, 1, 0.75))
+	draw_circle(centro + palanca * 88, 52, Color(0.62, 0.64, 0.65, 0.42 if palanca == Vector2.ZERO else 0.7))
+	draw_arc(centro + palanca * 88, 52, 0, TAU, 48, Color(1, 1, 1, 0.45), 3, true)
+
+
+func _accion(id: StringName, texto: String, icono: Callable, encendido: bool) -> void:
+	if not _botones.has(id):
+		return
+	var caja: Rect2 = _botones[id]
+	_panel(caja, encendido or _dedos.values().has(id))
+	icono.call(self, Vector2(caja.position.x + 44, caja.get_center().y), 25.0, HUESO)
+	_texto(texto, Vector2(caja.position.x + 80 + (caja.size.x - 92) * 0.5, caja.get_center().y), 26, LETRA)
+
+
+func _circulo(id: StringName, texto: String, tam: int) -> void:
+	if not _botones.has(id):
+		return
+	var r := (_botones[id] as Rect2).size.x * 0.5
+	var c := _centro(id)
+	draw_circle(c, r, Color(0.22, 0.21, 0.18, 0.92) if _dedos.values().has(id) else Color(0.10, 0.095, 0.085, 0.88))
+	draw_arc(c, r - 2, 0, TAU, 72, HUESO if id == &"mira" else Color(HUESO, 0.5), 5 if id == &"mira" else 3, true)
+	_texto(texto, c + Vector2(0, r * 0.52), tam, LETRA)
+
+
+func _fondo_hoja(titulo: String) -> Rect2:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.04, 0.55))
+	var marco := _marco_hoja()
+	_panel(marco)
+	_panel(marco)
+	_texto(titulo, marco.position + Vector2(marco.size.x * 0.5, 62), 38, LETRA)
+	return marco
+
+
+func _hoja_menu() -> void:
+	_fondo_hoja("PAUSA")
+	for fila: Array in MENU:
+		if not _botones.has(fila[0]):
+			return
+		var caja: Rect2 = _botones[fila[0]]
+		var texto: String = fila[1]
+		if fila[0] == &"lluvia":
+			texto += ": %s" % ("LIGERA" if clima.lluvia != Clima.Lluvia.NADA else "NO")
+		elif fila[0] == &"sonido":
+			texto += ": %s" % ("SÍ" if con_sonido else "NO")
+		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
+		_texto(texto, caja.get_center(), 30, LETRA)
+
+
+func _hoja_provisiones() -> void:
+	var marco := _fondo_hoja("PROVISIONES")
+	var iconos := {&"agua": Iconos.gota, &"racion": Iconos.muslo, &"manta": Iconos.cama, &"pila": Iconos.rayo}
+	var i := 0
+	for cual: StringName in Supervivencia.PROVISIONES:
+		var datos: Dictionary = Supervivencia.PROVISIONES[cual]
+		var y := marco.position.y + 172 + i * 116
+		(iconos[cual] as Callable).call(self, Vector2(marco.position.x + 76, y), 26.0, HUESO)
+		_texto_en("%s  ×%d" % [datos.nombre, vida.cantidad[cual]], Vector2(marco.position.x + 128, y - 18), 32, LETRA)
+		_texto_en("%s  •  %s kg" % [datos.hace, ("%.2f" % datos.kilos).replace(".", ",")], Vector2(marco.position.x + 128, y + 22), 24, APAGADO)
+		var id := StringName("usar_" + cual)
+		if _botones.has(id):
+			_panel(_botones[id], _dedos.values().has(id))
+			_texto("DESCANSAR" if cual == &"manta" else "USAR", _centro(id), 27, LETRA if vida.cantidad[cual] > 0 else Color(LETRA, 0.35))
+		i += 1
+	if _botones.has(&"seguir"):
+		_panel(_botones[&"seguir"], true)
+		_texto("CERRAR", _centro(&"seguir"), 30, LETRA)
 
 
 func _dibujar_mira() -> void:
@@ -495,6 +721,20 @@ func _cartel(texto: String, c: Vector2, tam: int, color: Color) -> void:
 	var ancho := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 	draw_style_box(_caja_estilo(Color(0.04, 0.04, 0.04, 0.78), 16), Rect2(c - Vector2(ancho * 0.5 + 26, tam * 0.82), Vector2(ancho + 52, tam * 1.64)))
 	_texto(texto, c, tam, color)
+
+
+func _ancho(texto: String, tam: int) -> float:
+	return get_theme_default_font().get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+
+
+## Texto que empieza en `p`, centrado en alto.
+func _texto_en(texto: String, p: Vector2, tam: int, color: Color) -> void:
+	_texto(texto, p + Vector2(_ancho(texto, tam) * 0.5, 0), tam, color)
+
+
+## Texto que termina en `p`.
+func _texto_der(texto: String, p: Vector2, tam: int, color: Color) -> void:
+	_texto(texto, p - Vector2(_ancho(texto, tam) * 0.5, 0), tam, color)
 
 
 ## Texto centrado en `c`.

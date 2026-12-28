@@ -1,6 +1,6 @@
 class_name Jugador
 extends CharacterBody3D
-## El stickman: camina por el valle en tercera persona, y mira en primera con el rifle o el telémetro.
+## El operador: camina por el valle en tercera persona, y mira en primera con el rifle o el telémetro.
 
 const PASO_LENTO := 4.5
 const LIMITE := 1960.0
@@ -20,10 +20,11 @@ var cabeceo := -0.08
 var vista := Vista.VALLE
 var postura := Postura.DE_PIE
 var aumento := 0
+var aguante := 1.0             ## cansado, con sed o con hambre se corre menos
 var desvio := 0.0              ## cuánto baja el centro de la mira en la pantalla, en fracción del alto
 var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
 
-var _figura := Stickman.new()
+var _figura := Operador.new()
 var _camara := Camera3D.new()
 var _camara_mira := Camera3D.new()
 var _paso_acumulado := 0.0
@@ -57,7 +58,7 @@ func _ready() -> void:
 		c.far = 6000.0
 		add_child(c)
 	_camara.near = 0.25
-	_camara.fov = 62.0
+	_camara.fov = 58.0
 	_camara_mira.near = 6.0
 	_camara_mira.projection = Camera3D.PROJECTION_FRUSTUM
 	_camara.make_current()
@@ -140,7 +141,7 @@ func mover(palanca: Vector2, delta: float) -> void:
 	if not con_lente():
 		rumbo = Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
 	var fuerza := minf(palanca.length(), 1.0)
-	var tope := TOPE[postura]
+	var tope := TOPE[postura] * aguante
 	if postura == Postura.DE_PIE and fuerza <= 0.92:
 		tope = PASO_LENTO * fuerza / 0.92
 	var meta := rumbo.normalized() * tope if rumbo.length() > 0.05 else Vector3.ZERO
@@ -158,6 +159,13 @@ func mover(palanca: Vector2, delta: float) -> void:
 		velocity.y = 0.0
 	if plana.length() > 0.4:
 		_figura.rotation.y = lerp_angle(_figura.rotation.y, atan2(-plana.x, -plana.z), 1.0 - exp(-10.0 * delta))
+	# Acostado, el cuerpo sigue la pendiente del suelo
+	var inclinado := Vector2.ZERO
+	if postura == Postura.ACOSTADO and is_on_floor():
+		var n := get_floor_normal().rotated(Vector3.UP, -_figura.rotation.y)
+		inclinado = Vector2(atan2(n.z, n.y), -atan2(n.x, n.y)) * 0.8
+	_figura.rotation.x = lerpf(_figura.rotation.x, inclinado.x, 1.0 - exp(-8.0 * delta))
+	_figura.rotation.z = lerpf(_figura.rotation.z, inclinado.y, 1.0 - exp(-8.0 * delta))
 	_figura.animar(plana.length(), delta, postura)
 	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-10.0 * delta))
 	_paso_acumulado += plana.length() * delta
@@ -189,9 +197,16 @@ func _actualizar_camaras() -> void:
 		return
 	var base := Basis.from_euler(Vector3(cabeceo, guinada, 0))
 	var pivote := global_position + Vector3(0, _ojos + 0.15, 0)
-	var lugar := pivote + base * Vector3(0.75, 0.25, 4.2)
+	# Acostado, la cámara se aleja y sube para que las botas no tapen el valle
+	var tendido := clampf((1.02 - _ojos) / 0.66, 0.0, 1.0)
+	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.75, 0.62, 3.9), tendido)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)
 	if not pared.is_empty():
 		lugar = pared.position + (pivote - pared.position).normalized() * 0.35
+	# Y siempre algo por encima del suelo, para no verlo por debajo
+	var abajo := PhysicsRayQueryParameters3D.create(lugar + Vector3(0, 2.5, 0), lugar - Vector3(0, 0.75, 0), 1)
+	var suelo := get_world_3d().direct_space_state.intersect_ray(abajo)
+	if not suelo.is_empty() and suelo.position.y < pivote.y + 1.5:
+		lugar.y = maxf(lugar.y, suelo.position.y + 0.75)
 	_camara.global_transform = Transform3D(base, lugar)

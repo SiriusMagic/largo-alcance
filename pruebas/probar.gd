@@ -1,5 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
+## Con  -- partida | telemetro | municion | tactil | inicio  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -22,16 +23,25 @@ func esperar(segundos: float) -> void:
 
 
 func correr() -> void:
-	print("Balística")
-	balistica()
-	print("Partida")
+	var partes := OS.get_cmdline_user_args()
+	if partes.is_empty():
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio"]
+	if "partida" in partes:
+		print("Balística")
+		balistica()
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	await esperar(1.0)
 	print("        pantalla ", juego.hud.size)
-	await partida()
-	print("Pantalla táctil")
-	await tactil()
+	for parte in partes:
+		print("Parte: ", parte)
+		match parte:
+			"partida": await partida()
+			"telemetro": await telemetro_y_posturas()
+			"municion": await municion_y_deriva()
+			"tactil": await tactil()
+			"inicio": await inicio()
+			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
 
@@ -115,9 +125,6 @@ func partida() -> void:
 	juego.medir()
 	await esperar(0.6)
 	revisar(juego.hud.distancia == -2.0, "al cielo: sin eco")
-
-	await telemetro_y_posturas()
-	await municion_y_deriva()
 
 
 func telemetro_y_posturas() -> void:
@@ -302,3 +309,93 @@ func tactil() -> void:
 					limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
 			revisar(limpio, "botones sin encimarse, vista %d en %dx%d" % [vista, tam.x, tam.y])
 	j.vista = Jugador.Vista.VALLE
+	for hoja: StringName in [&"menu", &"provisiones"]:
+		juego.hud.hoja = hoja
+		juego.hud._ubicar_botones()
+		var cajas: Array = juego.hud._botones.values()
+		var limpio := cajas.size() >= 4
+		for a in cajas.size():
+			limpio = limpio and juego.hud._marco_hoja().encloses(cajas[a])
+			for c in range(a + 1, cajas.size()):
+				limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
+		revisar(limpio, "hoja de %s: botones dentro y sin encimarse" % hoja)
+	juego.hud.hoja = &""
+
+
+func tocar(id: StringName) -> void:
+	juego.hud._ubicar_botones()
+	dedo(0, en_boton(id), true)
+	dedo(0, en_boton(id), false)
+	await process_frame
+
+
+## Pantalla inicial: brújula, estado, clima, menú y provisiones.
+func inicio() -> void:
+	var j := juego.jugador
+	var hud := juego.hud
+	var vida := juego.vida
+	j.cambiar_vista(Jugador.Vista.VALLE)
+	revisar(absi(hud.cota() - 1420) <= 3, "el Mirador está a la cota %d" % hud.cota())
+	# Brújula: girar a la derecha pasa por N, E, S y W, y cada rumbo coincide con hacia dónde mira de verdad
+	var bien := true
+	for grados in range(0, 360, 5):
+		j.guinada = -deg_to_rad(grados)
+		var frente := Basis(Vector3.UP, j.guinada) * Vector3.FORWARD
+		var real := fposmod(rad_to_deg(atan2(frente.x, -frente.z)), 360.0)
+		bien = bien and absf(angle_difference(deg_to_rad(hud.rumbo()), deg_to_rad(real))) < 0.001
+	revisar(bien, "la brújula marca el rumbo real en toda la vuelta")
+	var orden: Array = Hud.RUMBOS.keys()
+	revisar(orden == [0, 45, 90, 135, 180, 225, 270, 315] and Hud.RUMBOS.values() == ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], "puntos cardinales en orden, cada 45 grados")
+	j.guinada = 0.0
+	revisar(juego.clima.texto().contains(",") and not juego.clima.texto().contains("."), "clima con coma: «%s»" % juego.clima.texto())
+	revisar(is_equal_approx(snappedf(Supervivencia.new().kilos(45), 0.1), 12.4), "la mochila empieza en %s kg" % Hud.decimal(Supervivencia.new().kilos(45)))
+	# Menú: detiene el juego de verdad
+	await tocar(&"menu")
+	revisar(paused and hud.hoja == &"menu", "MENÚ detiene el juego")
+	var agua := vida.agua
+	var tiempo := juego.clima.tiempo
+	await esperar(0.5)
+	revisar(vida.agua == agua and juego.clima.tiempo == tiempo, "en pausa no pasa el tiempo")
+	await tocar(&"lluvia")
+	revisar(juego.clima.lluvia == Clima.Lluvia.NADA and not juego._voces[&"lluvia"].playing, "la lluvia se apaga")
+	await tocar(&"lluvia")
+	revisar(juego.clima.lluvia == Clima.Lluvia.LIGERA, "y vuelve")
+	await tocar(&"sonido")
+	revisar(AudioServer.is_bus_mute(0), "SONIDO silencia")
+	await tocar(&"sonido")
+	await tocar(&"seguir")
+	revisar(not paused and hud.hoja == &"", "CONTINUAR sigue la partida")
+	# Provisiones
+	vida.agua = 50.0
+	var kilos := vida.kilos(45)
+	await tocar(&"provisiones")
+	revisar(paused, "PROVISIONES detiene el juego")
+	await tocar(&"usar_agua")
+	revisar(is_equal_approx(vida.agua, 85.0) and vida.cantidad[&"agua"] == 2, "beber sube 35 y gasta una botella")
+	revisar(is_equal_approx(kilos - vida.kilos(45), 0.75), "y la mochila pesa 0,75 kg menos")
+	vida.cantidad[&"racion"] = 0
+	vida.comida = 10.0
+	await tocar(&"usar_racion")
+	revisar(vida.comida == 10.0 and vida.cantidad[&"racion"] == 0, "sin raciones no se come")
+	await tocar(&"seguir")
+	# Cansancio
+	vida.descanso = 0.0
+	revisar(vida.aguante() < 0.6, "sin descanso se corre menos")
+	vida.descanso = 80.0
+	vida.comida = 80.0
+	revisar(vida.aguante() == 1.0, "descansado corre normal")
+	j.postura = Jugador.Postura.ACOSTADO
+	await esperar(1.0)
+	revisar(vida.descanso > 80.0, "acostado y quieto se descansa")
+	j.postura = Jugador.Postura.DE_PIE
+	# Pila del telémetro
+	vida.pila = 1.0
+	j.cambiar_vista(Jugador.Vista.TELEMETRO)
+	j.mirar_a(juego.blancos[0].centro())
+	await esperar(0.2)
+	juego.medir()
+	await esperar(0.6)
+	revisar(vida.pila == 0.0 and juego.hud.distancia > 0.0, "cada medida gasta 1 % de pila")
+	juego.medir()
+	revisar("pila" in juego.hud.aviso, "sin pila avisa: «%s»" % juego.hud.aviso)
+	revisar(not juego.lluvia.visible, "con el telémetro no se dibuja lluvia encima")
