@@ -10,6 +10,7 @@ const DERIVA_MAXIMA := 10.0
 const CARGADOR := 5
 const RESERVA := 40
 const TIEMPO_RECARGAR := 2.2
+const TIEMPO_BALA := 0.8        ## meter una bala suelta en el rifle
 const HAZ := 0.004              ## radianes: el haz del telémetro es ancho y perdona el pulso
 const SONIDO := 340.0           ## m/s: el golpe del acero llega después que la bala
 const ARCHIVO := "user://record.cfg"
@@ -39,7 +40,12 @@ var recarga := 0.0
 var _giro_tiempo := 0.0
 var deriva := 0.0
 var foco := 400.0
-var cargador := CARGADOR
+## Las balas del cargador que está en el rifle
+var cargador: int:
+	get:
+		return inventario.puesto.balas
+	set(n):
+		inventario.puesto.llenar_de(&"match", n)
 ## Las balas de reserva son las que hay en la mochila, en cajas y cargadores
 var reserva: int:
 	get:
@@ -47,6 +53,8 @@ var reserva: int:
 	set(n):
 		inventario.poner_balas(n)
 var recargando := 0.0
+var _entra: Objeto               ## el cargador que va a entrar; nada = de una en una
+var _tarda := TIEMPO_RECARGAR
 var _clic_previo := 0
 var _mirando_a := 1000.0        ## metros hasta lo que está bajo la cruz
 var _turno := 0
@@ -189,8 +197,9 @@ func _physics_process(delta: float) -> void:
 	hud.deriva = deriva
 	hud.foco = foco
 	hud.cargando = recarga / RECARGA
-	hud.recargando = recargando / (TIEMPO_RECARGAR * vida.torpeza())
+	hud.recargando = recargando / (_tarda * vida.torpeza())
 	hud.cargador = cargador
+	hud.tiros = inventario.puesto.tiros
 	hud.reserva = reserva
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
@@ -296,25 +305,46 @@ func _enfocar(delta: float) -> void:
 	(desenfoque.material as ShaderMaterial).set_shader_parameter("radio", hud.borroso)
 
 
+## Cambia el cargador por el más lleno que lleves. Si no hay uno mejor, mete balas sueltas de una en una.
 func empezar_a_recargar() -> void:
-	if recargando > 0.0 or cargador == CARGADOR:
+	if recargando > 0.0:
 		return
-	if reserva == 0:
-		if cargador > 0:
+	_entra = inventario.mejor_cargador()
+	if _entra == null:
+		if cargador == CARGADOR:
 			return
-		reserva = RESERVA
-		hud.avisar("Munición repuesta")
-	recargando = TIEMPO_RECARGAR * vida.torpeza()
-	sonar(&"recarga", -6.0)
+		if _suelta() == &"":
+			if cargador > 0:
+				hud.avisar("No te quedan más balas")
+				return
+			reserva = RESERVA
+			hud.avisar("Munición repuesta")
+			_entra = inventario.mejor_cargador()
+	_tarda = TIEMPO_RECARGAR if _entra != null else TIEMPO_BALA
+	recargando = _tarda * vida.torpeza()
+	sonar(&"recarga" if _entra != null else &"clic", -6.0)
+
+
+func _suelta() -> StringName:
+	for tipo: StringName in Objeto.BALAS:
+		if inventario.sueltas(tipo) > 0:
+			return tipo
+	return &""
 
 
 func _recargar(delta: float) -> void:
 	if recargando <= 0.0:
 		return
 	recargando -= delta
-	if recargando <= 0.0:
-		recargando = 0.0
-		cargador += inventario.sacar_balas(CARGADOR - cargador)
+	if recargando > 0.0:
+		return
+	recargando = 0.0
+	if _entra != null:
+		if inventario.todo().has(_entra):
+			inventario.cambiar_cargador(_entra)
+		_entra = null
+	elif _suelta() != &"" and inventario.meter_bala(inventario.puesto, _suelta()) and cargador < CARGADOR and _suelta() != &"":
+		empezar_a_recargar()
 
 
 ## Con el telémetro puesto, qué blancos se ven sin nada delante.
@@ -509,18 +539,19 @@ func disparar() -> void:
 		sonar(&"vacio", -6.0)
 		hud.avisar("Sin balas: toca RECARGAR")
 		return
-	cargador -= 1
+	var tipo: StringName = inventario.puesto.tiros.pop_back()
 	recarga = RECARGA
 	disparos += 1
 	sonar(&"disparo", 0.0, randf_range(0.97, 1.03))
 	get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
 	var elevar := Balistica.angulo_cero() + torreta * Balistica.MIL
 	var bala := Bala.new()
+	bala.tipo = tipo
 	add_child(bala)
 	bala.choco.connect(_al_chocar.bind(_resultado_previsto(elevar)))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(jugador.ojos(), _salida(elevar) * Balistica.VELOCIDAD)
-	patrullas.se_oyo_un_tiro(jugador.global_position)
+	patrullas.se_oyo_un_tiro(jugador.global_position, tipo == &"trazadora")
 	# Agachado y acostado, el rifle salta menos
 	jugador.golpe_retroceso = jugador.campo() * ([0.14, 0.08, 0.04][jugador.postura] as float)
 
@@ -576,7 +607,12 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 			func() -> void: sonar(&"acero", -2.0 - metros / 250.0))
 		return
 	if contra.has_meta(&"guardia"):
-		(contra.get_meta(&"guardia") as Guardia).caer()
+		var g := contra.get_meta(&"guardia") as Guardia
+		if not g.recibir_bala(bala.tipo == &"perforante"):
+			sonar(&"roce", -10.0)
+			hud.avisar("Su placa paró la bala a %s m" % Hud.miles(metros), Hud.AMBAR, 4.0)
+			g.alertar(bala.origen, true)
+			return
 		hud.avisar("Guardia abatido a %s m en %s s" % [Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 4.0)
 		if patrullas.en_pie() == 0:
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan guardias", Colores.VERDE, 5.0))
@@ -601,6 +637,10 @@ func recibir_tiro(g: Guardia, dano: float) -> void:
 		return
 	sonar(&"golpe", -3.0)
 	hud.recibir_golpe(de)
+	var plano := Vector2(de.x, de.z).normalized()
+	var paro := inventario.parar_golpe(dano, plano.dot(Vector2(-sin(jugador.guinada), -cos(jugador.guinada))))
+	dano = paro[0]
+	hud.avisar(paro[1], Hud.LETRA if dano < 6.0 else Hud.AMBAR, 3.0)
 	hud.carrera = false
 	if vida.herir(dano):
 		_cambiar_vista(Jugador.Vista.VALLE)

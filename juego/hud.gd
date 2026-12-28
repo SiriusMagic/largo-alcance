@@ -23,6 +23,7 @@ var midiendo := false
 var cargando := 0.0              ## 1 = recién disparado, 0 = lista
 var recargando := 0.0            ## 1 = empezando a recargar, 0 = lista
 var cargador := 0
+var tiros: Array[StringName] = []    ## las del rifle, en orden; la última es la próxima en salir
 var cargador_lleno := 5
 var reserva := 0
 var ayuda := false
@@ -558,7 +559,7 @@ func _abajo() -> void:
 	caja = _botones[&"recargar_valle"]
 	_panel(caja, tocando(&"recargar_valle"))
 	var y := caja.get_center().y
-	_texto("RECARGANDO" if recargando > 0.0 else ".338 LAPUA", Vector2(caja.position.x + 68, y), 22, AMBAR if recargando > 0.0 else APAGADO)
+	_texto_max("RECARGANDO" if recargando > 0.0 else (".338 " + (Objeto.BALAS[tiros.back()].nombre as String).to_upper() if not tiros.is_empty() else ".338 VACÍO"), Vector2(caja.position.x + 68, y), 22, AMBAR if recargando > 0.0 else APAGADO, 124)
 	_texto("%d / %d" % [cargador, reserva], Vector2(caja.get_center().x + 8, y), 34, LED if cargador == 0 else LETRA)
 	_texto("CERROJO", Vector2(caja.end.x - 62, y), 22, APAGADO)
 	for px: float in [caja.position.x + 136, caja.end.x - 122]:
@@ -870,7 +871,7 @@ func _panel_derecho() -> void:
 	var y := caja.position.y - 58
 	var x := caja.position.x
 	for i in cargador_lleno:
-		_bala(Vector2(x + 14 + i * 26, y), i < cargador)
+		_bala(Vector2(x + 14 + i * 26, y), i < cargador, Objeto.BALAS[tiros[cargador - 1 - i]].punta if i < cargador and tiros.size() == cargador else DORADO)
 	_texto("%d / %d" % [cargador, reserva], Vector2(caja.end.x - 48, y), 34, LETRA)
 	_boton_caja(&"recargar", "RECARGAR", cargador == 0 and recargando <= 0.0)
 	if recargando > 0.0:
@@ -883,10 +884,10 @@ func _panel_derecho() -> void:
 		draw_arc(fuego.get_center(), fuego.size.x * 0.5 - 8, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - espera), 48, LETRA, 8, true)
 
 
-func _bala(c: Vector2, llena: bool) -> void:
+func _bala(c: Vector2, llena: bool, punta := DORADO) -> void:
 	var color := DORADO if llena else Color(1, 1, 1, 0.16)
 	draw_rect(Rect2(c.x - 7, c.y - 8, 14, 30), color)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-7, -11), c + Vector2(-3, -25), c + Vector2(3, -25), c + Vector2(7, -11)]), color)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-7, -11), c + Vector2(-3, -25), c + Vector2(3, -25), c + Vector2(7, -11)]), punta if llena else color)
 
 
 ## Rueda estriada: las estrías corren cuando gira, como en una torreta de verdad.

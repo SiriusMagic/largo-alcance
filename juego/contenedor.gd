@@ -6,6 +6,7 @@ var nombre := ""
 var ancho := 0
 var alto := 0
 var objetos: Array[Objeto] = []
+var ranura := &""                 ## si no está vacía, solo entra una cosa de esa ranura
 var buscado := true               ## lo propio ya está ordenado; lo ajeno hay que registrarlo
 var segundos := 0.0               ## cuánto falta para ver la próxima cosa
 var vistos := 0                   ## cuántas ya se descubrieron
@@ -34,6 +35,8 @@ func en(celda: Vector2i) -> Objeto:
 
 
 func cabe(o: Objeto, celda: Vector2i) -> bool:
+	if ranura != &"" and (o.dato("ranura") != ranura or objetos.any(func(p: Objeto) -> bool: return p != o)):
+		return false
 	var sitio := Rect2i(celda, o.medida())
 	if not Rect2i(0, 0, ancho, alto).encloses(sitio) or _se_contiene(o):
 		return false
@@ -91,11 +94,8 @@ static func _apilar(o: Objeto, otro: Objeto) -> bool:
 	var pasa := mini(o.cantidad, (otro.dato("max") as int) - otro.cantidad)
 	if pasa <= 0:
 		return false
-	var balas := mini(o.balas, pasa * Objeto.BALAS_POR_CARGADOR)
 	otro.cantidad += pasa
-	otro.balas += balas
 	o.cantidad -= pasa
-	o.balas -= balas
 	return o.cantidad == 0
 
 

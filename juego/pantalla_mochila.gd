@@ -12,9 +12,12 @@ const RIEL: Array = [
 	[&"comida", "botella", [&"comida"]], [&"medicina", "maletin", [&"medicina"]], [&"tactico", "herramientas", [&"tactico"]]]
 const TITULOS := {&"ropa": "Ropa y abrigo", &"armas": "Armas y munición", &"chaleco": "Chaleco y bolsillos", &"todo": "Todo", &"comida": "Comida y agua", &"medicina": "Medicinas", &"tactico": "Equipo táctico"}
 const ACCIONES := {&"abrir": "ABRIR", &"doblar": "DOBLAR", &"desdoblar": "DESDOBLAR", &"usar": "USAR", &"fijar": "FIJAR", &"girar": "GIRAR", &"soltar": "SOLTAR",
-	&"guardar": "GUARDAR", &"recargar_cargador": "RECARGAR", &"quitar_municion": "QUITAR BALAS", &"ordenar": "ORDENAR TODO"}
+	&"guardar": "GUARDAR", &"cargar": "CARGAR", &"recargar_cargador": "LLENAR", &"quitar_municion": "VACIAR",
+	&"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
 const FONDO := Color("14181b")
 const LINEA := Color(0.55, 0.60, 0.62, 0.30)
+const SEGUNDOS_BALA := 0.38         ## meter o sacar una bala del cargador
+const SEGUNDOS_PLACA := 2.4
 const SIN_SITIO := "No hay espacio suficiente"
 
 var juego: Principal
@@ -24,6 +27,9 @@ var elegido: Objeto
 var ventana: Contenedor             ## lo que está abierto en la ventana flotante
 var ventana_bulto: Inventario.Bulto
 var buscando := false
+var cargando: Objeto                ## el cargador abierto para meterle balas
+var tipo_bala := &"match"           ## con cuál se llena
+var tarea := {}                     ## {texto, falta, total, hacer}: lo que toma tiempo
 
 var _celda := 88.0
 var _zonas: Array = []              ## [Contenedor, esquina]
@@ -93,6 +99,8 @@ func abrir(bulto: Inventario.Bulto = null) -> void:
 	_estudio.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	ventana = null
 	ventana_bulto = null
+	cargando = null
+	tarea = {}
 	if bulto != null:
 		ventana = bulto.dentro
 		ventana_bulto = bulto
@@ -120,12 +128,68 @@ func _process(delta: float) -> void:
 	_operador.rotation.y = _vuelta
 	_operador.animar(0.0, delta)
 	juego.vida.fase = fposmod(juego.vida.fase + delta * juego.vida.pulso / 60.0, 1000.0)
+	_avanzar_tarea(delta)
 	if ventana != null and buscando and ventana.buscar(delta):
 		juego.sonar(&"clic", -12.0, 1.2)
 		if ventana.buscado:
 			avisar("Ya registraste todo", VERDE)
 	_ubicar()
 	queue_redraw()
+
+
+# --- Lo que toma tiempo --------------------------------------------------------
+
+func empezar(texto: String, segundos: float, hacer: Callable) -> void:
+	tarea = {"texto": texto, "falta": segundos, "total": segundos, "hacer": hacer}
+
+
+func _avanzar_tarea(delta: float) -> void:
+	if tarea.is_empty():
+		return
+	tarea.falta -= delta
+	if tarea.falta > 0.0:
+		return
+	var hacer: Callable = tarea.hacer
+	tarea = {}
+	hacer.call()
+
+
+## Bala por bala hasta llenar, vaciar o quedarse sin sueltas. `cuantas` 1 es un solo toque.
+func meter_balas(o: Objeto, tipo: StringName, cuantas := 99) -> void:
+	if o.balas >= Objeto.BALAS_POR_CARGADOR:
+		avisar("El cargador ya está lleno")
+	elif juego.inventario.sueltas(tipo) == 0:
+		avisar("No te quedan balas %s sueltas" % Objeto.BALAS[tipo].nombre, AMBAR)
+	else:
+		empezar("Metiendo balas", SEGUNDOS_BALA, func() -> void:
+			if juego.inventario.meter_bala(o, tipo):
+				juego.sonar(&"clic", -8.0, 0.9 + o.balas * 0.06)
+			if cuantas > 1 and o.balas < Objeto.BALAS_POR_CARGADOR and juego.inventario.sueltas(tipo) > 0:
+				meter_balas(o, tipo, cuantas - 1))
+
+
+func sacar_balas(o: Objeto, cuantas := 99) -> void:
+	if o.balas == 0:
+		avisar("El cargador está vacío")
+		return
+	empezar("Sacando balas", SEGUNDOS_BALA, func() -> void:
+		if not juego.inventario.sacar_bala(o):
+			avisar(SIN_SITIO + " para las balas sueltas", LED)
+			return
+		juego.sonar(&"clic", -8.0, 0.8)
+		if cuantas > 1 and o.balas > 0:
+			sacar_balas(o, cuantas - 1))
+
+
+func poner_placa(o: Objeto, en: Contenedor) -> void:
+	empezar("Cambiando la placa", SEGUNDOS_PLACA, func() -> void:
+		if juego.inventario.cambiar_placa(o, en):
+			juego.sonar(&"recarga", -8.0, 0.8)
+			avisar("%s lista" % en.nombre, VERDE)
+			elegido = null
+			_limpiar_bultos()
+		else:
+			avisar(SIN_SITIO + " para la placa vieja", LED))
 
 
 # --- Dónde va cada cosa ------------------------------------------------------
@@ -178,7 +242,13 @@ func _ubicar() -> void:
 	var ancho := minf(170.0, (_ancho_panel() - hueco * (lista.size() - 1)) / lista.size())
 	for i in lista.size():
 		_botones[StringName("hacer_" + lista[i])] = Rect2(_izquierda() + i * (ancho + hueco), size.y - 80, ancho, 62)
-	if ventana != null:
+	if ventana == null and cargando == null:
+		for i in 2:
+			var caja := _caja_placa(i)
+			_zonas.append([juego.inventario.ranuras()[i], caja.position, caja.size.x * 0.5])
+	if cargando != null:
+		_ubicar_cargador()
+	elif ventana != null:
 		var marco := _marco_ventana()
 		_zonas.append([ventana, marco.position + Vector2((marco.size.x - ventana.ancho * _celda) * 0.5, 74)])
 		_botones[&"ventana_x"] = Rect2(marco.end.x - 62, marco.position.y + 6, 56, 52)
@@ -188,6 +258,31 @@ func _ubicar() -> void:
 		_botones[&"ventana_todo"] = Rect2(marco.position.x + 28 + medio, marco.end.y - 72, medio, 56)
 
 
+## Frente a la izquierda del operador y espalda a la derecha.
+func _caja_placa(i: int) -> Rect2:
+	var libre := _centro_libre()
+	return Rect2(libre.position.x + 4 if i == 0 else libre.end.x - 154, libre.position.y + 70, 150, 150)
+
+
+func _marco_cargador() -> Rect2:
+	var medida := Vector2(620, 690)
+	return Rect2(_centro_libre().get_center() - medida * 0.5, medida)
+
+
+func _ubicar_cargador() -> void:
+	var marco := _marco_cargador()
+	_botones[&"cargador_x"] = Rect2(marco.end.x - 62, marco.position.y + 6, 56, 52)
+	var i := 0
+	for t: StringName in Objeto.BALAS:
+		_botones[StringName("bala_" + t)] = Rect2(marco.position + Vector2(270, 84 + i * 128), Vector2(330, 116))
+		i += 1
+	var ancho := (marco.size.x - 40 - 24) / 3.0
+	i = 0
+	for id: StringName in [&"cargador_sacar", &"cargador_vaciar", &"cargador_llenar"]:
+		_botones[id] = Rect2(marco.position.x + 20 + i * (ancho + 12), marco.end.y - 88, ancho, 68)
+		i += 1
+
+
 func _marco_ventana() -> Rect2:
 	var libre := _centro_libre()
 	var medida := Vector2(maxf(ventana.ancho * _celda + 36, 440), ventana.alto * _celda + 164)
@@ -195,7 +290,7 @@ func _marco_ventana() -> Rect2:
 
 
 func _es_ajeno(o: Objeto) -> bool:
-	return not juego.inventario.todo().has(o)
+	return not juego.inventario.todo().has(o) and not juego.inventario.ranuras().any(func(c: Contenedor) -> bool: return c.objetos.has(o))
 
 
 # --- Dedos -------------------------------------------------------------------
@@ -238,8 +333,10 @@ func _bajar(p: Vector2) -> void:
 		if o != null and (sitio[0] as Contenedor).a_la_vista(o):
 			_agarrado = o
 			_agarre = p - (sitio[2] as Vector2) - Vector2(o.celda) * _celda
+			if (sitio[0] as Contenedor).ranura != &"":
+				_agarre = Vector2(o.medida()) * _celda * 0.5
 		return
-	if ventana == null and _centro_libre().has_point(p):
+	if ventana == null and cargando == null and _centro_libre().has_point(p):
 		_girando = true
 
 
@@ -248,6 +345,9 @@ func _soltar(p: Vector2) -> void:
 	if _moviendo and _agarrado != null:
 		var esquina := p - _agarre + Vector2.ONE * _celda * 0.5
 		var sitio := _celda_en(esquina)
+		var directo := _celda_en(p)
+		if not directo.is_empty() and (directo[0] as Contenedor).ranura != &"":
+			sitio = directo
 		if sitio.is_empty():
 			sitio = _celda_en(p)
 		if sitio.is_empty():
@@ -270,6 +370,10 @@ func _celda_en(p: Vector2) -> Array:
 	for i in range(_zonas.size() - 1, -1, -1):
 		var c: Contenedor = _zonas[i][0]
 		var esquina: Vector2 = _zonas[i][1]
+		if c.ranura != &"":
+			if Rect2(esquina, Vector2.ONE * 2.0 * (_zonas[i][2] as float)).has_point(p):
+				return [c, Vector2i.ZERO, esquina]
+			continue
 		if Rect2(esquina, Vector2(c.ancho, c.alto) * _celda).has_point(p):
 			return [c, Vector2i((p - esquina) / _celda), esquina]
 	return []
@@ -283,6 +387,20 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 	if not a.buscado:
 		avisar("Primero termina de registrar")
 		return false
+	if a.ranura != &"":
+		if o.dato("ranura") != a.ranura:
+			avisar("Ahí solo va una placa", LED)
+			return false
+		poner_placa(o, a)
+		return true
+	if otro != null and otro != o and otro.id == &"cargador" and o.tipo_de_caja() != &"":
+		elegido = otro
+		tipo_bala = o.tipo_de_caja()
+		meter_balas(otro, tipo_bala)
+		return true
+	if desde.ranura != &"" and otro != null and otro != o and otro.dato("ranura") == desde.ranura:
+		poner_placa(otro, desde)
+		return true
 	if otro != null and otro != o and Contenedor._apilar(o, otro):
 		desde.quitar(o)
 		elegido = otro
@@ -317,6 +435,9 @@ func _tocar(id: StringName) -> void:
 		pestana = StringName(texto.trim_prefix("pestana_"))
 	elif texto.begins_with("riel_"):
 		filtro = StringName(texto.trim_prefix("riel_"))
+	elif texto.begins_with("bala_"):
+		tipo_bala = StringName(texto.trim_prefix("bala_"))
+		meter_balas(cargando, tipo_bala, 1)
 	elif texto.begins_with("hacer_"):
 		hacer(StringName(texto.trim_prefix("hacer_")))
 	match id:
@@ -330,6 +451,15 @@ func _tocar(id: StringName) -> void:
 		&"ventana_x":
 			ventana = null
 			ventana_bulto = null
+		&"cargador_x":
+			cargando = null
+			tarea = {}
+		&"cargador_llenar":
+			meter_balas(cargando, tipo_bala)
+		&"cargador_vaciar":
+			sacar_balas(cargando)
+		&"cargador_sacar":
+			sacar_balas(cargando, 1)
 		&"ventana_buscar":
 			buscando = not buscando
 		&"ventana_todo":
@@ -408,12 +538,17 @@ func hacer(accion: StringName) -> void:
 		&"fijar":
 			inv.rapido = o.id
 			avisar("%s quedó en el acceso rápido" % o.dato("nombre"), VERDE)
+		&"cargar":
+			cargando = o
+			tarea = {}
 		&"recargar_cargador":
-			var n := inv.llenar_cargador(o)
-			avisar("+%d balas" % n if n > 0 else "Ya está lleno, o no quedan balas sueltas")
+			meter_balas(o, tipo_bala if inv.sueltas(tipo_bala) > 0 else &"match")
 		&"quitar_municion":
-			var n := inv.vaciar_cargador(o)
-			avisar("%d balas a la caja" % n if n > 0 else ("El cargador está vacío" if o.balas == 0 else SIN_SITIO))
+			sacar_balas(o)
+		&"al_frente":
+			poner_placa(o, inv.frente)
+		&"a_la_espalda":
+			poner_placa(o, inv.espalda)
 		&"soltar":
 			var b := inv.soltar(o, juego.jugador.global_position)
 			juego.mostrar_bulto(b)
@@ -472,6 +607,11 @@ func _draw() -> void:
 			_dibujar_mision()
 		&"mapa":
 			_dibujar_mapa()
+	if not tarea.is_empty() and cargando == null:
+		var donde := Vector2(c.x, size.y * 0.5)
+		draw_circle(donde, 74, Color(0.03, 0.04, 0.05, 0.88))
+		draw_arc(donde, 56, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - tarea.falta / tarea.total), 48, NARANJA, 8, true)
+		_texto(tarea.texto, donde + Vector2(0, 98), 27, LETRA, true)
 	if _aviso_tiempo > 0.0:
 		var ancho := _ancho(_aviso, 30) + 56
 		var donde := Vector2(c.x, size.y - 46)
@@ -542,8 +682,13 @@ func _dibujar_mochila() -> void:
 			_texto(texto, caja.get_center(), tam, LETRA)
 	_panel_vital()
 	_ficha()
-	if ventana != null:
+	if cargando != null:
+		_dibujar_cargador()
+	elif ventana != null:
 		_dibujar_ventana()
+	else:
+		for i in 2:
+			_dibujar_placa(i)
 	if _moviendo and _agarrado != null:
 		_dibujar_arrastre()
 
@@ -614,8 +759,10 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 	var abajo := ""
 	match o.id:
 		&"cargador":
-			abajo = "%d/%d" % [o.balas, o.cantidad * Objeto.BALAS_POR_CARGADOR]
-		&"caja_balas":
+			abajo = "%d/%d" % [o.balas, Objeto.BALAS_POR_CARGADOR]
+		&"placa_ceramica", &"placa_ligera":
+			abajo = "%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA"
+		&"caja_balas", &"caja_trazadora", &"caja_perforante":
 			abajo = "%d balas" % o.cantidad
 		&"botiquin":
 			abajo = "%d usos" % o.cantidad if o.cantidad != 1 else "1 uso"
@@ -629,7 +776,11 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 			elif o.cantidad > 1 or (o.dato("max") as int) > 1:
 				abajo = "×%d" % o.cantidad
 	if abajo != "":
-		_texto_der(abajo, caja.end - Vector2(6, 12), 18, Color(LETRA, luz), true)
+		_texto_der(abajo, caja.end - Vector2(6, 12), 18, Color(LED if (o.id == &"cargador" and o.balas == 0) or o.estado <= 0.0 else LETRA, luz), true)
+	if o.id == &"cargador":
+		# Una raya por bala, del color de su punta: arriba, la próxima en salir
+		for i in o.balas:
+			draw_rect(Rect2(caja.position + Vector2(6, caja.size.y - 12 - i * 9), Vector2(16, 6)), Color(Objeto.BALAS[o.tiros[i]].punta, luz))
 	if juego.inventario.rapido == o.id:
 		draw_colored_polygon(PackedVector2Array([caja.position + Vector2(5, caja.size.y - 7), caja.position + Vector2(19, caja.size.y - 7), caja.position + Vector2(12, caja.size.y - 19)]), Color(NARANJA, luz))
 
@@ -637,7 +788,7 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 func _foto(o: Objeto, caja: Rect2, luz := 1.0) -> void:
 	var region := _fotos.region(o)
 	var textura := _fotos.get_texture()
-	if o.cantidad == 1 and o.id in [&"agua", &"cargador"]:
+	if o.cantidad == 1 and o.id == &"agua":
 		# La foto trae dos: si queda uno, se muestra media
 		region.size.x *= 0.5
 		if o.girado:
@@ -668,7 +819,7 @@ func _dibujar_oculto(c: Contenedor, o: Objeto, caja: Rect2) -> void:
 
 static func _corto(o: Objeto) -> String:
 	var n: String = "Mochila de repuesto doblada" if o.id == &"mochila_simple" and o.plegado else o.nombre()
-	if o.id in [&"cargador", &"agua", &"racion"] and o.cantidad > 1:
+	if o.id in [&"agua", &"racion"] and o.cantidad > 1:
 		n += " ×%d" % o.cantidad
 	return n
 
@@ -728,6 +879,90 @@ func _dibujar_ventana() -> void:
 		_texto("PAUSA" if buscando else "BUSCAR", (_botones[&"ventana_buscar"] as Rect2).get_center(), 25, NARANJA)
 		_texto_der("%d de %d" % [ventana.vistos, ventana.objetos.size()], Vector2(x.position.x - 8, marco.position.y + 32), 24, APAGADO)
 	_texto("TOMAR TODO", (_botones[&"ventana_todo"] as Rect2).get_center(), 25, LETRA if ventana.buscado else Color(LETRA, 0.35))
+
+
+## Una placa puesta en el chaleco, a los lados del operador.
+func _dibujar_placa(i: int) -> void:
+	var c := juego.inventario.ranuras()[i]
+	var caja := _caja_placa(i)
+	var o: Objeto = null if c.objetos.is_empty() else c.objetos[0]
+	var suya := o != null and o == elegido
+	draw_style_box(_borde(Color(0.26, 0.19, 0.13, 0.96) if suya else Color(0.12, 0.14, 0.155, 0.94), NARANJA if suya else LINEA, 2), caja)
+	_texto("PLACA FRENTE" if i == 0 else "PLACA ESPALDA", caja.position + Vector2(75, -16), 20, HUESO)
+	if o == null:
+		_texto("VACÍA", caja.get_center(), 24, LED)
+		return
+	if o == _agarrado and _moviendo:
+		return
+	_foto(o, caja.grow(-8), 1.0 if o.estado > 0.0 else 0.35)
+	var color := VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
+	_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 20), 24, color, true)
+	_barrita(Rect2(caja.position + Vector2(8, caja.size.y - 7), Vector2(caja.size.x - 16, 4)), o.estado, color)
+
+
+## El cargador por dentro: las balas en orden y de dónde salen las sueltas.
+func _dibujar_cargador() -> void:
+	var marco := _marco_cargador()
+	draw_style_box(_borde(Color(0.085, 0.10, 0.115, 0.98), Color(NARANJA, 0.8), 2, 6), marco)
+	_texto_en("Cargador .338", marco.position + Vector2(20, 32), 28, LETRA)
+	_texto_der("%d / %d" % [cargando.balas, Objeto.BALAS_POR_CARGADOR], marco.position + Vector2(marco.size.x - 84, 32), 28, LED if cargando.balas == 0 else VERDE)
+	_texto("×", (_botones[&"cargador_x"] as Rect2).get_center(), 44, LETRA)
+	draw_line(marco.position + Vector2(0, 62), marco.position + Vector2(marco.size.x, 62), LINEA, 1)
+	var cuerpo := Rect2(marco.position + Vector2(24, 84), Vector2(222, 430))
+	draw_style_box(_borde(Color("25282b"), Color("4a4e52"), 3, 10), cuerpo)
+	draw_rect(Rect2(cuerpo.position + Vector2(14, 0), Vector2(cuerpo.size.x - 28, 5)), Color("85898c"))
+	draw_style_box(_borde(Color("1a1c1e"), Color("4a4e52"), 2, 6), Rect2(cuerpo.position + Vector2(-8, cuerpo.size.y - 16), Vector2(cuerpo.size.x + 16, 26)))
+	# Las balas suben por el muelle: la de arriba es la próxima
+	var n := Objeto.BALAS_POR_CARGADOR
+	for i in n:
+		var lugar := Rect2(cuerpo.position + Vector2(20, 20 + i * 72), Vector2(cuerpo.size.x - 40, 60))
+		var k := cargando.balas - 1 - i
+		if k >= 0:
+			_bala_acostada(lugar, Objeto.BALAS[cargando.tiros[k]].punta)
+		else:
+			draw_rect(lugar.grow(-6), Color(1, 1, 1, 0.035))
+	for t: StringName in Objeto.BALAS:
+		var caja: Rect2 = _botones[StringName("bala_" + t)]
+		var hay := juego.inventario.sueltas(t)
+		var datos: Dictionary = Objeto.BALAS[t]
+		draw_style_box(_borde(Color(0.24, 0.13, 0.07, 1) if t == tipo_bala else Color(0.13, 0.15, 0.165, 1), NARANJA if t == tipo_bala else LINEA, 2), caja)
+		_bala_acostada(Rect2(caja.position + Vector2(10, 16), Vector2(104, 34)), datos.punta, 1.0 if hay > 0 else 0.3)
+		_texto_en(datos.nombre, caja.position + Vector2(126, 32), 27, LETRA if hay > 0 else APAGADO)
+		_texto_der("%d" % hay, Vector2(caja.end.x - 14, caja.position.y + 32), 30, LETRA if hay > 0 else LED)
+		var filas := _partir(datos.hace, caja.size.x - 24, 20)
+		for i in mini(filas.size(), 2):
+			_texto_en(filas[i], caja.position + Vector2(12, 66 + i * 23), 20, APAGADO)
+	_texto_en("Toca un tipo para meter una bala.", marco.position + Vector2(24, 548), 22, APAGADO)
+	_texto_en("Sale primero la última que entró.", marco.position + Vector2(24, 574), 22, APAGADO)
+	if not tarea.is_empty():
+		draw_rect(Rect2(marco.position + Vector2(270, 480), Vector2(330 * (1.0 - tarea.falta / tarea.total), 6)), NARANJA)
+	for b: Array in [[&"cargador_sacar", "SACAR UNA"], [&"cargador_vaciar", "VACIAR"], [&"cargador_llenar", "LLENAR"]]:
+		var caja: Rect2 = _botones[b[0]]
+		draw_style_box(_borde(Color(0.30, 0.16, 0.07, 1) if b[0] == &"cargador_llenar" else Color(0.14, 0.16, 0.175, 1), NARANJA if b[0] == &"cargador_llenar" else LINEA, 2), caja)
+		_texto(b[1], caja.get_center(), 25, LETRA)
+
+
+## Un cartucho de lado, con la punta a la derecha.
+func _bala_acostada(caja: Rect2, punta: Color, luz := 1.0) -> void:
+	var a := caja.size.y * 0.5
+	var y := caja.get_center().y
+	var x := caja.position.x
+	var w := caja.size.x
+	var laton := Color(Color("c79a4c"), luz)
+	draw_rect(Rect2(x, y - a, w * 0.035, a * 2), laton.darkened(0.1))
+	draw_rect(Rect2(x + w * 0.045, y - a * 0.92, w * 0.56, a * 1.84), laton)
+	draw_colored_polygon(PackedVector2Array([Vector2(x + w * 0.605, y - a * 0.92), Vector2(x + w * 0.66, y - a * 0.62), Vector2(x + w * 0.66, y + a * 0.62), Vector2(x + w * 0.605, y + a * 0.92)]), laton.darkened(0.08))
+	draw_rect(Rect2(x + w * 0.66, y - a * 0.62, w * 0.08, a * 1.24), laton.darkened(0.12))
+	var p := PackedVector2Array()
+	for i in 9:
+		var t := i / 8.0
+		p.append(Vector2(x + w * (0.74 + 0.26 * t), y - a * 0.56 * sqrt(1.0 - t * t)))
+	for i in 9:
+		var t := 1.0 - i / 8.0
+		if t < 1.0:
+			p.append(Vector2(x + w * (0.74 + 0.26 * t), y + a * 0.56 * sqrt(1.0 - t * t)))
+	draw_colored_polygon(p, Color(punta, luz))
+	draw_rect(Rect2(x + w * 0.05, y - a * 0.62, w * 0.60, a * 0.22), Color(1, 1, 1, 0.28 * luz))
 
 
 # --- Panel vital -----------------------------------------------------------------
@@ -804,7 +1039,11 @@ func _ficha() -> void:
 	elif o.dato("hace") != null:
 		lineas.append([o.dato("hace"), VERDE])
 	elif o.id == &"cargador":
-		lineas.append(["Balas: %d de %d" % [o.balas, o.cantidad * Objeto.BALAS_POR_CARGADOR], APAGADO])
+		lineas.append(["Balas: %d de %d%s" % [o.balas, Objeto.BALAS_POR_CARGADOR, " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
+	elif o.tipo_de_caja() != &"":
+		lineas.append([Objeto.BALAS[o.tipo_de_caja()].hace, VERDE])
+	elif o.dato("ranura") == &"placa":
+		lineas.append(["%s • Estado: %d %%" % [o.dato("hace_ver"), ceili(o.estado)], VERDE if o.estado > 40.0 else AMBAR])
 	elif o.id == &"libreta":
 		lineas.append(["Las tablas de tiro están en la MIRA", APAGADO])
 	else:

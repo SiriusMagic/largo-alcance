@@ -24,6 +24,7 @@ var mundo: Mundo
 var jugador: Jugador
 var companeros: Array[Guardia] = []
 var te_ve := false
+var placa := false                       ## lleva placa: aguanta una bala común
 
 var _figura := FiguraGuardia.new()
 var _cuerpo := StaticBody3D.new()
@@ -51,6 +52,7 @@ func preparar(camino: PackedVector2Array, semilla: int) -> void:
 
 
 func _ready() -> void:
+	_figura.con_placa = placa
 	add_child(_figura)
 	_capsula.radius = 0.30
 	_capsula.height = 1.80
@@ -301,6 +303,15 @@ func _mostrar(rapidez: float, delta: float) -> void:
 	_figura.animar(rapidez, delta, _postura)
 	_capsula.height = 1.80 if _postura == 0 else 1.25
 	_forma.position.y = _capsula.height * 0.5
+
+
+## Verdadero si lo abatió. La placa para la primera bala, menos si es perforante.
+func recibir_bala(perforante: bool) -> bool:
+	if placa and not perforante:
+		placa = false
+		return false
+	caer()
+	return true
 
 
 ## Cae y se queda en el suelo. Sin sangre.

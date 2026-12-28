@@ -31,6 +31,7 @@ func desplegar(juego: Principal) -> void:
 		g.jugador = juego.jugador
 		g.companeros = guardias
 		g.preparar(rutas[i], 31 + i)
+		g.placa = i in [1, 4]
 		guardias.append(g)
 		add_child(g)
 		g.vio.connect(func(_g: Guardia) -> void:
@@ -67,12 +68,12 @@ func avanzar(delta: float) -> void:
 
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.
-func se_oyo_un_tiro(lugar: Vector3) -> void:
+func se_oyo_un_tiro(lugar: Vector3, trazadora := false) -> void:
 	var radio := OIDO_TIRO * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	for g in guardias:
 		var d := g.global_position.distance_to(lugar)
 		if d < radio:
-			g.oir_tiro(lugar, d * 0.12, lerpf(92.0, 45.0, d / radio))
+			g.oir_tiro(lugar, d * (0.03 if trazadora else 0.12), lerpf(92.0, 45.0, d / radio))
 
 
 ## Una bala que pega cerca los pone a cubierto, mirando más o menos hacia ti.

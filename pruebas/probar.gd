@@ -189,7 +189,13 @@ func municion_y_deriva() -> void:
 	juego.cargador = 1
 	juego.empezar_a_recargar()
 	await esperar(2.4)
-	revisar(juego.cargador == 3 and juego.reserva == 0, "con 2 de reserva solo entran 2")
+	revisar(juego.cargador == 2 and juego.reserva == 1, "cambia por el cargador más lleno: 2 en el rifle y 1 de reserva")
+	# Sin otro cargador mejor, las sueltas entran de una en una y en orden
+	juego.reserva = 0
+	juego.inventario.guardar(Objeto.nuevo(&"caja_perforante", 2))
+	juego.empezar_a_recargar()
+	await esperar(2.0)
+	revisar(juego.cargador == 4 and juego.reserva == 0 and juego.inventario.puesto.tiros.back() == &"perforante", "sueltas: entran de una en una, y la última sale primero")
 	# Paralaje
 	juego.foco = 100.0
 	await esperar(0.6)
@@ -541,9 +547,45 @@ func mochila() -> void:
 	var cargador := inv.chaleco.en(Vector2i(0, 0))
 	p.elegido = cargador
 	p.hacer(&"quitar_municion")
+	await esperar(1.0)
+	revisar(cargador.balas in [2, 3], "se vacía bala a bala (van %d)" % cargador.balas)
+	await esperar(1.6)
 	revisar(cargador.balas == 0 and inv.balas() == 40, "quitar balas: pasan a la caja y no se pierde ninguna")
-	p.hacer(&"recargar_cargador")
-	revisar(cargador.balas == 10 and inv.balas() == 40, "y el cargador se vuelve a llenar")
+	# La ventana del cargador: mezclar tipos
+	inv.guardar(Objeto.nuevo(&"caja_trazadora", 3))
+	p.hacer(&"cargar")
+	p._ubicar()
+	revisar(sin_encimar(p._botones, [], Rect2(Vector2.ZERO, p.size)), "ventana del cargador: botones libres")
+	for toque: StringName in [&"bala_match", &"bala_trazadora", &"bala_match"]:
+		p._tocar(toque)
+		await esperar(0.5)
+	revisar(cargador.tiros == ([&"match", &"trazadora", &"match"] as Array[StringName]) and inv.sueltas(&"trazadora") == 2, "tres toques: match, trazadora, match")
+	p._tocar(&"cargador_sacar")
+	await esperar(0.5)
+	revisar(cargador.balas == 2 and cargador.tiros.back() == &"trazadora", "SACAR UNA saca la de arriba")
+	p._tocar(&"cargador_llenar")
+	await esperar(1.6)
+	revisar(cargador.balas == 5 and inv.balas() == 43, "LLENAR lo completa sin perder balas")
+	p._tocar(&"cargador_x")
+	while inv.gastar(&"caja_trazadora"):
+		pass
+	inv.poner_balas(40)
+	# Placas: cambiar, gastar y romper
+	var golpe := inv.parar_golpe(20.0, 1.0)
+	revisar(golpe[0] < 5.0 and inv.frente.objetos[0].estado < 80.0, "placa sana: de 20 pasan %.1f, y queda al %d %%" % [golpe[0], inv.frente.objetos[0].estado])
+	revisar(inv.parar_golpe(20.0, 0.0)[0] == 20.0 and inv.espalda.objetos[0].estado == 100.0, "de costado no protege")
+	for i in 5:
+		golpe = inv.parar_golpe(20.0, 1.0)
+	revisar(golpe[0] == 20.0 and "rota" in golpe[1], "se gasta y se rompe: «%s»" % golpe[1])
+	var nueva: Objeto = null
+	for o: Objeto in inv.bultos[0].dentro.objetos:
+		if o.id == &"placa_ceramica":
+			nueva = o
+	p.elegido = nueva
+	p.hacer(&"al_frente")
+	revisar(inv.frente.objetos[0] != nueva, "cambiarla toma unos segundos")
+	await esperar(2.6)
+	revisar(inv.frente.objetos == ([nueva] as Array[Objeto]) and inv.bultos[0].dentro.objetos.any(func(o: Objeto) -> bool: return o.id == &"placa_ceramica" and o.estado <= 0.0), "la nueva queda puesta y la rota en su lugar")
 	revisar(inv.sacar_balas(3) == 3 and inv.balas() == 37, "recargar el rifle saca balas de la mochila")
 	# Ordenar no pierde nada y respeta la prioridad
 	var antes := inv.todo().size()
@@ -561,7 +603,7 @@ func mochila() -> void:
 	await esperar(2.0)
 	revisar(ajena.vistos == 1, "PAUSA detiene la búsqueda")
 	p.buscando = true
-	await esperar(9.5)
+	await esperar(14.0)
 	revisar(ajena.buscado, "y al final se ve todo")
 	var habia := ajena.objetos.size()
 	p._ubicar()
@@ -728,6 +770,11 @@ func guardias() -> void:
 	await esperar(1.5)
 	revisar(not g.en_pie and "abatido" in juego.hud.aviso, "y cae: «%s»" % juego.hud.aviso)
 	revisar(p.en_pie() == 5, "quedan cinco")
+	var blindado := p.guardias[1]
+	revisar(blindado.placa and not blindado.recibir_bala(false) and blindado.en_pie and blindado.recibir_bala(false), "el que lleva placa aguanta una bala común y cae con la segunda")
+	revisar(p.guardias[4].placa and p.guardias[4].recibir_bala(true), "la perforante lo abate de una")
+	p.retirar()
+	p.desplegar(juego)
 	juego.set_physics_process(true)
 	j.cambiar_vista(Jugador.Vista.VALLE)
 

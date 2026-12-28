@@ -3,6 +3,7 @@ extends Operador
 ## Un guardia del valle: ropa gris sin insignias, pasamontañas y fusil corto en las manos.
 
 var apunta := false        ## con el fusil al hombro; si no, lo lleva bajo
+var con_placa := false     ## chaleco con placa, para reconocerlo con el telémetro
 var _alzado := 0.0
 
 
@@ -27,10 +28,12 @@ func _torso() -> void:
 	var abrigo := Colores.tela(Color("3b4044"))
 	var correa := Colores.tela(Color("26282a"))
 	m.poner(Molde.tubo([[-0.16, 0.165, 0.125], [-0.04, 0.180, 0.135], [0.20, 0.180, 0.130], [0.36, 0.195, 0.135], [0.47, 0.210, 0.132], [0.54, 0.192, 0.115], [0.60, 0.118, 0.090], [0.655, 0.078, 0.082]]), abrigo)
+	if con_placa:
+		m.poner(Molde.tubo([[0.12, 0.196, 0.152], [0.16, 0.206, 0.166], [0.47, 0.206, 0.166], [0.51, 0.176, 0.142]], 3.6), Colores.tela(Color("6d6650")))
 	# Pechera con cargadores
 	m.poner(Molde.tubo([[0.14, 0.190, 0.146], [0.34, 0.196, 0.148]], 3.0), correa)
 	for x: float in [-0.12, -0.04, 0.04, 0.12]:
-		m.poner(Molde.bloque(Vector3(0.068, 0.17, 0.045)), correa, Transform3D(Basis(), Vector3(x, 0.245, -0.160)))
+		m.poner(Molde.bloque(Vector3(0.068, 0.17, 0.045)), correa, Transform3D(Basis(), Vector3(x, 0.245, -0.182 if con_placa else -0.160)))
 	for lado: float in [-1.0, 1.0]:
 		m.poner(Molde.bloque(Vector3(0.040, 0.030, 0.28)), correa, Transform3D(Basis(Vector3.RIGHT, 0.08), Vector3(lado * 0.115, 0.555, 0.0)))
 	m.poner(Molde.tubo([[-0.01, 0.186, 0.142], [0.035, 0.186, 0.142]], 2.4), correa)
