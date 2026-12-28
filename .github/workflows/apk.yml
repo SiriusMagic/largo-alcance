@@ -1,0 +1,65 @@
+name: APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  schedule:
+    # Los minutos de GitHub se renuevan el 1 de enero: ese día compila solo, a las 00:17 de Ecuador.
+    # Se puede borrar después.
+    - cron: "17 5 1 1 *"
+
+permissions:
+  contents: write
+
+env:
+  GODOT: "4.7.2"
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar Godot oficial y revisar su huella
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          for f in "Godot_v${GODOT}-stable_linux.x86_64.zip" "Godot_v${GODOT}-stable_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSLO --retry 3 "$base/$f"
+          done
+          sha512sum --check --ignore-missing --strict SHA512-SUMS.txt
+          unzip -q "Godot_v${GODOT}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT}-stable_linux.x86_64" godot
+          destino="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p "$destino"
+          unzip -q -j "Godot_v${GODOT}-stable_export_templates.tpz" templates/android_release.apk templates/android_debug.apk templates/version.txt -d "$destino"
+          rm ./*.tpz
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Importar y probar
+        run: |
+          godot --headless --path . --import
+          timeout 400 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
+
+      - name: Hacer el APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/pruebas/pruebas.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: pruebas
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: pruebas
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          mkdir -p salida
+          godot --headless --path . --export-release Android salida/LargoAlcance.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose salida/LargoAlcance.apk
+          ls -l salida
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "prueba-${{ github.run_number }}" salida/LargoAlcance.apk \
+            --target "$GITHUB_SHA" --prerelease --title "Largo Alcance, prueba ${{ github.run_number }}" \
+            --notes "APK de prueba para teléfonos Android de 64 bits."

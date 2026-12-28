@@ -1,0 +1,61 @@
+class_name Bala
+extends MeshInstance3D
+## Una bala en vuelo. Avanza con Balistica y revisa el choque en cada paso (unos 4 m).
+
+signal choco(bala: Bala, punto: Vector3, normal: Vector3, contra: Object)
+signal se_perdio(bala: Bala)
+
+var velocidad := Vector3.ZERO
+var tiempo := 0.0
+var origen := Vector3.ZERO
+var _sobrante := 0.0
+var _consulta := PhysicsRayQueryParameters3D.new()
+
+
+func disparar(desde: Vector3, vel: Vector3) -> void:
+	origen = desde
+	global_position = desde
+	velocidad = vel
+
+
+func _ready() -> void:
+	var esfera := SphereMesh.new()
+	esfera.radius = 1.0
+	esfera.height = 2.0
+	esfera.radial_segments = 8
+	esfera.rings = 4
+	mesh = esfera
+	material_override = Colores.mate(Color("fff3b0"), true)
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visible = false
+
+
+func _physics_process(delta: float) -> void:
+	_sobrante += delta
+	var espacio := get_world_3d().direct_space_state
+	var pos := global_position
+	while _sobrante >= Balistica.PASO:
+		_sobrante -= Balistica.PASO
+		var sig := Balistica.avanzar(pos, velocidad)
+		_consulta.from = pos
+		_consulta.to = sig[0]
+		var golpe := espacio.intersect_ray(_consulta)
+		if not golpe.is_empty():
+			tiempo += Balistica.PASO * pos.distance_to(golpe.position) / pos.distance_to(sig[0])
+			set_physics_process(false)
+			choco.emit(self, golpe.position, golpe.normal, golpe.collider)
+			queue_free()
+			return
+		pos = sig[0]
+		velocidad = sig[1]
+		tiempo += Balistica.PASO
+	global_position = pos
+	if tiempo > Balistica.VIDA_MAXIMA or pos.y < -100.0:
+		set_physics_process(false)
+		se_perdio.emit(self)
+		queue_free()
+		return
+	# La estela se dibuja más grande que una bala real, para poder seguirla con la mira
+	var lejos := pos.distance_to(origen)
+	visible = lejos > 60.0
+	scale = Vector3.ONE * (0.03 + lejos * 0.00013)

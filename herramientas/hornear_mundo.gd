@@ -1,0 +1,109 @@
+extends SceneTree
+## Crea el valle y lo guarda en mundo/. Solo hace falta correrlo si cambias la forma del terreno:
+##   godot --headless --path . -s herramientas/hornear_mundo.gd
+## Cada trozo de 256 m es un archivo aparte: así, cuando el mundo crezca, se podrán
+## cargar solo los trozos cercanos sin rehacer nada.
+
+const D := preload("res://juego/terreno_datos.gd")
+const SEMILLA := 2026
+
+var ruido_suave := FastNoiseLite.new()
+var ruido_sierra := FastNoiseLite.new()
+var ruido_lomas := FastNoiseLite.new()
+
+
+func _init() -> void:
+	ruido_suave.seed = SEMILLA
+	ruido_suave.frequency = 1.0 / 420.0
+	ruido_sierra.seed = SEMILLA + 1
+	ruido_sierra.frequency = 1.0 / 900.0
+	ruido_sierra.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ruido_sierra.fractal_octaves = 5
+	ruido_lomas.seed = SEMILLA + 2
+	ruido_lomas.frequency = 1.0 / 230.0
+	ruido_lomas.fractal_octaves = 3
+
+	var datos := D.new()
+	datos.alturas.resize((D.LADO + 1) * (D.LADO + 1))
+	for iz in D.LADO + 1:
+		for ix in D.LADO + 1:
+			var x := ix * D.CELDA - D.MITAD
+			var z := iz * D.CELDA - D.MITAD
+			datos.alturas[iz * (D.LADO + 1) + ix] = forma(x, z)
+	DirAccess.make_dir_recursive_absolute("res://mundo/trozos")
+	ResourceSaver.save(datos, "res://mundo/alturas.res", ResourceSaver.FLAG_COMPRESS)
+
+	for tz in D.TROZOS:
+		for tx in D.TROZOS:
+			ResourceSaver.save(malla_trozo(datos, tx, tz),
+				"res://mundo/trozos/t_%d_%d.res" % [tx, tz], ResourceSaver.FLAG_COMPRESS)
+	print("Valle listo: ", D.TROZOS * D.TROZOS, " trozos")
+	quit()
+
+
+## Por dónde pasa el fondo del valle (un cauce seco que serpentea de norte a sur).
+static func eje(z: float) -> float:
+	return 130.0 * sin(z / 520.0) + 60.0 * sin(z / 210.0 + 1.0)
+
+
+func forma(x: float, z: float) -> float:
+	var lejos := absf(x - eje(z))
+	var suave := ruido_suave.get_noise_2d(x, z)
+	var h := 10.0 + suave * 9.0
+	# Lomas bajas a los lados del cauce
+	h += maxf(0.0, ruido_lomas.get_noise_2d(x, z)) * 26.0 * smoothstep(90.0, 320.0, lejos)
+	# Sierra: cierra el valle por los cuatro costados
+	var pared := smoothstep(420.0, 1500.0, lejos)
+	pared = maxf(pared, smoothstep(1500.0, 2048.0, absf(z)) * 0.8)
+	h += pared * (260.0 + 330.0 * (ruido_sierra.get_noise_2d(x, z) * 0.5 + 0.5))
+	# Cauce seco
+	h -= 6.0 * exp(-pow(lejos / 26.0, 2.0))
+	# El Mirador: una meseta donde empieza la partida
+	var r := Vector2(x, z - 1100.0).length()
+	# El borde baja parejo desde el inicio, para que la propia meseta no tape los blancos cercanos
+	h = lerpf(h, 74.0, 1.0 - clampf((r - 22.0) / 165.0, 0.0, 1.0))
+	return h
+
+
+func malla_trozo(datos: D, tx: int, tz: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var origen := Vector3((tx + 0.5) * 256.0 - D.MITAD, 0, (tz + 0.5) * 256.0 - D.MITAD)
+	for j in D.CELDAS_TROZO:
+		for i in D.CELDAS_TROZO:
+			var ix := tx * D.CELDAS_TROZO + i
+			var iz := tz * D.CELDAS_TROZO + j
+			var a := datos.punto(ix, iz)
+			var b := datos.punto(ix + 1, iz)
+			var c := datos.punto(ix, iz + 1)
+			var d := datos.punto(ix + 1, iz + 1)
+			triangulo(st, a, b, c, origen)
+			triangulo(st, b, d, c, origen)
+	return st.commit()
+
+
+func triangulo(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, origen: Vector3) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	var color := color_de((a + b + c) / 3.0, normal)
+	for p: Vector3 in [a, b, c]:
+		st.set_normal(normal)
+		st.set_color(color)
+		st.add_vertex(p - origen)
+
+
+func color_de(p: Vector3, normal: Vector3) -> Color:
+	var arena := Color("d9b27c")
+	var ocre := Color("bd8a55")
+	var roca := Color("8a6a50")
+	var cumbre := Color("e8dccb")
+	var verde := Color("a3a066")
+	var lejos := absf(p.x - eje(p.z))
+	var color := arena.lerp(ocre, smoothstep(20.0, 150.0, p.y))
+	color = verde.lerp(color, clampf(smoothstep(30.0, 150.0, lejos) + smoothstep(18.0, 40.0, p.y), 0.35, 1.0))
+	if lejos < 20.0:
+		color = Color("e6cfa6")
+	color = color.lerp(roca, smoothstep(0.90, 0.70, normal.y))
+	color = color.lerp(cumbre, smoothstep(400.0, 470.0, p.y) * smoothstep(0.6, 0.8, normal.y))
+	# Variación fija por cara: es lo que da el aspecto de papel doblado
+	var azar := fposmod(sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453, 1.0)
+	return color * (0.95 + 0.10 * azar)
