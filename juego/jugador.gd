@@ -135,10 +135,6 @@ func cambiar_vista(nueva: Vista) -> void:
 	camara_activa().make_current()
 
 
-func mostrar_figura(si: bool) -> void:
-	_figura.visible = si
-
-
 ## Toca la misma postura otra vez para ponerse de pie.
 func cambiar_postura(nueva: Postura) -> void:
 	postura = Postura.DE_PIE if nueva == postura else nueva

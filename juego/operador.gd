@@ -36,7 +36,7 @@ func _ready() -> void:
 	_rifle_espalda.rotation = Vector3(0.05, 0.5, -0.07)
 	_cuerpo.add_child(_rifle_espalda)
 	_rifle_manos = _rifle()
-	_rifle_manos.rotation = Vector3(PI * 0.5, 0, 0)
+	_rifle_manos.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)    # boca al frente, mira arriba
 	_rifle_manos.position = Vector3(0.07, -0.13, -0.42)
 	_brazos.add_child(_rifle_manos)
 	animar(0.0, 0.0)
@@ -174,16 +174,26 @@ func _cabeza() -> void:
 	m.en(_cuello)
 
 
+## La tela de mangas y pantalón. Los guardias la cambian.
+func _ropa() -> Material:
+	return Colores.camuflaje()
+
+
+## Codo y mano de cada brazo, desde los hombros.
+func _agarre(lado: float) -> Array[Vector3]:
+	return [Vector3(lado * 0.300, -0.255, 0.01), Vector3(lado * 0.095, -0.215, -0.265)]
+
+
 func _hacer_brazos() -> void:
 	_brazos.position.y = 0.50
 	_cuerpo.add_child(_brazos)
 	var m := Molde.new()
-	var camo := Colores.camuflaje()
+	var camo := _ropa()
 	var guante := Colores.tela(Color("6b5c45"))
 	for lado: float in [-1.0, 1.0]:
 		var hombro := Vector3(lado * 0.200, 0.0, 0.0)
-		var codo := Vector3(lado * 0.300, -0.255, 0.01)
-		var mano := Vector3(lado * 0.095, -0.215, -0.265)
+		var codo := _agarre(lado)[0]
+		var mano := _agarre(lado)[1]
 		m.poner(Molde.bola(0.078, 0.072, 0.078), camo, Transform3D(Basis(), hombro))
 		for tramo: Array in [[hombro, codo, 0.070, 0.054], [codo, mano, 0.056, 0.037]]:
 			var b := Molde.barra(tramo[0], tramo[1], tramo[2], tramo[3], 12)
@@ -235,7 +245,7 @@ func posar() -> void:
 
 
 func _pierna(lado: float) -> void:
-	var camo := Colores.camuflaje()
+	var camo := _ropa()
 	var correa := Colores.tela(Color("38372a"))
 	var muslo := Node3D.new()
 	muslo.position = Vector3(lado * 0.088, -0.05, 0)
@@ -299,9 +309,9 @@ func _rifle() -> Node3D:
 		var pata := Molde.barra(Vector3(lado * 0.012, -0.22, -0.036), Vector3(lado * 0.024, -0.43, -0.040), 0.006, 0.005, 6)
 		m.poner(pata[0], negro, pata[1])
 	# Cerrojo
-	var cerrojo := Molde.barra(Vector3(0.018, 0.315, 0.012), Vector3(0.060, 0.325, -0.010), 0.006, 0.006, 6)
+	var cerrojo := Molde.barra(Vector3(-0.018, 0.315, 0.012), Vector3(-0.060, 0.325, -0.010), 0.006, 0.006, 6)
 	m.poner(cerrojo[0], negro, cerrojo[1])
-	m.poner(Molde.bola(0.012, 0.012, 0.012), negro, Transform3D(Basis(), Vector3(0.062, 0.326, -0.011)))
+	m.poner(Molde.bola(0.012, 0.012, 0.012), negro, Transform3D(Basis(), Vector3(-0.062, 0.326, -0.011)))
 	m.en(nodo)
 	return nodo
 

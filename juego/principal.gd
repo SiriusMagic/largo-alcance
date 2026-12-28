@@ -21,13 +21,14 @@ const ARCHIVO := "user://record.cfg"
 @onready var lluvia: ColorRect = $Pantalla/Lluvia
 @onready var pantalla_mochila: PantallaMochila = $Pantalla/Mochila
 
+static var con_guardias := true   ## se recuerda al empezar de nuevo
+
 var clima := Clima.new()
 var vida := Supervivencia.new()
 var inventario := Inventario.new()
 var con_sonido := true
-var camara_bala := true         ## la cámara sigue a la bala
+var patrullas := Patrullas.new()
 var ultimo_uso := false         ## si lo último que se usó sirvió de algo
-var _siguiendo: CamaraBala
 
 var blancos: Array[Blanco] = []
 var torreta := 0.0
@@ -75,6 +76,12 @@ func _ready() -> void:
 	mundo.construir(jugador.position, lugares)
 	_cielo()
 	hud.jugador = jugador
+	hud.patrullas = patrullas
+	hud.con_guardias = con_guardias
+	patrullas.principal = self
+	add_child(patrullas)
+	if con_guardias:
+		patrullas.desplegar(self)
 	hud.blancos = blancos
 	hud.clima = clima
 	hud.vida = vida
@@ -96,7 +103,7 @@ func _ready() -> void:
 	desenfoque.material = vidrio
 	jugador.piso.connect(func() -> void: sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1)))
 	jugador.cayo.connect(vida.caida)
-	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia"]:
+	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = load("res://sonidos/%s.wav" % nombre)
 		voz.max_polyphony = 3
@@ -149,7 +156,7 @@ func _physics_process(delta: float) -> void:
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	clima.tiempo += delta
 	mundo.mover_aire(clima.viento())
-	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and (not jugador.con_lente() or _siguiendo != null)
+	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente()
 	if lluvia.visible:
 		var gotas := lluvia.material as ShaderMaterial
 		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
@@ -159,8 +166,7 @@ func _physics_process(delta: float) -> void:
 	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
 	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length(), jugador.postura, carga, jugador.subida(), ambiente(), delta)
 	jugador.aguante = vida.velocidad(carga)
-	if _siguiendo == null:
-		jugador.girar(hud.giro)
+	jugador.girar(hud.giro)
 	hud.giro = Vector2.ZERO
 	jugador.mirar_libre(hud.giro_libre, hud.tocando(&"mirar"))
 	hud.giro_libre = Vector2.ZERO
@@ -172,6 +178,7 @@ func _physics_process(delta: float) -> void:
 		palanca = Vector2(palanca.x * 0.6, -1.0)
 	hud.moviendose = palanca != Vector2.ZERO
 	jugador.mover(palanca, delta, hud.carrera)
+	patrullas.avanzar(delta)
 	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position) != null
 	recarga = maxf(0.0, recarga - delta)
 	_mover_torretas(delta)
@@ -285,7 +292,7 @@ func _enfocar(delta: float) -> void:
 			foco = exp(lerpf(log(foco), log(_mirando_a), 1.0 - exp(-5.0 * delta)))
 	var error := absf(log(foco / _mirando_a)) if con_mira else 0.0
 	hud.borroso = lerpf(hud.borroso, clampf((error - 0.16) * 6.0, 0.0, 7.0), 1.0 - exp(-12.0 * delta))
-	desenfoque.visible = con_mira and hud.borroso > 0.2 and _siguiendo == null
+	desenfoque.visible = con_mira and hud.borroso > 0.2
 	(desenfoque.material as ShaderMaterial).set_shader_parameter("radio", hud.borroso)
 
 
@@ -313,11 +320,15 @@ func _recargar(delta: float) -> void:
 ## Con el telémetro puesto, qué blancos se ven sin nada delante.
 func _buscar_blancos() -> void:
 	hud.a_la_vista.clear()
+	hud.guardias_a_la_vista.clear()
 	if jugador.vista != Jugador.Vista.TELEMETRO:
 		return
 	for b in blancos:
 		if b.en_pie and jugador.direccion().angle_to(b.centro() - jugador.ojos()) < jugador.campo() * 1.2 and _se_ve(b):
 			hud.a_la_vista.append(b)
+	for g in patrullas.guardias:
+		if g.en_pie and jugador.direccion().angle_to(g.centro() - jugador.ojos()) < jugador.campo() * 1.2 and g.hay_linea(jugador.ojos()):
+			hud.guardias_a_la_vista.append(g)
 
 
 func _se_ve(b: Blanco) -> bool:
@@ -335,9 +346,6 @@ func _al_tocar(id: StringName) -> void:
 	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"registrar"]:
 		hud.carrera = false
 	match id:
-		&"saltar_bala":
-			if _siguiendo != null:
-				_siguiendo.terminar()
 		&"mochila":
 			_abrir_mochila(null)
 		&"registrar":
@@ -354,9 +362,6 @@ func _al_tocar(id: StringName) -> void:
 			jugador.inclinar(1.0)
 		&"recargar_valle":
 			empezar_a_recargar()
-		&"camara_bala":
-			camara_bala = not camara_bala
-			hud.camara_bala = camara_bala
 		&"mira", &"mira_caja":
 			_cambiar_vista(Jugador.Vista.MIRA)
 		&"telemetro":
@@ -373,6 +378,13 @@ func _al_tocar(id: StringName) -> void:
 			con_sonido = not con_sonido
 			hud.con_sonido = con_sonido
 			AudioServer.set_bus_mute(0, not con_sonido)
+		&"guardias":
+			con_guardias = not con_guardias
+			hud.con_guardias = con_guardias
+			if con_guardias:
+				patrullas.desplegar(self)
+			else:
+				patrullas.retirar()
 		&"reiniciar":
 			get_tree().paused = false
 			get_tree().reload_current_scene()
@@ -446,7 +458,12 @@ func medir() -> void:
 			if b.en_pie and angulo < menor and _se_ve(b):
 				menor = angulo
 				hacia = desde.direction_to(b.centro())
-	var consulta := PhysicsRayQueryParameters3D.create(desde, desde + hacia * ALCANCE_LASER, 1)
+		for g in patrullas.guardias:
+			var angulo := jugador.direccion().angle_to(g.centro() - desde)
+			if g.en_pie and angulo < menor and g.hay_linea(desde):
+				menor = angulo
+				hacia = desde.direction_to(g.centro())
+	var consulta := PhysicsRayQueryParameters3D.create(desde, desde + hacia * ALCANCE_LASER, 1 | Guardia.CAPA)
 	var eco := get_world_3d().direct_space_state.intersect_ray(consulta)
 	await get_tree().create_timer(TIEMPO_LASER).timeout
 	hud.midiendo = false
@@ -463,6 +480,9 @@ func medir() -> void:
 			var b := eco.collider.get_meta(&"blanco") as Blanco
 			b.detectado = true
 			hud.blanco_medido = blancos.find(b) + 1
+		elif eco.collider.has_meta(&"guardia"):
+			(eco.collider.get_meta(&"guardia") as Guardia).marcado = true
+			hud.avisar("Guardia marcado", Hud.AMBAR, 2.0)
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
 
@@ -500,45 +520,9 @@ func disparar() -> void:
 	bala.choco.connect(_al_chocar.bind(_resultado_previsto(elevar)))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(jugador.ojos(), _salida(elevar) * Balistica.VELOCIDAD)
-	if camara_bala:
-		_seguir(bala)
+	patrullas.se_oyo_un_tiro(jugador.global_position)
 	# Agachado y acostado, el rifle salta menos
 	jugador.golpe_retroceso = jugador.campo() * ([0.14, 0.08, 0.04][jugador.postura] as float)
-
-
-## La cámara va detrás de la bala. Antes calcula cuándo llega, con el mismo vuelo, para frenar al final.
-func _seguir(bala: Bala) -> void:
-	var pos := bala.origen
-	var vel := bala.velocidad
-	var llega := 0.0
-	var espacio := get_world_3d().direct_space_state
-	while llega < Balistica.VIDA_MAXIMA and pos.y > -100.0:
-		var sig := Balistica.avanzar(pos, vel)
-		if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(pos, sig[0])).is_empty():
-			break
-		pos = sig[0]
-		vel = sig[1]
-		llega += Balistica.PASO
-	if llega < 0.12:
-		return
-	_siguiendo = CamaraBala.new()
-	add_child(_siguiendo)
-	_siguiendo.seguir(bala, llega)
-	_siguiendo.termino.connect(_volver_de_la_bala)
-	hud.siguiendo = bala
-	hud.cierre = 1.0
-	hud.soltar_todo()
-	bala.tree_exiting.connect(func() -> void: hud.siguiendo = null)
-	jugador.mostrar_figura(true)
-
-
-func _volver_de_la_bala() -> void:
-	_siguiendo = null
-	hud.siguiendo = null
-	hud.cierre = 0.0
-	hud.soltar_todo()
-	jugador.mostrar_figura(not jugador.con_lente())
-	jugador.camara_activa().make_current()
 
 
 ## Hacia dónde sale la bala: la línea de la mira, más la elevación y la deriva.
@@ -549,16 +533,17 @@ func _salida(elevar: float) -> Vector3:
 ## Lo que diría un observador: por dónde pasa la bala respecto al blanco que se apuntaba.
 func _resultado_previsto(elevar: float) -> String:
 	var linea := _salida(0.0)
-	var elegido: Blanco = null
+	var elegido: Node3D = null
 	var menor := 0.012
-	for b in blancos:
-		var angulo := linea.angle_to(b.centro() - jugador.ojos())
+	var posibles: Array = blancos + patrullas.guardias
+	for b: Variant in posibles:
+		var angulo: float = linea.angle_to(b.centro() - jugador.ojos())
 		if b.en_pie and angulo < menor:
 			menor = angulo
 			elegido = b
 	if elegido == null:
 		return ""
-	var d := elegido.centro() - jugador.ojos()
+	var d: Vector3 = elegido.call(&"centro") - jugador.ojos()
 	var plano := Vector2(d.x, d.z)
 	var vista := Vector2(linea.x, linea.z).normalized()
 	var horizontal := plano.dot(vista)
@@ -590,10 +575,37 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		get_tree().create_timer(metros / SONIDO).timeout.connect(
 			func() -> void: sonar(&"acero", -2.0 - metros / 250.0))
 		return
+	if contra.has_meta(&"guardia"):
+		(contra.get_meta(&"guardia") as Guardia).caer()
+		hud.avisar("Guardia abatido a %s m en %s s" % [Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 4.0)
+		if patrullas.en_pie() == 0:
+			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan guardias", Colores.VERDE, 5.0))
+		return
+	patrullas.pego_una_bala(punto, bala.origen)
 	_polvo(punto + normal * 0.2, metros)
 	hud.avisar(previsto if previsto != "" else "Dio en el suelo a %s m" % Hud.miles(metros))
 	get_tree().create_timer(metros / SONIDO).timeout.connect(
 		func() -> void: sonar(&"polvo", -8.0 - metros / 150.0))
+
+
+## Un tiro de un guardia que ya llegó: te da, o levanta tierra cerca.
+func recibir_tiro(g: Guardia, dano: float) -> void:
+	if hud.hoja == &"abatido":
+		return
+	var de := g.global_position - jugador.global_position
+	if dano <= 0.0:
+		sonar(&"roce", -8.0, randf_range(0.9, 1.15))
+		var lugar := jugador.global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+		lugar.y = mundo.altura(lugar.x, lugar.z) + 0.1
+		_polvo(lugar, 60)
+		return
+	sonar(&"golpe", -3.0)
+	hud.recibir_golpe(de)
+	hud.carrera = false
+	if vida.herir(dano):
+		_cambiar_vista(Jugador.Vista.VALLE)
+		pantalla_mochila.visible = false
+		_abrir(&"abatido")
 
 
 func _al_derribar(_b: Blanco) -> void:

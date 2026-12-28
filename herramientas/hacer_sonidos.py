@@ -103,3 +103,20 @@ for cuando in az.uniform(0.1, 9.8, 420):
     k = np.arange(int(F * 0.02)) / F
     lluvia[n:n + len(k)] += az.uniform(.4, 1.6) * np.sin(2 * np.pi * az.uniform(1400, 4200) * k) * np.exp(-k * 320)
 guardar("lluvia", lluvia, 0.6)
+
+# Alerta: dos golpes graves de aviso
+s = t(0.7)
+alerta = np.zeros(len(s))
+for cuando in (0.0, 0.22):
+    q = np.clip(s - cuando, 0, None)
+    alerta += (s >= cuando) * np.sin(2 * np.pi * (150 - 60 * q) * q) * np.exp(-q * 11)
+guardar("alerta", np.tanh(alerta * 2), 0.8)
+
+# Bala que pasa cerca: chasquido seco y silbido que baja
+s = t(0.35)
+silba = np.sin(2 * np.pi * (3200 * s - 3000 * s ** 2)) * np.exp(-s * 16) * .5
+guardar("roce", az.normal(size=len(s)) * np.exp(-s * 160) * 1.4 + silba, 0.8)
+
+# Golpe en el cuerpo: sordo
+s = t(0.4)
+guardar("golpe", np.sin(2 * np.pi * (95 - 80 * s) * s) * np.exp(-s * 15) + grave(az.normal(size=len(s)), 700) * np.exp(-s * 40) * 2, 0.9)

@@ -90,9 +90,9 @@ func correr() -> void:
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	FileAccess.open("res://salida/.gdignore", FileAccess.WRITE).close()
 	DirAccess.remove_absolute(Principal.ARCHIVO)
+	Principal.con_guardias = false
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
-	juego.camara_bala = false
 	var j := juego.jugador
 	var lejano := juego.blancos[4]
 	await esperar(0.3)

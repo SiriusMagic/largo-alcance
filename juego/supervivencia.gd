@@ -67,7 +67,7 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	if temperatura < 35.0 or temperatura > 38.8:
 		dano += 0.35
 	if dano > 0.0:
-		salud = maxf(5.0, salud - dano * delta)
+		salud = maxf(minf(salud, 5.0), salud - dano * delta)
 	elif agua > 40.0 and comida > 40.0:
 		salud = minf(100.0, salud + 0.05 * delta)
 	# Ruido propio menos lo que tapan la lluvia y el viento
@@ -76,7 +76,7 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		pasos *= 1.35
 	if aguantando:
 		pasos -= 0.05
-	ruido = lerpf(ruido, clampf(0.10 + pasos * 1.3 - tapa(ambiente), 0.0, 1.0), 1.0 - exp(-4.0 * delta))
+	ruido = lerpf(ruido, clampf(0.10 + pasos - tapa(ambiente), 0.0, 1.0), 1.0 - exp(-4.0 * delta))
 
 
 ## Cuánto tapan tus pasos la lluvia y el viento.
@@ -84,11 +84,23 @@ static func tapa(ambiente: Dictionary) -> float:
 	return 0.22 * (ambiente.lluvia as float) + 0.025 * (ambiente.viento as float)
 
 
+## Metros a los que se oyen tus pasos.
+func alcance_ruido() -> float:
+	return 2.0 + 85.0 * pow(ruido, 1.25)
+
+
+## Un disparo que te da. Verdadero si te dejó fuera de combate.
+func herir(dano: float) -> bool:
+	salud = maxf(0.0, salud - dano)
+	pulso = minf(pulso + 25.0, 185.0)
+	return salud <= 0.0
+
+
 ## Un golpe al caer: torcedura y algo de vida.
 func caida(rapidez: float) -> void:
 	if rapidez > 10.0:
 		torcedura = minf(100.0, torcedura + (rapidez - 10.0) * 9.0)
-		salud = maxf(5.0, salud - (rapidez - 10.0) * 2.5)
+		salud = maxf(minf(salud, 5.0), salud - (rapidez - 10.0) * 2.5)
 
 
 # --- Efectos ---------------------------------------------------------------

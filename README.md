@@ -1,6 +1,6 @@
 # Largo Alcance (nombre provisional)
 
-Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km.
+Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Seis guardias patrullan la aldea y el camino: te oyen y te ven según tu ruido, tu postura y la lluvia. Se quitan en Menú → Guardias.
 
 ## Abrirlo
 
@@ -21,9 +21,11 @@ Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Bu
 | `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Agrega aquí las nuevas |
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
-| `juego/camara_bala.gd` | La cámara que sigue a la bala. No cambia el tiro |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/operador.gd` | El personaje: uniforme, casco, mochila y rifle, hechos por código |
+| `juego/patrullas.gd` | Cuántos guardias hay, sus rutas y a qué distancia oyen un tiro |
+| `juego/guardia.gd` | Cómo ve, oye, sospecha, busca y dispara cada uno. La vista está en `VISTA` |
+| `juego/figura_guardia.gd` | Cómo se ven |
 | `juego/supervivencia.gd` | Temperatura, pulso, descanso, agua, comida, piernas, aire y ruido |
 | `juego/clima.gd` | Lluvia y viento. El viento es solo ambiente: no mueve la bala |
 | `juego/colores.gd` | Materiales PBR hechos con ruido (tela, metal, roca, madera) |
@@ -41,9 +43,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, cámara de la bala y botones. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `bala`) corre solo esa parte.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones y guardias. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`) corre solo esa parte.
 
-`herramientas/demo_inicio.gd` recorre el valle, la mochila y un tiro y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

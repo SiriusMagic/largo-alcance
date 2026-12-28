@@ -851,7 +851,7 @@ func _dibujar_vida() -> void:
 			["Ropa mojada", "%d %%" % roundi(v.humedad * 100.0), "Enfría. Se seca sin lluvia, o con el abrigo.", v.humedad > 0.5],
 			["Viento y altura", "%s m/s • %s m" % [decimal(amb.viento), miles(roundi(amb.cota))], "Más viento y más cota, más frío.", amb.viento > 9.0],
 			["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos(juego.cargador)), decimal(Inventario.LIMITE)], "Más peso: menos velocidad y más ruido.", carga > 1.0],
-			["Pasos", v.texto_ruido(), "La lluvia y el viento los tapan.", v.ruido >= 0.6],
+			["Pasos", v.texto_ruido(), "Se oyen a %d m. La lluvia y el viento los tapan." % roundi(v.alcance_ruido()), v.ruido >= 0.6],
 			["Abrigo", "%d min" % ceili(v.abrigo / 60.0) if v.abrigo > 0.0 else "No puesto", "Úsalo desde la mochila." if juego.inventario.cuantos(&"abrigo") > 0 else "Hay uno en la mochila abandonada, cerca del inicio.", false],
 			["Torcedura", "%d %%" % roundi(v.torcedura) if v.torcedura >= 1.0 else "Ninguna", "Por caer de alto. Se cura con una venda.", v.torcedura > 20.0]]:
 		var caja := Rect2(x, y - 26, size.x - _margen.x - x, 104)
@@ -880,7 +880,9 @@ func _dibujar_mision() -> void:
 			detalle = "A %s m de ti, rumbo %03d" % [miles(roundi(b.centro().distance_to(juego.jugador.ojos()))), _rumbo_a(b.global_position)]
 		_texto_en(detalle, caja.position + Vector2(100, 47), 29, LETRA)
 		_texto_der(estado, Vector2(caja.end.x - 28, caja.get_center().y), 28, color)
+	var guardias := juego.patrullas.guardias.size()
 	var y := 240 + juego.blancos.size() * 108 + 34
+	_texto_en("Guardias: %d de %d abatidos. Oyen tus pasos y tus tiros, y te ven menos si vas acostado." % [guardias - juego.patrullas.en_pie(), guardias] if guardias > 0 else "Guardias apagados. Se encienden en el MENÚ.", Vector2(x, y + 46), 28, APAGADO)
 	_texto_en("Récord: %s m   •   Disparos: %d   •   Balas: %d / %d" % [miles(juego.hud.record), juego.disparos, juego.cargador, juego.reserva], Vector2(x, y), 28, HUESO)
 
 
@@ -909,6 +911,10 @@ func _dibujar_mapa() -> void:
 			draw_circle(p, 13, Color(0, 0, 0, 0.6))
 			draw_circle(p, 10, VERDE if not b.en_pie else LED)
 			_texto(str(i + 1), p, 17, NEGRO)
+	for g in juego.patrullas.guardias:
+		if g.en_pie and g.marcado:
+			draw_circle(a_mapa.call(g.global_position), 10, NEGRO)
+			draw_circle(a_mapa.call(g.global_position), 8, AMBAR)
 	for bulto in juego.inventario.bultos:
 		var p: Vector2 = a_mapa.call(bulto.lugar)
 		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), DORADO)
@@ -923,7 +929,7 @@ func _dibujar_mapa() -> void:
 	var x := marco.end.x + 46
 	var y := 150.0
 	_texto_en("Valle", Vector2(x, y), 36, LETRA)
-	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [DORADO, "Mochila en el suelo"]]:
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Guardia marcado"], [DORADO, "Mochila en el suelo"]]:
 		y += 52
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
 		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)

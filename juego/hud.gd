@@ -33,12 +33,14 @@ var guia := ""
 var aviso := ""
 var aviso_color := LETRA
 var hoja := &""               ## qué está abierto encima: nada o menu
-var camara_bala := true
-var siguiendo: Bala              ## la bala que sigue la cámara, si hay una
-var cierre := 0.0                ## segundos que quedan viendo el impacto
 var inventario: Inventario
 var fotos: Maquetas
 var bulto_cerca := false
+var patrullas: Patrullas
+var con_guardias := true
+var guardias_a_la_vista: Array[Guardia] = []
+var _golpe := 0.0                ## destello rojo al recibir un tiro
+var _golpe_de := Vector3.ZERO    ## de dónde vino
 var moviendose := false
 var con_sonido := true
 var a_la_vista: Array[Blanco] = []   ## blancos que el telémetro puede ver sin nada delante
@@ -86,6 +88,7 @@ func _process(delta: float) -> void:
 	_aviso_tiempo -= delta
 	if _aviso_tiempo <= 0.0:
 		aviso = ""
+	_golpe = maxf(0.0, _golpe - delta * 0.9)
 	_luz_arcos = move_toward(_luz_arcos, 1.0 if moviendose or tocando(&"aire") else 0.0, delta * 2.0)
 	jugador.desvio = (centro_mira().y - size.y * 0.5) / size.y
 	_ubicar_botones()
@@ -93,9 +96,6 @@ func _process(delta: float) -> void:
 
 
 func _ubicar_botones() -> void:
-	if siguiendo != null or cierre > 0.0:
-		_botones.clear()
-		return
 	var w := size.x
 	var h := size.y
 	var m := _margen
@@ -171,15 +171,19 @@ func opciones_rapidas() -> Array[StringName]:
 	return lista
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"camara_bala", "CÁMARA DE BALA"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "GUARDIAS"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
 
 func _marco_hoja() -> Rect2:
-	var medida := Vector2(620, 770)
+	var medida := Vector2(620, 520) if hoja == &"abatido" else Vector2(620, 770)
 	return Rect2((size - medida) * 0.5, medida)
 
 
 func _ubicar_hoja() -> void:
 	var marco := _marco_hoja()
+	if hoja == &"abatido":
+		_botones[&"reiniciar"] = Rect2(marco.position + Vector2(50, 268), Vector2(520, 100))
+		_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
+		return
 	for i in MENU.size():
 		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 124 + i * 122), Vector2(marco.size.x - 100, 100))
 
@@ -197,10 +201,6 @@ func _input(evento: InputEvent) -> void:
 const FLECHAS: Array[StringName] = [&"subir", &"bajar", &"izquierda", &"derecha"]
 
 func _bajar_dedo(dedo: int, donde: Vector2) -> void:
-	if siguiendo != null or cierre > 0.0:
-		_dedos[dedo] = &"nada"
-		boton.emit(&"saltar_bala")
-		return
 	for id: StringName in _botones:
 		if (_botones[id] as Rect2).grow(_holgura(id)).has_point(donde):
 			_dedos[dedo] = id
@@ -271,9 +271,6 @@ func soltar_todo() -> void:
 # --- Dibujo ---------------------------------------------------------------
 
 func _draw() -> void:
-	if siguiendo != null or cierre > 0.0:
-		_dibujar_bala_en_vuelo()
-		return
 	if _botones.is_empty():
 		return
 	match jugador.vista:
@@ -283,6 +280,8 @@ func _draw() -> void:
 			_dibujar_mira()
 		Jugador.Vista.TELEMETRO:
 			_dibujar_telemetro()
+	if jugador.con_lente():
+		_dibujar_golpe()
 	var con_mira := jugador.vista == Jugador.Vista.MIRA
 	if guia != "" and jugador.con_lente():
 		_cartel(guia, Vector2(size.x * 0.5, centro_mira().y - radio_mira() + 78 if con_mira else _margen.y + 154.0), 30 if con_mira else 32, LETRA)
@@ -312,6 +311,8 @@ func _dibujar_valle() -> void:
 		draw_arc(p, 23, 0, TAU, 32, Color(HUESO, 0.6), 2, true)
 		Iconos.mochila(self, p, 13, HUESO)
 		_texto("%d m" % ceili(metros), p + Vector2(0, 38), 21, LETRA, true)
+	_avisos_guardias()
+	_dibujar_golpe()
 	_cruz_pequena(size * 0.5)
 	_barra_superior()
 	_panel_cuerpo()
@@ -333,6 +334,8 @@ func _dibujar_valle() -> void:
 	_abajo()
 	if hoja == &"menu":
 		_hoja_menu()
+	elif hoja == &"abatido":
+		_hoja_abatido()
 
 
 func _centro(id: StringName) -> Vector2:
@@ -449,8 +452,9 @@ func _panel_cuerpo() -> void:
 	_texto_en("CARGA:", Vector2(caja.position.x + 18, y), 23, APAGADO)
 	_texto_en("%s kg" % decimal(inventario.kilos(cargador)), Vector2(caja.position.x + 24 + _ancho("CARGA:", 23), y), 24, LED if carga > 1.0 else LETRA)
 	var fin := caja.end.x - 20
-	_texto_der(vida.texto_ruido(), Vector2(fin, y), 24, vida.color_ruido())
-	fin -= _ancho(vida.texto_ruido(), 24) + 24
+	var oido := "%s %d m" % [vida.texto_ruido(), roundi(vida.alcance_ruido())]
+	_texto_der(oido, Vector2(fin, y), 24, vida.color_ruido())
+	fin -= _ancho(oido, 24) + 24
 	Iconos.parlante(self, Vector2(fin, y), 13, vida.color_ruido(), 1 if vida.ruido < 0.3 else (2 if vida.ruido < 0.6 else 3))
 	_texto_der("OÍDO:", Vector2(fin - 20, y), 23, APAGADO)
 
@@ -576,18 +580,6 @@ func _foto(id: StringName, caja: Rect2, luz := 1.0) -> void:
 	draw_texture_rect_region(fotos.get_texture(), Rect2(caja.get_center() - region.size * factor * 0.5, region.size * factor), region, Color(1, 1, 1, luz))
 
 
-## Franjas de cine y la distancia que lleva la bala. Tocar la pantalla la salta.
-func _dibujar_bala_en_vuelo() -> void:
-	draw_rect(Rect2(0, 0, size.x, 96), NEGRO)
-	draw_rect(Rect2(0, size.y - 96, size.x, 96), NEGRO)
-	if siguiendo != null:
-		_texto("%s m" % miles(roundi(siguiendo.global_position.distance_to(siguiendo.origen))), Vector2(size.x * 0.5, size.y - 48), 46, LETRA)
-		_texto_der("%s s" % decimal(siguiendo.tiempo), Vector2(size.x - _margen.x, size.y - 48), 32, APAGADO)
-	elif aviso != "":
-		_texto(aviso, Vector2(size.x * 0.5, size.y - 48), 40, aviso_color)
-	_texto_en("Toca para saltar", Vector2(_margen.x, size.y - 48), 26, APAGADO)
-
-
 func _accion(id: StringName, texto: String, icono: Callable, encendido: bool) -> void:
 	if not _botones.has(id):
 		return
@@ -626,12 +618,72 @@ func _hoja_menu() -> void:
 		var texto: String = fila[1]
 		if fila[0] == &"lluvia":
 			texto += ": %s" % ("LIGERA" if clima.lluvia != Clima.Lluvia.NADA else "NO")
-		elif fila[0] == &"camara_bala":
-			texto += ": %s" % ("SÍ" if camara_bala else "NO")
+		elif fila[0] == &"guardias":
+			texto += ": %s" % ("SÍ" if con_guardias else "NO")
 		elif fila[0] == &"sonido":
 			texto += ": %s" % ("SÍ" if con_sonido else "NO")
 		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
 		_texto(texto, caja.get_center(), 30, LETRA)
+
+
+func _hoja_abatido() -> void:
+	var marco := _fondo_hoja("TE ABATIERON")
+	var medio := marco.position.x + marco.size.x * 0.5
+	_texto("Acércate acostado, con la lluvia a favor,", Vector2(medio, marco.position.y + 140), 28, APAGADO)
+	_texto("y cambia de sitio después de cada tiro.", Vector2(medio, marco.position.y + 180), 28, APAGADO)
+	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "GUARDIAS: %s" % ("SÍ" if con_guardias else "NO")]]:
+		if _botones.has(fila[0]):
+			_panel(_botones[fila[0]], fila[0] == &"reiniciar")
+			_texto(fila[1], _centro(fila[0]), 30, LETRA)
+
+
+func recibir_golpe(de: Vector3) -> void:
+	_golpe = 1.0
+	_golpe_de = de
+
+
+## Borde rojo al recibir un tiro, más fuerte del lado de donde vino.
+func _dibujar_golpe() -> void:
+	var fijo := 0.35 * (1.0 - smoothstep(10.0, 40.0, vida.salud))
+	var luz := maxf(_golpe * 0.75, fijo)
+	if luz < 0.01:
+		return
+	var rojo := Color(0.62, 0.06, 0.03, luz)
+	var nada := Color(rojo, 0.0)
+	var a := 210.0
+	for franja: Array in [
+			[Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, a), Vector2(0, a)], [Vector2(0, size.y), Vector2(size.x, size.y), Vector2(size.x, size.y - a), Vector2(0, size.y - a)],
+			[Vector2(0, 0), Vector2(0, size.y), Vector2(a, size.y), Vector2(a, 0)], [Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(size.x - a, size.y), Vector2(size.x - a, 0)]]:
+		draw_polygon(PackedVector2Array(franja), PackedColorArray([rojo, rojo, nada, nada]))
+	if _golpe > 0.02:
+		_flecha_hacia(_golpe_de, 250.0, Color(LED, _golpe), 0.30, 16)
+
+
+## Arco alrededor del centro que señala una dirección del valle.
+func _flecha_hacia(de: Vector3, radio: float, color: Color, medio_arco: float, grueso: float) -> void:
+	var a := atan2(de.x, -de.z) + jugador.guinada + jugador.mirada.x - PI * 0.5
+	draw_arc(size * 0.5, radio, a - medio_arco, a + medio_arco, 20, color, grueso, true)
+
+
+## Quién sospecha y desde dónde: ámbar mientras duda, rojo cuando ya te vio.
+func _avisos_guardias() -> void:
+	var camara := jugador.camara_activa()
+	for g in patrullas.guardias:
+		if not g.en_pie:
+			continue
+		var alerta := g.estado == Guardia.Estado.ALERTA
+		var de := g.global_position - jugador.global_position
+		if alerta or g.sospecha > 12.0:
+			var color := LED if alerta else AMBAR
+			_flecha_hacia(de, 205.0, Color(color, 0.85 if alerta else 0.25 + g.sospecha * 0.006), 0.05 + 0.13 * g.sospecha / 100.0, 9)
+		if camara.is_position_behind(g.centro()):
+			continue
+		var p := camara.unproject_position(g.global_position + Vector3(0, 2.25, 0))
+		if g.marcado:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(-10, -22), p + Vector2(10, -22)]), AMBAR)
+			_texto("%s m" % miles(roundi(de.length())), p - Vector2(0, 38), 22, LETRA, true)
+		if de.length() < 320.0 and (alerta or g.estado == Guardia.Estado.SOSPECHA or g.estado == Guardia.Estado.BUSCA) and g.hay_linea(camara.global_position):
+			_texto("!" if alerta else "?", p - Vector2(0, 70 if g.marcado else 26), 44, LED if alerta else AMBAR, true)
 
 
 func _dibujar_mira() -> void:
@@ -668,6 +720,11 @@ func _dibujar_telemetro() -> void:
 			continue
 		var medida := Blanco.ALTO_REAL / b.centro().distance_to(jugador.ojos()) / Balistica.MIL * pixeles_por_mil()
 		_esquinas(p, Vector2(maxf(medida * 0.5, 22), maxf(medida * 0.8, 28)), 12, 4)
+	for g in guardias_a_la_vista:
+		var p := camara.unproject_position(g.centro())
+		if ventana.has_point(p):
+			var medida := 1.8 / g.centro().distance_to(jugador.ojos()) / Balistica.MIL * pixeles_por_mil()
+			_esquinas(p, Vector2(maxf(medida * 0.4, 18), maxf(medida * 0.7, 26)), 9, 4, AMBAR)
 	_esquinas(c, Vector2(74, 54), 26, 5)
 	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		draw_line(c + eje * 8, c + eje * 26, LED, 3, true)
@@ -680,11 +737,11 @@ func _dibujar_telemetro() -> void:
 	_selector_zoom()
 
 
-func _esquinas(c: Vector2, medio: Vector2, largo: float, grueso: float) -> void:
+func _esquinas(c: Vector2, medio: Vector2, largo: float, grueso: float, color := LED) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
 			var e := c + Vector2(medio.x * sx, medio.y * sy)
-			for capa: Array in [[Color(0, 0, 0, 0.45), grueso + 4.0], [LED, grueso]]:
+			for capa: Array in [[Color(0, 0, 0, 0.45), grueso + 4.0], [color, grueso]]:
 				draw_line(e + Vector2(grueso * 0.5 * sx, 0), e - Vector2(largo * sx, 0), capa[0], capa[1])
 				draw_line(e + Vector2(0, grueso * 0.5 * sy), e - Vector2(0, largo * sy), capa[0], capa[1])
 

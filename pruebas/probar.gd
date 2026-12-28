@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | bala  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,13 +25,13 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "bala"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
+	Principal.con_guardias = false    # solo salen en su parte
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
-	juego.camara_bala = false    # la cámara lenta se prueba aparte
 	await esperar(1.0)
 	print("        pantalla ", juego.hud.size)
 	for parte in partes:
@@ -43,7 +43,7 @@ func correr() -> void:
 			"tactil": await tactil()
 			"inicio": await inicio()
 			"mochila": await mochila()
-			"bala": await bala()
+			"guardias": await guardias()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -610,42 +610,149 @@ func arrastrar_celda(p: PantallaMochila, de: Contenedor, desde: Vector2i, a: Con
 	en_mochila(p, "sube", a_punto)
 
 
-# --- Cámara que sigue a la bala ---------------------------------------------------
+# --- Guardias ------------------------------------------------------------------
 
-func bala() -> void:
+## Pone a uno solo, mirando hacia `rumbo`, sin ruta que lo distraiga.
+func guardia_en(lugar: Vector3, hacia: Vector3) -> Guardia:
+	var g := juego.patrullas.guardias[0]
+	g.position = Vector3(lugar.x, juego.mundo.altura(lugar.x, lugar.z), lugar.z)
+	g.rotation.y = g._rumbo(hacia)
+	g.estado = Guardia.Estado.PATRULLA
+	g.sospecha = 0.0
+	g._espera = 0.0
+	return g
+
+
+## Lo que siente en `segundos` sin moverse del sitio.
+func sentir(g: Guardia, segundos: float, oido: float, tapa: float) -> float:
+	for i in roundi(segundos / 0.2):
+		g._sentir(0.2, oido, tapa)
+		if g.estado != Guardia.Estado.PATRULLA:
+			break
+	return g.sospecha
+
+
+func guardias() -> void:
 	var j := juego.jugador
-	var lejano := juego.blancos[4]
-	j.cambiar_vista(Jugador.Vista.MIRA)
-	j.mirar_a(lejano.centro())
-	await esperar(0.2)
+	var p := juego.patrullas
+	p.desplegar(juego)
+	revisar(p.guardias.size() == 6 and p.en_pie() == 6, "salen seis guardias")
+	var antes: Array = p.guardias.map(func(g: Guardia) -> Vector3: return g.global_position)
+	# Dos minutos de patrulla sin tocar nada
+	var adentro := 0
+	for i in 40:
+		await esperar(3.0)
+		var espacio := j.get_world_3d().direct_space_state
+		for g in p.guardias:
+			var q := PhysicsPointQueryParameters3D.new()
+			q.position = g.global_position + Vector3(0, 1.2, 0)
+			q.collision_mask = 1
+			if not espacio.intersect_point(q).is_empty():
+				adentro += 1
+	var andado := 9999.0
+	for i in 6:
+		andado = minf(andado, p.guardias[i].global_position.distance_to(antes[i]))
+	revisar(p.guardias.all(func(g: Guardia) -> bool: return g.estado == Guardia.Estado.PATRULLA), "en dos minutos quieto en el Mirador nadie sospecha")
+	revisar(adentro == 0, "ninguno atraviesa casas ni rocas (%d)" % adentro)
+	print("        el que menos se alejó: %.0f m" % andado)
+	revisar(p.guardias.all(func(g: Guardia) -> bool: return g._tramo > 0 or g.global_position.distance_to(Vector3(g.ruta[0].x, g.global_position.y, g.ruta[0].y)) > 5.0), "todos recorren su ruta")
+
+	# Oído: los metros salen del ruido que haces de verdad
+	var v := Supervivencia.new()
+	var lluvia := {"lluvia": 1.0, "viento": 6.0, "grados": 18.0, "cota": 1420.0}
+	var seco := {"lluvia": 0.0, "viento": 2.0, "grados": 18.0, "cota": 1420.0}
+	var metros := {}
+	for caso: Array in [["quieto", 0.0, 0, seco], ["despacio", 1.5, 0, seco], ["andando", 4.5, 0, seco], ["corriendo", 11.0, 0, seco], ["corriendo con lluvia", 11.0, 0, lluvia], ["acostado", 1.0, 2, seco]]:
+		for i in 100:
+			v.avanzar(caso[1], caso[2], 0.71, 0.0, caso[3], 0.05)
+		metros[caso[0]] = v.alcance_ruido()
+		print("        %s: te oyen a %.0f m" % [caso[0], v.alcance_ruido()])
+	revisar(metros["quieto"] < 6 and metros["despacio"] < metros["andando"] and metros["andando"] < metros["corriendo"] and metros["corriendo con lluvia"] < metros["corriendo"] * 0.8, "más paso, más ruido; la lluvia lo tapa")
+
+	# Un guardia de espaldas, a 30 m
+	var yo := j.global_position
+	var atras := yo + Vector3(0, 0, -30)
+	revisar(sentir(guardia_en(atras, atras + Vector3(0, 0, -50)), 10.0, metros["despacio"], 1.0) < 1.0, "de espaldas a 30 m y tú despacio: no se entera")
+	var g := guardia_en(atras, atras + Vector3(0, 0, -50))
+	sentir(g, 10.0, metros["corriendo"], 0.0)
+	revisar(g.estado == Guardia.Estado.SOSPECHA, "de espaldas a 30 m y tú corriendo: sospecha")
+	revisar(g.ultimo.distance_to(yo) < 8.0, "y sabe más o menos dónde (%.0f m de error)" % g.ultimo.distance_to(yo))
+	# Vista según postura, a 70 m y de frente, en el llano
+	j.position = Vector3(Mundo.camino(880.0) + 25.0, 0, 880.0)
+	j.position.y = juego.mundo.altura(j.position.x, j.position.z) + 0.1
+	await esperar(0.5)
+	var llano := j.global_position
+	var frente := llano + Vector3(0, 0, -70)
+	var vistos: Array[float] = []
+	for postura: int in 3:
+		j.postura = postura as Jugador.Postura
+		await esperar(1.0)
+		g = guardia_en(frente, llano)
+		var tardo := 0.0
+		while tardo < 20.0 and g.estado != Guardia.Estado.ALERTA:
+			g._sentir(0.2, 2.0, 1.0)
+			tardo += 0.2
+		vistos.append(tardo)
+	print("        a 70 m te descubre en %.1f s de pie, %.1f agachado, %.1f acostado (20 es nunca)" % [vistos[0], vistos[1], vistos[2]])
+	revisar(vistos[0] < vistos[1] and vistos[1] < 20.0 and vistos[2] >= 20.0, "acostado a 70 m no te ve")
+	j.postura = Jugador.Postura.DE_PIE
+	j.position = yo
+	await esperar(1.0)
+
+	# Tiros: cerca se oyen, lejos no
+	for otro in p.guardias:
+		otro.position = Vector3(0, 0, -900)
+		otro.estado = Guardia.Estado.PATRULLA
+		otro.sospecha = 0.0
+	g = guardia_en(yo + Vector3(20, 0, -300), yo + Vector3(20, 0, -600))
+	p.se_oyo_un_tiro(yo)
+	revisar(g.estado != Guardia.Estado.PATRULLA and p.guardias[1].estado == Guardia.Estado.PATRULLA, "un tiro alarma a 300 m y no a 2 km")
+
+	# El láser lo marca y una bala lo baja
+	for otro in p.guardias:
+		otro.set_process(false)
+	juego.set_physics_process(false)
+	g = guardia_en(Vector3(-40, 0, 780), Vector3(-40, 0, 700))
+	await esperar(0.1)
+	j.cambiar_vista(Jugador.Vista.TELEMETRO)
+	j.mirar_a(g.centro())
 	juego.medir()
 	await esperar(0.6)
-	for con_camara: bool in [false, true]:
-		juego.camara_bala = con_camara
-		juego.torreta = snappedf(juego.hud.correccion_ideal, 0.1)
-		juego.recarga = 0.0
-		juego.disparar()
-		var aviso := ""
-		var vuelo := 0
-		while lejano.en_pie and vuelo < 1500:
-			await physics_frame
-			vuelo += 1
-			if con_camara and vuelo == 100:
-				revisar(root.get_camera_3d() is CamaraBala and juego.hud.siguiendo != null, "la cámara va con la bala")
-				revisar(root.get_camera_3d().global_position.distance_to(juego.hud.siguiendo.global_position) < 2.5, "pegada a ella, a %.1f m" % root.get_camera_3d().global_position.distance_to(juego.hud.siguiendo.global_position))
-		aviso = juego.hud.aviso
-		revisar(not lejano.en_pie, "%s cámara: impacto en %.1f s de pantalla. «%s»" % ["con" if con_camara else "sin", vuelo / 60.0, aviso])
-		await esperar(2.2)
-		lejano.levantar()
-		await esperar(0.7)
-	revisar(juego._siguiendo == null and root.get_camera_3d() == j.camara_activa(), "después vuelve a la mira")
-	# Un toque la salta y la bala sigue su vuelo
+	revisar(g.marcado and absf(juego.hud.distancia - j.ojos().distance_to(g.centro())) < 3.0, "el telémetro lo marca a %.0f m" % juego.hud.distancia)
+	j.cambiar_vista(Jugador.Vista.MIRA)
+	j.mirar_a(g.centro())
+	juego.torreta = snappedf(juego.hud.correccion_ideal, 0.1)
 	juego.recarga = 0.0
+	juego.cargador = 5
 	juego.disparar()
-	await esperar(0.8)
-	dedo(0, Vector2(900, 500), true)
-	dedo(0, Vector2(900, 500), false)
-	await process_frame
-	revisar(juego._siguiendo == null and root.get_camera_3d() == j.camara_activa(), "un toque la salta")
-	await esperar(4.5)
-	revisar(not lejano.en_pie, "y la bala llega igual")
+	await esperar(1.5)
+	revisar(not g.en_pie and "abatido" in juego.hud.aviso, "y cae: «%s»" % juego.hud.aviso)
+	revisar(p.en_pie() == 5, "quedan cinco")
+	juego.set_physics_process(true)
+	j.cambiar_vista(Jugador.Vista.VALLE)
+
+	# Combate de verdad: dos te ven a 60 m y avisan
+	var a := p.guardias[1]
+	var b := p.guardias[2]
+	for par: Array in [[a, Vector3(-12, 0, -60)], [b, Vector3(15, 0, -75)]]:
+		var q: Vector3 = yo + (par[1] as Vector3)
+		(par[0] as Guardia).position = Vector3(q.x, juego.mundo.altura(q.x, q.z), q.z)
+	a.rotation.y = a._rumbo(yo)
+	b.rotation.y = b._rumbo(b.global_position + Vector3(0, 0, -50))
+	a.alertar(yo, true)
+	revisar(b.estado == Guardia.Estado.ALERTA, "el que te descubre avisa al compañero")
+	var salud := juego.vida.salud
+	var segundos := 0.0
+	while not paused and segundos < 90.0:
+		await esperar(0.5)
+		segundos += 0.5
+		if salud == 100.0 and juego.vida.salud < 100.0:
+			salud = juego.vida.salud
+			print("        primer impacto a los %.1f s: vida %.0f" % [segundos, salud])
+	revisar(paused and juego.hud.hoja == &"abatido" and juego.vida.salud <= 0.0, "de pie y a la vista te abaten en %.0f s" % segundos)
+	juego.hud._ubicar_botones()
+	revisar(juego.hud._botones.has(&"reiniciar") and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "y sale REINTENTAR")
+	Principal.con_guardias = true
+	juego._al_tocar(&"guardias")
+	revisar(p.guardias.is_empty() and not Principal.con_guardias, "GUARDIAS: NO los quita, para practicar con las placas")
+	paused = false
