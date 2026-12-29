@@ -254,6 +254,17 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 			m.poner(Molde.bloque(Vector3(0.94, 1.24, 0.13), 16.0), Colores.liso(Color("e3dac2"), 0.9), Transform3D(Basis(), Vector3(0.045, 0, 0)))
 			m.poner(Molde.bloque(Vector3(0.07, 1.33, 0.21), 10.0), Colores.liso(Color("2b211a"), 0.8), Transform3D(Basis(), Vector3(0.28, 0, 0)))
 			angulo = Vector3(18, -34, -10)
+		&"llave_bodega", &"llave_cuartel", &"llave_taller":
+			var bronce := Colores.laton() if id != &"llave_cuartel" else Colores.metal()
+			for k in 14:
+				var a := TAU * k / 14.0
+				m.poner(Molde.bola(0.07, 0.07, 0.05), bronce, Transform3D(Basis(), Vector3(cos(a) * 0.24, 0.48 + sin(a) * 0.24, 0)))
+			m.poner(Molde.bloque(Vector3(0.11, 0.92, 0.09), 6.0), bronce, Transform3D(Basis(), Vector3(0, -0.20, 0)))
+			for k in 3:
+				m.poner(Molde.bloque(Vector3([0.26, 0.18, 0.24][k], 0.08, 0.08), 5.0), bronce, Transform3D(Basis(), Vector3(0.13, -0.60 + k * 0.13, 0)))
+			var tono: Color = {&"llave_bodega": Color("b5372a"), &"llave_cuartel": Color("3f5f74"), &"llave_taller": Color("5d6b3a")}[id]
+			m.poner(Molde.bloque(Vector3(0.30, 0.42, 0.05), 8.0), Colores.tela(tono), Transform3D(Basis(Vector3.BACK, 0.35), Vector3(-0.34, 0.12, 0.05)))
+			angulo = Vector3(12, -22, -18)
 		&"kit_limpieza":
 			m.poner(Molde.tubo([[0, 0.24, 0.24], [0.62, 0.24, 0.24], [0.72, 0.10, 0.10], [0.92, 0.08, 0.08], [1.1, 0.02, 0.02]], 2.0, 16), Colores.liso(Color("d3cdbb"), 0.5), Transform3D(Basis(), Vector3(1.05, -0.45, 0)))
 			m.poner(Molde.tubo([[0.18, 0.245, 0.245], [0.46, 0.245, 0.245]], 2.0, 16), Colores.liso(Color("9c4028"), 0.6), Transform3D(Basis(), Vector3(1.05, -0.45, 0)))

@@ -7,6 +7,7 @@ var ancho := 0
 var alto := 0
 var objetos: Array[Objeto] = []
 var ranura := &""                 ## si no está vacía, solo entra una cosa de esa ranura
+var solo := ""                    ## si no está vacío, solo entra lo que tenga ese dato: las llaves en el llavero
 var buscado := true               ## lo propio ya está ordenado; lo ajeno hay que registrarlo
 var segundos := 0.0               ## cuánto falta para ver la próxima cosa
 var vistos := 0                   ## cuántas ya se descubrieron
@@ -36,6 +37,8 @@ func en(celda: Vector2i) -> Objeto:
 
 func cabe(o: Objeto, celda: Vector2i) -> bool:
 	if ranura != &"" and (o.dato("ranura") != ranura or objetos.any(func(p: Objeto) -> bool: return p != o)):
+		return false
+	if solo != "" and o.dato(solo) == null:
 		return false
 	var sitio := Rect2i(celda, o.medida())
 	if not Rect2i(0, 0, ancho, alto).encloses(sitio) or _se_contiene(o):
@@ -95,6 +98,7 @@ static func _apilar(o: Objeto, otro: Objeto) -> bool:
 	if pasa <= 0:
 		return false
 	otro.cantidad += pasa
+	otro.hallado = otro.hallado and o.hallado      # lo tuyo no se vuelve ajeno por juntarlo
 	o.cantidad -= pasa
 	return o.cantidad == 0
 

@@ -663,6 +663,7 @@ func desplegar() -> void:
 		campana.pasar(posmod(23 * 60 - campana.minutos, 24 * 60))
 	campana.informe = {}
 	campana.inventario.almacen = null
+	campana.anterior = campana.hacer_kit("Anterior")
 	con_guardias = Operaciones.LISTA[campana.operacion].guardias
 	foto = campana.a_texto()
 	campana.guardar()
@@ -683,7 +684,9 @@ func volver_a_base(a_salvo: bool) -> void:
 	campana.lluvia = clima.lluvia != Clima.Lluvia.NADA
 	var por_reportes := reportados * PAGA_REPORTE if a_salvo and datos.guardias else 0
 	campana.presupuesto += pago + por_reportes
-	campana.informe = {"nombre": datos.nombre, "cumplida": cumplio, "abortada": urgente and not cumplio, "salvo": a_salvo, "avance": "%d de %d %s" % a, "pago": pago, "disparos": disparos, "impactos": impactos,
+	var perdido := 0 if a_salvo else inventario.perder_hallado()
+	inventario.hacer_propio()
+	campana.informe = {"perdido": perdido, "nombre": datos.nombre, "cumplida": cumplio, "abortada": urgente and not cumplio, "salvo": a_salvo, "avance": "%d de %d %s" % a, "pago": pago, "disparos": disparos, "impactos": impactos,
 		"descubierto": descubierto, "minutos": int(clima.tiempo / 60.0), "reportados": reportados, "por_reportes": por_reportes}
 	Misiones.sumar_salida(self, cumplio, a_salvo)
 	vida.salud = maxf(vida.salud, 30.0)
@@ -702,7 +705,12 @@ func volver_a_base(a_salvo: bool) -> void:
 
 func reintentar() -> void:
 	if foto != "":
+		var salvado: Array = inventario.fuerte.objetos + inventario.llavero.objetos
 		campana = Campana.de_texto(foto)
+		# Lo que alcanzaste a poner en la caja fuerte y en el llavero no se pierde
+		for o: Objeto in salvado:
+			if o.hallado and not campana.inventario.fuerte.guardar(o):
+				campana.inventario.llavero.guardar(o)
 	con_guardias = hud.con_guardias
 	_recargar_escena()
 
@@ -1200,6 +1208,16 @@ func usar_puerta(de_golpe := false) -> void:
 	var c := casa_a_la_mano()
 	if c == null or (de_golpe and c.abierta):
 		return
+	if c.llave != &"" and not c.abierta:
+		if de_golpe:
+			sonar(&"golpe", -2.0, 0.5)
+		elif inventario.llave(c.llave) == null:
+			sonar(&"clic", -8.0, 0.45)
+			hud.avisar("%s está con llave. Suelen llevarla los líderes; corriendo la tumbas, pero se oye" % Objeto.CATALOGO[c.llave].abre.capitalize(), Hud.AMBAR, 4.0)
+			return
+		else:
+			hud.avisar("Abriste con la %s" % Objeto.CATALOGO[c.llave].nombre.to_lower(), Colores.VERDE, 2.5)
+		c.llave = &""
 	c.mover_puerta(not c.abierta, de_golpe)
 	if de_golpe:
 		vida.ruido = 1.0

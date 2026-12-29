@@ -27,6 +27,9 @@ var capa := Contenedor.new("Capa", 3, 2)
 var malla := Contenedor.new("Malla de la mira", 1, 1)
 ## Los cascos donde se pueden montar las gafas nocturnas.
 const CON_MONTURA: Array[StringName] = [&"casco", &"casco_ligero"]
+var fuerte := Contenedor.new("Caja fuerte", 2, 2)      ## lo de aquí no se pierde nunca
+var llavero := Contenedor.new("Llavero", 3, 1)
+var faltan := 0                             ## cuántas cosas no cupieron la última vez que se achicó algo
 var ropa: Vestuario                         ## para sumar lo que pesa de más
 var almacen: Contenedor                     ## el depósito, solo en la base
 ## El rifle, que guarda las balas que tiene puestas. Siempre hay uno: se cambia, no se quita
@@ -57,6 +60,7 @@ func _init() -> void:
 		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
+	llavero.solo = "abre"
 	colgada.ranura = &"larga"
 	capa.ranura = &"capa"
 	malla.ranura = &"malla"
@@ -83,6 +87,49 @@ func ranuras() -> Array[Contenedor]:
 	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas, espaldar, panel, capa, malla]   # las nuevas van al final: así se leen las partidas viejas
 
 
+## Todo lo que lleva encima, en el orden en que se guarda. Lo nuevo va siempre al final, para leer las partidas viejas.
+func sitios() -> Array[Contenedor]:
+	var lista := propios()
+	lista.append_array(ranuras())
+	lista.append(fuerte)
+	lista.append(llavero)
+	return lista
+
+
+## Al morir o abandonar se pierde lo que recogiste en la salida, menos lo de la caja fuerte, el llavero y lo puesto.
+func perder_hallado() -> int:
+	var n := 0
+	for c in propios():
+		n += _perder(c)
+	return n
+
+
+func _perder(c: Contenedor) -> int:
+	var n := 0
+	for o: Objeto in c.objetos.duplicate():
+		if o.dentro != null:
+			n += _perder(o.dentro)
+		if o.hallado and o.vacio():
+			c.quitar(o)
+			n += 1
+	return n
+
+
+## De vuelta en la base, lo encontrado ya es tuyo.
+func hacer_propio() -> void:
+	for c in sitios():
+		for o in c.todo():
+			o.hallado = false
+
+
+## La llave que abre eso, si la llevas.
+func llave(de: StringName) -> Objeto:
+	for o in todo():
+		if o.id == de:
+			return o
+	return null
+
+
 ## Qué hay en una ranura, o nada.
 static func en_ranura(c: Contenedor) -> StringName:
 	return &"" if c.objetos.is_empty() else c.objetos[0].id
@@ -103,7 +150,7 @@ func a_la_mano(o: Objeto) -> bool:
 
 func todo() -> Array[Objeto]:
 	var lista: Array[Objeto] = []
-	for c in propios():
+	for c: Contenedor in propios() + [fuerte, llavero]:
 		lista.append_array(c.todo())
 	return lista
 
@@ -111,7 +158,7 @@ func todo() -> Array[Objeto]:
 ## Lo puesto, lo guardado y las balas.
 func kilos() -> float:
 	var total := KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)
-	for c in propios() + ranuras():
+	for c in sitios():
 		total += c.kilos()
 	return total
 
@@ -143,7 +190,7 @@ func cuantos(cual: StringName) -> int:
 
 
 func contenedor_de(o: Objeto) -> Contenedor:
-	var pendientes: Array[Contenedor] = propios() + ranuras()
+	var pendientes := sitios()
 	for b in bultos:
 		pendientes.append(b.dentro)
 	if almacen != null:
@@ -175,7 +222,7 @@ func gastar_de(o: Objeto) -> void:
 
 ## Lo mete en el primer sitio donde quepa.
 func guardar(o: Objeto) -> bool:
-	for c: Contenedor in [mochila, chaleco, bolsillos]:
+	for c: Contenedor in ([llavero, mochila, chaleco, bolsillos] if o.dato("abre") != null else [mochila, chaleco, bolsillos]):
 		if c.guardar(o):
 			return true
 	return false
@@ -300,15 +347,15 @@ func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
 
 ## Cuántas celdas tienen el chaleco y la mochila puestos. Falso si lo que llevas no entra en uno más chico.
 func ajustar_chaleco() -> bool:
-	mochila.nombre = "Sin mochila" if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("nombre")
-	return _ajustar(chaleco, Vector2i(2, 1) if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas"), mochila) \
-		and _ajustar(mochila, Vector2i(3, 1) if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("bolsas"), chaleco)
+	mochila.nombre = "Mochila" if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("nombre")
+	return _ajustar(chaleco, Vector2i.ZERO if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas"), mochila) \
+		and _ajustar(mochila, Vector2i.ZERO if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("bolsas"), chaleco)
 
 
 func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
-	var antes := Vector2i(cual.ancho, cual.alto)
-	if bolsas == antes:
+	if bolsas == Vector2i(cual.ancho, cual.alto):
 		return true
+	var antes := _foto([cual, otro, bolsillos, almacen])
 	cual.ancho = bolsas.x
 	cual.alto = bolsas.y
 	var sobran: Array[Objeto] = []
@@ -316,47 +363,68 @@ func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
 		if not Rect2i(0, 0, bolsas.x, bolsas.y).encloses(Rect2i(o.celda, o.medida())):
 			sobran.append(o)
 			cual.quitar(o)
-	var bien := true
+	sobran.sort_custom(func(p: Objeto, q: Objeto) -> bool: return p.medida().x * p.medida().y > q.medida().x * q.medida().y)
+	faltan = 0
 	for o in sobran:
-		if not bien or (not cual.guardar(o) and not otro.guardar(o) and not (almacen != null and almacen.guardar(o))):
-			if bien:
-				cual.ancho = antes.x      # no hay sitio en ningún lado: se queda como estaba
-				cual.alto = antes.y
-				bien = false
-			if cual.hueco(o).x >= 0:
-				cual.guardar(o)
-			else:
-				cual.objetos.append(o)
-	return bien
+		if not cual.guardar(o) and not otro.guardar(o) and not bolsillos.guardar(o) and not (almacen != null and almacen.guardar(o)):
+			faltan += 1
+	if faltan > 0:
+		_volver(antes)            # no hay sitio en ningún lado: se queda como estaba
+	return faltan == 0
+
+
+## Cómo está cada contenedor, para poder dejarlo igual.
+func _foto(cuales: Array) -> Array:
+	return cuales.filter(func(c: Contenedor) -> bool: return c != null).map(func(c: Contenedor) -> Array:
+		return [c, c.ancho, c.alto, c.objetos.duplicate(), c.objetos.map(func(o: Objeto) -> Array: return [o.celda, o.girado, o.cantidad])])
+
+
+func _volver(foto: Array) -> void:
+	for f: Array in foto:
+		var c: Contenedor = f[0]
+		c.ancho = f[1]
+		c.alto = f[2]
+		c.objetos.assign(f[3])
+		for k in c.objetos.size():
+			c.objetos[k].celda = f[4][k][0]
+			c.objetos[k].girado = f[4][k][1]
+			c.objetos[k].cantidad = f[4][k][2]
+
+
+## Se quita el chaleco o la mochila y lo pone en esa celda, o donde quepa si no se dice. Falso, y todo igual, si lo que
+## llevaba dentro no tiene a dónde ir: `faltan` dice cuántas cosas estorban.
+func quitar_pieza(en: Contenedor, a: Contenedor = null, celda := Vector2i.ZERO, al_suelo := false) -> bool:
+	var antes := _foto([en, chaleco, mochila, bolsillos, almacen, a])
+	var o := en.objetos[0]
+	en.quitar(o)
+	faltan = 0
+	if ajustar_chaleco() and (al_suelo or (a.poner(o, celda) if a != null else guardar(o))):
+		return true
+	_volver(antes)
+	return false
 
 
 # --- Placas y lo que va puesto -------------------------------------------------
 
-## Pone esa pieza en su ranura y guarda la que había. Falso si la vieja no cabe en ningún lado.
+## Pone esa pieza en su ranura y guarda la que había. Falso si la vieja, o lo que llevaba dentro, no cabe en ningún lado.
 func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 	var de := contenedor_de(o)
 	if de == en:
 		return true
+	faltan = 0
+	var antes := _foto([de, en, chaleco, mochila, bolsillos, almacen])
 	var vieja: Objeto = null if en.objetos.is_empty() else en.objetos[0]
 	var celda := o.celda
 	de.quitar(o)
 	if vieja != null:
 		en.quitar(vieja)
-		if not de.poner(vieja, celda) and not guardar(vieja):
-			en.poner(vieja, Vector2i.ZERO)
-			de.poner(o, celda)
+		if not de.poner(vieja, celda) and not de.guardar(vieja) and not guardar(vieja):
+			_volver(antes)
 			return false
 	o.girado = false
 	en.poner(o, Vector2i.ZERO)
 	if (en == torso or en == espaldar) and not ajustar_chaleco():
-		# Lo del chaleco viejo no cabe en el nuevo: vuelve todo atrás
-		en.quitar(o)
-		var vuelve := contenedor_de(vieja) if vieja != null else null
-		if vuelve != null:
-			vuelve.quitar(vieja)
-			en.poner(vieja, Vector2i.ZERO)
-		de.poner(o, celda)
-		ajustar_chaleco()
+		_volver(antes)            # lo del chaleco viejo no cabe en el nuevo: vuelve todo atrás
 		return false
 	return true
 
@@ -441,5 +509,7 @@ func dejar_mochila(lugar: Vector3, con_radio := true) -> Bulto:
 	if not con_radio:
 		b.dentro.quitar(b.dentro.en(Vector2i.ZERO))
 	b.dentro.buscado = false
+	for o in b.dentro.todo():
+		o.hallado = true
 	bultos.append(b)
 	return b

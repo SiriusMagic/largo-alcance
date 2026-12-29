@@ -33,6 +33,8 @@ var supresor := 8.0                 ## desgaste
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
 var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
 var misiones := {}                  ## por categoría: turno, desde dónde se cuenta y cuáles se cobraron
+var anterior := {}                  ## con qué saliste la última vez: un paquete sin nombre
+var auto_equipar := false           ## volver a equiparlo solo al regresar
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
@@ -169,14 +171,18 @@ func devolver(lista: Array[Objeto]) -> int:
 
 # --- Paquetes --------------------------------------------------------------------
 
-## Guarda lo que llevas ahora: qué es, cuánto y dónde va.
+## Guarda lo que llevas ahora: qué es, cuánto y dónde va. La caja fuerte y el llavero se quedan como están.
 func guardar_kit(nombre: String) -> void:
+	kits.append(hacer_kit(nombre))
+
+
+func hacer_kit(nombre: String) -> Dictionary:
 	var piezas: Array = []
 	var sitios := inventario.propios() + inventario.ranuras()
 	for i in sitios.size():
 		for o in sitios[i].objetos:
 			piezas.append([i, _a_datos(o)])
-	kits.append({"nombre": nombre, "piezas": piezas, "ropa": vestuario.puesto.duplicate(), "kilos": roundi(inventario.kilos() * 100.0) / 100.0})
+	return {"nombre": nombre, "piezas": piezas, "ropa": vestuario.puesto.duplicate(), "kilos": roundi(inventario.kilos() * 100.0) / 100.0}
 
 
 func vaciar_equipo() -> void:
@@ -191,7 +197,7 @@ func vaciar_equipo() -> void:
 ## Qué le falta a un paquete con lo que hay en el depósito y lo que llevas. [[id, cuántos]]
 func falta(kit: Dictionary) -> Array:
 	var hay := {}
-	for o: Objeto in deposito.todo() + inventario.todo() + _en_ranuras():
+	for o: Objeto in deposito.todo() + _encima():
 		hay[o.id] = hay.get(o.id, 0) + o.cantidad
 	var pide := {}
 	for p: Array in kit.piezas:
@@ -203,10 +209,10 @@ func falta(kit: Dictionary) -> Array:
 	return lista
 
 
-func _en_ranuras() -> Array[Objeto]:
+func _encima() -> Array[Objeto]:
 	var lista: Array[Objeto] = []
-	for c in inventario.ranuras():
-		lista.append_array(c.objetos)
+	for c: Contenedor in inventario.propios() + inventario.ranuras():
+		lista.append_array(c.todo())
 	return lista
 
 
@@ -275,7 +281,7 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "cuentas", "misiones"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "cuentas", "misiones", "anterior", "auto_equipar"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -285,7 +291,7 @@ func a_texto() -> String:
 	d["cuerpo"] = {}
 	for n in CUERPO:
 		d.cuerpo[n] = vida.get(n)
-	d["equipo"] = (inventario.propios() + inventario.ranuras()).map(func(c: Contenedor) -> Array: return c.objetos.map(_a_datos))
+	d["equipo"] = inventario.sitios().map(func(c: Contenedor) -> Array: return c.objetos.map(_a_datos))
 	return var_to_str(d)
 
 
@@ -303,10 +309,12 @@ static func de_texto(texto: String) -> Campana:
 	c.vestuario.puesto = d.ropa
 	c.inventario.rapido = d.rapido
 	c.deposito.objetos.assign(d.deposito.map(_de_datos))
-	var sitios := c.inventario.propios() + c.inventario.ranuras()
+	var sitios := c.inventario.sitios()
 	for i in mini(sitios.size(), d.equipo.size()):
 		sitios[i].objetos.assign(d.equipo[i].map(_de_datos))
+	c.inventario.almacen = c.deposito       # lo que ya no quepa va al depósito, nunca se pierde
 	c.inventario.ajustar_chaleco()
+	c.inventario.almacen = null
 	return c
 
 

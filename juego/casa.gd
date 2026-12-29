@@ -19,6 +19,7 @@ var de_madera := false                  ## cabaña de la selva
 var semilla := 1
 var lleva: Array[StringName] = [&"cajones", &"cama", &"despensa"]
 var con_gas := true
+var llave := &""                        ## la que hace falta, si está cerrada
 var abierta := false
 var mundo: Mundo
 var _hoja := Node3D.new()

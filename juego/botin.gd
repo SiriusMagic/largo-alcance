@@ -32,6 +32,7 @@ static func de_enemigo(quien: Guardia, semilla: int) -> Contenedor:
 			_con(c, &"pila_aa", azar.randi_range(1, 3))
 			_con(c, &"notas")
 			_con(c, &"racion")
+			_con(c, [&"llave_bodega", &"llave_cuartel", &"llave_taller"][semilla % 3])
 			_con(c, &"analgesico", azar.randi_range(1, 3))
 			_con(c, &"pila", azar.randi_range(1, 2))
 			_con(c, [&"bateria_chica", &"panel_chico", &"cargador_pistola"][azar.randi() % 3])
@@ -82,6 +83,7 @@ static func de_mueble(cual: StringName, semilla: int) -> Contenedor:
 		&"cama":
 			elegir.call([[&"analgesico", 3], [&"notas", 1], [&"bateria_chica", 1], [&"pila_aa", 4], [&"manta", 1], [&"cargador_45", 1]], azar.randi_range(1, 3))
 		&"camioneta":
+			_con(c, &"llave_bodega" if semilla % 2 == 0 else &"llave_cuartel")
 			elegir.call([[&"botella", 2], [&"linterna", 1], [&"caja_39", 30], [&"bateria_externa", 1], [&"kit_limpieza", 1], [&"venda", 2], [&"notas", 1], [&"shemagh", 1], [&"lata", 1]], azar.randi_range(3, 5))
 		&"despensa":
 			elegir.call([[&"pan", 3], [&"lata", 2], [&"botella", 2], [&"snack", 4], [&"carne_seca", 3], [&"galletas", 2], [&"agua", 1]], azar.randi_range(3, 5))
@@ -103,4 +105,6 @@ static func _con(c: Contenedor, id: StringName, n := 1, balas := -1) -> void:
 
 static func _listo(c: Contenedor) -> Contenedor:
 	c.buscado = c.objetos.is_empty()
+	for o in c.todo():
+		o.hallado = true
 	return c

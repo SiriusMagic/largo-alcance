@@ -93,6 +93,8 @@ func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int
 	c.de_madera = madera
 	c.con_gas = gas
 	c.lleva.assign(muebles)
+	if &"cajon_municion" in muebles:          # donde guardan munición, echan llave
+		c.llave = [&"llave_bodega", &"llave_cuartel", &"llave_taller"][casas.filter(func(otra: Casa) -> bool: return otra.llave != &"").size() % 3]
 	# La puerta da al lado donde el suelo queda a su nivel, para que no se entierre
 	var suave := INF
 	for k in 4:

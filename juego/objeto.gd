@@ -22,6 +22,9 @@ const PROPIOS := {
 	&"boonie": {"nombre": "Sombrero de ala", "categoria": &"chaleco", "kilos": 0.14, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Rompe la silueta: te ven menos"},
 	&"auricular": {"nombre": "Auricular táctico", "categoria": &"chaleco", "kilos": 0.35, "w": 2, "h": 2, "max": 1, "ranura": &"oidos", "hace_ver": "Oyes pasos a 45 m"},
 	&"buff": {"nombre": "Buff de cuello", "categoria": &"chaleco", "kilos": 0.08, "w": 1, "h": 1, "max": 1, "ranura": &"cara", "hace_ver": "Tapa la cara y abriga"},
+	&"llave_bodega": {"nombre": "Llave de la bodega", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "la bodega", "hace_ver": "Abre sin ruido la casa que hace de bodega"},
+	&"llave_cuartel": {"nombre": "Llave del cuartel", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el cuartel", "hace_ver": "Abre sin ruido la casa que hace de cuartel"},
+	&"llave_taller": {"nombre": "Llave del taller", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el taller", "hace_ver": "Abre sin ruido la casa que hace de taller"},
 	&"radio": {"nombre": "Radio", "categoria": &"tactico", "kilos": 0.60, "w": 1, "h": 2, "max": 1},
 }
 ## Lo de arriba más todo lo de Armeria.
@@ -46,6 +49,7 @@ var balas: int:
 		return tiros.size()
 var estado := 100.0               ## 0 a 100
 var plegado := false
+var hallado := false              ## lo recogió en esta salida: se pierde si no vuelve
 var girado := false
 var dentro: Contenedor            ## solo si guarda cosas
 var celda := Vector2i.ZERO        ## dónde está en su contenedor

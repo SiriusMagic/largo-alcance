@@ -5,6 +5,7 @@ extends Node3D
 
 const TOMAS := {        ## cámara: lugar, hacia dónde mira y campo
 	&"entrada": [Vector3(-0.15, 1.55, 4.3), Vector3(0.10, 1.32, 0.0), 44.0],
+	&"equipar": [Vector3(-0.02, 1.16, 4.7), Vector3(-0.02, 0.96, 0.0), 30.0],
 	&"operador": [Vector3(0.25, 1.22, 4.25), Vector3(0.25, 0.98, 0.0), 32.0],
 	&"espalda": [Vector3(1.05, 1.60, 2.1), Vector3(0.95, 1.36, 0.0), 30.0],
 	&"mesa": [Vector3(-2.74, 1.42, 2.80), Vector3(-2.70, 1.06, 0.4), 39.0],

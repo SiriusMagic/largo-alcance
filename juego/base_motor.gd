@@ -7,13 +7,9 @@ const ROJO := Color("7c2420")
 const LISO := Color("15191c")
 const FILTROS: Array = [[&"todo", "Todo", "cuadros"], [&"armas", "Armas", "rifle"], [&"cargadores", "Cargadores", "cargador"], [&"municion", "Munición", "balas"], [&"equipo", "Equipo", "chaleco"],
 	[&"medicina", "Medicina", "maletin"], [&"comida", "Provisiones", "botella"], [&"herramientas", "Herramientas", "herramientas"]]
-const SOSTENER := 0.16               ## segundos con el dedo quieto para levantar algo de una lista
 
-var corrido := {}                    ## lista -> píxeles que se bajó
 var _areas: Array = []               ## [lista, recuadro, alto del contenido]
-var _bajo := &""                     ## botón bajo el dedo
 var _lista := &""                    ## lista que se está moviendo
-var _apretado := 0.0
 var _girando_operador := false
 var _vista := {}                     ## Objeto -> celda, con el depósito filtrado
 var _firma := ""
@@ -215,6 +211,9 @@ func _input(evento: InputEvent) -> void:
 			_girar_operador(evento.relative.x)
 		elif _lista != &"":
 			corrido[_lista] = corrido.get(_lista, 0.0) - evento.relative.y
+			_parte = &""
+			if _lista == &"equipo":
+				_impulso = lerpf(_impulso, -evento.velocity.y, 0.5)
 		elif not _moviendo and _donde.distance_to(_inicio) > 14.0:
 			_empezar_arrastre(evento.position - _inicio)
 	else:
@@ -227,6 +226,8 @@ func _bajar(p: Vector2) -> void:
 	_inicio = p
 	_donde = p
 	_apretado = 0.0
+	_impulso = 0.0
+	_viaje = {}
 	_moviendo = false
 	_girando_operador = false
 	_agarrado = null
@@ -251,9 +252,6 @@ func _bajar(p: Vector2) -> void:
 ## Los botones de una lista solo cuentan donde la lista se ve.
 func _en_su_lista(id: StringName, p: Vector2) -> bool:
 	return not _recortes.has(id) or (_recortes[id] as Rect2).has_point(p)
-
-
-var _recortes := {}
 
 
 func _objeto_en(sitio: Array) -> Objeto:
@@ -356,6 +354,12 @@ func al_deposito(o: Objeto) -> bool:
 	if c == juego.inventario.arnes:
 		avisar("El rifle se cambia por otro, no se quita", AMBAR)
 		return false
+	if c in [juego.inventario.torso, juego.inventario.espaldar]:
+		if not juego.inventario.quitar_pieza(c, d, d.hueco(o)):
+			avisar(SIN_SITIO + " en el depósito", LED)
+			return false
+		vestir()
+		return true
 	if not d.guardar(o):
 		avisar(SIN_SITIO + " en el depósito", LED)
 		return false
@@ -363,20 +367,6 @@ func al_deposito(o: Objeto) -> bool:
 	if c.ranura != &"" and c.ranura != &"placa":
 		vestir()
 	return true
-
-
-func _celda_en(p: Vector2) -> Array:
-	for i in range(_zonas.size() - 1, -1, -1):
-		var c: Contenedor = _zonas[i][0]
-		var esquina: Vector2 = _zonas[i][1]
-		if not (_zonas[i][3] as Rect2).has_point(p):
-			continue
-		if c.ranura != &"":
-			return [c, Vector2i.ZERO, esquina]
-		var cel := Vector2i((p - esquina) / (_zonas[i][2] as float))
-		if cel.x >= 0 and cel.y >= 0 and cel.x < c.ancho and cel.y < c.alto:
-			return [c, cel, esquina]
-	return []
 
 
 func _ubicar() -> void:
@@ -396,26 +386,3 @@ func vestir() -> void:
 func rejilla(c: Contenedor, esquina: Vector2) -> void:
 	_zonas.append([c, esquina, _celda, Rect2(esquina, Vector2(c.ancho, c.alto) * _celda)])
 	_dibujar_contenedor(c, esquina)
-
-
-## Una ranura del equipo: lo que hay puesto, o la sombra de lo que iría.
-func ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringName, pie := 0.0) -> void:
-	_zonas.append([c, caja.position, 1.0, caja])
-	var o: Objeto = null if c.objetos.is_empty() else c.objetos[0]
-	var suyo := o != null and o == elegido
-	draw_style_box(_borde(Color(0.24, 0.15, 0.09, 0.95) if suyo else Color(0.10, 0.12, 0.135, 0.94), NARANJA if suyo else LINEA, 2 if suyo else 1), caja)
-	_foto_en(o.id if o != null else sombra, Rect2(caja.position, caja.size - Vector2(0, pie)).grow(-14), 1.0 if o != null and not (o == _agarrado and _moviendo) else 0.13)
-	_texto_der(titulo, caja.position + Vector2(caja.size.x - 12, 20), 23, LETRA if o != null else APAGADO)
-	if o != null and o.dato("protege") != null:
-		var color := VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
-		_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 18 + pie), 22, color, true)
-	elif o != null and o.caben() > 0:
-		_texto_der("%d/%d" % [o.balas, o.caben()], caja.end - Vector2(10, 18), 24, LED if o.balas == 0 else LETRA, true)
-	elif o == null and caja.size.x > 130.0:
-		_texto_en("Vacía", caja.position + Vector2(12, caja.size.y - 18 - pie), 20, APAGADO)
-
-
-func _foto_en(id: StringName, caja: Rect2, luz := 1.0) -> void:
-	var region := _fotos.region_de(id)
-	var factor := minf(caja.size.x / region.size.x, caja.size.y / region.size.y)
-	draw_texture_rect_region(_fotos.get_texture(), Rect2(caja.get_center() - region.size * factor * 0.5, region.size * factor), region, Color(1, 1, 1, luz))

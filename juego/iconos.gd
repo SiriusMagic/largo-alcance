@@ -495,3 +495,55 @@ static func aire(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 		var largo := t * ([0.55, 0.85, 0.40][k] as float)
 		d.draw_line(Vector2(c.x - t * 0.85, y), Vector2(c.x + largo - t * 0.2, y), color, t * 0.13)
 		d.draw_arc(Vector2(c.x + largo - t * 0.2, y - t * 0.2), t * 0.2, -PI * 0.8, PI * 0.5, 14, color, t * 0.13, true)
+
+
+static func llave(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c + Vector2(-t * 0.45, 0), t * 0.36, 0, TAU, 24, color, t * 0.18, true)
+	d.draw_line(c + Vector2(-t * 0.1, 0), c + Vector2(t * 0.95, 0), color, t * 0.18)
+	for x: float in [0.60, 0.86]:
+		d.draw_line(c + Vector2(t * x, 0), c + Vector2(t * x, t * 0.36), color, t * 0.16)
+
+
+static func auricular(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c + Vector2(0, t * 0.05), t * 0.72, PI, TAU, 24, color, t * 0.15, true)
+	for lado: float in [-1.0, 1.0]:
+		d.draw_rect(Rect2(c + Vector2(lado * t * 0.70 - t * 0.19, 0), Vector2(t * 0.38, t * 0.66)), color)
+	d.draw_polyline(PackedVector2Array([c + Vector2(-t * 0.70, t * 0.6), c + Vector2(-t * 0.52, t * 0.88), c + Vector2(-t * 0.08, t * 0.88)]), color, t * 0.11)
+
+
+## Pañuelo que tapa de la nariz para abajo.
+static func mascara(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c + Vector2(0, -t * 0.20), t * 0.62, PI, TAU, 24, color, t * 0.12, true)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.68, -0.12) * t, c + Vector2(0, -0.28) * t, c + Vector2(0.68, -0.12) * t, c + Vector2(0.58, 0.46) * t, c + Vector2(0, 0.95) * t, c + Vector2(-0.58, 0.46) * t]), color)
+	for y: float in [0.16, 0.44]:
+		d.draw_line(c + Vector2(-t * 0.42, t * (y - 0.06)), c + Vector2(t * 0.42, t * (y + 0.06)), Color(0.09, 0.11, 0.13), t * 0.07)
+
+
+static func pistola(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-t * 0.78, -t * 0.50), Vector2(t * 1.62, t * 0.36)), color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.62, -0.14) * t, c + Vector2(-0.14, -0.14) * t, c + Vector2(-0.34, 0.80) * t, c + Vector2(-0.86, 0.80) * t]), color)
+	d.draw_arc(c + Vector2(t * 0.06, -t * 0.02), t * 0.26, 0, PI, 14, color, t * 0.10, true)
+
+
+static func hoja(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for a: Array in [[-0.75, 0.80], [0.0, 1.0], [0.75, 0.80]]:
+		var va := Vector2(sin(a[0]), -cos(a[0])) * t * (a[1] as float) * 1.5
+		var ancho := Vector2(-va.y, va.x) * 0.17
+		var pie := c + Vector2(0, t * 0.75)
+		d.draw_colored_polygon(PackedVector2Array([pie, pie + va * 0.5 + ancho, pie + va, pie + va * 0.5 - ancho]), color)
+
+
+static func sol(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c, t * 0.42, color)
+	for k in 8:
+		var va := Vector2.from_angle(TAU * k / 8.0)
+		d.draw_line(c + va * t * 0.60, c + va * t * 0.95, color, t * 0.16)
+
+
+static func visto(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_polyline(PackedVector2Array([c + Vector2(-0.62, 0.02) * t, c + Vector2(-0.16, 0.48) * t, c + Vector2(0.68, -0.50) * t]), color, t * 0.24, true)
+
+
+static func equis(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for lado: float in [-1.0, 1.0]:
+		d.draw_line(c + Vector2(-t * 0.6 * lado, -t * 0.6), c + Vector2(t * 0.6 * lado, t * 0.6), color, t * 0.2, true)

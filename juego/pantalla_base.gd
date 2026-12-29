@@ -1,5 +1,5 @@
 class_name PantallaBase
-extends BaseMotor
+extends EquipoRapido
 ## La Base de Operaciones: entrada, personaje, contactos, operaciones, armero, suministros y personalizar.
 ## Todo sin internet y sin nada de pago: el presupuesto se gana cumpliendo encargos.
 
@@ -17,10 +17,8 @@ const LUZ_PRUEBA: Array = [["Nublado", 14.0], ["Atardecer", 18.6], ["Noche", 23.
 
 var seccion := &"entrada"
 var sub := &""
-var modal := &""                     ## ficha, salida o informe
 var retratos := Retratos.new()
 var para_devolver: Array = []
-var articulo := &""                  ## el que se mira en la ficha
 var categoria := &"todo"
 var contacto := &"mando"
 var terreno := &"arido"
@@ -30,7 +28,6 @@ var limpio := false                  ## el ojo: sin casillas
 var luz_prueba := 0
 var _antes := {}                     ## ropa al entrar, por si no se guarda
 var _busca := LineEdit.new()
-var _c: Campana
 
 
 func _ready() -> void:
@@ -63,6 +60,9 @@ func entrar() -> void:
 	_fotos.retratar()
 	ir(&"entrada")
 	if not _c.informe.is_empty():
+		if _c.auto_equipar and not _c.anterior.is_empty():
+			_c.equipar_kit(_c.anterior)
+			vestir()
 		modal = &"informe"
 
 
@@ -79,6 +79,9 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	modal = &""
 	nodo = &""
 	limpio = false
+	ranura_abierta = &""
+	_abierto = 0.0
+	_cerrando = false
 	eligiendo_terreno = false
 	_busca.visible = false
 	_busca.release_focus()
@@ -87,8 +90,9 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	camp.posar(not donde in [&"uniforme", &"pieza"])
 	match donde:
 		&"personaje":
-			sub = pestana_nueva if pestana_nueva != &"" else &"equipamiento"
+			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
 			filtro = &"todo"
+			camp.encuadrar(&"equipar")
 		&"armero":
 			sub = pestana_nueva if pestana_nueva != &"" else &"mantenimiento"
 			camp.encuadrar(&"mesa")
@@ -122,6 +126,8 @@ func _process(delta: float) -> void:
 	_aviso_tiempo -= delta
 	_apretado += delta
 	_avanzar_tarea(delta)
+	_rodar(delta)
+	_mover_panel(delta)
 	juego.vida.fase = fposmod(juego.vida.fase + delta * juego.vida.pulso / 60.0, 1000.0)
 	queue_redraw()
 
@@ -139,7 +145,8 @@ func _draw() -> void:
 			match sub:
 				&"vida": _vida()
 				&"paquetes": _paquetes()
-				_: _equipamiento()
+				&"equipamiento": _equipamiento()
+				_: _pantalla_rapida()
 		&"contactos": _contactos()
 		&"operaciones":
 			if sub == &"misiones":
@@ -264,83 +271,37 @@ func _clima() -> String:
 
 # --- Personaje: equipamiento --------------------------------------------------------------------
 
-const PESTANAS_PERSONAJE: Array = [[&"equipamiento", "Equipamiento"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
-var _ver_mochila := false
+const PESTANAS_PERSONAJE: Array = [[&"rapido", "Equipar rápido"], [&"equipamiento", "Mochila y depósito"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
 
+func _pantalla_rapida() -> void:
+	_rapido()
+	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"rapido")
+
+
+## La misma lista que en el valle, junto al depósito.
 func _equipamiento() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LISO)
 	var m := _margen.x
 	var abajo := size.y - 92.0
-	var ancho := minf(890.0, (size.x - m * 2 - 28) * 0.5)
-	deposito(Rect2(size.x - m - ancho, 104, ancho, abajo - 104 - 8))
+	var celda := (size.x - m * 2 - 250.0) / 15.0
+	var ancho := celda * 7 + 114.0
+	deposito(Rect2(m + ancho + 16, 104, size.x - m * 2 - ancho - 16, abajo - 104 - 8))
+	_celda = celda
 	var caja := Rect2(m, 104, ancho, abajo - 104 - 8)
-	panel(caja, 1.0)
+	draw_rect(caja, LISO)
+	_armar_lista(Rect2(caja.position.x + 92, caja.position.y + 70, celda * 7, caja.size.y - 78), celda)
+	_areas.append([&"equipo", _caja_lista, _alto_lista])
+	_dibujar_lista(LISO)
+	draw_rect(caja, LINEA, false, 1)
+	_riel(Rect2(caja.position.x + 8, caja.position.y + 72, 70, caja.size.y - 76))
+	_dibujar_riel()
 	var inv := juego.inventario
 	var kilos := inv.kilos()
-	boton(&"ver_puesto", Rect2(caja.position + Vector2(10, 10), Vector2(170, 46)), "Puesto", not _ver_mochila, 26)
-	boton(&"ver_mochila", Rect2(caja.position + Vector2(190, 10), Vector2(170, 46)), "Mochila", _ver_mochila, 26)
-	_texto_der("%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], caja.position + Vector2(ancho - 20, 33), 32, VERDE if kilos <= 35.0 else (AMBAR if kilos <= juego.inventario.limite() else LED))
-	var y := caja.position.y + 66
-	var b := (ancho - 50) / 4.0
-	for i in 4:
-		var d: Array = [[&"creador", "Creador de kits"], [&"guardar_kit", "Guardar"], [&"equipar_rapido", "Equipar rápido"], [&"vaciar", "Vaciar equipo"]][i]
-		boton(d[0], Rect2(caja.position.x + 10 + i * (b + 10), y, b, 50), d[1], false, 25)
-	y += 60
-	if _ver_mochila:
-		var x := caja.position.x + (ancho - _celda * 7) * 0.5
-		_celda = minf(_celda, (caja.end.y - y - 3 * 40 - 4) / 7.0)
-		for c in inv.propios():
-			y += 38
-			rejilla(c, Vector2(x, y))
-			y += _celda * c.alto + 2
-	else:
-		_ranuras(Rect2(caja.position.x + 10, y, ancho - 20, caja.end.y - y - 10))
+	_texto_en("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], caja.position + Vector2(16, 34), 30, VERDE if kilos <= 35.0 else (AMBAR if kilos <= inv.limite() else LED))
+	boton(&"guardar_kit", Rect2(caja.end.x - 8 - 190 - 200, caja.position.y + 10, 190, 50), "Guardar paquete", false, 23)
+	boton(&"vaciar", Rect2(caja.end.x - 8 - 190, caja.position.y + 10, 190, 50), "Vaciar equipo", false, 23)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
 	_acciones_abajo(abajo)
-
-
-func _ranuras(caja: Rect2) -> void:
-	var inv := juego.inventario
-	var h := 10.0
-	var lado := (caja.size.x - h * 2) * 0.29
-	var medio := caja.size.x - lado * 2 - h * 2
-	var alto := (caja.size.y - 56 - h * 4) / 4.0
-	var x := caja.position.x
-	var y := caja.position.y
-	var tercio := (alto * 2 - h) / 3.0
-	ranura(inv.cabeza, Rect2(x, y, lado, tercio), "Casco", &"casco")
-	ranura(inv.cara, Rect2(x, y + tercio + h, lado, tercio), "Máscara", &"buff")
-	ranura(inv.oidos, Rect2(x, y + (tercio + h) * 2, lado, tercio), "Auricular", &"auricular")
-	var mitad := (alto - h) * 0.5
-	ranura(inv.visor, Rect2(x + lado + medio + h * 2, y, lado, mitad), "Telémetro", &"telemetro_3000")
-	ranura(inv.nocturnas, Rect2(x + lado + medio + h * 2, y + mitad + h, lado, mitad), "Nocturna", &"gafas_verdes")
-	# El chaleco con sus dos placas
-	var pecho := Rect2(x + lado + h, y, medio, alto * 2 + h)
-	ranura(inv.torso, pecho, "Chaleco", &"chaleco", 128.0)
-	var p := (medio - 30) * 0.5
-	ranura(inv.frente, Rect2(pecho.position.x + 10, pecho.end.y - 128, p, 118), "Frente", &"placa_ceramica")
-	ranura(inv.espalda, Rect2(pecho.position.x + 20 + p, pecho.end.y - 128, p, 118), "Espalda", &"placa_ceramica")
-	# Lo que viste, con acceso directo
-	var ropa := Rect2(x + lado + medio + h * 2, y + alto + h, lado, alto)
-	var franja := (alto - h) * 0.5
-	ropa.size.y = franja
-	boton(&"ir_uniforme", ropa)
-	ranura(inv.capa, Rect2(ropa.position.x, ropa.end.y + h, lado, franja), "Ghillie", &"ghillie_arido")
-	icono("camisa", ropa.get_center() - Vector2(0, 12), 20)
-	_texto_max("Uniforme", ropa.get_center() + Vector2(0, 26), 23, APAGADO, lado - 12)
-	y += alto * 2 + h * 2
-	draw_rect(Rect2(x, y, caja.size.x, 46), Color(0.05, 0.06, 0.07, 1))
-	_texto_der("Armas", Vector2(caja.end.x - 12, y + 24), 27, LETRA)
-	y += 46 + h
-	var largo := lado + medio + h
-	var chica := lado * 0.62
-	ranura(inv.arnes, Rect2(x, y, largo - chica - h, alto), "En arnés", &"rifle")
-	ranura(inv.malla, Rect2(x + largo - chica, y, chica, alto), "Malla", &"malla_mira")
-	ranura(inv.pistolera, Rect2(x + largo + h, y, lado, alto), "Pistola", &"pistola")
-	ranura(inv.colgada, Rect2(x, y + alto + h, largo - (chica + h) * 2, alto), "En la espalda", &"carabina")
-	ranura(inv.espaldar, Rect2(x + largo - chica * 2 - h, y + alto + h, chica, alto), "Mochila", &"mochila_media")
-	ranura(inv.panel, Rect2(x + largo - chica, y + alto + h, chica, alto), "Panel", &"panel_solar")
-	ranura(inv.filo, Rect2(x + largo + h, y + alto + h, lado, alto), "Cuchillo", &"cuchillo")
 
 
 ## Franja de abajo: qué es lo elegido y qué se puede hacer con ello.
@@ -927,7 +888,7 @@ func _informe() -> void:
 		_texto_en(i.nombre, marco.position + Vector2(36, 128), 34, LETRA)
 		_texto_der("CUMPLIDA" if bien else ("ABORTADA, A SALVO" if i.get("abortada", false) else "DE VUELTA" if i.salvo else "ABANDONADA"), marco.position + Vector2(marco.size.x - 36, 128), 30, VERDE if bien else (AMBAR if i.salvo else LED))
 		var y := marco.position.y + 186
-		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), miles(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % miles(i.pago)]]:
+		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), miles(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % miles(i.pago)], ["Perdiste", "%d cosa%s que recogiste" % [i.get("perdido", 0), "" if i.get("perdido", 0) == 1 else "s"]]].filter(func(f: Array) -> bool: return f[0] != "Perdiste" or i.get("perdido", 0) > 0):
 			_texto_en(f[0], Vector2(marco.position.x + 36, y), 27, APAGADO)
 			_texto_der(f[1], Vector2(marco.end.x - 36, y), 28, VERDE if f[0] == "Pago" and i.pago > 0 else LETRA)
 			y += 48
@@ -1421,7 +1382,7 @@ func _pieza() -> void:
 
 
 func _operador_en(p: Vector2) -> bool:
-	return seccion == &"entrada" and p.x > 460 and p.x < size.x - 500 or (seccion in [&"uniforme", &"pieza"] and p.x > 480)
+	return (seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and p.x > size.x * 0.38) or seccion == &"entrada" and p.x > 460 and p.x < size.x - 500 or (seccion in [&"uniforme", &"pieza"] and p.x > 480)
 
 
 func _girar_operador(x: float) -> void:
@@ -1460,6 +1421,8 @@ func _volver() -> void:
 func atras() -> bool:
 	if modal != &"":
 		_tocar(&"cerrar_modal")
+	elif ranura_abierta != &"" and not _cerrando:
+		cerrar_ranura()
 	elif seccion != &"entrada":
 		_volver()
 	else:
@@ -1491,15 +1454,21 @@ func _tocar(id: StringName) -> void:
 		&"ir_campo":
 			_c.operacion = &"practica"
 			modal = &"salida"
-		&"ver_puesto": _ver_mochila = false
-		&"ver_mochila": _ver_mochila = true
-		&"creador": ir(&"personaje", &"paquetes")
-		&"guardar_kit": _guardar_kit()
-		&"equipar_rapido":
-			if _c.kits.is_empty():
-				avisar("Primero guarda un paquete", AMBAR)
+		&"cerrar_ranura", &"listo_ranura": cerrar_ranura()
+		&"rapido_conviene": equipar_lo_que_conviene()
+		&"rapido_anterior": equipar_lo_anterior()
+		&"auto_equipar":
+			_c.auto_equipar = not _c.auto_equipar
+			_c.guardar()
+		&"siguiente":
+			# Sin nada que avisar, sale de una vez
+			if _alertas().is_empty():
+				juego.desplegar()
 			else:
-				_equipar(_c.kits.size() - 1)
+				modal = &"salida"
+		&"orden_chaleco", &"orden_mochila":
+			super(id)
+		&"guardar_kit": _guardar_kit()
 		&"vaciar":
 			_c.vaciar_equipo()
 			vestir()
@@ -1553,8 +1522,7 @@ func _tocar(id: StringName) -> void:
 		&"cambiar_pila": _usar_de([&"pila"])
 		&"cambiar_placas":
 			ir(&"personaje")
-			_ver_mochila = false
-			filtro = &"equipo"
+			abrir_ranura(&"armadura")
 		&"buscar":
 			_busca.release_focus()
 		&"pedir":
@@ -1592,6 +1560,17 @@ func _tocar(id: StringName) -> void:
 					ir(cual)
 				"sub":
 					ir(seccion, cual)
+				"ranura", "saltar":
+					abrir_ranura(cual)
+				"estante":
+					estante = cual
+					corrido[&"rapida"] = 0.0
+				"tengo", "conviene", "venta":
+					_tocar_tarjeta(tipo, cual)
+				"riel":
+					saltar_a(cual)
+				"rapido":
+					elegir_rapido(int(String(cual)))
 				"filtro":
 					filtro = cual
 					corrido[&"deposito"] = 0.0

@@ -1,0 +1,488 @@
+class_name EquipoRapido
+extends BaseMotor
+## Equipar rápido: a la izquierda las ranuras, fijas; a la derecha el operador. Al tocar una ranura se desliza un panel
+## encima del operador con lo que conviene y lo que tienes, y de ahí se salta a otra ranura sin cerrarlo.
+
+## id, título, contenedores del inventario, icono, sombra y lugar en la cuadrícula: columna, ancho (de 12), fila
+const RANURAS: Array = [
+	[&"casco", "Casco", [&"cabeza"], "casco", &"casco", 0, 6, 0], [&"armadura", "Armadura corporal", [&"frente", &"espalda"], "escudo", &"placa_ceramica", 6, 6, 0],
+	[&"auricular", "Auriculares", [&"oidos"], "auricular", &"auricular", 0, 6, 1], [&"mascara", "Máscara", [&"cara"], "mascara", &"shemagh", 6, 6, 1],
+	[&"primaria", "Arma primaria", [&"arnes"], "rifle", &"rifle", 0, 12, 2], [&"trasera", "Arma en la espalda", [&"colgada"], "cargador", &"carabina", 0, 12, 3],
+	[&"pistola", "Pistola", [&"pistolera"], "pistola", &"pistola", 0, 6, 4], [&"cuchillo", "Cuchillo", [&"filo"], "navaja", &"cuchillo", 6, 6, 4],
+	[&"pecho", "Equipo de pecho", [&"torso"], "chaleco", &"chaleco", 0, 6, 5], [&"mochila", "Mochila", [&"espaldar"], "mochila", &"mochila_media", 6, 6, 5],
+	[&"nocturna", "Nocturna", [&"nocturnas"], "ojo", &"gafas_verdes", 0, 3, 6], [&"telemetro", "Telémetro", [&"visor"], "binoculares", &"telemetro_3000", 3, 3, 6],
+	[&"ghillie", "Ghillie", [&"capa"], "hoja", &"ghillie_arido", 6, 3, 6], [&"panel", "Panel solar", [&"panel"], "sol", &"panel_solar", 9, 3, 6]]
+## Lo que conviene en cada mapa. Lo de la mochila incluye qué meter adentro.
+const CONVIENE := {
+	&"valle": {&"casco": [&"casco_pesado", &"casco"], &"armadura": [&"placa_compuesta", &"placa_ceramica"], &"auricular": [&"auricular"], &"mascara": [&"shemagh", &"buff"],
+		&"primaria": [&"rifle", &"rifle_300"], &"trasera": [&"carabina", &"fusil_762"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"bayoneta", &"cuchillo"],
+		&"pecho": [&"chaleco"], &"mochila": [&"mochila_media", &"agua", &"manta"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"telemetro": [&"telemetro_3000", &"telemetro_2000"],
+		&"ghillie": [&"ghillie_arido"], &"panel": [&"panel_solar"]},
+	&"selva": {&"casco": [&"casco_ligero", &"boonie"], &"armadura": [&"placa_ligera", &"placa_chica"], &"auricular": [&"auricular"], &"mascara": [&"buff"],
+		&"primaria": [&"rifle_308"], &"trasera": [&"escopeta", &"subfusil"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"machete"],
+		&"pecho": [&"chaleco_ligero", &"chaleco"], &"mochila": [&"mochila_media", &"pila_aa", &"purificador", &"torniquete"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"telemetro": [&"telemetro_500", &"telemetro_2000"],
+		&"ghillie": [&"ghillie_selva"], &"panel": [&"panel_chico", &"panel_solar"]}}
+const ABRE := 0.22
+const CIERRA := 0.18
+const SE_VA := 0.07
+const LLEGA := 0.10
+
+var _c: Campana
+var modal := &""                     ## ficha, salida o informe
+var articulo := &""                  ## el que se mira en la ficha
+var ranura_abierta := &""
+var estante := &"deposito"           ## deposito o tienda
+var _abierto := 0.0                  ## 0 guardado, 1 del todo afuera
+var _cerrando := false
+var _sigue := &""                    ## la ranura que entra cuando la de ahora se desvanezca
+var _luz := 1.0
+
+
+static func datos_de(cual: StringName) -> Array:
+	for r: Array in RANURAS:
+		if r[0] == cual:
+			return r
+	return RANURAS[0]
+
+
+func contenedores_de(cual: StringName) -> Array[Contenedor]:
+	var lista_c: Array[Contenedor] = []
+	for n: StringName in datos_de(cual)[2]:
+		lista_c.append(juego.inventario.get(n))
+	return lista_c
+
+
+func conviene(cual: StringName) -> Array:
+	var lista_c: Array = (CONVIENE[Operaciones.mapa(_c.operacion)][cual] as Array).duplicate()
+	# De noche, un casco donde se puedan montar las gafas
+	if cual == &"casco" and Operaciones.LISTA[_c.operacion].has("noche"):
+		lista_c = [&"casco", &"casco_ligero"]
+	return lista_c
+
+
+## Todo lo tuyo que va en esa ranura: primero lo puesto, luego lo favorito.
+func tengo(cual: StringName) -> Array[Objeto]:
+	var suyos := contenedores_de(cual)
+	var puestos: Array[Objeto] = []
+	for c in suyos:
+		puestos.append_array(c.objetos)
+	var otros: Array[Objeto] = []
+	for o in juego.inventario.todo() + _c.deposito.todo():
+		if o.dato("ranura") == suyos[0].ranura:
+			otros.append(o)
+	otros.sort_custom(func(a: Objeto, b: Objeto) -> bool:
+		var fa: bool = a.id in _c.favoritos
+		var fb: bool = b.id in _c.favoritos
+		return fa and not fb if fa != fb else String(a.id) < String(b.id))
+	puestos.append_array(otros)
+	return puestos
+
+
+func abrir_ranura(cual: StringName) -> void:
+	if ranura_abierta == &"" or _cerrando:
+		ranura_abierta = cual
+		_cerrando = false
+		_sigue = &""
+		_luz = 1.0
+		estante = &"deposito"
+		corrido[&"rapida"] = 0.0
+	elif cual != ranura_abierta:
+		_sigue = cual
+
+
+func cerrar_ranura() -> void:
+	if ranura_abierta != &"":
+		_cerrando = true
+		_sigue = &""
+
+
+func _mover_panel(delta: float) -> void:
+	if ranura_abierta == &"":
+		return
+	_abierto = maxf(0.0, _abierto - delta / CIERRA) if _cerrando else minf(1.0, _abierto + delta / ABRE)
+	if _cerrando and _abierto <= 0.0:
+		ranura_abierta = &""
+		_cerrando = false
+	if _sigue != &"":
+		_luz -= delta / SE_VA
+		if _luz <= 0.0:
+			_luz = 0.0
+			ranura_abierta = _sigue
+			_sigue = &""
+			corrido[&"rapida"] = 0.0
+	else:
+		_luz = minf(1.0, _luz + delta / LLEGA)
+
+
+# --- Poner y quitar ---------------------------------------------------------------
+
+## Lo pone donde va. Las placas llenan primero el lado vacío, y si no, el más gastado.
+func equipar(o: Objeto) -> bool:
+	for r: Array in RANURAS:
+		var suyos := contenedores_de(r[0])
+		if suyos[0].ranura != o.dato("ranura"):
+			continue
+		var en := suyos[0]
+		for c in suyos:
+			if c.objetos.is_empty():
+				en = c
+				break
+			elif not en.objetos.is_empty() and c.objetos[0].estado * (c.objetos[0].dato("protege", 1.0) as float) < en.objetos[0].estado * (en.objetos[0].dato("protege", 1.0) as float):
+				en = c
+		if juego.inventario.cambiar_pieza(o, en):
+			vestir()
+			_c.guardar()
+			return true
+		avisar(_estorban() if juego.inventario.faltan > 0 else SIN_SITIO, LED)
+		return false
+	return false
+
+
+## Una cosa suelta del depósito a la mochila.
+func llevar(id: StringName) -> bool:
+	for o in _c.deposito.objetos:
+		if o.id == id:
+			var uno := o
+			if o.cantidad > 1 and o.dato("max") > 1:
+				uno = Objeto.nuevo(id, mini(o.cantidad, 2))
+				uno.estado = o.estado
+			if not juego.inventario.guardar(uno):
+				return false
+			if uno == o:
+				_c.deposito.quitar(o)
+			else:
+				o.cantidad -= mini(o.cantidad, 2)
+				if o.cantidad <= 0:
+					_c.deposito.quitar(o)
+			_c.guardar()
+			return true
+	return false
+
+
+## Pone de una vez lo que conviene en ese mapa, con lo que ya tienes. Las armas solo si falta una.
+func equipar_lo_que_conviene() -> void:
+	var puestas := 0
+	var falta: Array[String] = []
+	for r: Array in RANURAS:
+		var ids := conviene(r[0])
+		var suyos := contenedores_de(r[0])
+		var trae: Array = suyos.map(func(c: Contenedor) -> StringName: return Inventario.en_ranura(c))
+		var de_ranura := ids.filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura") == suyos[0].ranura)
+		var vacia := trae.has(&"")
+		if vacia or (not r[0] in [&"primaria", &"trasera", &"pistola", &"armadura"] and not trae.any(func(id: StringName) -> bool: return id in de_ranura)):
+			for vez in (trae.count(&"") if r[0] == &"armadura" else 1):
+				var hubo := false
+				for id: StringName in de_ranura:
+					for o in _c.deposito.objetos.duplicate():
+						if not hubo and o.id == id and equipar(o):
+							hubo = true
+							puestas += 1
+				if not hubo and vacia:
+					falta.append((r[1] as String).to_lower())
+		for id: StringName in ids:
+			if not id in de_ranura and juego.inventario.cuantos(id) == 0:
+				if llevar(id):
+					puestas += 1
+				else:
+					falta.append((Objeto.CATALOGO[id].nombre as String).to_lower())
+	var texto := "Ya llevas lo recomendado" if puestas == 0 else "Equipado: %d cosa%s" % [puestas, "" if puestas == 1 else "s"]
+	if puestas == 0 and not falta.is_empty():
+		texto = "No tienes: %s" % ", ".join(falta.slice(0, 3))
+	elif not falta.is_empty():
+		texto += " • Te falta: %s" % ", ".join(falta.slice(0, 2))
+	avisar(texto, VERDE if falta.is_empty() else AMBAR)
+
+
+func equipar_lo_anterior() -> void:
+	if _c.anterior.is_empty():
+		avisar("Todavía no has salido: no hay configuración anterior", AMBAR)
+		return
+	var faltan := _c.equipar_kit(_c.anterior)
+	vestir()
+	_c.guardar()
+	avisar("Vas igual que la última vez" if faltan.is_empty() else "Igual que la última vez, pero faltan %d cosas" % faltan.size(), VERDE if faltan.is_empty() else AMBAR)
+
+
+func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
+	match tipo:
+		"tengo":
+			var lista_o := tengo(ranura_abierta)
+			var i := int(String(cual))
+			if i >= lista_o.size():
+				return
+			var o := lista_o[i]
+			var en := juego.inventario.contenedor_de(o)
+			if en in contenedores_de(ranura_abierta):
+				if al_deposito(o):
+					avisar("%s: al depósito" % o.nombre())
+					_c.guardar()
+			elif equipar(o):
+				avisar("%s: puesto" % o.nombre(), VERDE)
+		"conviene":
+			var de_ranura: bool = Objeto.CATALOGO[cual].get("ranura") == contenedores_de(ranura_abierta)[0].ranura
+			for o in tengo(ranura_abierta) if de_ranura else _c.deposito.objetos:
+				if o.id == cual:
+					if juego.inventario.contenedor_de(o) in contenedores_de(ranura_abierta):
+						avisar("Ya lo llevas puesto")
+					elif (equipar(o) if de_ranura else llevar(cual)):
+						avisar("%s: %s" % [o.nombre(), "puesto" if de_ranura else "va en la mochila"], VERDE)
+					elif not de_ranura:
+						avisar(SIN_SITIO + " en la mochila", LED)
+					return
+			articulo = cual
+			modal = &"ficha"
+		"venta":
+			articulo = cual
+			modal = &"ficha"
+
+
+# --- Dibujo ---------------------------------------------------------------------------
+
+func _izquierda_rapida() -> Rect2:
+	return Rect2(0, 84, size.x * 0.365, size.y - 84)
+
+
+func _caja_ranura(r: Array) -> Rect2:
+	var z := _izquierda_rapida()
+	var ancho := z.size.x - _margen.x - 18.0
+	var arriba := z.position.y + 84.0
+	var alto := (z.end.y - arriba - 158.0) / 7.0
+	var doce := (ancho + 8.0) / 12.0
+	return Rect2(_margen.x + (r[5] as int) * doce, arriba + (r[7] as int) * alto, (r[6] as int) * doce - 8.0, alto - 8.0)
+
+
+func _rapido() -> void:
+	var z := _izquierda_rapida()
+	draw_rect(z, Color(0.05, 0.06, 0.07, 0.93))
+	draw_line(Vector2(z.end.x, z.position.y), z.end, LINEA, 1)
+	var inv := juego.inventario
+	var kilos := inv.kilos()
+	var color := VERDE if kilos <= 35.0 else (AMBAR if kilos <= inv.limite() else LED)
+	_texto_en("Peso", Vector2(_margen.x, z.position.y + 30), 26, APAGADO)
+	_texto_der("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], Vector2(z.end.x - 26, z.position.y + 30), 30, color)
+	var barra := Rect2(_margen.x, z.position.y + 56, z.size.x - _margen.x - 26, 7)
+	draw_rect(barra, Color(1, 1, 1, 0.14))
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(), 1.0), 7)), color)
+	for r: Array in RANURAS:
+		_dibujar_casilla(r)
+	var y := z.end.y - 146.0
+	var ancho := barra.size.x + 8.0
+	boton(&"rapido_conviene", Rect2(_margen.x, y, ancho, 60), "Equipar rápido: lo recomendado", true, 27)
+	boton(&"rapido_anterior", Rect2(_margen.x, y + 70, ancho, 60), "Equipar rápido: lo anterior", false, 27)
+	var der := size.x - _margen.x
+	var selva := Operaciones.mapa(_c.operacion) == &"selva"
+	if ranura_abierta == &"":
+		var letrero := Rect2(z.end.x + 24, 104, 420, 88)
+		panel(letrero, 0.8)
+		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 28), 28, NARANJA, 380)
+		_texto_en("Amazonas" if selva else "Afganistán", letrero.position + Vector2(20, 62), 23, APAGADO)
+		var marca := Rect2(der - 640, size.y - 208, 640, 60)
+		_botones[&"auto_equipar"] = marca
+		draw_style_box(_borde(Color(0.05, 0.06, 0.07, 0.86), LINEA, 1, 4), marca)
+		var cuadro := Rect2(marca.position + Vector2(14, 13), Vector2(34, 34))
+		draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if _c.auto_equipar else Color(0.08, 0.09, 0.10, 1), NARANJA if _c.auto_equipar else HUESO, 2, 4), cuadro)
+		if _c.auto_equipar:
+			Iconos.visto(self, cuadro.get_center(), 14, NARANJA)
+		_texto_max_izq("Equipar configuración anterior automáticamente", marca.position + Vector2(64, 30), 25, LETRA, 560)
+		var b := Rect2(der - 400, size.y - 132, 400, 100)
+		_botones[&"siguiente"] = b
+		draw_style_box(_borde(NARANJA.darkened(0.12) if _bajo != &"siguiente" else NARANJA, NARANJA.lightened(0.15), 2, 4), b)
+		_texto("Siguiente", b.get_center(), 40, LETRA)
+	else:
+		var sale := 1.0 - pow(1.0 - _abierto, 3.0)
+		draw_rect(z, Color(0, 0, 0, 0.60 * minf(1.0, _abierto * ABRE / 0.18)))
+		var elegida := datos_de(_sigue if _sigue != &"" else ranura_abierta)
+		_dibujar_casilla(elegida, true)
+		_panel_rapido(size.x - size.x * 0.62 * sale)
+
+
+func _dibujar_casilla(r: Array, marcada := false) -> void:
+	var caja := _caja_ranura(r)
+	_botones[StringName("ranura_" + r[0])] = caja
+	var suyos := contenedores_de(r[0])
+	var o: Objeto = null
+	for c in suyos:
+		if o == null and not c.objetos.is_empty():
+			o = c.objetos[0]
+	draw_style_box(_borde(Color(0.115, 0.135, 0.15, 1), NARANJA if marcada else LINEA, 3 if marcada else 1, 4), caja)
+	var ancha: bool = r[6] == 12
+	var chica: bool = r[6] == 3
+	var foto := Rect2(caja.position + Vector2(8, 26), caja.size - Vector2(16, 34))
+	if ancha:
+		foto = Rect2(caja.position + Vector2(caja.size.x * 0.30, 6), Vector2(caja.size.x * 0.52, caja.size.y - 12))
+	elif not chica:
+		foto = Rect2(caja.position + Vector2(caja.size.x * 0.42, 8), Vector2(caja.size.x * 0.34, caja.size.y - 16))
+	_foto_en(o.id if o != null else r[4], foto, 1.0 if o != null else 0.14)
+	_texto_max_izq(r[1], caja.position + Vector2(10, 18), 21, LETRA if o != null else APAGADO, caja.size.x * (0.94 if chica else 0.55))
+	if o == null:
+		if not chica:
+			_texto_en("Vacía", caja.position + Vector2(10, caja.size.y - 18), 20, APAGADO)
+		return
+	if not chica:
+		_texto_max_izq(o.nombre(), caja.position + Vector2(10, caja.size.y - 18), 20, HUESO, caja.size.x * 0.44)
+	if r[0] == &"armadura":
+		for k in 2:
+			var p: Objeto = null if suyos[k].objetos.is_empty() else suyos[k].objetos[0]
+			_texto_der("%s %s" % [["Frente", "Atrás"][k], "—" if p == null else "%d %%" % ceili(p.estado)], Vector2(caja.end.x - 10, caja.position.y + 24 + k * 30), 20, APAGADO if p == null else _color_estado(p), true)
+	elif not chica:
+		var dice := _medida(o)
+		if dice != "":
+			_texto_der(dice, caja.end - Vector2(10, 18), 21, (LED if o.balas == 0 else LETRA) if o.caben() > 0 else (_color_estado(o) if o.dato("protege") != null else LETRA), true)
+		_sellos(o, Vector2(caja.end.x - 24, caja.position.y + 24))
+
+
+static func _color_estado(o: Objeto) -> Color:
+	return VERDE if o.estado > 60.0 else (AMBAR if o.estado > 0.0 else LED)
+
+
+## Balas, aguante o tamaño: lo que decide de un vistazo.
+func _medida(o: Objeto) -> String:
+	if o.caben() > 0:
+		return "%d/%d" % [o.balas, o.caben()]
+	if o.dato("aguanta") != null and (o.dato("protege", 0.0) as float) > 0.0:
+		return "%d/%d" % [ceili((o.dato("aguanta") as float) * o.estado / 100.0), roundi(o.dato("aguanta"))]
+	if o.dato("bolsas") != null:
+		var b: Vector2i = o.dato("bolsas")
+		return "%d×%d" % [b.x, b.y]
+	return ""
+
+
+## Iconos chicos: montura para las gafas, soporte del panel y malla en la mira.
+func _sellos(o: Objeto, p: Vector2) -> void:
+	var cuales: Array[String] = []
+	if o.id in Inventario.CON_MONTURA:
+		cuales.append("binoculares")
+	if o.dato("soporte", false):
+		cuales.append("sol")
+	if o == juego.inventario.puesto and not juego.inventario.malla.objetos.is_empty():
+		cuales.append("cuadros")
+	for k in cuales.size():
+		icono(cuales[k], p - Vector2(k * 34, 0), 12, AMBAR)
+
+
+func _panel_rapido(x: float) -> void:
+	var p := Rect2(x, 84, size.x * 0.62, size.y - 84)
+	draw_rect(p, LISO)
+	draw_line(p.position, Vector2(x, p.end.y), Color(NARANJA, 0.7), 2)
+	var r := datos_de(ranura_abierta)
+	var riel := Rect2(p.end.x - _margen.x - 66, p.position.y + 84, 66, p.size.y - 84 - 12)
+	var cuerpo := Rect2(x + 26, p.position.y + 140, riel.position.x - x - 26 - 26, p.size.y - 140 - 96)
+	_cuerpo_rapido(cuerpo, r)
+	if _luz < 1.0:
+		draw_rect(cuerpo.grow(8), Color(LISO, 1.0 - _luz))
+	# Título, pestañas y pie, encima de lo que asoma de la lista
+	draw_rect(Rect2(x + 2, p.position.y, p.size.x, 140), LISO)
+	draw_rect(Rect2(x + 2, cuerpo.end.y, p.size.x, 200), LISO)
+	_texto_en(r[1], Vector2(x + 26, p.position.y + 38), 36, Color(LETRA, _luz))
+	var cierre := Rect2(p.end.x - _margen.x - 66, p.position.y + 10, 66, 60)
+	boton(&"cerrar_ranura", cierre)
+	Iconos.equis(self, cierre.get_center(), 18, LETRA)
+	var medio := cuerpo.size.x * 0.5
+	for k in 2:
+		var d: Array = [[&"deposito", "Depósito y favoritos"], [&"tienda", "Tienda"]][k]
+		var caja := Rect2(cuerpo.position.x + k * medio, p.position.y + 74, medio - 8, 54)
+		_botones[StringName("estante_" + d[0])] = caja
+		_texto_max(d[1], caja.get_center(), 27, NARANJA if estante == d[0] else APAGADO, caja.size.x - 10)
+		draw_rect(Rect2(caja.position.x, caja.end.y - 3, caja.size.x, 3), NARANJA if estante == d[0] else Color(LINEA, 0.4))
+	var paso := riel.size.y / RANURAS.size()
+	var marcada: StringName = _sigue if _sigue != &"" else ranura_abierta
+	for k in RANURAS.size():
+		var b := Rect2(riel.position.x, riel.position.y + k * paso, riel.size.x, paso - 5)
+		var suya: bool = RANURAS[k][0] == marcada
+		_botones[StringName("saltar_" + RANURAS[k][0])] = b
+		draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if suya else Color(0.10, 0.12, 0.135, 1), NARANJA if suya else LINEA, 2 if suya else 1, 4), b)
+		icono(RANURAS[k][3], b.get_center(), 18, NARANJA if suya else HUESO)
+	draw_line(Vector2(x + 26, cuerpo.end.y + 12), Vector2(cuerpo.end.x, cuerpo.end.y + 12), LINEA, 1)
+	Iconos.billete(self, Vector2(x + 48, p.end.y - 44), 18)
+	_texto_en(miles(_c.presupuesto), Vector2(x + 80, p.end.y - 44), 30, LETRA)
+	var b := Rect2(cuerpo.end.x - 340, p.end.y - 78, 340, 64)
+	boton(&"listo_ranura", b, "Equipamiento", true, 29)
+
+
+func _cuerpo_rapido(cuerpo: Rect2, r: Array) -> void:
+	var columnas := 3
+	var w := (cuerpo.size.x - (columnas - 1) * 12.0) / columnas
+	var h := 186.0
+	var y := cuerpo.position.y - (corrido.get(&"rapida", 0.0) as float)
+	var arriba := y
+	if estante == &"deposito":
+		_texto_en("Recomendados", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
+		_texto_en("para %s" % ("el Amazonas" if Operaciones.mapa(_c.operacion) == &"selva" else "Afganistán"), Vector2(cuerpo.position.x + _ancho("Recomendados", 27) + 14, y + 21), 22, APAGADO)
+		y += 44
+		var ids := conviene(r[0])
+		for i in ids.size():
+			_tarjeta(StringName("conviene_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, true)
+		y += ceilf(ids.size() / float(columnas)) * (h + 12) + 8
+		_texto_en("En posesión", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
+		y += 44
+		var mios := tengo(r[0])
+		if mios.is_empty():
+			draw_style_box(_borde(Color(0.10, 0.115, 0.125, 1), LINEA, 1, 4), Rect2(cuerpo.position.x, y, cuerpo.size.x, 90))
+			_texto("No hay equipamiento en el Depósito.", Vector2(cuerpo.get_center().x, y + 45), 26, APAGADO)
+			y += 102
+		for i in mios.size():
+			_tarjeta(StringName("tengo_%d" % i), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, mios[i].id, mios[i], false)
+		y += ceilf(mios.size() / float(columnas)) * (h + 12)
+	else:
+		var suya := contenedores_de(r[0])[0].ranura
+		var ids: Array = Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura") == suya)
+		for i in ids.size():
+			_tarjeta(StringName("venta_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, false)
+		y += ceilf(ids.size() / float(columnas)) * (h + 12)
+	lista(&"rapida", cuerpo, y - arriba)
+
+
+## `o`: una tuya. Sin ella es del catálogo: se dice si ya la tienes o cuánto cuesta.
+func _tarjeta(id: StringName, caja: Rect2, cuerpo: Rect2, que: StringName, o: Objeto, recomendada: bool) -> void:
+	if not caja.intersects(cuerpo):
+		return
+	var suyos := contenedores_de(ranura_abierta)
+	var puesta := -1
+	for k in suyos.size():
+		if not suyos[k].objetos.is_empty() and (suyos[k].objetos[0] == o if o != null else suyos[k].objetos[0].id == que):
+			puesta = k
+	var mia := o
+	if mia == null:
+		for m in tengo(ranura_abierta) + juego.inventario.todo() + _c.deposito.objetos:
+			if m.id == que:
+				mia = m
+				break
+	boton(id, caja, "", puesta >= 0)
+	_recortes[id] = cuerpo
+	var muestra := mia if mia != null else Objeto.nuevo(que)
+	_foto_en(que, Rect2(caja.position + Vector2(16, 34), Vector2(caja.size.x - 32, caja.size.y - 92)), 1.0 if mia != null or estante == &"tienda" else 0.45)
+	if recomendada:
+		draw_rect(Rect2(caja.position + Vector2(2, 2), Vector2(_ancho("Recomendado", 19) + 20, 27)), NARANJA)
+		_texto_en("Recomendado", caja.position + Vector2(12, 16), 19, LETRA)
+	elif o != null:
+		var primera: bool = tengo(ranura_abierta).filter(func(m: Objeto) -> bool: return m.id == que)[0] == o
+		if primera:
+			_botones[StringName("favorito_" + que)] = Rect2(caja.position, Vector2(58, 54))
+			_recortes[StringName("favorito_" + que)] = cuerpo
+		Iconos.estrella(self, caja.position + Vector2(24, 24), 12, DORADO if que in _c.favoritos else Color(HUESO, 0.5), que in _c.favoritos)
+	if puesta >= 0:
+		_texto_der("PUESTO" if suyos.size() == 1 else ["FRENTE", "ATRÁS"][puesta], Vector2(caja.end.x - 12, caja.position.y + 18), 20, NARANJA, true)
+	else:
+		_sellos(muestra, Vector2(caja.end.x - 22, caja.position.y + 20))
+	_texto_max_izq(Objeto.CATALOGO[que].nombre, Vector2(caja.position.x + 12, caja.end.y - 46), 23, LETRA, caja.size.x - 24)
+	# Izquierda: calibre, límite o para qué sirve. Derecha: balas o aguante, y si no lo tienes, lo que cuesta
+	var dice := ""
+	if muestra.es_arma() and muestra.caben() > 0:
+		dice = Objeto.BALAS[muestra.acepta()[0]].nombre
+	elif muestra.dato("limite") != null:
+		dice = "Hasta %s kg" % decimal(muestra.dato("limite"))
+	elif not suyos.any(func(c: Contenedor) -> bool: return c.ranura == muestra.dato("ranura")):
+		dice = "Llevas %d" % juego.inventario.cuantos(que)
+	else:
+		dice = "%s kg" % _centesimas(muestra.dato("kilos"))
+	var derecha := _medida(muestra)
+	var tono := LETRA
+	if (mia == null and o == null) or estante == &"tienda":
+		derecha = miles(_c.precio(que))
+		tono = AMBAR if _c.presupuesto >= _c.precio(que) else LED
+	elif muestra.caben() > 0 and muestra.balas == 0:
+		tono = LED
+	elif muestra.dato("protege") != null:
+		tono = _color_estado(muestra)
+	_texto_der(derecha, Vector2(caja.end.x - 12, caja.end.y - 18), 21, tono)
+	_texto_max_izq(dice, Vector2(caja.position.x + 12, caja.end.y - 18), 20, APAGADO, caja.size.x - 36 - _ancho(derecha, 21))
