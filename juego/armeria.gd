@@ -14,6 +14,8 @@ const ARMAS := {
 		"cada": 1.4, "recarga": 2.1, "fuerza": 1.0, "fuerte": 0.92, "salto": 0.85, "sonido": &"tiro_300", "precio": 4800, "hace": "Un kilo menos que el .338"},
 	&"rifle_50": {"nombre": "Rifle .50", "breve": ".50", "ranura": &"principal", "kilos": 11.80, "w": 7, "caben": 5, "tipos": [&"c50"],
 		"cada": 2.4, "recarga": 3.2, "fuerza": 1.0, "fuerte": 1.6, "salto": 1.8, "sonido": &"tiro_50", "precio": 12500, "hace": "Atraviesa placas, pesa mucho y se oye en todo el valle"},
+	&"rifle_50_auto": {"nombre": "Rifle .50 tipo Barrett", "breve": ".50 AUTO", "ranura": &"principal", "kilos": 13.40, "w": 7, "caben": 10, "tipos": [&"c50"],
+		"cada": 0.85, "cada_auto": 0.24, "recarga": 3.4, "fuerza": 1.0, "fuerte": 1.7, "salto": 1.9, "sonido": &"tiro_50", "precio": 21500, "selector": true, "hace": "Selector: tiro a tiro o ráfaga. Atraviesa placas y es el más pesado"},
 	&"carabina": {"nombre": "Fusil de apoyo", "breve": "FUSIL", "ranura": &"larga", "kilos": 3.40, "w": 6, "caben": 20, "tipos": [&"ligera"],
 		"cada": 0.20, "recarga": 2.2, "fuerza": 0.50, "fuerte": 0.75, "salto": 0.012, "abre": 0.009, "alcance": 280.0, "seguido": true, "sonido": &"tiro_fusil", "precio": 3600, "hace": "Tiros seguidos hasta 280 m"},
 	&"fusil_762": {"nombre": "Fusil de combate", "breve": "FUSIL 7,62", "ranura": &"larga", "kilos": 4.40, "w": 6, "caben": 20, "tipos": [&"c308", &"c308p"],
@@ -60,13 +62,26 @@ const CARGADORES := {
 	&"cargador": {"nombre": "Cargador .338", "kilos": 0.40, "h": 2, "caben": 5, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 220},
 	&"cargador_308": {"nombre": "Cargador .308", "kilos": 0.28, "h": 2, "caben": 10, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 150},
 	&"cargador_300": {"nombre": "Cargador .300", "kilos": 0.34, "h": 2, "caben": 5, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 180},
-	&"cargador_50": {"nombre": "Cargador .50", "kilos": 0.95, "h": 2, "caben": 5, "tipos": [&"c50"], "armas": [&"rifle_50"], "precio": 390},
+	&"cargador_50": {"nombre": "Cargador .50", "kilos": 0.95, "h": 2, "caben": 5, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 390},
 	&"cargador_carabina": {"nombre": "Cargador 5,56", "kilos": 0.22, "h": 2, "caben": 20, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 140},
 	&"cargador_762": {"nombre": "Cargador 7,62", "kilos": 0.32, "h": 2, "caben": 20, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 170},
 	&"cargador_39": {"nombre": "Cargador 7,62 corto", "kilos": 0.33, "h": 2, "caben": 30, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 90},
 	&"cargador_subfusil": {"nombre": "Cargador subfusil", "kilos": 0.18, "h": 2, "caben": 25, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 110},
 	&"cargador_pistola": {"nombre": "Cargador 9 mm", "kilos": 0.09, "h": 1, "caben": 12, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 70},
 	&"cargador_45": {"nombre": "Cargador .45", "kilos": 0.11, "h": 1, "caben": 8, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 80},
+	# Los grandes: `de` es el normal al que reemplazan. Mismas celdas, muchas más balas y bastante más peso
+	&"grande_338": {"nombre": "Cargador .338 largo", "de": &"cargador", "kilos": 0.78, "h": 2, "caben": 10, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 480},
+	&"tambor_338": {"nombre": "Tambor .338", "de": &"cargador", "kilos": 1.90, "h": 2, "caben": 25, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 1350},
+	&"grande_308": {"nombre": "Cargador .308 largo", "de": &"cargador_308", "kilos": 0.72, "h": 2, "caben": 25, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 420},
+	&"grande_300": {"nombre": "Cargador .300 largo", "de": &"cargador_300", "kilos": 1.05, "h": 2, "caben": 15, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 520},
+	&"cargador_50g": {"nombre": "Cargador .50 de diez", "de": &"cargador_50", "kilos": 1.85, "h": 2, "caben": 10, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 760},
+	&"tambor_50": {"nombre": "Tambor .50", "de": &"cargador_50", "kilos": 4.60, "h": 2, "caben": 25, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 2400},
+	&"grande_carabina": {"nombre": "Cargador 5,56 largo", "de": &"cargador_carabina", "kilos": 0.48, "h": 2, "caben": 45, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 360},
+	&"grande_762": {"nombre": "Cargador 7,62 largo", "de": &"cargador_762", "kilos": 0.74, "h": 2, "caben": 40, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 410},
+	&"tambor_39": {"nombre": "Tambor 7,62 corto", "de": &"cargador_39", "kilos": 1.10, "h": 2, "caben": 75, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 380},
+	&"grande_subfusil": {"nombre": "Cargador subfusil largo", "de": &"cargador_subfusil", "kilos": 0.40, "h": 2, "caben": 50, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 290},
+	&"grande_pistola": {"nombre": "Cargador 9 mm largo", "de": &"cargador_pistola", "kilos": 0.24, "h": 1, "caben": 25, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 210},
+	&"grande_45": {"nombre": "Cargador .45 largo", "de": &"cargador_45", "kilos": 0.29, "h": 1, "caben": 20, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 230},
 }
 
 ## Lo demás. `protege` es la parte del golpe que para y `aguanta`, cuánto daño soporta antes de romperse.
@@ -94,9 +109,9 @@ const EQUIPO := {
 	&"clip_blanco": {"nombre": "Visor nocturno de mira, fósforo blanco", "categoria": &"tactico", "kilos": 0.38, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.4, "dura": 3900.0, "hace_ver": "Va delante de la mira. Más nítido y la batería dura más", "precio": 6100},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
-	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 34.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
-	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(7, 4), "limite": 40.0, "soporte": true, "hace_ver": "28 celdas, con soporte para el panel solar", "precio": 390},
-	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(7, 5), "limite": 46.0, "soporte": true, "hace_ver": "35 celdas y aguanta 6 kg más, con soporte para el panel", "precio": 760},
+	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 55.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
+	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(7, 4), "limite": 70.0, "soporte": true, "hace_ver": "28 celdas, con soporte para el panel solar", "precio": 390},
+	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(7, 5), "limite": 80.0, "soporte": true, "hace_ver": "35 celdas y aguanta 10 kg más, con soporte para el panel", "precio": 760},
 	&"panel_chico": {"nombre": "Panel solar 6 W", "categoria": &"tactico", "kilos": 0.28, "w": 1, "h": 2, "ranura": &"panel", "vatios": 6.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 240},
 	&"panel_solar": {"nombre": "Panel solar 10 W", "categoria": &"tactico", "kilos": 0.45, "w": 1, "h": 2, "ranura": &"panel", "vatios": 10.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 480},
 	&"panel_grande": {"nombre": "Panel solar 15 W", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"panel", "vatios": 15.0, "hace_ver": "Carga rápido, pero pesa el doble", "precio": 890},
@@ -140,6 +155,7 @@ const FORMAS := {
 	&"rifle": {"boca": -0.60, "sil": true, "tono": Color("34372b"), "caja": Vector3(0.026, 0.085, 0.075), "grueso": 1.0},
 	&"rifle_308": {"boca": -0.62, "sil": false, "tono": Color("6d6148"), "caja": Vector3(0.024, 0.070, 0.110), "grueso": 0.95},
 	&"rifle_300": {"boca": -0.70, "sil": false, "tono": Color("3c4044"), "caja": Vector3(0.026, 0.080, 0.060), "grueso": 1.0},
+	&"rifle_50_auto": {"boca": -0.86, "sil": false, "tono": Color("2c2e30"), "caja": Vector3(0.040, 0.125, 0.150), "grueso": 1.5, "auto": true},
 	&"rifle_50": {"boca": -0.78, "sil": false, "tono": Color("4a4838"), "caja": Vector3(0.036, 0.115, 0.120), "grueso": 1.35},
 }
 
@@ -155,6 +171,42 @@ const BOLSAS := {
 }
 
 
+## Cómo dispara: lo que se lee en la tienda, en la armería y al lado de las balas.
+static func modo(id: StringName, auto := false) -> String:
+	var a: Dictionary = ARMAS[id]
+	if a.ranura == &"filo":
+		return ""
+	if a.has("selector"):
+		return "Automática" if auto else "Semiautomática"
+	if a.ranura == &"principal":
+		return "De cerrojo"
+	if id == &"escopeta":
+		return "De corredera"
+	return "Automática" if a.seguido else "Semiautomática"
+
+
+## Para las fichas: la que tiene selector hace las dos cosas.
+static func modos(id: StringName) -> String:
+	return "Semi y automática" if ARMAS[id].has("selector") else modo(id)
+
+
+## El cargador que trae puesto de fábrica. Nada si se llena cartucho a cartucho.
+static func cargador_de(arma: StringName) -> StringName:
+	if arma == &"rifle_50_auto":
+		return &"cargador_50g"
+	for id: StringName in CARGADORES:
+		if arma in CARGADORES[id].armas and not CARGADORES[id].has("de"):
+			return id
+	return &""
+
+
+## Todos los que entran en esa arma, del más chico al más grande.
+static func cargadores_de(arma: StringName) -> Array:
+	var ids := CARGADORES.keys().filter(func(id: StringName) -> bool: return arma in CARGADORES[id].armas)
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return CARGADORES[a].caben < CARGADORES[b].caben)
+	return ids
+
+
 static func catalogo() -> Dictionary:
 	var c := {}
 	for id: StringName in ARMAS:
@@ -162,7 +214,7 @@ static func catalogo() -> Dictionary:
 		c[id] = {"nombre": a.nombre, "categoria": &"arma", "kilos": a.kilos, "w": a.w, "h": 1 if a.ranura == &"filo" else 2, "max": 1, "ranura": a.ranura, "hace_ver": a.hace, "precio": a.precio}
 	for id: StringName in CARGADORES:
 		var k: Dictionary = CARGADORES[id]
-		c[id] = {"nombre": k.nombre, "categoria": &"municion", "kilos": k.kilos, "w": 1, "h": k.h, "max": 1, "precio": k.precio}
+		c[id] = {"nombre": k.nombre, "categoria": &"municion", "kilos": k.kilos, "w": 1, "h": k.h, "max": 1, "precio": k.precio, "hace_ver": "Lleva %d balas" % k.caben}
 	for t: StringName in BALAS:
 		var b: Dictionary = BALAS[t]
 		c[b.caja] = {"nombre": b.titulo, "categoria": &"municion", "kilos": 0.0, "w": 1 if t in [&"nueve", &"cuarenta"] else 2, "h": 1, "max": b.max, "precio": b.precio, "lote": b.lote}
@@ -366,10 +418,14 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 	var rojo := Colores.liso(Color("b5372a"), 0.55)
 	if CARGADORES.has(id) and id != &"cargador":
 		var chico: bool = CARGADORES[id].h == 1
-		var largo := 1.0 if chico else 1.75
-		var ancho: float = 0.44 if chico else {&"cargador_308": 0.82, &"cargador_300": 0.86, &"cargador_50": 1.05, &"cargador_subfusil": 0.40}.get(id, 0.62)
-		var curvo := id in [&"cargador_carabina", &"cargador_762", &"cargador_39"]
-		var tono := Colores.liso({&"cargador_762": Color("5a4a36"), &"cargador_39": Color("6b4426"), &"cargador_300": Color("4a4e52"), &"cargador_45": Color("7d8184")}.get(id, Color("2f3236")), 0.5, 0.3)
+		var normal: StringName = CARGADORES[id].get("de", id)
+		var tambor := String(id).begins_with("tambor")
+		var largo := (1.0 if chico else 1.75) * (1.35 if normal != id and not tambor else 1.0)
+		var ancho: float = 0.44 if chico else {&"cargador_308": 0.82, &"cargador_300": 0.86, &"cargador_50": 1.05, &"cargador_subfusil": 0.40, &"cargador": 0.90}.get(normal, 0.62)
+		if normal != id:
+			ancho *= 0.86
+		var curvo := normal in [&"cargador_carabina", &"cargador_762", &"cargador_39"]
+		var tono := Colores.liso({&"cargador_762": Color("5a4a36"), &"cargador_39": Color("6b4426"), &"cargador_300": Color("4a4e52"), &"cargador_45": Color("7d8184"), &"cargador": Color("3c4034")}.get(normal, Color("2f3236")), 0.5, 0.3)
 		for k in 8:
 			var corre := pow(k / 7.0, 2.0) * 0.40 if curvo else 0.0
 			m.poner(Molde.bloque(Vector3(ancho, largo / 6.6, 0.34), 7.0), tono, Transform3D(Basis(Vector3.BACK, (k / 7.0) * 0.32 if curvo else 0.0), Vector3(corre - (0.12 if curvo else 0.0), largo * (0.5 - (k + 0.5) / 8.0), 0)))
@@ -377,6 +433,10 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 			for c: float in [-0.25, 0.25]:
 				m.poner(Molde.bloque(Vector3(0.05, largo * 0.8, 0.04), 5.0), Colores.liso(Color("1c1e20"), 0.6), Transform3D(Basis(), Vector3(c * ancho * 1.4, -0.04, 0.17)))
 		m.poner(Molde.bloque(Vector3(ancho + 0.10, 0.10, 0.42), 7.0), negro, Transform3D(Basis(Vector3.BACK, 0.34 if curvo else 0.0), Vector3(0.30 if curvo else 0.0, -largo * 0.52, 0)))
+		if tambor:
+			for lado: float in [-1.0, 1.0]:
+				m.poner(Molde.tubo([[-0.24, 0.50, 0.50], [-0.20, 0.56, 0.56], [0.20, 0.56, 0.56], [0.24, 0.50, 0.50]], 2.0, 26), tono, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(lado * 0.52, -largo * 0.34, 0)))
+				m.poner(Molde.tubo([[0.24, 0.12, 0.12], [0.30, 0.12, 0.12]], 2.0, 16), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(lado * 0.52, -largo * 0.34, 0)))
 		var arriba := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(ancho * 0.48 - (0.12 if curvo else 0.0), largo * 0.55, 0))
 		m.poner(Molde.tubo([[0, 0.085, 0.085], [ancho * 0.62, 0.085, 0.085]], 2.0, 14), Colores.laton(), arriba)
 		m.poner(Molde.tubo([[ancho * 0.62, 0.070, 0.070], [ancho * 0.86, 0.045, 0.045], [ancho * 0.97, 0.008, 0.008]], 2.0, 14), Colores.liso(BALAS[CARGADORES[id].tipos[0]].punta, 0.35, 0.4), arriba)

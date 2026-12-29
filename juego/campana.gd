@@ -27,9 +27,16 @@ var operacion := &"practica"
 var alijo := false                  ## agua y balas esperando en el valle
 var lluvia := true
 var grados := 18
-var canon := 76.0                   ## limpieza del cañón, 0 a 100
-var cerrojo := 84.0                 ## lubricación
-var supresor := 8.0                 ## desgaste
+## Cómo está el rifle que llevas puesto. Cada arma guarda lo suyo
+var canon: float:
+	get: return inventario.puesto.canon
+	set(v): inventario.puesto.canon = v
+var cerrojo: float:
+	get: return inventario.puesto.cerrojo
+	set(v): inventario.puesto.cerrojo = v
+var supresor: float:
+	get: return inventario.puesto.supresor
+	set(v): inventario.puesto.supresor = v
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
 var personaje := &"francotirador"   ## con quién juegas; los otros van contigo
 var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
@@ -42,6 +49,9 @@ var informe := {}                   ## el de la última salida, hasta que se lee
 const NUEVO_13: Array = [[&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
 
 func _init() -> void:
+	canon = 76.0
+	cerrojo = 84.0
+	supresor = 8.0
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
 			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
 			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13:
@@ -283,7 +293,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 # --- Guardar en el teléfono ------------------------------------------------------
 
 static func _a_datos(o: Objeto) -> Dictionary:
-	return {"id": o.id, "n": o.cantidad, "e": o.estado, "p": o.plegado, "g": o.girado, "c": o.celda, "t": o.tiros.duplicate(),
+	return {"id": o.id, "n": o.cantidad, "e": o.estado, "p": o.plegado, "g": o.girado, "c": o.celda, "t": o.tiros.duplicate(), "m": o.montado, "a": o.auto, "k": o.acabado, "s": [o.canon, o.cerrojo, o.supresor],
 		"d": o.dentro.objetos.map(_a_datos) if o.dentro != null else []}
 
 
@@ -294,13 +304,20 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	o.girado = d.g
 	o.celda = d.c
 	o.tiros.assign(d.t)
+	o.montado = d.get("m", o.montado)
+	o.auto = d.get("a", false)
+	o.acabado = d.get("k", &"")
+	if d.has("s"):
+		o.canon = d.s[0]
+		o.cerrojo = d.s[1]
+		o.supresor = d.s[2]
 	if o.dentro != null:
 		for hijo: Dictionary in d.d:
 			o.dentro.objetos.append(_de_datos(hijo))
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -331,6 +348,10 @@ static func de_texto(texto: String) -> Campana:
 	var sitios := c.inventario.sitios()
 	for i in mini(sitios.size(), d.equipo.size()):
 		sitios[i].objetos.assign(d.equipo[i].map(_de_datos))
+	if d.has("canon"):                       # antes la limpieza era una sola, la del rifle puesto
+		c.canon = d.canon
+		c.cerrojo = d.cerrojo
+		c.supresor = d.supresor
 	c.inventario.almacen = c.deposito       # lo que ya no quepa va al depósito, nunca se pierde
 	c.inventario.ajustar_chaleco()
 	c.inventario.almacen = null

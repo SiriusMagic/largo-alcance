@@ -189,7 +189,7 @@ func meter_balas(o: Objeto, tipo: StringName, cuantas := 99) -> void:
 	elif juego.inventario.sueltas(tipo) == 0:
 		avisar("No te quedan balas %s sueltas" % Objeto.BALAS[tipo].nombre, AMBAR)
 	else:
-		empezar("Metiendo balas", SEGUNDOS_BALA, func() -> void:
+		empezar("Metiendo balas", minf(SEGUNDOS_BALA, 6.0 / o.caben()), func() -> void:
 			if juego.inventario.meter_bala(o, tipo):
 				juego.sonar(&"clic", -8.0, 0.9 + o.balas * 0.06)
 			if cuantas > 1 and o.balas < o.caben() and juego.inventario.sueltas(tipo) > 0:
@@ -200,7 +200,7 @@ func sacar_balas(o: Objeto, cuantas := 99) -> void:
 	if o.balas == 0:
 		avisar("El cargador está vacío")
 		return
-	empezar("Sacando balas", SEGUNDOS_BALA, func() -> void:
+	empezar("Sacando balas", minf(SEGUNDOS_BALA, 6.0 / o.caben()), func() -> void:
 		if not juego.inventario.sacar_bala(o):
 			avisar(SIN_SITIO + " para las balas sueltas", LED)
 			return
@@ -1366,12 +1366,15 @@ func _dibujar_cargador() -> void:
 		# Los cargadores largos llevan las balas en dos filas, en zigzag
 		var lugar := Rect2(cuerpo.position + Vector2(20, 20 + i * paso), Vector2(cuerpo.size.x - 40, paso - 12))
 		if n > 6:
-			lugar = Rect2(cuerpo.position + Vector2(16 + (i % 2) * 98, 16 + (i / 2) * paso + (i % 2) * paso * 0.3), Vector2(92, minf(paso - 8, 32)))
+			var filas_b := 2 if n <= 20 else ceili(n / 13.0)
+			var w := 194.0 / filas_b
+			var alto_b := 392.0 / ceilf(n / float(filas_b))
+			lugar = Rect2(cuerpo.position + Vector2(15 + (i % filas_b) * w, 16 + (i / filas_b) * alto_b + (i % 2) * alto_b * 0.3), Vector2(w - 5, clampf(alto_b * 0.72, 6.0, 32.0)))
 		var k := cargando.balas - 1 - i
 		if k >= 0:
 			_bala_acostada(lugar, Objeto.BALAS[cargando.tiros[k]].punta)
 		else:
-			draw_rect(lugar.grow(-6), Color(1, 1, 1, 0.035))
+			draw_rect(lugar.grow(-minf(6.0, lugar.size.y * 0.25)), Color(1, 1, 1, 0.035))
 	for t: StringName in cargando.acepta():
 		var caja: Rect2 = _botones[StringName("bala_" + t)]
 		var hay := juego.inventario.sueltas(t)
@@ -1490,6 +1493,8 @@ func _ficha() -> void:
 	elif o.dato("hace") != null:
 		lineas.append([o.dato("hace"), VERDE])
 	elif o.caben() > 0:
+		if o.es_arma():
+			lineas.append(["Dispara: %s" % Armeria.modos(o.id).to_lower(), VERDE])
 		lineas.append(["Balas: %d de %d%s" % [o.balas, o.caben(), " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
 	elif o.tipo_de_caja() != &"":
 		lineas.append([Objeto.BALAS[o.tipo_de_caja()].hace, VERDE])

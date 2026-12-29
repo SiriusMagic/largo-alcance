@@ -637,6 +637,16 @@ func laser_se_ve() -> bool:
 	return not inventario.laser.objetos.is_empty() and (nocturna or not inventario.laser.objetos[0].dato("ir"))
 
 
+## La que tiene selector pasa de tiro a tiro a ráfaga, y al revés.
+func cambiar_modo() -> void:
+	var a := inventario.cargado(arma)
+	if a == null or not datos_arma().has("selector"):
+		return
+	a.auto = not a.auto
+	sonar(&"clic", -4.0, 0.75)
+	hud.avisar("Automático: mantén FUEGO" if a.auto else "Semiautomático: un tiro por toque", Hud.AMBAR, 2.0)
+
+
 func alternar_laser() -> void:
 	laser_puesto = not laser_puesto
 	sonar(&"clic", -9.0, 1.25)
@@ -1014,6 +1024,8 @@ func _physics_process(delta: float) -> void:
 		empunar(&"rifle")
 	if jugador.apuntando and hud.carrera:
 		jugador.apuntando = false
+	if arma == &"rifle" and inventario.puesto.auto and hud.disparando_en_mira() and (not _al_soltar_tira or jugador._apunta > 0.75 or jugador.con_lente()):
+		disparar()
 	if arma != &"rifle" and datos_arma().seguido and hud.disparando() and (not _al_soltar_tira or jugador._apunta > 0.75):
 		disparar_apoyo(false)
 	_mover_torretas(delta)
@@ -1722,6 +1734,7 @@ func _al_tocar(id: StringName) -> void:
 			hud.canal = false
 		&"gafas":
 			alternar_nocturna()
+		&"selector": cambiar_modo()
 		&"laser":
 			alternar_laser()
 		&"energia":
@@ -2055,13 +2068,15 @@ func disparar() -> void:
 	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
 	campana.supresor = minf(100.0, campana.supresor + 0.3)
 	var datos := datos_arma()
-	_ciclo = datos.cada * (0.9 if campana.personaje == &"francotirador" else 1.0) * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
+	var de_cerrojo := not datos.has("selector")
+	_ciclo = (datos.cada_auto if inventario.puesto.auto else datos.cada) * (0.9 if campana.personaje == &"francotirador" else 1.0) * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
 	if campana.canon < 30.0 and randf() < 0.15:
 		_ciclo += 2.0
 		hud.avisar("Se trabó el cerrojo: el rifle está sucio", Hud.AMBAR, 2.5)
 	recarga = _ciclo
 	sonar(datos.sonido, 0.0, randf_range(0.97, 1.03))
-	get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
+	if de_cerrojo:
+		get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
 	var elevar := Balistica.angulo_cero() + (torreta * Balistica.MIL if jugador.con_lente() else 0.0)
 	var va := _salida(elevar)
 	var previsto := _resultado_previsto(elevar) if jugador.con_lente() else ""
@@ -2189,6 +2204,11 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var tipo: StringName = puesta.tiros.pop_back()
 	disparos += 1
 	_ciclo = datos.cada
+	puesta.canon = maxf(0.0, puesta.canon - 0.35)
+	puesta.cerrojo = maxf(0.0, puesta.cerrojo - (0.35 if clima.lluvia != Clima.Lluvia.NADA else 0.22))
+	if puesta.canon < 30.0 and randf() < 0.06:
+		_ciclo += 1.5
+		hud.avisar("Se trabó: está sucia, límpiala en la base", Hud.AMBAR, 2.5)
 	recarga = _ciclo
 	jugador.encarado = 1.6
 	sonar(datos.sonido, -2.0, randf_range(0.96, 1.04))

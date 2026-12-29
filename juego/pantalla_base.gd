@@ -249,7 +249,7 @@ func _entrada() -> void:
 	var kilos := inv.kilos()
 	for f: Array in [["termometro", "Temp. corporal", "%s °C" % decimal(v.temperatura), v.color_temperatura()], ["cama", "Descanso", "%d %%" % roundi(v.descanso), Supervivencia.color_barra(v.descanso, LETRA)],
 			["gota", "Agua", "%d %%" % roundi(v.agua), Supervivencia.color_barra(v.agua, LETRA)], ["muslo", "Comida", "%d %%" % roundi(v.comida), Supervivencia.color_barra(v.comida, LETRA)],
-			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], VERDE if kilos <= 35.0 else (AMBAR if kilos <= juego.inventario.limite() else LED)],
+			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= juego.inventario.limite() else LED)],
 			["rifle", inv.puesto.nombre(), "%d / %d • %d de reserva" % [juego.cargador, inv.puesto.caben(), inv.balas()], LETRA if juego.cargador > 0 else LED]]:
 		icono(f[0], Vector2(caja.position.x + 36, y), 15)
 		_texto_en(f[1], Vector2(caja.position.x + 70, y), 25, APAGADO)
@@ -341,7 +341,7 @@ func _equipamiento() -> void:
 	_dibujar_riel()
 	var inv := juego.inventario
 	var kilos := inv.kilos()
-	_texto_en("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], caja.position + Vector2(16, 34), 30, VERDE if kilos <= 35.0 else (AMBAR if kilos <= inv.limite() else LED))
+	_texto_en("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], caja.position + Vector2(16, 34), 30, VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= inv.limite() else LED))
 	boton(&"guardar_kit", Rect2(caja.end.x - 8 - 190 - 200, caja.position.y + 10, 190, 50), "Guardar paquete", false, 23)
 	boton(&"vaciar", Rect2(caja.end.x - 8 - 190, caja.position.y + 10, 190, 50), "Vaciar equipo", false, 23)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
@@ -874,8 +874,8 @@ func _alertas() -> Array[String]:
 		elif not Inventario.en_ranura(inv.cabeza) in Inventario.CON_MONTURA:
 			a.append("Tu casco no tiene montura para las gafas nocturnas")
 	if kilos > juego.inventario.limite():
-		a.append("Sobrecarga: %s kg, no podrás correr" % decimal(kilos))
-	elif kilos > 35.0:
+		a.append("Pasas de %s kg: puedes salir, pero no correrás" % decimal(inv.limite()))
+	elif kilos > inv.limite() * 0.85:
 		a.append("Vas pesado: %s kg" % decimal(kilos))
 	if Operaciones.LISTA[_c.operacion].guardias:
 		for c: Contenedor in [inv.frente, inv.espalda]:
@@ -1126,9 +1126,9 @@ func _dato_de_tarjeta(id: StringName) -> String:
 	var d: Dictionary = Objeto.CATALOGO[id]
 	var o := Objeto.nuevo(id)
 	if o.es_arma() and o.caben() > 0:
-		return "%s • %d/%d" % [Objeto.BALAS[o.acepta()[0]].nombre, o.caben(), o.caben()]
+		return "%s • %d balas" % [Armeria.modos(id), o.caben()]
 	if o.es_cargador():
-		return "0/%d" % o.caben()
+		return "Lleva %d balas" % o.caben()
 	if d.get("ranura") == &"cabeza":
 		return "Con montura NVG" if id in Inventario.CON_MONTURA else "Sin montura NVG"
 	if d.has("limite"):
@@ -1166,16 +1166,17 @@ func _ficha_articulo() -> void:
 	var filas: Array = [["Precio", "%s%s" % [miles(_c.precio(articulo)), " por %d" % Campana.lote(articulo) if Campana.lote(articulo) > 1 else ""]],
 		["Tipo", Objeto.NOMBRE_CATEGORIA[d.categoria]], ["Ocupa", "%d×%d celdas" % [d.w, d.h]], ["Pesa", "%s kg" % _centesimas(o.kilos())], ["Ya tienes", str(tiene)]]
 	if o.es_arma() and o.caben() > 0:
+		filas.append(["Dispara", {"De cerrojo": "De cerrojo: un tiro y accionas", "De corredera": "De corredera: un tiro y accionas", "Semi y automática": "Semi o automática, con selector"}.get(Armeria.modos(articulo), Armeria.modos(articulo) + (": mantén FUEGO" if Armeria.modos(articulo) == "Automática" else ": un tiro por toque"))])
 		filas.append(["Calibre", ", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))])
 		var reserva := 0
 		for p in juego.inventario.a_mano() + _c.deposito.todo():
 			if p.tipo_de_caja() in o.acepta():
 				reserva += p.cantidad
-		filas.append(["Cargador", "%d/%d incluido" % [o.caben(), o.caben()]])
+		filas.append(["Cargador", "%d balas%s" % [o.caben(), "" if Armeria.cargadores_de(articulo).size() < 2 else ", y los hay de %s" % " y ".join(Armeria.cargadores_de(articulo).map(func(c: StringName) -> int: return Armeria.CARGADORES[c].caben).filter(func(n: int) -> bool: return n != o.caben()).map(func(n: int) -> String: return str(n)))]])
 		filas.append(["Reserva", "%d balas tuyas de ese calibre" % reserva if reserva > 0 else "No tienes balas de ese calibre"])
 	if o.tipo_de_caja() != &"":
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
-	elif d.has("hace_ver") or d.has("hace"):
+	elif not o.es_cargador() and (d.has("hace_ver") or d.has("hace")):
 		filas.append(["Sirve para", d.get("hace_ver", d.get("hace"))])
 	if d.get("ranura") == &"cabeza":
 		filas.append(["Nocturna", "Compatible con gafas NVG" if articulo in Inventario.CON_MONTURA else "Sin montura para NVG"])
@@ -1186,7 +1187,7 @@ func _ficha_articulo() -> void:
 	if d.has("wh"):
 		filas.append(["Guarda", "%s Wh" % decimal(d.wh)])
 	if o.es_cargador():
-		filas.append(["Caben", "%d balas, %s" % [o.caben(), " o ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))]])
+		filas.append(["Lleva", "%d balas, %s" % [o.caben(), " o ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))]])
 		filas.append(["Entra en", ", ".join(o._tabla().armas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].nombre))])
 	elif o.caben() > 0 and not o.es_arma():
 		filas.append(["Munición", "%s • caben %d" % [", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre)), o.caben()]])

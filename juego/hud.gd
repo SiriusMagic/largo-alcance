@@ -179,6 +179,8 @@ func _ubicar_botones() -> void:
 	_botones[&"derecha"] = Rect2(d + 418, m.y, 92, 104)
 	_botones[&"recargar"] = Rect2(w - m.x - 240, h - m.y - 354, 240, 88)
 	_botones[&"disparar"] = Rect2(w - m.x - 240, h - m.y - 240, 240, 240)
+	if tiene_selector():
+		_botones[&"selector"] = Rect2(w - m.x - 240, h - m.y - 530, 240, 80)
 
 
 ## Los paneles van primero: sus botones mandan sobre lo que tapan.
@@ -249,6 +251,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"acostarse": va = not Ajustes.sin_acostarse
 			&"granada": va = inventario.cuantos(&"granada") > 0
 			&"gafas": va = con_gafas()
+			&"selector": va = tiene_selector()
 			&"laser": va = not inventario.laser.objetos.is_empty()
 			&"curar": va = curar or herido_cerca
 			&"trato": va = companero_cerca
@@ -687,6 +690,7 @@ func _mandos() -> void:
 	_redondo(&"recargar_valle", "", Iconos.recargar, cargador == 0 and recargando <= 0.0, 0.52, 0.44)
 	_ajustes_y_reloj()
 	_arma_en_la_mano()
+	_boton_selector()
 	_redondo(&"telemetro", "TELÉMETRO", Iconos.binoculares, false, 0.42)
 	_redondo(&"agacharse", "AGACHADO", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)
 	_redondo(&"acostarse", "ACOSTADO", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO, 0.50)
@@ -773,6 +777,7 @@ func _tarjeta_de_arma(id: StringName, ranura: StringName) -> void:
 	_foto(puesta.id, Rect2(caja.position + Vector2(caja.size.x * 0.24, 5 * e), Vector2(caja.size.x * 0.73, 62 * e)), 1.0 if suya else 0.75, 2.1)
 	var y := caja.end.y - 24 * e
 	var hay := str(puesta.balas)
+	_texto_en(Armeria.modo(puesta.id, puesta.auto).trim_prefix("De ").to_upper().replace("SEMIAUTOMÁTICA", "SEMI").replace("AUTOMÁTICA", "AUTO"), caja.position + Vector2(12, 17) * e, int(17 * e), AMBAR if puesta.auto else HUESO)
 	var tam := int(38 * e)
 	_texto_en(hay, Vector2(caja.position.x + 14 * e, y), tam, LED if puesta.balas == 0 else LETRA)
 	_texto_en("/%d" % inventario.balas(ranura), Vector2(caja.position.x + 22 * e + _ancho(hay, tam), y + 3 * e), int(25 * e), APAGADO)
@@ -1383,6 +1388,30 @@ func _ajustes_y_reloj() -> void:
 	Iconos.engranaje(self, boton_.get_center(), 13 * e, AMBAR if tocando(&"menu_2") else LETRA)
 
 
+func tiene_selector() -> bool:
+	return inventario.cargado(arma) != null and Armeria.ARMAS[inventario.cargado(arma).id].has("selector")
+
+
+## Con el dedo en FUEGO, en el valle o dentro de la mira.
+func disparando_en_mira() -> bool:
+	return tocando(&"disparar") if jugador.con_lente() else disparando()
+
+
+## SEMI y AUTO, uno al lado del otro: se enciende el que está puesto.
+func _boton_selector() -> void:
+	if not _botones.has(&"selector"):
+		return
+	var caja: Rect2 = _botones[&"selector"]
+	var auto := inventario.cargado(arma).auto
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.62), 6), caja)
+	for k in 2:
+		var parte := Rect2(caja.position + Vector2(k * caja.size.x * 0.5 + 3, 3), Vector2(caja.size.x * 0.5 - 6, caja.size.y - 6))
+		var suya := (k == 1) == auto
+		if suya:
+			draw_style_box(_caja_estilo(Color(AMBAR, 0.92), 4), parte)
+		_texto(["SEMI", "AUTO"][k], parte.get_center(), int(caja.size.y * (0.50 if caja.size.y < 60 else 0.36)), Color("15181a") if suya else LETRA)
+
+
 ## Bala, y cuántas quedan de las que caben. Se toca para recargar.
 func _arma_en_la_mano() -> void:
 	if not _botones.has(&"municion"):
@@ -1934,12 +1963,17 @@ func _panel_derecho() -> void:
 	var caja: Rect2 = _botones[&"recargar"]
 	var y := caja.position.y - 58
 	var x := caja.position.x
-	for i in cargador_lleno:
+	if cargador_lleno > 7:
+		_bala(Vector2(x + 14, y), cargador > 0, Objeto.BALAS[tiros.back()].punta if not tiros.is_empty() else DORADO)
+		draw_rect(Rect2(x + 34, y + 2, 100, 10), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(x + 34, y + 2, 100.0 * cargador / cargador_lleno, 10), LED if cargador < cargador_lleno * 0.2 else DORADO)
+	for i in cargador_lleno if cargador_lleno <= 7 else 0:
 		_bala(Vector2(x + 14 + i * 26, y), i < cargador, Objeto.BALAS[tiros[cargador - 1 - i]].punta if i < cargador and tiros.size() == cargador else DORADO)
 	_texto("%d / %d" % [cargador, reserva], Vector2(caja.end.x - 48, y), 34, LETRA)
 	_boton_caja(&"recargar", "RECARGAR", cargador == 0 and recargando <= 0.0)
 	if recargando > 0.0:
 		draw_rect(Rect2(caja.position + Vector2(16, caja.size.y - 14), Vector2((caja.size.x - 32) * (1.0 - recargando), 6)), DORADO)
+	_boton_selector()
 	_boton_redondo(&"disparar", "FUEGO", Color("b3271a"))
 	var espera := maxf(cargando, recargando)
 	if espera > 0.0:

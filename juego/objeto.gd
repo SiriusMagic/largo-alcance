@@ -52,6 +52,12 @@ var plegado := false
 var hallado := false              ## lo recogió en esta salida: se pierde si no vuelve
 var mirado := false               ## ya lo tocaste: deja de decir NUEVO
 var girado := false
+var montado := &""                ## solo armas: el cargador que tiene puesto, si no es el de fábrica
+var auto := false                 ## solo armas con selector: en ráfaga
+var acabado := &""                ## solo armas: cómo está pintada
+var canon := 100.0                ## solo armas: limpieza del cañón, 0 a 100
+var cerrojo := 100.0              ## solo armas: lubricación
+var supresor := 0.0               ## solo armas: desgaste del silenciador
 var dentro: Contenedor            ## solo si guarda cosas
 var celda := Vector2i.ZERO        ## dónde está en su contenedor
 
@@ -60,6 +66,8 @@ static func nuevo(cual: StringName, cuantos := 1) -> Objeto:
 	var o := Objeto.new()
 	o.id = cual
 	o.cantidad = cuantos
+	if cual == &"rifle_50_auto":
+		o.montado = &"cargador_50g"
 	if o.caben() > 0:
 		o.cantidad = 1
 		o.llenar_de(o.acepta()[0])
@@ -87,7 +95,12 @@ func es_arma() -> bool:
 
 ## Si se le pueden meter balas: un cargador, o un arma con lo que tiene puesto.
 func caben() -> int:
-	return _tabla().get("caben", 0)
+	return Armeria.CARGADORES[montado].caben if montado != &"" else _tabla().get("caben", 0)
+
+
+## El cargador que tiene puesto un arma.
+func con_cargador() -> StringName:
+	return montado if montado != &"" else Armeria.cargador_de(id)
 
 
 ## Los tipos de bala que acepta.
@@ -145,6 +158,8 @@ func kilos() -> float:
 	var total: float = dato("kilos") * cantidad
 	for t in tiros:
 		total += peso_bala(t)
+	if montado != &"":
+		total += Armeria.CARGADORES[montado].kilos - Armeria.CARGADORES[Armeria.cargador_de(id)].kilos
 	if tipo_de_caja() != &"":
 		total = 0.05 + cantidad * peso_bala(tipo_de_caja())
 	if dentro != null:

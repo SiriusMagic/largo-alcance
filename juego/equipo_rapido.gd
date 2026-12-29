@@ -258,7 +258,7 @@ func _rapido() -> void:
 	draw_line(Vector2(z.end.x, z.position.y), z.end, LINEA, 1)
 	var inv := juego.inventario
 	var kilos := inv.kilos()
-	var color := VERDE if kilos <= 35.0 else (AMBAR if kilos <= inv.limite() else LED)
+	var color := VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= inv.limite() else LED)
 	_texto_en("Peso", Vector2(_margen.x, z.position.y + 30), 26, APAGADO)
 	_texto_der("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], Vector2(z.end.x - 26, z.position.y + 30), 30, color)
 	var barra := Rect2(_margen.x, z.position.y + 56, z.size.x - _margen.x - 26, 7)
@@ -323,6 +323,8 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 		return
 	if not chica:
 		_texto_max_izq(o.nombre(), caja.position + Vector2(10, caja.size.y - 18), 20, HUESO, caja.size.x * 0.44)
+	if o.es_arma() and o.caben() > 0 and ancha:
+		_texto_der(Armeria.modo(o.id, o.auto), Vector2(caja.end.x - 10, caja.position.y + 18), 20, HUESO, true)
 	if r[0] == &"armadura":
 		for k in 2:
 			var p: Objeto = null if suyos[k].objetos.is_empty() else suyos[k].objetos[0]
@@ -471,7 +473,9 @@ func _tarjeta(id: StringName, caja: Rect2, cuerpo: Rect2, que: StringName, o: Ob
 	# Izquierda: calibre, límite o para qué sirve. Derecha: balas o aguante, y si no lo tienes, lo que cuesta
 	var dice := ""
 	if muestra.es_arma() and muestra.caben() > 0:
-		dice = Objeto.BALAS[muestra.acepta()[0]].nombre
+		dice = Armeria.modos(muestra.id)
+	elif muestra.es_cargador():
+		dice = "Lleva %d" % muestra.caben()
 	elif muestra.dato("limite") != null:
 		dice = "Hasta %s kg" % decimal(muestra.dato("limite"))
 	elif not suyos.any(func(c: Contenedor) -> bool: return c.ranura == muestra.dato("ranura")):

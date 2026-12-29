@@ -2,7 +2,7 @@ class_name Inventario
 extends RefCounted
 ## Lo que lleva encima el operador, y lo que quedó tirado en el valle.
 
-const LIMITE := 40.0
+const LIMITE := 45.0
 ## Lo que siempre va: uniforme, botas, mochila y fundas. Lo demás está en ranuras y pesa aparte.
 const KILOS_PUESTO := 0.0
 
@@ -351,9 +351,13 @@ func mejor_cargador(arma := &"rifle") -> Objeto:
 
 ## El que sale queda en el sitio del que entra: se cambian las balas de uno por las del otro.
 func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
-	var tenia := cargado(arma).tiros
-	cargado(arma).tiros = o.tiros
+	var a := cargado(arma)
+	var tenia := a.tiros
+	var era := a.con_cargador()
+	a.tiros = o.tiros
+	a.montado = &"" if o.id == Armeria.cargador_de(a.id) else o.id
 	o.tiros = tenia
+	o.id = era
 
 
 ## Cuántas celdas tienen el chaleco y la mochila puestos. Falso si lo que llevas no entra en uno más chico.
