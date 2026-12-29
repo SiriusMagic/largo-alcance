@@ -211,13 +211,9 @@ func municion_y_deriva() -> void:
 	juego.empezar_a_recargar()
 	await esperar(2.0)
 	revisar(juego.cargador == 4 and juego.reserva == 0 and juego.inventario.puesto.tiros.back() == &"perforante", "sueltas: entran de una en una, y la última sale primero")
-	# Paralaje
-	juego.foco = 100.0
-	await esperar(0.6)
-	revisar(juego.hud.borroso > 2.0, "paralaje a 100 m y placa a 1200: borroso (%.1f)" % juego.hud.borroso)
-	juego.foco = 1200.0
-	await esperar(0.8)
-	revisar(juego.hud.borroso < 0.1, "paralaje a 1200 m: nítido")
+	# La mira solo lleva zoom, elevación y deriva
+	juego.hud._ubicar_botones()
+	revisar(not juego.hud._botones.has(&"rueda_paralaje") and juego.hud._botones.has(&"rueda_elevacion") and juego.hud._botones.has(&"rueda_deriva") and not juego.desenfoque.visible, "mira simple: zoom, elevación y deriva")
 
 
 func dentro_de_algo(espacio: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
@@ -312,8 +308,8 @@ func tactil() -> void:
 	revisar(juego.vida.aire < 95.0, "AGUANTAR AIRE gasta aire (%d %%)" % roundi(juego.vida.aire))
 	dedo(0, en_boton(&"aire"), false)
 	await esperar(1.0)
-	dedo(0, en_boton(&"mira"), true)
-	dedo(0, en_boton(&"mira"), false)
+	await modos_de_mira()
+	juego._al_tocar(&"mira")
 	await esperar(0.2)
 	await process_frame
 	revisar(j.vista == Jugador.Vista.MIRA, "MIRA abre la mira")
@@ -370,7 +366,7 @@ func tactil() -> void:
 			j.vista = vista as Jugador.Vista
 			juego.hud.size = tam
 			juego.hud._ubicar_botones()
-			var cajas: Array = juego.hud._botones.values()
+			var cajas: Array = juego.hud._botones.values() + juego.hud._pasivos.values()
 			var limpio := true
 			for a in cajas.size():
 				limpio = limpio and Rect2(Vector2.ZERO, tam).encloses(cajas[a])
@@ -387,7 +383,218 @@ func tactil() -> void:
 	juego.hud.hoja = &"menu"
 	juego.hud._ubicar_botones()
 	revisar(juego.hud._botones.size() == Hud.MENU.size() and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
+	for hoja: StringName in [&"config", &"editor"]:
+		juego.hud.hoja = hoja
+		juego.hud._ubicar_botones()
+		var botones: Dictionary = juego.hud._botones if hoja == &"config" else juego.hud._ed
+		revisar(botones.size() >= 5 and sin_encimar(botones, [], juego.hud._marco_hoja() if hoja == &"config" else juego.hud._marco_editor()), "%s: botones dentro y sin encimarse" % hoja)
 	juego.hud.hoja = &""
+	await editor()
+
+
+## Los cuatro modos del botón MIRA, con dedos de verdad.
+func modos_de_mira() -> void:
+	var j := juego.jugador
+	var donde := en_boton(&"mira")
+	var de_antes := Ajustes.apuntar
+	Ajustes.apuntar = Ajustes.Apuntar.MANTEN
+	dedo(0, donde, true)
+	await esperar(0.5)
+	revisar(j.vista == Jugador.Vista.MIRA, "MANTÉN: con el dedo puesto, mira")
+	dedo(1, Vector2(1300, 600), true)
+	var iba := j.guinada
+	arrastrar(1, Vector2(1360, 600), Vector2(60, 0))
+	await physics_frame
+	await physics_frame
+	revisar(j.guinada != iba and j.vista == Jugador.Vista.MIRA, "y con el otro dedo se mueve la mira")
+	dedo(1, Vector2(1360, 600), false)
+	dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(j.vista == Jugador.Vista.VALLE, "al soltar, vuelve a la cadera")
+	dedo(0, donde, true)
+	await esperar(0.1)
+	await process_frame
+	dedo(1, en_boton(&"salir"), true)
+	dedo(1, en_boton(&"salir"), false)
+	dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(j.vista == Jugador.Vista.MIRA, "FIJAR la deja puesta al soltar")
+	await process_frame
+	dedo(1, en_boton(&"salir"), true)
+	dedo(1, en_boton(&"salir"), false)
+	await esperar(0.1)
+	revisar(j.vista == Jugador.Vista.VALLE, "y SALIR la quita")
+	# Con un arma de apoyo sube a la cara
+	juego.empunar(&"pistola")
+	await esperar(0.6)
+	dedo(0, donde, true)
+	await esperar(0.4)
+	revisar(j.apuntando and j._apunta > 0.95 and j.vista == Jugador.Vista.VALLE, "con la pistola, el arma sube a la cara")
+	dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(not j.apuntando, "y baja al soltar")
+	Ajustes.apuntar = Ajustes.Apuntar.TOCAR
+	dedo(0, donde, true); dedo(0, donde, false)
+	await esperar(0.3)
+	var fija := j.apuntando
+	dedo(0, donde, true); dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(fija and not j.apuntando, "TOCAR: un toque la sube y otro la baja")
+	Ajustes.apuntar = Ajustes.Apuntar.HIBRIDA
+	dedo(0, donde, true)
+	await esperar(0.1)
+	dedo(0, donde, false)
+	await esperar(0.2)
+	fija = j.apuntando
+	dedo(0, donde, true)
+	await esperar(0.1)
+	dedo(0, donde, false)
+	await esperar(0.1)
+	var baja := not j.apuntando
+	dedo(0, donde, true)
+	await esperar(0.5)
+	var sostiene := j.apuntando
+	dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(fija and baja and sostiene and not j.apuntando, "HÍBRIDA: toque corto la deja fija, mantener la suelta")
+	Ajustes.apuntar = Ajustes.Apuntar.DOBLE
+	dedo(0, donde, true); dedo(0, donde, false)
+	await esperar(0.5)
+	var uno := j.apuntando
+	dedo(0, donde, true); dedo(0, donde, false)
+	await esperar(0.08)
+	dedo(0, donde, true); dedo(0, donde, false)
+	await esperar(0.1)
+	revisar(not uno and j.apuntando, "DOBLE TOQUE: hacen falta dos seguidos")
+	j.apuntando = false
+	Ajustes.apuntar = de_antes
+	# FUEGO que apunta solo: tira al soltar y luego baja la mira
+	juego.empunar(&"rifle")
+	Ajustes.al_tiro[&"rifle"] = true
+	await esperar(0.6)
+	juego.cargador = 5
+	juego.recarga = 0.0
+	dedo(0, en_boton(&"fuego_izq"), true)
+	await esperar(0.4)
+	var mira := j.vista == Jugador.Vista.MIRA and juego.cargador == 5
+	dedo(0, donde, false)
+	await esperar(0.1)
+	var salio := juego.cargador == 4
+	await esperar(0.7)
+	revisar(mira and salio and j.vista == Jugador.Vista.VALLE, "APUNTA SOLO: FUEGO mira, al soltar tira y vuelve")
+	Ajustes.al_tiro.erase(&"rifle")
+	juego.recarga = 0.0
+	juego._al_tocar(&"fuego")
+	await esperar(0.1)
+	revisar(juego.cargador == 3 and j.vista == Jugador.Vista.VALLE, "DE CADERA: tira sin mirar")
+	juego.recarga = 0.0
+	# Tarjetas: la otra arma, y la puesta recarga
+	await tocar(&"arma_2")
+	revisar(juego.arma == &"pistola" and juego._cambio > 0.3, "tocar la otra tarjeta cambia de arma")
+	await esperar(0.6)
+	await tocar(&"pistola")
+	revisar(juego.arma == &"rifle", "el botón de la pistola vuelve a la que tenías")
+	await esperar(0.6)
+	await tocar(&"arma_1")
+	revisar(juego.recargando > 0.0, "tocar la tarjeta puesta recarga")
+	juego._al_tocar(&"pistola")
+	revisar(juego.recargando == 0.0, "y cambiar de arma corta la recarga")
+	await esperar(0.6)
+	juego._al_tocar(&"pistola")
+	await esperar(0.6)
+	# Primera y tercera persona, y el salto
+	Ajustes.primera = true
+	await esperar(0.5)
+	revisar(absf(j._camara.global_position.y - j.position.y - 1.62) < 0.05 and not j._figura._cuello.visible and j.en_mano.visible, "primera persona: ojos a 1,62 m, sin cabeza y con el arma en la mano")
+	j.postura = Jugador.Postura.AGACHADO
+	await esperar(0.5)
+	var bajo := j._camara.global_position.y - j.position.y
+	j.postura = Jugador.Postura.ACOSTADO
+	await esperar(0.6)
+	revisar(absf(bajo - 1.10) < 0.05 and absf(j._camara.global_position.y - j.position.y - 0.42) < 0.05, "agachado a 1,10 y acostado a 0,42")
+	await tocar(&"persona")
+	await esperar(0.2)
+	revisar(not Ajustes.primera and j._figura.visible and not j.en_mano.visible, "3ª PERSONA vuelve a mostrar el cuerpo")
+	await tocar(&"persona")
+	await tocar(&"saltar")
+	await esperar(0.3)
+	revisar(j.postura == Jugador.Postura.AGACHADO and not j.saltando, "acostado, SALTAR primero te incorpora")
+	juego.vida.piernas = 100.0
+	var suelo := j.position.y
+	var ruido := juego.vida.ruido
+	await tocar(&"saltar")
+	var alto := 0.0
+	var oido := 0.0
+	for i in 60:
+		await physics_frame
+		alto = maxf(alto, j.position.y - suelo)
+		oido = maxf(oido, juego.vida.ruido)
+	revisar(alto > 0.55 and alto < 1.0 and not j.saltando and j.is_on_floor(), "salta %.2f m y cae" % alto)
+	revisar(juego.vida.piernas < 95.0 and oido > ruido + 0.25, "saltar cansa y se oye al caer")
+	juego.vida.piernas = 3.0
+	await tocar(&"saltar")
+	await esperar(0.1)
+	revisar(not j.saltando, "sin aliento no salta")
+	juego.vida.piernas = 100.0
+	# Botiquín rápido y granada
+	juego.vida.herir(30.0, &"torax")
+	var salud := juego.vida.salud
+	await tocar(&"botiquin")
+	revisar(juego.vida.salud > salud, "el botón + cura (%d a %d)" % [roundi(salud), roundi(juego.vida.salud)])
+	juego.vida.usar(&"kit_medico")
+	juego.inventario.guardar(Objeto.nuevo(&"granada", 1))
+	await tocar(&"granada")
+	var volando := juego.get_children().filter(func(n: Node) -> bool: return n is Granada)
+	revisar(volando.size() == 1 and juego.inventario.cuantos(&"granada") == 0, "lanza la granada y la gasta")
+	await esperar(3.0)
+	var lejos := (volando[0] as Granada).global_position.distance_to(j.global_position)
+	await esperar(1.4)
+	revisar(lejos > 9.0 and not is_instance_valid(volando[0]), "cae a %.0f m y estalla" % lejos)
+	j.cabeceo = 0.0
+
+
+## Mover y agrandar botones, y que se guarde.
+func editor() -> void:
+	var hud := juego.hud
+	Ajustes.botones = {}
+	juego._al_tocar(&"editor")
+	hud._ubicar_botones()
+	var antes := Mando.caja(&"saltar", hud.size, hud._margen)
+	dedo(0, antes.get_center(), true)
+	arrastrar(0, antes.get_center() + Vector2(120, 200), Vector2(120, 200))
+	dedo(0, antes.get_center() + Vector2(120, 200), false)
+	var ahora := Mando.caja(&"saltar", hud.size, hud._margen)
+	revisar(hud.elegido == &"saltar" and ahora.get_center().distance_to(antes.get_center() + Vector2(120, 200)) < 2.0, "arrastrar mueve el botón")
+	for i in 3:
+		dedo(0, (hud._ed[&"ed_mas"] as Rect2).get_center(), true)
+		dedo(0, (hud._ed[&"ed_mas"] as Rect2).get_center(), false)
+	revisar(is_equal_approx(Mando.caja(&"saltar", hud.size, hud._margen).size.x, antes.size.x * 1.3), "+ lo agranda al 130 %")
+	dedo(0, (hud._ed[&"ed_guardar"] as Rect2).get_center(), true)
+	dedo(0, (hud._ed[&"ed_guardar"] as Rect2).get_center(), false)
+	revisar(hud.hoja == &"" and not paused, "GUARDAR vuelve al juego")
+	Ajustes.botones = {}
+	Ajustes._leido = false
+	Ajustes.leer()
+	revisar(Ajustes.botones.has(&"saltar") and is_equal_approx(Ajustes.botones[&"saltar"][2], 1.3), "y queda guardado para la próxima vez")
+	juego._al_tocar(&"editor")
+	hud._ubicar_botones()
+	dedo(0, (hud._ed[&"ed_todo"] as Rect2).get_center(), true)
+	dedo(0, (hud._ed[&"ed_todo"] as Rect2).get_center(), false)
+	revisar(Ajustes.botones.is_empty(), "RESTABLECER los devuelve a su sitio")
+	dedo(0, (hud._ed[&"ed_salir"] as Rect2).get_center(), true)
+	dedo(0, (hud._ed[&"ed_salir"] as Rect2).get_center(), false)
+	revisar(Ajustes.botones.has(&"saltar"), "y CANCELAR deja lo que había")
+	Ajustes.botones = {}
+	juego._al_tocar(&"config")
+	hud._ubicar_botones()
+	dedo(0, en_boton(&"cfg_sens"), true)
+	arrastrar(0, Vector2((hud._botones[&"cfg_sens"] as Rect2).end.x - 18, en_boton(&"cfg_sens").y), Vector2(50, 0))
+	dedo(0, en_boton(&"cfg_sens"), false)
+	revisar(Ajustes.sensibilidad == 100, "la barra de sensibilidad llega a 100")
+	Ajustes.sensibilidad = 65
+	await tocar(&"cfg_volver")
+	await tocar(&"seguir")
+	Ajustes.guardar()
 
 
 func sin_encimar(botones: Dictionary, _nada: Array, marco: Rect2) -> bool:
@@ -1536,15 +1743,17 @@ func nocturna() -> void:
 	print("        dentro %d tapados %d asomados %d" % [dentro, tapados, asomados])
 	revisar(dentro == 0 and tapados > asomados and fuera.size() >= 8, "agachados tras la roca, se asoman %d de %d en 45 s" % [fuera.size(), ocultos.size()])
 	# Ajustes de imagen
-	juego._al_tocar(&"fps")
-	revisar(Engine.max_fps == 30, "FLUIDEZ baja a 30")
-	juego._al_tocar(&"fps")
-	juego._al_tocar(&"escala")
-	revisar(is_equal_approx(juego.get_viewport().scaling_3d_scale, 0.85), "RESOLUCIÓN baja al 85 %")
-	juego._al_tocar(&"escala")
-	juego._al_tocar(&"escala")
+	Ajustes.fps = 120
+	juego._al_tocar(&"cfg_fps")
+	revisar(Engine.max_fps == 30, "FPS baja a 30")
+	juego._al_tocar(&"cfg_fps")
+	Ajustes.graficos = 3
+	juego._al_tocar(&"cfg_graficos")
+	revisar(is_equal_approx(juego.get_viewport().scaling_3d_scale, 0.6) and not juego.mundo.cesped.visible, "gráficos en BAJA: menos resolución y sin hierba")
+	Ajustes.graficos = 2
+	juego.aplicar_ajustes()
 	DirAccess.remove_absolute(Campana.ARCHIVO)
-	DirAccess.remove_absolute(Principal.AJUSTES)
+	DirAccess.remove_absolute(Ajustes.ARCHIVO)
 
 
 ## Un robot juega la salida de noche de principio a fin, solo con los controles: palanca, giro y botones.
@@ -1771,7 +1980,12 @@ func base() -> void:
 	await _pulsar(&"dormir")
 	for i in 40:
 		b._avanzar_tarea(0.1)
-	revisar(c.minutos == reloj + 480 and juego.vida.descanso == 88.0, "dormir en la colchoneta pasa 8 horas y deja el descanso en 88: son las %s" % c.texto_hora())
+	revisar(c.minutos == reloj and juego.vida.descanso == 20.0, "sin saco de dormir no se duerme")
+	c.deposito.guardar(Objeto.nuevo(&"saco"))
+	await _pulsar(&"dormir")
+	for i in 40:
+		b._avanzar_tarea(0.1)
+	revisar(c.minutos == reloj + 480 and juego.vida.descanso == 95.0, "con el saco pasa 8 horas y deja el descanso en 95: son las %s" % c.texto_hora())
 	revisar((juego.get_node("Sol") as DirectionalLight3D).light_energy < luz * 0.5, "y afuera ya es de noche")
 	# Ropa: efecto y guardar
 	juego.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

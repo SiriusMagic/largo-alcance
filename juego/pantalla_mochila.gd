@@ -1325,7 +1325,7 @@ func _dibujar_mision() -> void:
 	if Principal.con_guardias and encargo.guardias:
 		_dibujar_encargo(encargo, x)
 		return
-	_texto_en("Largo Alcance: las cinco placas", Vector2(x, 140), 40, LETRA)
+	_texto_en("Campo de tiro: las cinco placas", Vector2(x, 140), 40, LETRA)
 	_texto_en("Encuéntralas con el telémetro, mide y derríbalas. La última está a unos 2 km.", Vector2(x, 192), 27, APAGADO)
 	var ancho := minf(1240.0, size.x - x - _margen.x - 40)
 	for i in juego.blancos.size():

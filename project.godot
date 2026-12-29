@@ -3,14 +3,17 @@ config_version=5
 
 [application]
 
-config/name="Largo Alcance"
+config/name="Red Wings"
 config/version="0.12.0"
-run/main_scene="res://juego/principal.tscn"
+run/main_scene="res://juego/carga.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false
-config/icon="res://icono.svg"
-boot_splash/bg_color=Color(0.85, 0.72, 0.55, 1)
-boot_splash/show_image=false
+config/icon="res://iconos/icono.png"
+boot_splash/bg_color=Color(0.07, 0.08, 0.08, 1)
+boot_splash/show_image=true
+boot_splash/image="res://pantallas/arranque.png"
+boot_splash/stretch_mode=3
+boot_splash/minimum_display_time=0
 
 [display]
 

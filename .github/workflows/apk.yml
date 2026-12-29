@@ -61,5 +61,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "prueba-${{ github.run_number }}" salida/LargoAlcance.apk \
-            --target "$GITHUB_SHA" --prerelease --title "Largo Alcance, prueba ${{ github.run_number }}" \
+            --target "$GITHUB_SHA" --prerelease --title "Red Wings, prueba ${{ github.run_number }}" \
             --notes "APK de prueba para teléfonos Android de 64 bits."

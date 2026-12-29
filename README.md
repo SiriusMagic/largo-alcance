@@ -1,4 +1,4 @@
-# Largo Alcance (nombre provisional)
+# Red Wings
 
 Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas el blanco con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Unos 50 talibanes patrullan la aldea, el camino y el campamento del norte: te oyen y te ven según tu ruido, tu postura, tu ropa, la maleza y la lluvia.
 
