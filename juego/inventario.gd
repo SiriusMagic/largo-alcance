@@ -96,6 +96,11 @@ func a_mano() -> Array[Objeto]:
 	return lista
 
 
+## Si se alcanza sin quitarse la mochila: bolsillos o chaleco.
+func a_la_mano(o: Objeto) -> bool:
+	return bolsillos.objetos.has(o) or chaleco.objetos.has(o)
+
+
 func todo() -> Array[Objeto]:
 	var lista: Array[Objeto] = []
 	for c in propios():

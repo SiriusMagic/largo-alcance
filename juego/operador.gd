@@ -26,6 +26,7 @@ var _culata: Node3D        ## la pistola en su funda
 var arma := &"rifle"       ## la que tiene lista
 var alzada := false        ## apuntando o recién disparada; si no, la lleva baja
 var solo_apoyo := false    ## los de tu escuadra: solo llevan el fusil, sin rifle largo ni telémetro en la mano
+var sin_cabeza := false    ## en primera persona: ni cabeza, ni brazos, ni armas del cuerpo
 var apunte := 0.0          ## cuánto sube o baja la vista, en radianes
 var _alza := 0.0
 var _posado := false       ## en un retrato: los brazos son los de `posar`
@@ -170,12 +171,16 @@ func _camo() -> StandardMaterial3D:
 
 
 func _tela_torso() -> Material:
-	match traje[&"torso"]:
+	return tela_torso(traje)
+
+
+static func tela_torso(con: Dictionary) -> Material:
+	match con[&"torso"]:
 		&"polar":
-			return Colores.tela(Color(Vestuario.PATRONES[traje[&"patron"]].tonos[1]).lerp(Color("5a5a4c"), 0.4), 3.0)
+			return Colores.tela(Color(Vestuario.PATRONES[con[&"patron"]].tonos[1]).lerp(Color("5a5a4c"), 0.4), 3.0)
 		&"impermeable":
-			return Colores.liso(Color(Vestuario.PATRONES[traje[&"patron"]].tonos[1]).darkened(0.12), 0.66)
-	return _camo()
+			return Colores.liso(Color(Vestuario.PATRONES[con[&"patron"]].tonos[1]).darkened(0.12), 0.66)
+	return Colores.camuflaje(2.6, con[&"patron"])
 
 
 func _tela_chaleco() -> Material:
@@ -190,7 +195,11 @@ func _tela_chaleco() -> Material:
 
 
 func _tela_guante() -> Material:
-	return Colores.tela(Color("33342f") if traje[&"guantes"] == &"gruesos" else Color("6b5c45"))
+	return tela_guante(traje)
+
+
+static func tela_guante(con: Dictionary) -> Material:
+	return Colores.tela(Color("33342f") if con[&"guantes"] == &"gruesos" else Color("6b5c45"))
 
 
 func _mochila() -> void:
@@ -719,7 +728,7 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 	_cuello.rotation.x = 1.12 * _acostado + 0.05 * _agachado
 	_cuello.rotation.y = clampf(mirada.x, -1.3, 1.3) if mirada != Vector2.ZERO else sin(_reposo * 0.33) * 0.16 * quieto * de_pie
 	_cuello.rotation.x += clampf(mirada.y, -0.5, 0.5)
-	var en_manos := _agachado + _acostado > 0.5
+	var en_manos := _agachado + _acostado > 0.5 or (alzada and arma == &"rifle")
 	_rifle_manos.visible = en_manos
 	_rifle_espalda.visible = not en_manos
 	_aparato.visible = not en_manos
@@ -740,6 +749,13 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 		_colgada.visible = arma != &"larga"
 	if _culata != null:
 		_culata.visible = arma != &"pistola"
+	_cuello.visible = not sin_cabeza
+	if sin_cabeza:
+		for parte: Node3D in [_brazos, _rifle_manos, _rifle_espalda, _aparato, _colgada]:
+			if parte != null:
+				parte.visible = false
+		for brazos: Node3D in _de_apoyo.values():
+			brazos.visible = false
 
 
 ## Cambia lo que tiene en las manos: la nueva sube desde abajo.

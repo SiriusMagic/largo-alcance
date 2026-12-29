@@ -657,6 +657,10 @@ func fogata(p: Vector2) -> OmniLight3D:
 
 ## Mapa de relieve de todo el valle: norte arriba, curvas de nivel cada 50 m.
 static func hacer_mapa(relieve: TerrenoDatos, de_selva := false) -> ImageTexture:
+	return ImageTexture.create_from_image(imagen_mapa(relieve, de_selva))
+
+
+static func imagen_mapa(relieve: TerrenoDatos, de_selva := false) -> Image:
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
 	var alto := int(TerrenoDatos.LARGO * TerrenoDatos.CELDA / paso)
@@ -684,7 +688,12 @@ static func hacer_mapa(relieve: TerrenoDatos, de_selva := false) -> ImageTexture
 			bytes[i] = int(clampf(c.r * luz, 0, 1) * 255)
 			bytes[i + 1] = int(clampf(c.g * luz, 0, 1) * 255)
 			bytes[i + 2] = int(clampf(c.b * luz, 0, 1) * 255)
-	return ImageTexture.create_from_image(Image.create_from_data(ancho, alto, false, Image.FORMAT_RGB8, bytes))
+	return Image.create_from_data(ancho, alto, false, Image.FORMAT_RGB8, bytes)
+
+
+## Dónde hay casas, para el mapa chico.
+func sitios_de_casas() -> Array[Vector2]:
+	return _cajas
 
 
 ## Aldea de adobe abandonada, a media distancia. Sirve de referencia y para explorar.

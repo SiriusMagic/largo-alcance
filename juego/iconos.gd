@@ -403,3 +403,95 @@ static func blanco(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_arc(c, t * 0.85, 0, TAU, 32, color, t * 0.14, true)
 	d.draw_arc(c, t * 0.48, 0, TAU, 24, color, t * 0.14, true)
 	d.draw_circle(c, t * 0.18, color)
+
+
+## Alguien en pleno salto.
+static func saltar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c + Vector2(t * 0.10, -t * 0.78), t * 0.19, color)
+	for tramo: Array in [[[Vector2(0.04, -0.50), Vector2(-0.06, 0.08)], 0.32], [[Vector2(-0.02, 0.06), Vector2(0.40, 0.14), Vector2(0.24, 0.62)], 0.20],
+			[[Vector2(-0.08, 0.08), Vector2(-0.30, 0.46), Vector2(-0.72, 0.40)], 0.20], [[Vector2(0.06, -0.46), Vector2(0.44, -0.62), Vector2(0.62, -0.96)], 0.15], [[Vector2(-0.02, -0.46), Vector2(-0.40, -0.34), Vector2(-0.66, -0.60)], 0.15]]:
+		var p := PackedVector2Array()
+		for q: Vector2 in tramo[0]:
+			p.append(c + q * t)
+		d.draw_polyline(p, color, (tramo[1] as float) * t)
+	d.draw_line(c + Vector2(-t * 0.5, t * 0.92), c + Vector2(t * 0.45, t * 0.92), Color(color, color.a * 0.6), t * 0.09)
+
+
+## Una bala inclinada, para los botones de disparo.
+static func bala(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var giro := Transform2D(PI * 0.25, c)
+	var p := PackedVector2Array()
+	for q: Vector2 in [Vector2(-0.17, 0.86), Vector2(-0.17, -0.12), Vector2(-0.12, -0.26), Vector2(-0.105, -0.50), Vector2(-0.045, -0.80), Vector2(0, -0.95), Vector2(0.045, -0.80), Vector2(0.105, -0.50), Vector2(0.12, -0.26), Vector2(0.17, -0.12), Vector2(0.17, 0.86)]:
+		p.append(giro * (q * t))
+	d.draw_colored_polygon(p, color)
+	for y: float in [0.70, -0.30]:
+		d.draw_line(giro * (Vector2(-0.2, y) * t), giro * (Vector2(0.2, y) * t), Color(0.06, 0.06, 0.06, color.a * 0.8), t * 0.05)
+
+
+## Cargador con una flecha que da la vuelta.
+static func recargar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.24, -0.46) * t, c + Vector2(0.22, -0.46) * t, c + Vector2(0.30, 0.46) * t, c + Vector2(-0.16, 0.50) * t]), color)
+	for k in 3:
+		d.draw_line(c + Vector2(-0.14 + k * 0.03, -0.20 + k * 0.22) * t, c + Vector2(0.18 + k * 0.03, -0.22 + k * 0.22) * t, Color(0.06, 0.06, 0.06, color.a * 0.7), t * 0.07)
+	d.draw_arc(c, t * 0.84, -PI * 0.30, PI * 0.42, 24, color, t * 0.10, true)
+	d.draw_arc(c, t * 0.84, PI * 0.70, PI * 1.42, 24, color, t * 0.10, true)
+	for a: float in [PI * 0.42, PI * 1.42]:
+		var p := c + Vector2.from_angle(a) * t * 0.84
+		var va := Vector2.from_angle(a + PI * 0.5)
+		var lado := Vector2.from_angle(a)
+		d.draw_colored_polygon(PackedVector2Array([p + va * t * 0.26, p + lado * t * 0.20, p - lado * t * 0.20]), color)
+
+
+static func granada(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c + Vector2(0, t * 0.20), t * 0.56, color)
+	for k in 3:
+		d.draw_line(c + Vector2(-t * 0.5, t * (-0.02 + k * 0.22)), c + Vector2(t * 0.5, t * (-0.02 + k * 0.22)), Color(0.06, 0.06, 0.06, 0.5), t * 0.05)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.17, -t * 0.62), Vector2(t * 0.34, t * 0.28)), color)
+	d.draw_polyline(PackedVector2Array([c + Vector2(-t * 0.05, -t * 0.62), c + Vector2(t * 0.34, -t * 0.66), c + Vector2(t * 0.62, -t * 0.12)]), color, t * 0.12)
+	d.draw_arc(c + Vector2(-t * 0.36, -t * 0.58), t * 0.17, 0, TAU, 16, color, t * 0.08, true)
+
+
+static func engranaje(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for k in 8:
+		var a := TAU * k / 8.0
+		var va := Vector2.from_angle(a)
+		d.draw_line(c + va * t * 0.60, c + va * t * 0.98, color, t * 0.30)
+	d.draw_arc(c, t * 0.56, 0, TAU, 32, color, t * 0.34, true)
+
+
+## Una cruz de botiquín.
+static func cruz(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c - Vector2(t * 0.24, t * 0.72), Vector2(t * 0.48, t * 1.44)), color)
+	d.draw_rect(Rect2(c - Vector2(t * 0.72, t * 0.24), Vector2(t * 1.44, t * 0.48)), color)
+
+
+static func escudo(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.70, -0.70) * t, c + Vector2(0, -0.92) * t, c + Vector2(0.70, -0.70) * t, c + Vector2(0.62, 0.20) * t, c + Vector2(0, 0.92) * t, c + Vector2(-0.62, 0.20) * t]), color)
+
+
+## Dos flechas que se cruzan.
+static func cambio(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for lado: float in [-1.0, 1.0]:
+		var y := c.y + lado * t * 0.36
+		d.draw_line(Vector2(c.x - t * 0.8, y), Vector2(c.x + t * 0.8, y), color, t * 0.20)
+		var p := Vector2(c.x + lado * t, y)
+		d.draw_colored_polygon(PackedVector2Array([p, p + Vector2(-lado * t * 0.5, -t * 0.34), p + Vector2(-lado * t * 0.5, t * 0.34)]), color)
+
+
+static func corazon(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_circle(c + Vector2(-t * 0.36, -t * 0.22), t * 0.42, color)
+	d.draw_circle(c + Vector2(t * 0.36, -t * 0.22), t * 0.42, color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.74, -0.04) * t, c + Vector2(0, -0.30) * t, c + Vector2(0.74, -0.04) * t, c + Vector2(0, 0.80) * t]), color)
+
+
+static func nada(_d: CanvasItem, _c: Vector2, _t: float, _color: Color) -> void:
+	pass
+
+
+## Aire que entra: tres ráfagas.
+static func aire(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for k in 3:
+		var y := c.y + (k - 1) * t * 0.48
+		var largo := t * ([0.55, 0.85, 0.40][k] as float)
+		d.draw_line(Vector2(c.x - t * 0.85, y), Vector2(c.x + largo - t * 0.2, y), color, t * 0.13)
+		d.draw_arc(Vector2(c.x + largo - t * 0.2, y - t * 0.2), t * 0.2, -PI * 0.8, PI * 0.5, 14, color, t * 0.13, true)

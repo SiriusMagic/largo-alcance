@@ -1,0 +1,96 @@
+class_name Minimapa
+extends Control
+## El valle visto desde arriba, contigo al centro y el norte arriba. Se dibuja aparte para que nada se salga del cuadro.
+
+const ANCHO := 520.0        ## metros que se ven de lado a lado
+
+var hud: Hud
+var juego: Principal
+
+
+func _init() -> void:
+	clip_contents = true
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if juego == null or size.x < 4.0:
+		return
+	var yo := Vector2(juego.jugador.global_position.x, juego.jugador.global_position.z)
+	var por_metro := size.x / ANCHO
+	var medio := size * 0.5
+	var foto := juego.mapa()
+	draw_rect(Rect2(Vector2.ZERO, size), Color("4a5a3a") if juego.mundo.selva != null else Color("8a7a5c"))
+	if foto != null:
+		var pixel := foto.get_width() / (TerrenoDatos.MITAD * 2.0)
+		var esquina := yo + Vector2.ONE * TerrenoDatos.MITAD - medio / por_metro
+		draw_texture_rect_region(foto, Rect2(Vector2.ZERO, size), Rect2(esquina * pixel, size / por_metro * pixel), Color(0.92, 0.94, 0.92))
+	var en := func(p: Vector2) -> Vector2: return medio + (p - yo) * por_metro
+	# El camino, o el río
+	var linea := PackedVector2Array()
+	var otra := PackedVector2Array()
+	for k in 15:
+		var z := yo.y + (k - 7) * 45.0
+		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else Mundo.camino(z), z)))
+		otra.append(en.call(Vector2(Mundo.pista(z), z)))
+	if juego.mundo.selva != null:
+		draw_polyline(linea, Color("5f8a92"), 2.0 * Selva.ANCHO * por_metro, true)
+	else:
+		draw_polyline(linea, Color("8fa5a0", 0.7), 7, true)
+		draw_polyline(otra, Color("e0d2ab"), 4, true)
+	for q in juego.mundo.sitios_de_casas():
+		var p: Vector2 = en.call(q)
+		if Rect2(Vector2.ZERO, size).grow(14).has_point(p):
+			draw_rect(Rect2(p - Vector2(5.5, 4.5), Vector2(11, 9)), Color("d9cfb8"))
+			draw_rect(Rect2(p - Vector2(5.5, 4.5), Vector2(11, 9)), Color(0.12, 0.11, 0.09, 0.8), false, 1.5)
+	for f in juego.mundo.fuentes:
+		draw_circle(en.call(Vector2(f.x, f.z)), 4, Color("7fc0e6"))
+	# Cono de lo que miras
+	var a := -juego.jugador.guinada - juego.jugador.mirada.x
+	var frente := Vector2(sin(a), -cos(a))
+	var lado := Vector2(-frente.y, frente.x)
+	draw_colored_polygon(PackedVector2Array([medio, medio + frente * 86 + lado * 46, medio + frente * 86 - lado * 46]), Color(1, 1, 1, 0.17))
+	for b in juego.blancos:
+		if b.detectado and b.en_pie:
+			_punto(en.call(Vector2(b.global_position.x, b.global_position.z)), Lienzo.LED, "", hud)
+	for g in juego.patrullas.guardias:
+		if g.en_pie and (g.marcado or g.visto or g.estado == Guardia.Estado.ALERTA):
+			_punto(en.call(Vector2(g.global_position.x, g.global_position.z)), Lienzo.LED if g.estado == Guardia.Estado.ALERTA else Lienzo.AMBAR, "", hud)
+	if hud.objetivo >= 0.0:
+		var meta: Vector2 = Operaciones.PUNTO_DE_TIRO if hud.objetivo > 2060.0 else Operaciones.JEFE
+		_punto(en.call(meta), Lienzo.NARANJA, "", hud)
+	if is_instance_valid(juego.recogida):
+		_punto(en.call(Vector2(juego.recogida.lugar.x, juego.recogida.lugar.z)), Lienzo.VERDE, "H", hud)
+	if is_instance_valid(juego.escuadra):
+		for i in juego.escuadra.gente.size():
+			var c: Companero = juego.escuadra.gente[i]
+			_punto(en.call(Vector2(c.global_position.x, c.global_position.z)), Hud.NUMEROS[i + 1], str(i + 2), hud)
+	# Tú
+	draw_colored_polygon(PackedVector2Array([medio + frente * 13, medio - frente * 9 + lado * 9, medio - frente * 4, medio - frente * 9 - lado * 9]), Color(0, 0, 0, 0.8))
+	draw_colored_polygon(PackedVector2Array([medio + frente * 10, medio - frente * 6.5 + lado * 6.5, medio - frente * 3, medio - frente * 6.5 - lado * 6.5]), Color.WHITE)
+	_letra("N", Vector2(size.x * 0.5, 12), 17)
+
+
+## Lo que está lejos queda pegado al borde, en su dirección.
+func _punto(p: Vector2, color: Color, texto: String, _de: Hud) -> void:
+	var dentro := Rect2(Vector2.ZERO, size).grow(-11)
+	var fuera := not dentro.has_point(p)
+	p = p.clamp(dentro.position, dentro.end)
+	var r := 9.0 if texto != "" else (6.0 if fuera else 7.0)
+	draw_circle(p, r + 1.5, Color(0, 0, 0, 0.75))
+	draw_circle(p, r, color)
+	if texto != "":
+		_letra(texto, p, 15, Color(0.08, 0.08, 0.08), false)
+
+
+func _letra(texto: String, c: Vector2, tam: int, color := Color.WHITE, borde := true) -> void:
+	var fuente := get_theme_default_font()
+	var ancho := fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	var base := c + Vector2(-ancho * 0.5, (fuente.get_ascent(tam) - fuente.get_descent(tam)) * 0.5)
+	if borde:
+		draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 5, Color(0, 0, 0, 0.7))
+	draw_string(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)

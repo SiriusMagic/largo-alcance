@@ -517,7 +517,8 @@ func _vida() -> void:
 		var caja := Rect2(der.position.x + (i % 2) * (b.x + 16), der.end.y + 16 + (i / 2) * (b.y + 16), b.x, b.y)
 		boton(hechos[i][0], caja)
 		icono(hechos[i][2], caja.get_center() - Vector2(0, 20), 24)
-		_texto_max(hechos[i][1], caja.get_center() + Vector2(0, 34), 26, LETRA, b.x - 14)
+		var sin_saco: bool = hechos[i][0] == &"dormir" and not _c.tiene_saco()
+		_texto_max("Dormir: falta el saco" if sin_saco else hechos[i][1], caja.get_center() + Vector2(0, 34), 26, AMBAR if sin_saco else LETRA, b.x - 14)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"vida")
 
 
@@ -1508,6 +1509,9 @@ func _tocar(id: StringName) -> void:
 			_c.deposito.ordenar()
 			avisar("Depósito ordenado", VERDE)
 		&"dormir":
+			if not _c.tiene_saco():
+				avisar("Para dormir necesitas un saco de dormir: pídelo en SUMINISTROS", AMBAR)
+				return
 			empezar("Durmiendo", 1.6, func() -> void:
 				_c.dormir()
 				_c.guardar()

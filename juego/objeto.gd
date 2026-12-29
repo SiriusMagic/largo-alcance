@@ -14,7 +14,7 @@ const PROPIOS := {
 	&"mochila_simple": {"nombre": "Mochila simple", "categoria": &"mochila", "kilos": 0.85, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"abrigo": {"nombre": "Abrigo enrollable", "categoria": &"chaleco", "kilos": 1.10, "w": 2, "h": 2, "max": 1, "plegado": Vector2i(2, 1), "hace": "Abriga 10 minutos"},
-	&"manta": {"nombre": "Manta térmica de campo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Descansar 1 hora sin enfriarte"},
+	&"manta": {"nombre": "Manta térmica de campo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Te quita el frío"},
 	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4, "hace": "Radio o gafas nocturnas al 100 %"},
 	&"libreta": {"nombre": "Libreta de tiro DOPE", "categoria": &"tactico", "kilos": 0.12, "w": 1, "h": 1, "max": 1},
 	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
@@ -161,7 +161,7 @@ func seccion() -> StringName:
 		&"panel", &"malla": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
-	if tipo_de_caja() != &"":
+	if tipo_de_caja() != &"" or id == &"granada":
 		return &"municion"
 	if dato("reposo") != null or id == &"manta":
 		return &"descanso"

@@ -395,11 +395,15 @@ func usar(cual: StringName, zona := &"") -> Array:
 			sucia = 0.0
 			estomago = 0.0
 			return [true, "Curado: vida al %d %%" % roundi(salud)]
-		&"manta", &"colchoneta", &"colchon_inflable", &"saco":  # No se gasta, pero pasa una hora
-			descanso = minf(100.0, descanso + ({&"manta": 25.0, &"colchoneta": 30.0, &"colchon_inflable": 40.0, &"saco": 35.0}[cual] as float))
+		&"manta":  # Abriga, pero para dormir hace falta el saco
+			temperatura = lerpf(temperatura, 36.6, 0.8)
+			humedad *= 0.5
+			return [false, "Entraste en calor"]
+		&"colchoneta", &"colchon_inflable", &"saco":  # No se gasta, pero pasa una hora
+			descanso = minf(100.0, descanso + ({&"colchoneta": 30.0, &"colchon_inflable": 40.0, &"saco": 35.0}[cual] as float))
 			agua = maxf(0.0, agua - 4.0)
 			comida = maxf(0.0, comida - 3.0)
-			temperatura = lerpf(temperatura, 36.6, 0.8 if cual in [&"manta", &"saco"] else 0.2)
+			temperatura = lerpf(temperatura, 36.6, 0.8)
 			humedad *= 0.4
 			piernas = 100.0
 			return [false, "Descansaste 1 hora"]

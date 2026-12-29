@@ -1,13 +1,13 @@
 class_name Jugador
 extends CharacterBody3D
-## El operador: camina por el valle en tercera persona, y mira en primera con el rifle o el telémetro.
+## El operador: camina en primera o en tercera persona con la misma cámara, y mira por el rifle o el telémetro.
 
 const PASO_LENTO := 1.7        ## poca palanca: casi no hace ruido
 const PASO := 5.2              ## palanca a fondo
 const LIMITE := 1960.0
 enum Vista { VALLE, MIRA, TELEMETRO }
 enum Postura { DE_PIE, AGACHADO, ACOSTADO }
-const OJOS: Array[float] = [1.5, 1.02, 0.36]        ## altura de los ojos en cada postura
+const OJOS: Array[float] = [1.62, 1.10, 0.42]        ## altura de los ojos en cada postura
 const TOPE: Array[float] = [13.0, 3.2, 1.2]          ## metros por segundo en cada postura; de pie, corriendo
 const ASOMO := 0.45                                  ## metros que se corre la cabeza al inclinarse
 const AUMENTOS := {
@@ -15,6 +15,10 @@ const AUMENTOS := {
 	Vista.TELEMETRO: [4.0, 8.0, 16.0],
 }
 const CAMPO_BASE := 40.0       ## grados de campo vertical a 1 aumento
+const CAMPO_PRIMERA := 64.0    ## en primera persona, desde la cadera
+const CAMPO_ENCARADO := 46.0   ## con el arma de apoyo en la cara
+const SALTO := 4.6             ## metros por segundo al despegar
+const PESO_SALTO := 13.0       ## gravedad mientras dura el salto
 
 var suelo: Callable            ## altura del terreno en (x, z); la pone Principal
 var guinada := 0.0             ## hacia dónde mira, en radianes
@@ -48,6 +52,14 @@ var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, 
 
 signal piso
 signal cayo(rapidez: float)
+signal aterrizo                ## al terminar un salto
+
+var en_mano := EnMano.new()    ## el arma y las manos que se ven en primera persona
+var saltando := false
+var _salta := false            ## lo pidió, y sale en el próximo paso de física
+var _hundido := 0.0            ## la cámara baja un poco al aterrizar
+var _paso_fase := 0.0          ## vaivén de los pasos
+var _andar := 0.0
 
 
 func _ready() -> void:
@@ -77,10 +89,29 @@ func _ready() -> void:
 	_camara_mira.near = 6.0
 	_camara_mira.projection = Camera3D.PROJECTION_FRUSTUM
 	_camara.make_current()
+	_camara.add_child(en_mano)
 
 
 func vestir(traje: Dictionary) -> void:
 	_figura.rehacer(traje)
+	en_mano.rehacer(traje)
+
+
+func en_primera() -> bool:
+	return Ajustes.primera
+
+
+## Sale del suelo. Acostado o agachado primero se incorpora.
+func saltar() -> bool:
+	if con_lente() or saltando or not is_on_floor():
+		return false
+	if postura == Postura.ACOSTADO:
+		postura = Postura.AGACHADO
+		return false
+	postura = Postura.DE_PIE
+	apuntando = false
+	_salta = true
+	return true
 
 
 ## El panel solar en la tapa de la mochila.
@@ -92,6 +123,7 @@ func empunar(cual: StringName) -> void:
 	arma = cual
 	apuntando = false
 	_figura.empunar(cual)
+	en_mano.empunar(cual)
 
 
 func de_apoyo() -> bool:
@@ -165,7 +197,6 @@ func cambiar_vista(nueva: Vista) -> void:
 	vista = nueva
 	aumento = 0
 	mirada = Vector2.ZERO
-	_figura.visible = not con_lente()
 	_sombra.visible = not con_lente()
 	_actualizar_camaras()
 	camara_activa().make_current()
@@ -184,9 +215,19 @@ func mirar_a(punto: Vector3) -> void:
 
 ## `giro` en píxeles de pantalla de 1080 de alto.
 func girar(giro: Vector2) -> void:
-	var por_pixel := campo() / 1080.0 * 0.7 if con_lente() else lerpf(0.0032, 0.0016, _apunta)
+	# Con lente, el dedo mueve la imagen lo mismo a cualquier aumento
+	var por_pixel := campo() / 1080.0 * (1.0 if Ajustes.seguir_zoom else 0.7) if con_lente() else lerpf(0.0032, 0.0016, _apunta)
+	por_pixel *= Ajustes.sensibilidad / 65.0
+	en_mano.arrastre += giro
 	guinada = wrapf(guinada - giro.x * por_pixel, -PI, PI)
 	cabeceo = clampf(cabeceo - giro.y * por_pixel, -1.2, 1.0)
+
+
+## Giroscopio: girar el teléfono, en radianes.
+func inclinar_telefono(giro: Vector2) -> void:
+	var cuanto := 1.0 / sqrt(zoom()) if con_lente() else 1.0
+	guinada = wrapf(guinada + giro.x * cuanto, -PI, PI)
+	cabeceo = clampf(cabeceo + giro.y * cuanto, -1.2, 1.0)
 
 
 ## Gira solo la cabeza. Al soltar, vuelve sola al frente.
@@ -214,7 +255,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope *= fuerza
 	tope *= aguante * (0.45 if apuntando else 1.0)
 	encarado = maxf(0.0, encarado - delta)
-	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-12.0 * delta))
+	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * delta))
 	if fuerza > 0.05:
 		ladeo = 0.0
 	_ladeo = lerpf(_ladeo, ladeo, 1.0 - exp(-9.0 * delta))
@@ -224,12 +265,21 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	var plana := Vector3(velocity.x, 0, velocity.z).lerp(meta, 1.0 - exp(-9.0 * delta))
 	velocity.x = plana.x
 	velocity.z = plana.z
-	velocity.y = velocity.y - 22.0 * delta if not is_on_floor() else -1.0
+	velocity.y = velocity.y - (PESO_SALTO if saltando else 22.0) * delta if not is_on_floor() else -1.0
+	if _salta:
+		_salta = false
+		saltando = true
+		velocity.y = SALTO
 	var en_aire := not is_on_floor()
 	var bajando := -velocity.y
 	move_and_slide()
 	if en_aire and is_on_floor() and bajando > 8.0:
 		cayo.emit(bajando)
+	if saltando and en_aire and is_on_floor():
+		saltando = false
+		_hundido = 0.09
+		aterrizo.emit()
+	_hundido = lerpf(_hundido, 0.0, 1.0 - exp(-7.0 * delta))
 	var lejos := LIMITE if mundo == null else mundo.limite
 	position.x = clampf(position.x, -lejos, lejos)
 	position.z = clampf(position.z, -LIMITE, TerrenoDatos.SUR - 90.0)
@@ -238,7 +288,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if position.y < piso_y - 0.5:
 		position.y = piso_y + 0.1
 		velocity.y = 0.0
-	var encara := de_apoyo() and (apuntando or encarado > 0.0)
+	var encara := (de_apoyo() and apuntando) or encarado > 0.0
 	_figura.alzada = encara
 	_figura.apunte = cabeceo
 	if encara:
@@ -257,8 +307,20 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		inclinado = Vector2(atan2(n.z, n.y), -atan2(n.x, n.y)) * 0.8
 	_figura.rotation.x = lerpf(_figura.rotation.x, inclinado.x, 1.0 - exp(-8.0 * delta))
 	_figura.rotation.z = lerpf(_figura.rotation.z, inclinado.y, 1.0 - exp(-8.0 * delta))
+	var desde_dentro := en_primera() and not con_lente()
+	_figura.sin_cabeza = desde_dentro
+	_figura.visible = not con_lente() and not (desde_dentro and _ojos < 0.9)
 	_figura.animar(plana.length(), delta, postura, _ladeo, mirada)
-	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-10.0 * delta))
+	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
+	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
+	_paso_fase += plana.length() * delta * 1.45
+	en_mano.visible = desde_dentro
+	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
+	_figura.position = Vector3.ZERO
+	if desde_dentro:
+		_figura.rotation.y = guinada
+		_figura.position = Basis(Vector3.UP, guinada) * Vector3(0, 0, 0.26 + 0.10 * clampf(1.6 - _ojos, 0.0, 0.5))
+		en_mano.avanzar(self, corriendo, delta)
 	_paso_acumulado += plana.length() * delta
 	if _paso_acumulado > 2.1 and is_on_floor():
 		_paso_acumulado = 0.0
@@ -286,6 +348,10 @@ func _actualizar_camaras() -> void:
 		_camara_mira.set_frustum(alto, Vector2(0, desvio * alto), cerca, 6000.0)
 		_camara_mira.global_transform = Transform3D(giro, ojos())
 		return
+	if en_primera():
+		_camara_en_los_ojos()
+		return
+	_camara.near = 0.25
 	var base := Basis.from_euler(Vector3(clampf(cabeceo + mirada.y + golpe_retroceso, -1.25, 1.1), guinada + mirada.x, -_ladeo * 0.05))
 	var pivote := global_position + Vector3(0, _ojos + 0.15, 0) + Basis(Vector3.UP, guinada) * Vector3(_ladeo * 0.35, 0, 0)
 	# Acostado, la cámara se aleja y sube para que las botas no tapen el valle
@@ -308,4 +374,23 @@ func _actualizar_camaras() -> void:
 	var suelo := get_world_3d().direct_space_state.intersect_ray(abajo)
 	if not suelo.is_empty() and suelo.position.y < pivote.y + 1.5:
 		lugar.y = maxf(lugar.y, suelo.position.y + 0.75)
+	_camara.global_transform = Transform3D(base, lugar)
+
+
+## La misma cámara, puesta en los ojos. El plano cercano se acerca para ver el arma y las manos.
+func _camara_en_los_ojos() -> void:
+	var sube := absf(sin(_paso_fase)) * 0.026 * _andar
+	var lado := cos(_paso_fase) * 0.012 * _andar
+	var giro := Vector3(clampf(cabeceo + mirada.y + golpe_retroceso - _hundido * 0.5, -1.35, 1.2), guinada + mirada.x, -_ladeo * 0.10 - lado * 0.25)
+	var base := Basis.from_euler(giro)
+	var centro := global_position + Vector3(0, _ojos, 0)
+	var lugar := ojos() + Vector3(0, sube * (1.0 - _apunta) - _hundido, 0) + base * Vector3(lado, 0, 0)
+	# Al asomarse, la cabeza no atraviesa la pared
+	if absf(_ladeo) > 0.02:
+		var hacia := (lugar - centro).normalized()
+		var pared := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(centro, lugar + hacia * 0.15, 1))
+		if not pared.is_empty():
+			lugar = pared.position - hacia * 0.15
+	_camara.near = 0.05
+	_camara.fov = lerpf(CAMPO_PRIMERA, CAMPO_ENCARADO, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)

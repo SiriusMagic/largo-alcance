@@ -100,14 +100,15 @@ const EQUIPO := {
 	&"ghillie_selva": {"nombre": "Traje de hojarasca de selva", "categoria": &"chaleco", "kilos": 2.20, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"selva", "hace_ver": "Quieto te ven mucho menos en la selva. Tapa el panel", "precio": 680},
 	&"malla_mira": {"nombre": "Malla antirreflejo", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "ranura": &"malla", "hace_ver": "El sol no brilla en el lente: te ven menos al usar la mira", "precio": 95},
 	&"shemagh": {"nombre": "Pañuelo shemagh", "categoria": &"chaleco", "kilos": 0.16, "w": 1, "h": 1, "ranura": &"cara", "hace_ver": "Para la arena y el polvo, y abriga de noche", "precio": 40},
+	&"granada": {"nombre": "Granada", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 1, "max": 3, "hace_ver": "Estalla a los 4 segundos: 6 m a la redonda", "precio": 85},
 	&"notas": {"nombre": "Notas de campo", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 3, "hace": "Marca a los enemigos a menos de 900 m", "precio": 60},
 	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "precio": 14},
 	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "precio": 26},
 	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "+160 puntos, corta el sangrado y limpia heridas", "precio": 320},
 	&"purificador": {"nombre": "Filtro purificador", "categoria": &"comida", "kilos": 0.10, "w": 1, "h": 1, "max": 1, "hace": "Limpia el agua que recoges. Dura 25 envases", "precio": 85},
-	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Descansar 1 hora (+30 %)", "precio": 70},
-	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Descansar 1 hora (+40 %)", "precio": 260},
-	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Descansar 1 hora abrigado (+35 %)", "precio": 340},
+	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Descansar 1 hora (+30 %). Hace falta el saco", "precio": 70},
+	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Descansar 1 hora (+40 %). Hace falta el saco", "precio": 260},
+	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Sin él no puedes dormir. Descansar 1 hora (+35 %)", "precio": 340},
 }
 
 ## Comida y agua: cuánto suben. `queda`: el envase que deja. `sucia`: hay que purificarla o enferma.
@@ -168,24 +169,25 @@ static func catalogo() -> Dictionary:
 # --- Modelos ------------------------------------------------------------------
 # A lo largo de Y, con la boca hacia abajo y la mira hacia +Z, como el rifle del operador.
 
-static func modelo(id: StringName, traje: Dictionary, bipode := false) -> Node3D:
+## `de_cerca`: con las miras abiertas, para apuntar por ellas en primera persona.
+static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca := false) -> Node3D:
 	if FORMAS.has(id):
 		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode)
 	match id:
 		&"carabina":
-			return _fusil(Color("3a3c33"), Color("3a3c33"), -0.44, true)
+			return _fusil(Color("3a3c33"), Color("3a3c33"), -0.44, true, de_cerca)
 		&"fusil_viejo":
-			return _fusil(Color("7a4a26"), Color("7a4a26"), -0.44, false)
+			return _fusil(Color("7a4a26"), Color("7a4a26"), -0.44, false, de_cerca)
 		&"fusil_762":
-			return _fusil(Color("6b4a2e"), Color("6b4a2e"), -0.54, false)
+			return _fusil(Color("6b4a2e"), Color("6b4a2e"), -0.54, false, de_cerca)
 		&"subfusil":
-			return _subfusil()
+			return _subfusil(de_cerca)
 		&"escopeta", &"escopeta_auto":
-			return _escopeta(id == &"escopeta_auto")
-	return _pistola(id)
+			return _escopeta(id == &"escopeta_auto", de_cerca)
+	return _pistola(id, de_cerca)
 
 
-static func _fusil(guarda: Color, culata: Color, boca: float, moderno: bool) -> Node3D:
+static func _fusil(guarda: Color, culata: Color, boca: float, moderno: bool, de_cerca := false) -> Node3D:
 	var nodo := Node3D.new()
 	var m := Molde.new()
 	var negro := Colores.metal()
@@ -199,21 +201,54 @@ static func _fusil(guarda: Color, culata: Color, boca: float, moderno: bool) -> 
 		m.poner(Molde.tubo([[0.34, 0.012, 0.014, 0, 0.006], [0.46, 0.012, 0.014, 0, 0.006]]), negro)
 		m.poner(Molde.tubo([[0.44, 0.018, 0.036, 0, -0.006], [0.60, 0.019, 0.058, 0, -0.022]], 4.5), c)
 		# Visor de punto rojo
-		m.poner(Molde.tubo([[0.10, 0.021, 0.021, 0, 0.066], [0.18, 0.021, 0.021, 0, 0.066]], 2.0, 14), negro)
-		m.poner(Molde.bloque(Vector3(0.022, 0.050, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.14, 0.044)))
+		if de_cerca:
+			_ventana(m, negro, 0.068, 0.10, 0.17, 0.0215)
+		else:
+			m.poner(Molde.tubo([[0.10, 0.021, 0.021, 0, 0.066], [0.18, 0.021, 0.021, 0, 0.066]], 2.0, 14), negro)
+		m.poner(Molde.bloque(Vector3(0.022, 0.050, 0.014 if de_cerca else 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.14, 0.040 if de_cerca else 0.044)))
 	else:
 		m.poner(Molde.tubo([[0.34, 0.017, 0.030, 0, -0.004], [0.62, 0.021, 0.060, 0, -0.026]], 4.5), c)
-		m.poner(Molde.bloque(Vector3(0.018, 0.030, 0.028), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.30, 0.044)))
+		if de_cerca:
+			_alza(m, negro, 0.060, 0.16)
+		else:
+			m.poner(Molde.bloque(Vector3(0.018, 0.030, 0.028), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.30, 0.044)))
 	# Cargador curvo
 	for k in 4:
 		m.poner(Molde.bloque(Vector3(0.026, 0.066, 0.050), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, 0.14 + 0.13 * k), Vector3(0, 0.125 - 0.004 * k * k, -0.055 - 0.042 * k)))
 	m.poner(Molde.bloque(Vector3(0.030, 0.045, 0.090), 5.0), c, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.30, -0.072)))
-	m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.045), 5.0), negro, Transform3D(Basis(), Vector3(0, boca + 0.05, 0.030)))
+	if de_cerca and not moderno:
+		_guion(m, negro, 0.060, boca + 0.05)
+	elif not de_cerca:
+		m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.045), 5.0), negro, Transform3D(Basis(), Vector3(0, boca + 0.05, 0.030)))
 	m.en(nodo)
 	return nodo
 
 
-static func _subfusil() -> Node3D:
+## Aro abierto de un visor: se ve a través. Dentro, un vidrio apenas azulado.
+static func _ventana(m: Molde, negro: Material, alto: float, desde: float, hasta: float, r: float) -> void:
+	for k in 16:
+		var a := TAU * k / 16.0
+		var p := Vector3(cos(a) * r, 0, sin(a) * r + alto)
+		m.poner(Molde.bloque(Vector3(0.0045, hasta - desde, r * 0.42), 4.0), negro, Transform3D(Basis(Vector3.UP, -a), p + Vector3(0, (desde + hasta) * 0.5, 0)))
+	m.poner(Molde.tubo([[0.0, 0.008, 0.008], [0.014, 0.008, 0.008]]), negro, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-r - 0.002, (desde + hasta) * 0.5, alto)))
+
+
+## Alza con muesca: la línea de mira pasa por `alto`.
+static func _alza(m: Molde, negro: Material, alto: float, y: float) -> void:
+	m.poner(Molde.bloque(Vector3(0.026, 0.012, alto - 0.036), 5.0), negro, Transform3D(Basis(), Vector3(0, y, (alto + 0.028) * 0.5 - 0.004)))
+	for x: float in [-0.0085, 0.0085]:
+		m.poner(Molde.bloque(Vector3(0.0085, 0.008, 0.012), 5.0), negro, Transform3D(Basis(), Vector3(x, y, alto - 0.004)))
+
+
+## Punto de mira adelante, con dos orejas que lo protegen.
+static func _guion(m: Molde, negro: Material, alto: float, y: float) -> void:
+	m.poner(Molde.bloque(Vector3(0.012, 0.016, alto - 0.022), 5.0), negro, Transform3D(Basis(), Vector3(0, y, (alto - 0.016) * 0.5 + 0.004)))
+	m.poner(Molde.bloque(Vector3(0.0036, 0.004, 0.018), 4.0), negro, Transform3D(Basis(), Vector3(0, y, alto - 0.009)))
+	for x: float in [-1.0, 1.0]:
+		m.poner(Molde.bloque(Vector3(0.0035, 0.012, 0.026), 4.0), negro, Transform3D(Basis(Vector3.UP, x * 0.28), Vector3(x * 0.0125, y, alto - 0.006)))
+
+
+static func _subfusil(de_cerca := false) -> Node3D:
 	var nodo := Node3D.new()
 	var m := Molde.new()
 	var negro := Colores.metal()
@@ -225,13 +260,17 @@ static func _subfusil() -> Node3D:
 	for x: float in [-0.014, 0.014]:
 		m.poner(Molde.bloque(Vector3(0.007, 0.200, 0.010), 5.0), negro, Transform3D(Basis(), Vector3(x, 0.33, 0.004)))
 	m.poner(Molde.bloque(Vector3(0.036, 0.018, 0.100), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.43, -0.020)))
-	m.poner(Molde.bloque(Vector3(0.012, 0.020, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.20, 0.044)))
-	m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.16, 0.022)))
+	if de_cerca:
+		_alza(m, negro, 0.058, 0.17)
+		_guion(m, negro, 0.058, -0.15)
+	else:
+		m.poner(Molde.bloque(Vector3(0.012, 0.020, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.20, 0.044)))
+		m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.16, 0.022)))
 	m.en(nodo)
 	return nodo
 
 
-static func _escopeta(automatica: bool) -> Node3D:
+static func _escopeta(automatica: bool, de_cerca := false) -> Node3D:
 	var nodo := Node3D.new()
 	var m := Molde.new()
 	var negro := Colores.metal()
@@ -247,12 +286,17 @@ static func _escopeta(automatica: bool) -> Node3D:
 	if automatica:
 		m.poner(Molde.bloque(Vector3(0.030, 0.045, 0.090), 5.0), c, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.33, -0.066)))
 	m.poner(Molde.bloque(Vector3(0.026, 0.020, 0.075), 5.0), Colores.tela(Color("26282a")), Transform3D(Basis(), Vector3(0, 0.670, -0.040)))
-	m.poner(Molde.bola(0.004, 0.004, 0.005), Colores.laton(), Transform3D(Basis(), Vector3(0, -0.570, 0.032)))
+	if de_cerca:
+		_alza(m, negro, 0.047, 0.10)
+		m.poner(Molde.bloque(Vector3(0.006, 0.020, 0.012), 4.0), negro, Transform3D(Basis(), Vector3(0, -0.565, 0.035)))
+		m.poner(Molde.bola(0.0035, 0.0035, 0.0040), Colores.laton(), Transform3D(Basis(), Vector3(0, -0.565, 0.043)))
+	else:
+		m.poner(Molde.bola(0.004, 0.004, 0.005), Colores.laton(), Transform3D(Basis(), Vector3(0, -0.570, 0.032)))
 	m.en(nodo)
 	return nodo
 
 
-static func _pistola(id: StringName) -> Node3D:
+static func _pistola(id: StringName, de_cerca := false) -> Node3D:
 	var nodo := Node3D.new()
 	var m := Molde.new()
 	var grande := 1.12 if id == &"pistola_45" else 1.0
@@ -268,8 +312,15 @@ static func _pistola(id: StringName) -> Node3D:
 	for t: Array in [[Vector3(0, -0.030, -0.010), Vector3(0, -0.022, -0.034)], [Vector3(0, -0.022, -0.034), Vector3(0, 0.040, -0.036)]]:
 		var aro := Molde.barra(g * (t[0] as Vector3), g * (t[1] as Vector3), 0.003, 0.003, 6)
 		m.poner(aro[0], p, aro[1])
-	m.poner(Molde.bloque(Vector3(0.005, 0.006, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, -0.090, 0.041)))
-	m.poner(Molde.bloque(Vector3(0.016, 0.008, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, 0.074, 0.041)))
+	if de_cerca:
+		m.poner(Molde.bloque(Vector3(0.0036, 0.006, 0.014), 4.0), negro, g * Transform3D(Basis(), Vector3(0, -0.090, 0.041)))
+		m.poner(Molde.bola(0.0014, 0.0014, 0.0014), Colores.liso(Color("f0ead8"), 0.5), g * Transform3D(Basis(), Vector3(0, -0.086, 0.0455)))
+		for x: float in [-0.0062, 0.0062]:
+			m.poner(Molde.bloque(Vector3(0.0075, 0.008, 0.014), 4.0), negro, g * Transform3D(Basis(), Vector3(x, 0.074, 0.041)))
+			m.poner(Molde.bola(0.0013, 0.0013, 0.0013), Colores.liso(Color("f0ead8"), 0.5), g * Transform3D(Basis(), Vector3(x, 0.078, 0.0445)))
+	else:
+		m.poner(Molde.bloque(Vector3(0.005, 0.006, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, -0.090, 0.041)))
+		m.poner(Molde.bloque(Vector3(0.016, 0.008, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, 0.074, 0.041)))
 	m.en(nodo)
 	return nodo
 
@@ -408,6 +459,9 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				var a := TAU * k / 9.0
 				m.poner(Molde.bola(0.07, 0.015, 0.07), Colores.liso(Color("8a5526"), 0.9), Transform3D(Basis(), Vector3(cos(a) * 0.48 + 0.08, 0.36, sin(a) * 0.48 - 0.1)))
 			return Vector3(38, -20, 0)
+		&"granada":
+			Granada.modelo(m, 22.0)
+			return Vector3(12, -30, 0)
 		&"notas":
 			m.poner(Molde.bloque(Vector3(1.15, 1.5, 0.12), 6.0), Colores.liso(Color("4b3a28"), 0.85))
 			m.poner(Molde.bloque(Vector3(1.02, 1.38, 0.05), 6.0), Colores.liso(Color("e4d9bb"), 0.9), Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0.05, 0.02, 0.09)))

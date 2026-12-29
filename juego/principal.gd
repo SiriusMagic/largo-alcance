@@ -22,9 +22,6 @@ const ARCHIVO := "user://record.cfg"
 static var con_guardias := true   ## se recuerda al empezar de nuevo
 static var campana: Campana       ## lo que pasa de una salida a otra
 static var en_base := true        ## al abrir, primero la base
-static var fps := 60              ## 30 calienta menos el teléfono
-static var escala := 1.0          ## resolución del valle; los textos siguen nítidos
-static var _ajustado := false
 static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 
 var clima := Clima.new()
@@ -74,7 +71,6 @@ var aciertos := 0
 var recarga := 0.0
 var _giro_tiempo := 0.0
 var deriva := 0.0
-var foco := 400.0
 ## Las balas del cargador que está en el rifle
 var cargador: int:
 	get:
@@ -94,13 +90,12 @@ var _ciclo := 1.6
 var _entra: Objeto               ## el cargador que va a entrar; nada = de una en una
 var _tarda := 2.2
 var _clic_previo := 0
-var _mirando_a := 1000.0        ## metros hasta lo que está bajo la cruz
-var _turno := 0
 var _voces := {}
 
 
 func _ready() -> void:
-	_leer_ajustes()
+	Ajustes.leer()
+	aplicar_ajustes()
 	if campana == null:
 		campana = Campana.cargar()
 	var en_selva := not en_base and Operaciones.mapa(campana.operacion) == &"selva"
@@ -193,16 +188,19 @@ func _ready() -> void:
 		add_child(fauna)
 	hud.boton.connect(_al_tocar)
 	hud.rueda.connect(_al_girar)
+	hud.soltado.connect(_al_soltar)
+	mapa()
 	for d in range(100, 2601, 100):
 		hud.caidas.append(Balistica.correccion(d))
-	var vidrio := ShaderMaterial.new()
-	vidrio.shader = preload("res://juego/desenfoque.gdshader")
-	desenfoque.material = vidrio
+	desenfoque.visible = false
 	var tubo := ShaderMaterial.new()
 	tubo.shader = preload("res://juego/nocturna.gdshader")
 	gafas.material = tubo
 	jugador.piso.connect(func() -> void: sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1)))
 	jugador.cayo.connect(vida.caida)
+	jugador.aterrizo.connect(func() -> void:
+		vida.ruido = maxf(vida.ruido, 0.62)
+		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
 			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves"]:
 		var voz := AudioStreamPlayer.new()
@@ -467,34 +465,63 @@ func llamar_helicoptero() -> void:
 
 # --- Imagen y gafas nocturnas ---------------------------------------------------
 
-const AJUSTES := "user://ajustes.cfg"
-const ESCALAS: Array[float] = [1.0, 0.85, 0.75]
 
-func _leer_ajustes() -> void:
-	if not _ajustado:
-		_ajustado = true
-		var c := ConfigFile.new()
-		if c.load(AJUSTES) == OK:
-			fps = c.get_value("video", "fps", 60)
-			escala = c.get_value("video", "escala", 1.0)
-	_aplicar_ajustes()
+func aplicar_ajustes() -> void:
+	var g: Array = Ajustes.GRAFICOS[Ajustes.graficos]
+	Engine.max_fps = Ajustes.fps
+	get_viewport().scaling_3d_scale = g[1]
+	get_viewport().msaa_3d = g[2]
+	if mundo != null and mundo.cesped != null:
+		mundo.cesped.visible = g[3]
 
 
-func _aplicar_ajustes() -> void:
-	Engine.max_fps = 30 if fps == 30 else 0
-	get_viewport().scaling_3d_scale = escala
-
-
+## Un toque en CONFIGURACIÓN: pasa a la siguiente opción.
 func cambiar_ajuste(cual: StringName) -> void:
-	if cual == &"fps":
-		fps = 30 if fps == 60 else 60
-	else:
-		escala = ESCALAS[(ESCALAS.find(escala) + 1) % ESCALAS.size()]
-	_aplicar_ajustes()
-	var c := ConfigFile.new()
-	c.set_value("video", "fps", fps)
-	c.set_value("video", "escala", escala)
-	c.save(AJUSTES)
+	var c := String(cual).trim_prefix("cfg_")
+	if c.begins_with("tiro_"):
+		var tipo := StringName(c.trim_prefix("tiro_"))
+		Ajustes.al_tiro[tipo] = not Ajustes.al_tiro.get(tipo, false)
+	match c:
+		"apuntar": Ajustes.apuntar = ((Ajustes.apuntar as int) + 1) % Ajustes.MODOS.size() as Ajustes.Apuntar
+		"fps": Ajustes.fps = Ajustes.FPS[(Ajustes.FPS.find(Ajustes.fps) + 1) % Ajustes.FPS.size()]
+		"graficos": Ajustes.graficos = (Ajustes.graficos + 1) % Ajustes.GRAFICOS.size()
+		"zoom": Ajustes.seguir_zoom = not Ajustes.seguir_zoom
+		"giro": Ajustes.giroscopio = not Ajustes.giroscopio
+		"carrera": Ajustes.auto_carrera = not Ajustes.auto_carrera
+		"suelo": Ajustes.carrera_suelo = not Ajustes.carrera_suelo
+		"acostarse": Ajustes.sin_acostarse = not Ajustes.sin_acostarse
+		"sens_menos": Ajustes.sensibilidad = maxi(1, Ajustes.sensibilidad - 5)
+		"sens_mas": Ajustes.sensibilidad = mini(100, Ajustes.sensibilidad + 5)
+	aplicar_ajustes()
+	Ajustes.guardar()
+	sonar(&"clic", -14.0)
+
+
+# --- Mapa --------------------------------------------------------------------------
+
+static var _mapas := {}              ## el del valle y el de la selva: se dibujan una sola vez
+var _dibujando := -1
+
+## El relieve visto desde arriba. La primera vez se dibuja aparte, para que el juego no se detenga.
+func mapa() -> Texture2D:
+	var cual := mundo.selva != null
+	if _mapas.has(cual):
+		if _mapas[cual] is Image:
+			_mapas[cual] = ImageTexture.create_from_image(_mapas[cual])
+		return _mapas[cual]
+	if _dibujando < 0:
+		var datos := mundo.datos
+		_dibujando = WorkerThreadPool.add_task(func() -> void: _guardar_mapa.call_deferred(cual, Mundo.imagen_mapa(datos, cual)))
+	return null
+
+
+static func _guardar_mapa(cual: bool, imagen: Image) -> void:
+	_mapas[cual] = imagen
+
+
+func _exit_tree() -> void:
+	if _dibujando >= 0:
+		WorkerThreadPool.wait_for_task_completion(_dibujando)
 
 
 func alternar_nocturna() -> void:
@@ -791,6 +818,11 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_reloj += delta
+	if _baja_en > 0.0:
+		_baja_en -= delta
+		if _baja_en <= 0.0:
+			apuntar(false)
 	_marchar(delta)
 	if en_escena():
 		hud.giro = Vector2.ZERO
@@ -815,6 +847,9 @@ func _physics_process(delta: float) -> void:
 		vida.humedad = minf(1.0, vida.humedad + delta / 12.0)
 		if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 0.8:
 			vida.ruido = maxf(vida.ruido, 0.45)
+	if Ajustes.giroscopio and not en_escena():
+		var g := Input.get_gyroscope()
+		jugador.inclinar_telefono(Vector2(g.y, g.x) * delta)
 	jugador.girar(hud.giro)
 	hud.giro = Vector2.ZERO
 	jugador.mirar_libre(hud.giro_libre, hud.tocando(&"mirar"))
@@ -859,17 +894,16 @@ func _physics_process(delta: float) -> void:
 		empunar(&"rifle")
 	if jugador.apuntando and hud.carrera:
 		jugador.apuntando = false
-	if arma != &"rifle" and datos_arma().seguido and hud.tocando(&"fuego"):
+	if arma != &"rifle" and datos_arma().seguido and hud.disparando() and (not _al_soltar_tira or jugador._apunta > 0.75):
 		disparar_apoyo(false)
 	_mover_torretas(delta)
-	_enfocar(delta)
 	_recargar(delta)
 	_buscar_blancos()
 	hud.torreta = torreta
 	hud.deriva = deriva
-	hud.foco = foco
 	hud.cargando = recarga / _ciclo
 	hud.recargando = recargando / (_tarda * vida.torpeza())
+	jugador.en_mano.recarga = hud.recargando
 	var puesta := inventario.cargado(arma)
 	hud.arma = arma
 	hud.cargador = puesta.balas
@@ -879,7 +913,7 @@ func _physics_process(delta: float) -> void:
 	hud.apuntando = jugador.apuntando
 	hud.agua_cerca = hay_agua_cerca()
 	hud.filo_cerca = al_alcance_del_filo() != null
-	hud.abertura = abertura() if arma != &"rifle" else 0.0
+	hud.abertura = abertura()
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
 	hud.salida = paso_de_salida()
@@ -1047,6 +1081,10 @@ func ambiente() -> Dictionary:
 
 ## Usa una cosa. Verdadero si se gastó; los avisos dicen qué pasó.
 func usar(o: Objeto, zona := &"") -> bool:
+	if o.seccion() == &"descanso" and o.id != &"manta" and not tiene_saco():
+		ultimo_uso = false
+		hud.avisar("Para dormir necesitas un saco de dormir", Hud.AMBAR, 3.0)
+		return false
 	var fue: Array = purificar(o) if o.id == &"purificador" else (_leer_notas() if o.id == &"notas" else vida.usar(o.id, zona))
 	ultimo_uso = fue[0] or o.id == &"abrigo" or o.seccion() == &"descanso"
 	hud.avisar(fue[1], Hud.LETRA, 2.5)
@@ -1174,6 +1212,10 @@ func usar_puerta(de_golpe := false) -> void:
 		sonar(&"clic", -14.0, 0.5)
 
 
+func tiene_saco() -> bool:
+	return inventario.a_mano().any(func(o: Objeto) -> bool: return o.id == &"saco")
+
+
 ## Una hora en la cama: descansas y entras en calor. Nadie cerca ni buscándote.
 func puede_acostarse() -> bool:
 	var b: Inventario.Bulto = hud.bulto_cerca
@@ -1182,6 +1224,9 @@ func puede_acostarse() -> bool:
 
 func descansar_en_cama() -> void:
 	if not puede_acostarse():
+		return
+	if not tiene_saco():
+		hud.avisar("Para dormir necesitas un saco de dormir: está en SUMINISTROS", Hud.AMBAR, 3.5)
 		return
 	campana.minutos += 60
 	clima.falta = maxf(1.0, clima.falta - 300.0)
@@ -1198,12 +1243,17 @@ func descansar_en_cama() -> void:
 func explotar(que: Node3D) -> void:
 	var p := que.global_position + Vector3(0, 0.6, 0)
 	que.queue_free()
+	estallar(p, 7.5, true)
+
+
+## `con_fuego`: arde combustible y queda el humo negro. Una granada levanta más tierra que llama.
+func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 	var d := p.distance_to(jugador.global_position)
 	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar(&"explosion", 0.0 - d / 90.0))
-	for i in 9:
+	for i in (9 if con_fuego else 3):
 		_bola(p + Vector3(randf_range(-1.4, 1.4), randf_range(0, 1.8), randf_range(-1.4, 1.4)), randf_range(0.9, 1.7), Color(1.0, randf_range(0.45, 0.75), 0.18, 0.95), randf_range(0.5, 0.9), 2.4)
-	for i in 8:
-		_bola(p + Vector3(randf_range(-1.2, 1.2), randf_range(1, 3.0), randf_range(-1.2, 1.2)), randf_range(1.0, 1.8), Color(0.16, 0.14, 0.13, 0.8), randf_range(3.0, 6.0), randf_range(8.0, 15.0))
+	for i in (8 if con_fuego else 7):
+		_bola(p + Vector3(randf_range(-1.2, 1.2), randf_range(1, 3.0), randf_range(-1.2, 1.2)), randf_range(1.0, 1.8), Color(0.16, 0.14, 0.13, 0.8) if con_fuego else Color(0.50, 0.42, 0.32, 0.75), randf_range(3.0, 6.0) if con_fuego else randf_range(1.2, 2.6), randf_range(8.0, 15.0) if con_fuego else randf_range(2.0, 5.0))
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1.0, 0.62, 0.28)
 	luz.omni_range = 28.0
@@ -1215,7 +1265,7 @@ func explotar(que: Node3D) -> void:
 	t.tween_callback(luz.queue_free)
 	deslumbrar(0.8 * (1.0 - smoothstep(40.0, 300.0, d)))
 	for g in patrullas.guardias:
-		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < 7.5:
+		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < radio and (con_fuego or g.hay_linea(p)):
 			g.caer()
 	patrullas.se_oyo_un_tiro(p, false, 1.1)
 	if fauna != null:
@@ -1320,25 +1370,6 @@ func _al_girar(id: StringName, pixeles: float) -> void:
 	match id:
 		&"rueda_elevacion": _girar(avance, 0.0)
 		&"rueda_deriva": _girar(0.0, avance)
-		&"rueda_paralaje": foco = clampf(foco * exp(pixeles / 160.0), 50.0, 2500.0)
-
-
-## Paralaje: si la rueda no está cerca de la distancia que se mira, la imagen sale borrosa.
-func _enfocar(delta: float) -> void:
-	var con_mira := jugador.vista == Jugador.Vista.MIRA
-	if con_mira:
-		_turno += 1
-		if _turno % 6 == 0:
-			var desde := jugador.ojos()
-			var visto := get_world_3d().direct_space_state.intersect_ray(
-				PhysicsRayQueryParameters3D.create(desde, desde + jugador.direccion() * 4000.0, 1))
-			_mirando_a = clampf(desde.distance_to(visto.position) if not visto.is_empty() else 2500.0, 50.0, 2500.0)
-		if hud.ayuda:
-			foco = exp(lerpf(log(foco), log(_mirando_a), 1.0 - exp(-5.0 * delta)))
-	var error := absf(log(foco / _mirando_a)) if con_mira else 0.0
-	hud.borroso = lerpf(hud.borroso, clampf((error - 0.16) * 6.0, 0.0, 7.0), 1.0 - exp(-12.0 * delta))
-	desenfoque.visible = con_mira and hud.borroso > 0.2
-	(desenfoque.material as ShaderMaterial).set_shader_parameter("radio", hud.borroso)
 
 
 ## Cambia el cargador por el más lleno que lleves. Si no hay uno mejor, mete balas sueltas de una en una.
@@ -1359,6 +1390,11 @@ func empezar_a_recargar() -> void:
 			hud.avisar("Munición repuesta")
 			_entra = inventario.mejor_cargador()
 	_tarda = datos_arma().recarga if _entra != null else TIEMPO_BALA * (1.0 if arma == &"rifle" else 0.65)
+	# Del chaleco o los bolsillos sale rápido; en la mochila hay que buscarlo
+	if _entra != null and not inventario.a_la_mano(_entra):
+		_tarda *= 1.45
+	if arma != &"rifle":
+		jugador.apuntando = false
 	recargando = _tarda * vida.torpeza()
 	sonar((&"recarga" if arma != &"pistola" else &"recarga_corta") if _entra != null else (&"cartucho" if puesta.id in [&"escopeta", &"escopeta_auto"] else &"clic"), -6.0)
 
@@ -1420,6 +1456,9 @@ func _al_tocar(id: StringName) -> void:
 		hud.ordenes = false
 		escuadra.ordenar(id)
 		return
+	if String(id).begins_with("cfg_") and id != &"cfg_volver":
+		cambiar_ajuste(id)
+		return
 	# Apuntar, acostarse o disparar corta la carrera
 	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"registrar"]:
 		hud.carrera = false
@@ -1438,14 +1477,40 @@ func _al_tocar(id: StringName) -> void:
 			hud.eligiendo = not hud.eligiendo
 		&"carrera":
 			hud.carrera = not hud.carrera
+			if hud.carrera and Ajustes.carrera_suelo:
+				jugador.postura = Jugador.Postura.DE_PIE
 		&"inclinar_izq":
 			jugador.inclinar(-1.0)
 		&"inclinar_der":
 			jugador.inclinar(1.0)
 		&"recargar_valle":
 			empezar_a_recargar()
-		&"arma":
-			cambiar_arma()
+		&"arma_1", &"arma_2":
+			var otra: StringName = &"rifle" if id == &"arma_1" else hud._segunda()
+			if otra == arma:
+				empezar_a_recargar()
+			elif otra != &"":
+				empunar(otra)
+		&"pistola":
+			# Va a la pistola y vuelve a lo que tenías
+			empunar(&"pistola" if arma != &"pistola" else _larga)
+		&"persona":
+			Ajustes.primera = not Ajustes.primera
+			Ajustes.guardar()
+			sonar(&"clic", -14.0)
+		&"saltar":
+			saltar()
+		&"granada":
+			lanzar_granada()
+		&"botiquin":
+			curar_rapido()
+		&"cuerpo":
+			hud.cuerpo_abierto = true
+		&"cuerpo_cerrar":
+			hud.cuerpo_abierto = false
+		&"minimapa":
+			_abrir_mochila(null)
+			pantalla_mochila._tocar(&"pestana_mapa")
 		&"llenar":
 			llenar_agua()
 		&"marcha":
@@ -1455,20 +1520,30 @@ func _al_tocar(id: StringName) -> void:
 				hud.moviendose = true
 		&"filo":
 			usar_filo()
-		&"apuntar":
-			jugador.apuntando = not jugador.apuntando
+		&"mira":
+			_mira_abajo()
+		&"fuego", &"fuego_izq":
 			hud.carrera = false
-		&"fuego":
-			hud.carrera = false
-			disparar_apoyo(true)
-		&"mira", &"mira_caja":
+			_fuego_abajo()
+		&"mira_caja":
 			_cambiar_vista(Jugador.Vista.MIRA)
 		&"telemetro":
 			_cambiar_vista(Jugador.Vista.TELEMETRO)
 		&"salir":
-			_cambiar_vista(Jugador.Vista.VALLE)
-		&"menu":
+			if hud.sosteniendo_mira():
+				_fija = true
+				hud.soltar_todo()
+				sonar(&"clic", -10.0)
+			else:
+				_cambiar_vista(Jugador.Vista.VALLE)
+		&"menu", &"config":
 			_abrir(id)
+		&"editor":
+			_abrir(id)
+			hud.abrir_editor()
+		&"ed_listo", &"cfg_volver":
+			_abrir(&"menu" if id == &"cfg_volver" else &"")
+			Ajustes.guardar()
 		&"seguir":
 			_abrir(&"")
 		&"lluvia":
@@ -1482,8 +1557,6 @@ func _al_tocar(id: StringName) -> void:
 			con_sonido = not con_sonido
 			hud.con_sonido = con_sonido
 			AudioServer.set_bus_mute(0, not con_sonido)
-		&"fps", &"escala":
-			cambiar_ajuste(id)
 		&"guardias":
 			con_guardias = not con_guardias
 			hud.con_guardias = con_guardias
@@ -1541,6 +1614,7 @@ func _al_tocar(id: StringName) -> void:
 		&"abordar":
 			recogida.subir()
 		&"agacharse":
+			_agacho = _reloj
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
 			jugador.cambiar_postura(Jugador.Postura.ACOSTADO)
@@ -1569,6 +1643,144 @@ func _al_tocar(id: StringName) -> void:
 			empezar_a_recargar()
 		&"disparar":
 			disparar()
+
+
+# --- MIRA y FUEGO: tocar, mantener y soltar --------------------------------------------
+
+const TOQUE_CORTO := 0.22          ## en HÍBRIDA, menos que esto deja la mira fija
+const DOS_TOQUES := 0.28
+var _reloj := 0.0                  ## segundos de juego
+var _toco_mira := -10.0
+var _toco_antes := -10.0
+var _ya_apuntaba := false
+var _fija := false                 ## tocaste FIJAR: soltar MIRA ya no la quita
+var _al_soltar_tira := false       ## FUEGO apunta solo y tira al soltar
+var _baja_en := -1.0               ## segundos para bajar la mira después de ese tiro
+var _agacho := -10.0
+var _larga := &"rifle"             ## a la que vuelve el botón de la pistola
+
+
+func apunta_ya() -> bool:
+	return jugador.apuntando or jugador.vista == Jugador.Vista.MIRA
+
+
+## Con el rifle abre la mira; con lo demás, el arma sube a la cara.
+func apuntar(si: bool) -> void:
+	if si == apunta_ya():
+		return
+	hud.carrera = false
+	if arma == &"rifle" or jugador.vista == Jugador.Vista.MIRA:
+		_cambiar_vista(Jugador.Vista.MIRA if si else Jugador.Vista.VALLE)
+	else:
+		jugador.apuntando = si and recargando <= 0.0
+
+
+func _mira_abajo() -> void:
+	if _cambio > 0.0:
+		return
+	_fija = false
+	_ya_apuntaba = apunta_ya()
+	_toco_antes = _toco_mira
+	_toco_mira = _reloj
+	match Ajustes.apuntar:
+		Ajustes.Apuntar.MANTEN, Ajustes.Apuntar.HIBRIDA:
+			apuntar(true)
+		Ajustes.Apuntar.TOCAR:
+			apuntar(not _ya_apuntaba)
+		Ajustes.Apuntar.DOBLE:
+			if _reloj - _toco_antes <= DOS_TOQUES:
+				_toco_mira = -10.0
+				apuntar(not _ya_apuntaba)
+
+
+func _al_soltar(id: StringName) -> void:
+	match id:
+		&"mira":
+			if _fija or jugador.vista == Jugador.Vista.TELEMETRO:
+				return
+			if Ajustes.apuntar == Ajustes.Apuntar.MANTEN:
+				apuntar(false)
+			elif Ajustes.apuntar == Ajustes.Apuntar.HIBRIDA:
+				apuntar(_reloj - _toco_mira < TOQUE_CORTO and not _ya_apuntaba)
+		&"fuego", &"fuego_izq":
+			if _al_soltar_tira and not hud.disparando():
+				_al_soltar_tira = false
+				if arma == &"rifle":
+					disparar()
+				elif not datos_arma().seguido:
+					disparar_apoyo(true)
+				_baja_en = 0.45
+		&"agacharse":
+			# Sin botón de ACOSTARSE, mantener AGACHARSE acuesta
+			if Ajustes.sin_acostarse and _reloj - _agacho > 0.35:
+				jugador.postura = Jugador.Postura.ACOSTADO
+
+
+func _fuego_abajo() -> void:
+	if Ajustes.apunta_solo(inventario.cargado(arma).id) and not apunta_ya():
+		_baja_en = -1.0
+		_al_soltar_tira = true
+		apuntar(true)
+		return
+	if arma == &"rifle":
+		disparar()
+	else:
+		disparar_apoyo(true)
+
+
+func saltar() -> void:
+	var costo := 9.0 + 9.0 * inventario.carga()
+	if inventario.carga() > 1.0:
+		hud.avisar("Vas con sobrecarga: suelta peso", Hud.AMBAR, 2.0)
+		return
+	if vida.piernas < costo and jugador.postura != Jugador.Postura.ACOSTADO:
+		hud.avisar("Sin aliento: descansa las piernas", Hud.AMBAR, 2.0)
+		return
+	if jugador.saltar():
+		vida.piernas = maxf(0.0, vida.piernas - costo)
+
+
+## Lo que cura, de lo que más conviene ahora a lo que menos.
+func _para_curarse() -> Array:
+	if vida.sangra.values().has(Supervivencia.Sangra.GRAVE):
+		return [&"torniquete", &"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]
+	if vida.salud > 88.0 or vida.sangra.size() > 0:
+		return [&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"]
+	return [&"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]
+
+
+func curaciones() -> int:
+	var n := 0
+	for id: StringName in [&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"]:
+		n += inventario.cuantos(id)
+	return n
+
+
+## Usa lo que haga falta de los bolsillos, el chaleco o la mochila.
+func curar_rapido() -> void:
+	for id: StringName in _para_curarse():
+		for o in inventario.todo():
+			if o.id == id:
+				usar(o)
+				return
+	hud.avisar("No llevas vendas ni botiquín", Hud.AMBAR, 2.5)
+
+
+func lanzar_granada() -> void:
+	if jugador.con_lente() or _cambio > 0.0 or not inventario.gastar(&"granada"):
+		return
+	_cambio = 0.7
+	jugador.apuntando = false
+	jugador.encarado = 0.6
+	jugador.en_mano.esconder()
+	sonar(&"clic", -6.0, 1.3)
+	var g := Granada.new()
+	g.juego = self
+	add_child(g)
+	var hacia := -jugador.camara_activa().global_basis.z
+	g.global_position = jugador.ojos() + hacia * 0.35 + Vector3(0, -0.05, 0)
+	g.velocidad = (hacia + Vector3(0, 0.22, 0)).normalized() * (17.0 if jugador.postura != Jugador.Postura.ACOSTADO else 11.0) + jugador.velocity * 0.5
+	hud.avisar("Granada: 4 segundos", Hud.AMBAR, 1.6)
 
 
 func atender_herido() -> void:
@@ -1603,12 +1815,16 @@ func _abrir(cual: StringName) -> void:
 
 
 func _cambiar_vista(vista: Jugador.Vista) -> void:
+	if vista == Jugador.Vista.VALLE:
+		_fija = false
 	if vista == Jugador.Vista.MIRA:
 		empunar(&"rifle")
 	jugador.apuntando = false
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
-	hud.soltar_todo()
+	# El dedo que abrió la mira la sigue sosteniendo
+	var siguen: Array[StringName] = [&"mira", &"fuego", &"fuego_izq"]
+	hud.soltar_todo(siguen if vista == Jugador.Vista.MIRA else ([] as Array[StringName]))
 
 
 # --- Telémetro ------------------------------------------------------------
@@ -1686,7 +1902,7 @@ func _rehacer_tarjeta() -> void:
 # --- Disparo --------------------------------------------------------------
 
 func disparar() -> void:
-	if recarga > 0.0 or recargando > 0.0:
+	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0:
 		return
 	if cargador == 0:
 		sonar(&"vacio", -6.0)
@@ -1706,19 +1922,28 @@ func disparar() -> void:
 	recarga = _ciclo
 	sonar(datos.sonido, 0.0, randf_range(0.97, 1.03))
 	get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
-	var elevar := Balistica.angulo_cero() + torreta * Balistica.MIL
+	var elevar := Balistica.angulo_cero() + (torreta * Balistica.MIL if jugador.con_lente() else 0.0)
+	var va := _salida(elevar)
+	var previsto := _resultado_previsto(elevar) if jugador.con_lente() else ""
+	if not jugador.con_lente():
+		# Desde la cadera no hay mira: sale más o menos hacia la cruz
+		va = _hacia_la_cruz(jugador.ojos())
+		va = va.rotated(va.cross(Vector3.UP).normalized(), abertura() * sqrt(randf())).rotated(va, randf() * TAU)
+		jugador.encarado = 1.8
+		_fogonazo(va)
+	jugador.en_mano.patear(0.9 * (datos.salto as float))
 	var bala := Bala.new()
 	bala.tipo = tipo
 	add_child(bala)
-	bala.choco.connect(_al_chocar.bind(_resultado_previsto(elevar)))
+	bala.choco.connect(_al_chocar.bind(previsto))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
-	bala.disparar(jugador.ojos(), _salida(elevar) * Balistica.VELOCIDAD)
+	bala.disparar(jugador.ojos(), va * Balistica.VELOCIDAD)
 	patrullas.se_oyo_un_tiro(jugador.global_position, tipo == &"trazadora", datos.fuerte)
 	if fauna != null:
 		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float))
 	deslumbrar(0.22 if tipo == &"trazadora" else 0.12)
 	# Agachado y acostado, el rifle salta menos
-	jugador.golpe_retroceso = jugador.campo() * ([0.14, 0.08, 0.04][jugador.postura] as float) * (datos.salto as float)
+	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * ([0.14, 0.08, 0.04][jugador.postura] as float) * (datos.salto as float)
 
 
 # --- Armas de apoyo ---------------------------------------------------------
@@ -1778,7 +2003,10 @@ func empunar(cual: StringName) -> void:
 	arma = cual
 	recargando = 0.0
 	_entra = null
-	_cambio = 0.55
+	_cambio = 0.45
+	_al_soltar_tira = false
+	if cual != &"pistola":
+		_larga = cual
 	jugador.empunar(cual)
 	sonar(&"recarga_corta", -10.0, 0.9)
 
@@ -1786,7 +2014,21 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().abre as float) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal())
+	return (datos_arma().get("abre", 0.030) as float) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal())
+
+
+## Desde un punto, hacia lo que hay bajo la cruz.
+func _hacia_la_cruz(desde: Vector3) -> Vector3:
+	var camara := jugador.camara_activa()
+	var hacia := -camara.global_basis.z
+	var inicio := camara.global_position + hacia * maxf(0.0, (jugador.ojos() - camara.global_position).dot(hacia))
+	var visto := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(inicio, inicio + hacia * 600.0, 1 | Guardia.CAPA))
+	return desde.direction_to(visto.position if not visto.is_empty() else inicio + hacia * 600.0)
+
+
+func _fogonazo(rumbo: Vector3) -> void:
+	var de := jugador.en_mano.boca() if jugador.en_primera() else jugador.boca()
+	_bola(de + rumbo * 0.05, 0.10 if not jugador.en_primera() else 0.055, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
 
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
@@ -1798,7 +2040,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	if puesta.balas == 0:
 		if con_toque:
 			sonar(&"vacio", -6.0, 1.2)
-			hud.avisar("Sin balas: toca el recuadro de munición para recargar")
+			hud.avisar("Sin balas: toca RECARGAR o la tarjeta del arma")
 		return
 	var tipo: StringName = puesta.tiros.pop_back()
 	disparos += 1
@@ -1817,7 +2059,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var meta: Vector3 = visto.position if not visto.is_empty() else desde + hacia * 600.0
 	var boca := jugador.boca()
 	var rumbo := boca.direction_to(meta)
-	_bola(boca + rumbo * 0.05, 0.10, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
+	_fogonazo(rumbo)
+	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
 	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
 	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte)
 	if fauna != null:
@@ -2097,7 +2340,7 @@ func _guia() -> String:
 		return ""
 	if not jugador.con_lente():
 		if blancos.any(func(b: Blanco) -> bool: return b.detectado and b.en_pie):
-			return "Pon una marca roja en el centro y toca MIRA"
+			return "Pon una marca roja en el centro y mantén MIRA"
 		return "Busca las placas con el TELÉMETRO"
 	if jugador.vista == Jugador.Vista.TELEMETRO:
 		if hud.blanco_medido > 0:
@@ -2107,6 +2350,4 @@ func _guia() -> String:
 		return "1. Pon la cruz sobre la placa y toca MEDIR"
 	if absf(torreta - hud.correccion_ideal) > 0.35:
 		return "2. Busca %s m en la tarjeta y pon ese número en elevación" % Hud.miles(roundi(hud.distancia))
-	if hud.borroso > 0.8:
-		return "3. Gira la rueda de paralaje hasta ver nítido"
-	return "4. Cruz sobre la placa y FUEGO"
+	return "3. Cruz sobre la placa y FUEGO"

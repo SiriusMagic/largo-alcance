@@ -39,7 +39,7 @@ var informe := {}                   ## el de la última salida, hasta que se lee
 func _init() -> void:
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
 			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
-			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2]]:
+			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]]:
 		deposito.guardar(Objeto.nuevo(d[0], d[1]))
 	deposito.ordenar()
 
@@ -80,6 +80,11 @@ func reposo() -> float:
 	for o: Objeto in deposito.todo() + inventario.todo():
 		mejor = maxf(mejor, o.dato("reposo", 0))
 	return mejor
+
+
+## Sin saco no se duerme.
+func tiene_saco() -> bool:
+	return (deposito.todo() + inventario.todo()).any(func(o: Objeto) -> bool: return o.id == &"saco")
 
 
 func dormir() -> void:
