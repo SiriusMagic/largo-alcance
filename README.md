@@ -6,9 +6,9 @@ En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce has
 
 Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llamas al helicóptero. Tarda 110 segundos y espera 45 en tierra. Mientras tanto, los que lo oyen corren hacia allá y una camioneta trae a cuatro más desde la aldea. Un tiro perforante al motor, o dos comunes, la detiene. Si no subes se va, y hay que llamarlo otra vez.
 
-En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás, el de la radio suma señal, y el médico te cura cuatro veces. Con ÓRDENES les dices que te sigan, que esperen o cuándo disparar.
+En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás, el de la radio suma señal, y el médico te cura cuatro veces. Con SEÑAS les hablas sin voz: avanzar, alto, agruparse, emboscada, cubrirse, retirada, flanquear y sigilo. Juegas con el que elijas de los cuatro, y los otros tres van contigo.
 
-RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros.
+RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco.
 
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
@@ -20,7 +20,7 @@ Hay dos mapas. Afganistán es el valle abierto y el Amazonas es una selva cerrad
 
 En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, las camionetas tiradas y los cuerpos se revisan sin detener el juego. El cilindro de gas explota. El cielo cambia cada 8 minutos: despejado, nublado, lluvia, tormenta, niebla o arena. La salud va en siete zonas (445 puntos), con sangrado leve o grave. El panel solar llena un cargador, y el cargador llena la radio, las gafas y el telémetro.
 
-Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
 ## Abrirlo
 
@@ -46,7 +46,9 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
 | `juego/campamento.gd` | El campamento en 3D y sus tomas de cámara |
-| `juego/retratos.gd` | Los contactos y las fotos de Personalizar |
+| `juego/retratos.gd` | Los contactos y las fotos de la ropa |
+| `juego/ropero.gd`, `juego/taller.gd` | Los cuadros de ropa de PERSONAJE y la armería |
+| `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
@@ -90,9 +92,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`, `trece`, `senas`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_trece.gd` muestra la fogata, la ropa, la armería, las señas y la mira térmica, `herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## Dinero de prueba
 
@@ -105,3 +107,5 @@ Se arma en un minuto en cualquier PC con Java, las plantillas de exportación de
 GitHub también hace uno con cada cambio en `main` (`.github/workflows/apk.yml`) y lo deja en Releases, cuando la cuenta tiene minutos.
 
 La firma `pruebas/pruebas.keystore` es pública y solo para pruebas. Para la Tienda hay que usar la de la familia.
+
+En `sonidos/tuyos/` van grabaciones que git no lleva; sin ellas el juego usa los sonidos sintetizados.

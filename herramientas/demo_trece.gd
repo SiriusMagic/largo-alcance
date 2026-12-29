@@ -75,9 +75,12 @@ func correr() -> void:
 			await esperar(1.6)
 			await foto("trece-10-barrett")
 		3:
-			var gs := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie and not x.escondido)
+			var gs: Array = juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie and not x.escondido)
 			var g: Guardia = gs[6]
 			var de := g.global_position
+			for x: Guardia in gs:                  # solo el que miramos y su vecino: nadie dispara
+				if x.global_position.distance_to(de) > 25.0:
+					x.global_position += Vector3(0, 0, -900)
 			_al(&"clip", &"clip_blanco")
 			poner(Vector2(de.x + 20, de.z + 150), Vector2(de.x, de.z))
 			await esperar(1.0)
