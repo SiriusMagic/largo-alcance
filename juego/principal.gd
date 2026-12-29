@@ -212,20 +212,14 @@ func _ready() -> void:
 		voz.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(voz)
 		_voces[StringName(nombre)] = voz
-	for nombre: String in ["recarga_fusil", "recarga_escopeta"]:
+	for nombre: String in ["recarga_fusil", "recarga_escopeta", "bomba"]:
 		if ResourceLoader.exists(TUYOS % nombre):
 			var voz := AudioStreamPlayer.new()
 			voz.stream = sonido(nombre)
 			add_child(voz)
 			_voces[StringName(nombre)] = voz
-	if ResourceLoader.exists(TUYOS % "bosque"):
-		_bosque = AudioStreamPlayer.new()
-		_bosque.stream = sonido("bosque")
-		(_bosque.stream as AudioStreamOggVorbis).loop = true
-		_bosque.volume_db = -50.0
-		_bosque.process_mode = Node.PROCESS_MODE_ALWAYS
-		add_child(_bosque)
-		_bosque.play()
+	_bosque = _de_fondo("bosque")
+	_arroyo = _de_fondo("arroyo")
 	(_voces[&"ambiente"] as AudioStreamPlayer).finished.connect(func() -> void: sonar(&"ambiente", -20.0))
 	sonar(&"ambiente", -20.0)
 	(_voces[&"lluvia"] as AudioStreamPlayer).finished.connect(func() -> void: poner_lluvia(clima.lluvia))
@@ -1027,9 +1021,36 @@ func poner_lluvia(cual: Clima.Lluvia) -> void:
 
 ## Grabaciones que git no lleva (ver sonidos/tuyos/LEEME.md). Si falta una, suena la sintetizada.
 const TUYOS := "res://sonidos/tuyos/%s.ogg"
-const EN_SU_LUGAR := {&"recarga_fusil": &"recarga", &"recarga_escopeta": &"cartucho"}
+const EN_SU_LUGAR := {&"recarga_fusil": &"recarga", &"recarga_escopeta": &"cartucho", &"bomba": &"corredera"}
 
 var _bosque: AudioStreamPlayer
+var _arroyo: AudioStreamPlayer
+
+## Un sonido largo que se repite sin corte, si está.
+func _de_fondo(nombre: String) -> AudioStreamPlayer:
+	if not ResourceLoader.exists(TUYOS % nombre):
+		return null
+	var voz := AudioStreamPlayer.new()
+	voz.stream = sonido(nombre)
+	(voz.stream as AudioStreamOggVorbis).loop = true
+	voz.volume_db = -60.0
+	voz.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(voz)
+	voz.play()
+	return voz
+
+
+## Más lejos del agua, más bajo; a 70 m de la orilla ya no se oye.
+func _oir_arroyo(delta: float) -> void:
+	if _arroyo == null:
+		return
+	var lejos := 70.0
+	for f in mundo.fuentes:
+		if f.y > 6.0:                 # los pozos no suenan
+			lejos = minf(lejos, Vector2(f.x - jugador.position.x, f.z - jugador.position.z).length() - f.y)
+	var v := -60.0 if lejos >= 70.0 or en_base else -11.0 - 32.0 * sqrt(maxf(lejos, 0.0) / 70.0)
+	_arroyo.volume_db = move_toward(_arroyo.volume_db, v, delta * 30.0)
+
 
 static func sonido(nombre: String) -> AudioStream:
 	return load(TUYOS % nombre if ResourceLoader.exists(TUYOS % nombre) else "res://sonidos/%s.wav" % nombre)
@@ -1056,6 +1077,7 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 func _physics_process(delta: float) -> void:
 	_reloj += delta
 	_oir_bosque(delta)
+	_oir_arroyo(delta)
 	if _baja_en > 0.0:
 		_baja_en -= delta
 		if _baja_en <= 0.0:

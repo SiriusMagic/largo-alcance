@@ -25,7 +25,7 @@ const ARMAS := {
 	&"subfusil": {"nombre": "Subfusil 9 mm", "breve": "SUBFUSIL", "ranura": &"larga", "kilos": 2.70, "w": 4, "caben": 25, "tipos": [&"nueve"],
 		"cada": 0.11, "recarga": 1.8, "fuerza": 0.35, "fuerte": 0.45, "salto": 0.008, "abre": 0.016, "alcance": 110.0, "seguido": true, "sonido": &"tiro_subfusil", "precio": 2900, "hace": "Muy rápido, corto y con bala de pistola"},
 	&"escopeta": {"nombre": "Escopeta de corredera", "breve": "ESCOPETA", "ranura": &"larga", "kilos": 3.30, "w": 6, "caben": 6, "tipos": [&"perdigon", &"posta"],
-		"cada": 0.95, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.040, "abre": 0.010, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "despues": &"corredera", "precio": 1500, "hace": "Ocho perdigones por tiro, hasta 45 m"},
+		"cada": 0.95, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.040, "abre": 0.010, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "despues": &"bomba", "precio": 1500, "hace": "Ocho perdigones por tiro, hasta 45 m"},
 	&"escopeta_auto": {"nombre": "Escopeta semiautomática", "breve": "ESCOPETA", "ranura": &"larga", "kilos": 3.80, "w": 6, "caben": 8, "tipos": [&"perdigon", &"posta"],
 		"cada": 0.38, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.034, "abre": 0.011, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "precio": 2800, "hace": "Ocho cartuchos sin mover la corredera"},
 	&"pistola": {"nombre": "Pistola 9 mm", "breve": "PISTOLA", "ranura": &"pistola", "kilos": 0.80, "w": 2, "caben": 12, "tipos": [&"nueve"],
