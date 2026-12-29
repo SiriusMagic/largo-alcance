@@ -22,10 +22,16 @@ var blanco_medido := 0           ## número del blanco de la última lectura; 0 
 var midiendo := false
 var cargando := 0.0              ## 1 = recién disparado, 0 = lista
 var recargando := 0.0            ## 1 = empezando a recargar, 0 = lista
-var cargador := 0
+var cargador: int:               ## las que hay en el arma que llevas en la mano
+	get:
+		return balas_de(arma).x
 var tiros: Array[StringName] = []    ## las del rifle, en orden; la última es la próxima en salir
-var cargador_lleno := 5
-var reserva := 0
+var cargador_lleno: int:
+	get:
+		return balas_de(arma).y
+var reserva: int:
+	get:
+		return balas_de(arma).z
 var ayuda := false
 var correccion_ideal := NAN
 var derribados := 0
@@ -114,6 +120,22 @@ func hablar(quien: String, texto: String, color: Color, urgente := false) -> voi
 	_voz_tiempo = 2.4 + texto.length() * 0.055
 
 
+## La única cuenta de balas de la pantalla: las del cargador, las que caben y las de reserva.
+## La leen la mira, las tarjetas de arriba y el cuadro del arma en la mano.
+func balas_de(ranura: StringName) -> Vector3i:
+	var o := inventario.cargado(ranura) if inventario != null else null
+	return Vector3i.ZERO if o == null else Vector3i(o.balas, o.caben(), inventario.balas(ranura))
+
+
+## Siempre igual: «3/5» es el cargador, y «RES. 8» lo que llevas aparte.
+static func texto_cargador(b: Vector3i) -> String:
+	return "%d/%d" % [b.x, b.y]
+
+
+static func texto_reserva(b: Vector3i) -> String:
+	return "RES. %d" % b.z
+
+
 func poner_tarjeta(filas: Array[Vector2]) -> void:
 	_tarjeta = filas
 
@@ -177,6 +199,7 @@ func _ubicar_botones() -> void:
 	_botones[&"izquierda"] = Rect2(d, m.y, 92, 104)
 	_botones[&"rueda_deriva"] = Rect2(d + 98, m.y, 314, 104)
 	_botones[&"derecha"] = Rect2(d + 418, m.y, 92, 104)
+	_botones[&"deriva_cero"] = Rect2(w - m.x - 200, m.y + 150, 200, 62)
 	_botones[&"recargar"] = Rect2(w - m.x - 240, h - m.y - 354, 240, 88)
 	_botones[&"disparar"] = Rect2(w - m.x - 240, h - m.y - 240, 240, 240)
 	if tiene_selector():
@@ -776,18 +799,20 @@ func _tarjeta_de_arma(id: StringName, ranura: StringName) -> void:
 	draw_rect(caja, Color(1, 1, 1, 0.95) if suya else Color(BORDE, 0.35), false, 4.0 if suya else 1.5)
 	_foto(puesta.id, Rect2(caja.position + Vector2(caja.size.x * 0.24, 5 * e), Vector2(caja.size.x * 0.73, 62 * e)), 1.0 if suya else 0.75, 2.1)
 	var y := caja.end.y - 24 * e
-	var hay := str(puesta.balas)
+	var cuenta := balas_de(ranura)
+	var hay := str(cuenta.x)
 	_texto_en(Armeria.modo(puesta.id, puesta.auto).trim_prefix("De ").to_upper().replace("SEMIAUTOMÁTICA", "SEMI").replace("AUTOMÁTICA", "AUTO"), caja.position + Vector2(12, 17) * e, int(17 * e), AMBAR if puesta.auto else HUESO)
 	var tam := int(38 * e)
 	_texto_en(hay, Vector2(caja.position.x + 14 * e, y), tam, LED if puesta.balas == 0 else LETRA)
-	_texto_en("/%d" % inventario.balas(ranura), Vector2(caja.position.x + 22 * e + _ancho(hay, tam), y + 3 * e), int(25 * e), APAGADO)
+	_texto_en("/%d" % cuenta.y, Vector2(caja.position.x + 16 * e + _ancho(hay, tam), y + 3 * e), int(25 * e), LED if cuenta.x == 0 else LETRA)
 	var datos: Dictionary = Armeria.ARMAS[puesta.id]
 	var nombre: String = datos.breve
 	if not puesta.tiros.is_empty() and datos.tipos.size() > 1:
 		nombre = (Objeto.BALAS[puesta.tiros.back()].nombre as String).to_upper()
 		if nombre.length() > 11:
 			nombre = datos.breve
-	_texto_der("RECARGANDO" if suya and recargando > 0.0 else nombre, Vector2(caja.end.x - 12 * e, y + 3 * e), int(18 * e), AMBAR if suya and recargando > 0.0 else APAGADO)
+	_texto_der("RECARGANDO" if suya and recargando > 0.0 else nombre, Vector2(caja.end.x - 12 * e, y - 9 * e), int(17 * e), AMBAR if suya and recargando > 0.0 else APAGADO)
+	_texto_der(texto_reserva(cuenta), Vector2(caja.end.x - 12 * e, y + 10 * e), int(19 * e), LED if cuenta.z == 0 else DORADO)
 	if suya and recargando > 0.0:
 		draw_rect(Rect2(caja.position + Vector2(6, caja.size.y - 9), Vector2((caja.size.x - 12) * (1.0 - recargando), 5)), AMBAR)
 
@@ -1428,10 +1453,14 @@ func _arma_en_la_mano() -> void:
 	if tipo in [&"match", &"trazadora", &"perforante"]:
 		nombre = ".338 " + nombre
 	Iconos.bala(self, Vector2(caja.position.x + 24 * e, caja.get_center().y), 15 * e, LED if cargador == 0 else LETRA)
-	var cuenta := "%d/%d" % [cargador, cargador_lleno]
-	_texto_der("RECARGANDO" if recargando > 0.0 else cuenta, Vector2(caja.end.x - 12 * e, caja.get_center().y), int((20 if recargando > 0.0 else 27) * e), LED if cargador == 0 else (AMBAR if recargando > 0.0 else LETRA))
-	if recargando <= 0.0:
-		_texto_max_izq(nombre + "  •", Vector2(caja.position.x + 44 * e, caja.get_center().y), int(23 * e), LETRA, caja.size.x - 62 * e - _ancho(cuenta, int(27 * e)))
+	var balas := balas_de(arma)
+	var cuenta := texto_cargador(balas)
+	if recargando > 0.0:
+		_texto_der("RECARGANDO", Vector2(caja.end.x - 12 * e, caja.get_center().y), int(20 * e), AMBAR)
+	else:
+		_texto_der(cuenta, Vector2(caja.end.x - 12 * e, caja.position.y + 22 * e), int(27 * e), LED if balas.x == 0 else LETRA)
+		_texto_der(texto_reserva(balas), Vector2(caja.end.x - 12 * e, caja.position.y + 46 * e), int(18 * e), LED if balas.z == 0 else DORADO)
+		_texto_max_izq(nombre + "  •", Vector2(caja.position.x + 44 * e, caja.get_center().y), int(23 * e), LETRA, caja.size.x - 62 * e - maxf(_ancho(cuenta, int(27 * e)), _ancho(texto_reserva(balas), int(18 * e))))
 
 
 ## La mochila en su propio cuadro, con lo que pesa todo lo que llevas y lo que aguantas.
@@ -1842,8 +1871,7 @@ func pixeles_por_mil() -> float:
 	return size.y * 0.5 / tan(jugador.campo() * 0.5) * Balistica.MIL
 
 
-## Tres reglas en metros, de 100 en 100:
-##  - hacia arriba, el alto: la base de la placa en el centro, y su borde superior marca la distancia
+## Dos reglas en metros, de 100 en 100. Arriba de la cruz no hay marcas, para ver limpio el blanco:
 ##  - hacia los lados, el ancho: un canto en el centro, y el otro marca la distancia
 ##  - hacia abajo, la caída: dónde pega la bala a cada distancia con la torreta como está ahora
 func _reticula(c: Vector2, r: float) -> void:
@@ -1851,15 +1879,12 @@ func _reticula(c: Vector2, r: float) -> void:
 		draw_line(c + eje * 14, c + eje * r, TINTA_MIRA, 2.5, true)
 		draw_line(c + eje * r * 0.93, c + eje * r, TINTA_MIRA, 9)
 	draw_circle(c, 3.0, LED)
-	var alto := PackedFloat32Array()
 	var ancho := PackedFloat32Array()
 	var caida := PackedFloat32Array()
 	for i in caidas.size():
 		var d := (i + 1) * 100.0
-		alto.append(Blanco.ALTO_REAL / d / Balistica.MIL)
 		ancho.append(Blanco.ANCHO_REAL / d / Balistica.MIL)
 		caida.append(caidas[i] - torreta)
-	_regla(c, r, Vector2.UP, alto)
 	_regla(c, r, Vector2.RIGHT, ancho)
 	_regla(c, r, Vector2.LEFT, ancho)
 	_regla(c, r, Vector2.DOWN, caida)
@@ -1942,7 +1967,10 @@ func _selector_zoom() -> void:
 	_boton_caja(&"menos", "−", false)
 	_boton_caja(&"mas", "+", false)
 	var zoom := (_botones[&"menos"] as Rect2).get_center().lerp((_botones[&"mas"] as Rect2).get_center(), 0.5)
-	_texto("%d×" % int(jugador.zoom()), zoom, 42, LETRA)
+	var digital := juego.zoom_digital() > 1.0
+	_texto("%d×" % int(jugador.zoom()), zoom - Vector2(0, 14 if digital else 0), 42, LETRA)
+	if digital:
+		_texto("digital", zoom + Vector2(0, 26), 23, AMBAR)
 
 
 func _panel_superior() -> void:
@@ -1952,14 +1980,28 @@ func _panel_superior() -> void:
 	_flecha(&"izquierda", Vector2.LEFT)
 	_flecha(&"derecha", Vector2.RIGHT)
 	_dial(&"rueda_elevacion", torreta * 0.6, false, decimal(torreta), "elevación")
-	var lado := "" if absf(deriva) < 0.05 else ("D " if deriva > 0 else "I ")
-	_dial(&"rueda_deriva", deriva * 0.6, false, lado + decimal(absf(deriva)), "deriva")
+	_dial(&"rueda_deriva", deriva * 0.6, false, decimal(absf(deriva)), "deriva")
+	# La letra del lado que está puesto se enciende: I izquierda, D derecha
+	var lado := lado_de_deriva()
+	var rueda_d: Rect2 = _botones[&"rueda_deriva"]
+	for k: Array in [["I", rueda_d.position.x + 44], ["D", rueda_d.end.x - 44]]:
+		var c := Vector2(k[1], rueda_d.get_center().y)
+		draw_circle(c, 25, AMBAR if lado == k[0] else Color(1, 1, 1, 0.07), true, -1.0, true)
+		_texto(k[0], c, 34, Color("15181a") if lado == k[0] else Color(LETRA, 0.35))
+	var cero: Rect2 = _botones[&"deriva_cero"]
+	_panel(cero, lado != "")
+	_texto("DERIVA A 0", cero.get_center(), 27, LETRA if lado != "" else Color(LETRA, 0.4))
 	if ayuda and not is_nan(correccion_ideal):
 		_texto("Pon " + decimal(correccion_ideal), Vector2(size.x - _margen.x - 95, _margen.y + 240), 34, DORADO)
 
 
+## I a la izquierda, D a la derecha y nada en cero.
+func lado_de_deriva() -> String:
+	return "" if absf(deriva) < 0.05 else ("D" if deriva > 0.0 else "I")
+
+
 func _panel_derecho() -> void:
-	# Balas: las del cargador dibujadas, y las de reserva en número
+	# Balas: las del cargador dibujadas y en número, y debajo las de reserva
 	var caja: Rect2 = _botones[&"recargar"]
 	var y := caja.position.y - 58
 	var x := caja.position.x
@@ -1969,7 +2011,9 @@ func _panel_derecho() -> void:
 		draw_rect(Rect2(x + 34, y + 2, 100.0 * cargador / cargador_lleno, 10), LED if cargador < cargador_lleno * 0.2 else DORADO)
 	for i in cargador_lleno if cargador_lleno <= 7 else 0:
 		_bala(Vector2(x + 14 + i * 26, y), i < cargador, Objeto.BALAS[tiros[cargador - 1 - i]].punta if i < cargador and tiros.size() == cargador else DORADO)
-	_texto("%d / %d" % [cargador, reserva], Vector2(caja.end.x - 48, y), 34, LETRA)
+	var balas := balas_de(arma)
+	_texto_der(texto_cargador(balas), Vector2(caja.end.x - 6, y - 4), 34, LED if balas.x == 0 else LETRA, true)
+	_texto_der(texto_reserva(balas), Vector2(caja.end.x - 6, y + 34), 24, LED if balas.z == 0 else DORADO, true)
 	_boton_caja(&"recargar", "RECARGAR", cargador == 0 and recargando <= 0.0)
 	if recargando > 0.0:
 		draw_rect(Rect2(caja.position + Vector2(16, caja.size.y - 14), Vector2((caja.size.x - 32) * (1.0 - recargando), 6)), DORADO)

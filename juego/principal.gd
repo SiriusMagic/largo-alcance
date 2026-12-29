@@ -586,6 +586,16 @@ func termica() -> bool:
 	return o != null and o.dato("termica") == true
 
 
+## Cuánto agranda la térmica por su cuenta: 1 en su primer aumento, y lo demás es la misma imagen estirada.
+func zoom_digital() -> float:
+	return jugador.zoom() / (Jugador.AUMENTOS[jugador.vista][0] as float) if termica() and jugador.con_lente() else 1.0
+
+
+## Cuántas veces más batería gasta la térmica con ese zoom: 6× igual, 12× 1,25, 25× 1,5 y 40× 1,7.
+static func gasto_digital(digital: float) -> float:
+	return 1.0 + 0.25 * log(maxf(digital, 1.0)) / log(2.0)
+
+
 var _calor: Array[ShaderMaterial] = []
 var _reloj_calor := 0.0
 var _tibios: Array[GeometryInstance3D] = []
@@ -741,7 +751,9 @@ func _gafas(delta: float) -> void:
 	if not nocturna:
 		return
 	var datos: Dictionary = Objeto.CATALOGO[fuente_nocturna().id]
-	vida.pila_gafas = maxf(0.0, vida.pila_gafas - delta * 100.0 / (datos.dura as float))
+	var digital := zoom_digital()
+	vida.pila_gafas = maxf(0.0, vida.pila_gafas - delta * 100.0 / (datos.dura as float) * gasto_digital(digital))
+	(gafas.material as ShaderMaterial).set_shader_parameter("digital", digital)
 	if vida.pila_gafas <= 0.0:
 		alternar_nocturna()
 		hud.avisar("Las gafas se quedaron sin batería: usa Pilas AA", Hud.LED)
@@ -1170,10 +1182,7 @@ func _physics_process(delta: float) -> void:
 	jugador.en_mano.recarga = hud.recargando
 	var puesta := inventario.cargado(arma)
 	hud.arma = arma
-	hud.cargador = puesta.balas
-	hud.cargador_lleno = puesta.caben()
 	hud.tiros = puesta.tiros
-	hud.reserva = inventario.balas(arma)
 	hud.apuntando = jugador.apuntando
 	hud.agua_cerca = hay_agua_cerca()
 	hud.filo_cerca = al_alcance_del_filo() != null
@@ -1638,9 +1647,10 @@ func _girar(elevacion: float, lado: float) -> void:
 	deriva = clampf(deriva + lado, -DERIVA_MAXIMA, DERIVA_MAXIMA)
 
 
-## Arrastrar una rueda: despacio ajusta fino, rápido avanza mucho.
+## Arrastrar una rueda: despacio ajusta fino, rápido avanza más, hasta el triple.
+## Sin ese tope, un solo arrastre largo (el teléfono junta varios cuando va lento) la llevaba de 10 a 0 de un salto.
 func _al_girar(id: StringName, pixeles: float) -> void:
-	var avance := pixeles / 140.0 * (1.0 + absf(pixeles) / 14.0)
+	var avance := pixeles / 140.0 * (1.0 + minf(absf(pixeles) / 14.0, 2.0))
 	match id:
 		&"rueda_elevacion": _girar(avance, 0.0)
 		&"rueda_deriva": _girar(0.0, avance)
@@ -1918,6 +1928,8 @@ func _al_tocar(id: StringName) -> void:
 			_girar(0.0, 0.1)
 		&"izquierda":
 			_girar(0.0, -0.1)
+		&"deriva_cero":
+			deriva = 0.0
 		&"medir":
 			medir()
 		&"recargar":

@@ -12,6 +12,7 @@ uniform float aspecto = 1.7778;
 uniform float instante = 0.0;
 uniform float realce = 3.2;       // la térmica no depende de la luz: de noche se levanta
 uniform float termica = 0.0;      // 1: lo tibio en blanco y lo demás en gris oscuro
+uniform float digital = 1.0;      // zoom digital de la térmica: 1 = nada. Sube el tamaño del píxel y el grano
 
 float azar(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -23,16 +24,21 @@ void fragment() {
 	vec2 p = (SCREEN_UV - 0.5) * vec2(aspecto, 1.0);
 	float r = length(p);
 	if (termica > 0.5) {
-		vec3 c = texture(pantalla, SCREEN_UV).rgb;
+		// Zoom digital: la imagen se parte en cuadros, más grandes con cada aumento. Se mide sobre 1080 de alto
+		float pasos = log2(max(digital, 1.0));
+		vec2 cuadro = SCREEN_PIXEL_SIZE * max(1.0, (1.0 + 1.1 * pasos) / (1080.0 * SCREEN_PIXEL_SIZE.y));
+		vec2 uv = pasos > 0.0 ? (floor(SCREEN_UV / cuadro) + 0.5) * cuadro : SCREEN_UV;
+		vec3 c = texture(pantalla, uv).rgb;
 		// Un poco de los vecinos: la imagen térmica es suave
-		vec2 q = SCREEN_PIXEL_SIZE * 1.6;
-		vec3 junto = (texture(pantalla, SCREEN_UV + q).rgb + texture(pantalla, SCREEN_UV - q).rgb + texture(pantalla, SCREEN_UV + vec2(q.x, -q.y)).rgb + texture(pantalla, SCREEN_UV + vec2(-q.x, q.y)).rgb) * 0.25;
+		vec2 q = max(SCREEN_PIXEL_SIZE * 1.6, cuadro * 0.5);
+		vec3 junto = (texture(pantalla, uv + q).rgb + texture(pantalla, uv - q).rgb + texture(pantalla, uv + vec2(q.x, -q.y)).rgb + texture(pantalla, uv + vec2(-q.x, q.y)).rgb) * 0.25;
 		vec3 m = mix(c, junto, 0.45);
 		float calor = max(0.0, min(m.r, m.b) - m.g * 1.15);
 		float gris = 1.0 - exp(-dot(m, vec3(0.30, 0.59, 0.11)) * realce);
 		float g = 0.07 + 0.30 * gris;
 		g = mix(g, 0.46 + 0.56 * calor, smoothstep(0.10, 0.34, calor));
-		g += (azar(floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0) + floor(instante * 20.0) * 5.7) - 0.5) * 0.045;
+		vec2 punto = pasos > 0.0 ? floor(SCREEN_UV / cuadro) : floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0);
+		g += (azar(punto + floor(instante * 20.0) * 5.7) - 0.5) * 0.045 * (1.0 + 0.4 * pasos);
 		if (bateria < 0.15) {
 			g *= 0.62 + 0.38 * step(0.35, azar(vec2(floor(instante * 13.0), 3.0)));
 		}

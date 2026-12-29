@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -62,6 +62,7 @@ func correr() -> void:
 			"equipar": await equipar()
 			"trece": await trece()
 			"senas": await senas()
+			"catorce": await catorce()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -2890,3 +2891,79 @@ func senas() -> void:
 	g.visible = true
 	await esperar(3.0)
 	revisar(e._suelta > 0.0 or not g.en_pie, "y salta cuando alguien entra a %.0f m" % g.global_position.distance_to(yo))
+
+
+## Lo de la 0.14.0: una sola cuenta de balas, la deriva sin saltos y el zoom digital de la térmica.
+func catorce() -> void:
+	await _salida_con(&"reconocer")
+	var hud := juego.hud
+	var inv := juego.inventario
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	# Balas: la misma cuenta para cada arma, en todos los sitios
+	juego.cargador = 3
+	juego.reserva = 8
+	var b := hud.balas_de(&"rifle")
+	revisar(b == Vector3i(3, inv.puesto.caben(), 8) and Hud.texto_cargador(b) == "3/5" and Hud.texto_reserva(b) == "RES. 8", "rifle: %s y %s" % [Hud.texto_cargador(b), Hud.texto_reserva(b)])
+	for ranura: StringName in [&"rifle", &"pistola", &"larga"]:
+		var o := inv.cargado(ranura)
+		if o == null:
+			continue
+		juego.empunar(ranura)
+		await esperar(0.8)
+		revisar(hud.arma == ranura and hud.cargador == o.balas and hud.cargador_lleno == o.caben() and hud.reserva == inv.balas(ranura), "%s: la mano y la tarjeta leen lo mismo (%d/%d y %d)" % [ranura, hud.cargador, hud.cargador_lleno, hud.reserva])
+	juego.empunar(&"rifle")
+	await esperar(0.8)
+	juego._al_tocar(&"mira")
+	await esperar(0.4)
+	juego.recarga = 0.0
+	juego.disparar()
+	revisar(hud.cargador == 2 and hud.reserva == 8, "un tiro baja el cargador y no la reserva (%d y %d)" % [hud.cargador, hud.reserva])
+	# Deriva
+	var rueda := en_boton(&"rueda_deriva")
+	juego.deriva = 10.0
+	dedo(0, rueda, true)
+	arrastrar(0, rueda, Vector2(-120, 0))
+	revisar(juego.deriva > 7.0, "un arrastre brusco no la lleva de 10 a 0 (quedó en %.2f)" % juego.deriva)
+	var antes := juego.deriva
+	var salto := 0.0
+	for i in 60:
+		arrastrar(0, rueda, Vector2(-14, 0))
+		salto = maxf(salto, antes - juego.deriva)
+		antes = juego.deriva
+	dedo(0, rueda, false)
+	await esperar(0.1)
+	revisar(salto < 0.25 and absf(juego.deriva + 4.6) < 0.01, "baja de a poco y cruza el cero (paso mayor %.2f, quedó en %.1f)" % [salto, juego.deriva])
+	revisar(hud.lado_de_deriva() == "I", "a la izquierda dice I")
+	juego.deriva = 1.2
+	await esperar(0.1)
+	revisar(hud.lado_de_deriva() == "D", "a la derecha dice D")
+	var elevacion := juego.torreta
+	dedo(0, en_boton(&"deriva_cero"), true)
+	dedo(0, en_boton(&"deriva_cero"), false)
+	await esperar(0.1)
+	revisar(juego.deriva == 0.0 and juego.torreta == elevacion and hud.lado_de_deriva() == "", "DERIVA A 0 la vuelve a cero y no toca la elevación")
+	var choca := []
+	for id: StringName in hud._botones:
+		if id != &"deriva_cero" and (hud._botones[id] as Rect2).intersects(hud._botones[&"deriva_cero"]):
+			choca.append(id)
+	revisar(choca.is_empty(), "su botón no tapa a otro %s" % [choca])
+	# Térmica
+	_al(inv.clip, &"clip_termico")
+	juego.vida.pila_gafas = 100.0
+	juego.energia.enchufado[&"gafas"] = false    # sin el cargador, para medir solo lo que gasta
+	juego._al_tocar(&"gafas")
+	await esperar(0.3)
+	revisar(juego.termica() and is_equal_approx(juego.zoom_digital(), 1.0), "en 6× la térmica no usa zoom digital")
+	var gastos := []
+	for i in 4:
+		juego.jugador.aumento = i
+		await esperar(0.1)
+		var pila := juego.vida.pila_gafas
+		await esperar(5.0)
+		gastos.append(pila - juego.vida.pila_gafas)
+	revisar(gastos[0] > 0.0 and gastos[1] > gastos[0] * 1.2 and gastos[2] > gastos[1] * 1.1 and gastos[3] > gastos[2] * 1.05 and gastos[3] < gastos[0] * 1.8, "a más zoom, más batería en 5 s: %s" % [gastos.map(func(g: float) -> String: return "%.3f %%" % g)])
+	_al(inv.clip, &"clip_verde")
+	await esperar(0.2)
+	revisar(juego.zoom_digital() == 1.0, "el de fósforo no gasta más con el zoom")
+	juego._al_tocar(&"salir")
+	await esperar(0.3)

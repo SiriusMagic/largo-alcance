@@ -8,7 +8,7 @@ Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llam
 
 En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás, el de la radio suma señal, y el médico te cura cuatro veces. Con SEÑAS les hablas sin voz: avanzar, alto, agruparse, emboscada, cubrirse, retirada, flanquear y sigilo. Juegas con el que elijas de los cuatro, y los otros tres van contigo.
 
-RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco.
+RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en 6×: de ahí en adelante es zoom digital, con más grano y más gasto de batería.
 
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
