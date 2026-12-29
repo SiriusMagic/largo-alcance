@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -59,6 +59,7 @@ func correr() -> void:
 			"casas": await casas()
 			"selva": await selva()
 			"misiones": await misiones()
+			"equipar": await equipar()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -856,7 +857,7 @@ func mochila() -> void:
 
 
 func celda_de(p: PantallaMochila, c: Contenedor, celda: Vector2i) -> Vector2:
-	p._ubicar()
+	p.ver(c)
 	for zona: Array in p._zonas:
 		if zona[0] == c:
 			return (zona[1] as Vector2) + (Vector2(celda) + Vector2.ONE * 0.5) * p._celda
@@ -884,6 +885,7 @@ func tocar_en(p: PantallaMochila, donde: Vector2) -> void:
 func arrastrar_celda(p: PantallaMochila, de: Contenedor, desde: Vector2i, a: Contenedor, hasta: Vector2i) -> void:
 	var a_punto := celda_de(p, a, hasta)
 	en_mochila(p, "baja", celda_de(p, de, desde))
+	p._apretado = 1.0                 # el dedo quieto un momento
 	en_mochila(p, "arrastra", a_punto, Vector2(30, 0))
 	en_mochila(p, "sube", a_punto)
 
@@ -1852,7 +1854,7 @@ func base() -> void:
 	revisar(b != null and b.visible and paused, "el juego abre en la base, con el valle en pausa")
 	# Todas las pantallas, sin botones encimados
 	var malas: Array[String] = []
-	for s: Array in [[&"entrada", &""], [&"personaje", &"equipamiento"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
+	for s: Array in [[&"entrada", &""], [&"personaje", &"rapido"], [&"personaje", &"equipamiento"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
 			[&"suministros", &"comprar"], [&"suministros", &"devolver"], [&"suministros", &"historial"], [&"personalizar", &""], [&"uniforme", &""], [&"pieza", &"arma"], [&"pieza", &"parche"], [&"pieza", &"chaleco"], [&"pieza", &"cuchillo"]]:
 		b.ir(s[0], s[1])
 		await process_frame
@@ -1906,7 +1908,7 @@ func base() -> void:
 	revisar(not c.comprar(&"casco") and c.presupuesto == 100, "sin presupuesto no se pide")
 	c.presupuesto = 18500
 	# Depósito: filtro, arrastrar, llevar y dejar
-	b.ir(&"personaje")
+	b.ir(&"personaje", &"equipamiento")
 	await _pulsar(&"filtro_municion")
 	revisar(b._vista.size() == 5, "el filtro Munición deja las cinco cajas (%d)" % b._vista.size())
 	await _pulsar(&"filtro_todo")
@@ -2256,6 +2258,30 @@ func casas() -> void:
 	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
 	var lista := juego.mundo.casas
 	revisar(lista.size() == 5, "cinco casas abiertas")
+	var con_llave := lista.filter(func(c: Casa) -> bool: return c.llave != &"")
+	revisar(con_llave.size() == 2 and con_llave[0].llave == &"llave_bodega" and con_llave[1].llave == &"llave_cuartel", "dos casas están con llave")
+	# Sin llave no abre; corriendo se tumba y se oye
+	var cerrada: Casa = con_llave[0]
+	var ante := cerrada.puerta() + cerrada.global_basis.z.normalized() * 1.2
+	_poner_en(Vector3(ante.x, juego.mundo.altura(ante.x, ante.z) + 0.3, ante.z))
+	await esperar(0.4)
+	juego._al_tocar(&"puerta")
+	revisar(not cerrada.abierta and "llave" in juego.hud.aviso, "sin la llave no abre: «%s»" % juego.hud.aviso)
+	juego.inventario.guardar(Objeto.nuevo(&"llave_bodega"))
+	juego.inventario.guardar(Objeto.nuevo(&"llave_cuartel"))
+	revisar(juego.inventario.llavero.objetos.size() == 2 and not juego.inventario.llavero.guardar(Objeto.nuevo(&"venda")), "las llaves van solas al llavero, y nada más cabe ahí")
+	juego.vida.ruido = 0.0
+	juego._al_tocar(&"puerta")
+	revisar(cerrada.abierta and juego.inventario.llavero.objetos.size() == 2, "con la llave abre, y la llave se conserva")
+	cerrada.mover_puerta(false, true)
+	cerrada.llave = &"llave_taller"
+	juego.usar_puerta(true)
+	revisar(cerrada.abierta and juego.vida.ruido == 1.0, "corriendo se tumba, y se oye")
+	cerrada.mover_puerta(false, true)
+	cerrada.llave = &"llave_bodega"
+	await esperar(0.5)
+	var trae := juego.inventario.bultos.filter(func(b: Inventario.Bulto) -> bool: return b.dentro.objetos.any(func(o: Objeto) -> bool: return o.dato("abre") != null))
+	revisar(trae.size() >= 2, "hay llaves en el valle para encontrar (%d)" % trae.size())
 	var muebles := juego.inventario.bultos.filter(func(b: Inventario.Bulto) -> bool: return b.mueble != &"")
 	revisar(muebles.size() >= 12, "%d muebles para revisar" % muebles.size())
 	for n in lista.size():
@@ -2392,3 +2418,235 @@ func misiones() -> void:
 	c.presupuesto = 99999
 	revisar(c.comprar(&"rifle_308") and c.deposito.todo().any(func(o: Objeto) -> bool: return o.id == &"rifle_308" and o.balas == 10), "un arma comprada trae su cargador lleno")
 	await process_frame
+
+
+func _leer(cual: String) -> Campana:
+	return Campana.de_texto(FileAccess.get_file_as_string("res://pruebas/partidas/%s.txt" % cual))
+
+
+func _cuenta(c: Campana) -> int:
+	var n := 0
+	for s in c.inventario.sitios() + [c.deposito]:
+		for o in s.todo():
+			n += o.cantidad + o.balas
+	return n
+
+
+## Mochila en una lista, caja fuerte, llavero, partidas viejas y Equipar rápido.
+func equipar() -> void:
+	# Partidas de la 0.11.0
+	var vieja := _leer("0.11.0")
+	revisar(vieja.presupuesto == 4321 and vieja.kits.size() == 1 and Inventario.en_ranura(vieja.inventario.capa) == &"ghillie_arido" and vieja.inventario.cuantos(&"notas") == 2, "una partida de la 0.11.0 abre con todo en su sitio")
+	revisar(vieja.inventario.fuerte.objetos.is_empty() and vieja.inventario.chaleco.ancho == 5 and vieja.inventario.mochila.ancho == 7 and vieja.falta(vieja.kits[0]).is_empty(), "y su paquete sigue completo")
+	vieja = _leer("0.11.0_sin_chaleco")
+	revisar(vieja.inventario.chaleco.ancho == 0 and vieja.inventario.mochila.ancho == 0, "sin chaleco ni mochila no hay celdas")
+	var vendas := 0
+	var pilas := 0
+	for o in vieja.inventario.todo() + vieja.deposito.todo():
+		vendas += o.cantidad if o.id == &"venda" else 0
+		pilas += o.cantidad if o.id == &"pila_aa" else 0
+	var antes := Campana.new()
+	for o in antes.deposito.todo():
+		vendas -= o.cantidad if o.id == &"venda" else 0
+		pilas -= o.cantidad if o.id == &"pila_aa" else 0
+	revisar(vendas == 2 and pilas == 3, "y lo que había en ellas no se perdió (%d y %d)" % [vendas, pilas])
+	# En el valle
+	await _salida_con(&"reconocer")
+	var inv := juego.inventario
+	var p := juego.pantalla_mochila
+	juego._al_tocar(&"mochila")
+	await process_frame
+	revisar(p.visible and p.parte_a_la_vista() == &"puesto", "la mochila abre arriba, en lo puesto (%s, %s, %s)" % [p.visible, p.parte_a_la_vista(), p._caja_lista])
+	var malas: Array[String] = []
+	for s: Array in PantallaMochila.SECCIONES:
+		p._tocar(StringName("riel_" + s[0]))
+		await esperar(0.35)
+		if p._viaje.is_empty() and p.parte_a_la_vista() == s[0] and (absf(p.corrido[&"equipo"] - p._puntos[s[0]]) < 1.0 or p.corrido[&"equipo"] >= p._alto_lista - p._caja_lista.size.y - 1.0):
+			continue
+		malas.append(String(s[0]))
+	revisar(malas.is_empty(), "cada icono del riel lleva a su parte %s" % [malas])
+	p.corrido[&"equipo"] = 0.0
+	p._parte = &""
+	p._ubicar()
+	var medio := p._caja_lista.get_center()
+	en_mochila(p, "baja", medio)
+	for k in 5:
+		en_mochila(p, "arrastra", medio - Vector2(0, 80 * (k + 1)), Vector2(0, -80))
+		await process_frame
+	en_mochila(p, "sube", medio - Vector2(0, 400))
+	revisar(p.corrido[&"equipo"] > 250.0 and p.elegido == null, "un tirón mueve la lista, no las cosas (%d px)" % p.corrido[&"equipo"])
+	revisar(p.parte_a_la_vista() != &"puesto", "y el riel marca la parte que se ve: %s" % p.parte_a_la_vista())
+	# Quitarse la mochila con cosas adentro
+	var habia := _cuenta(Principal.campana)
+	p.elegido = inv.espaldar.objetos[0]
+	p.hacer(&"soltar")
+	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.ancho == 7, "con la mochila llena no te la quitas: «%s»" % p._aviso)
+	p.elegido = inv.torso.objetos[0]
+	p.hacer(&"guardar")
+	revisar(not inv.torso.objetos.is_empty() and "Libera o mueve" in p._aviso and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
+	var chica := Objeto.nuevo(&"mochila_ligera")
+	inv.colgada.objetos.clear()
+	inv.soltar(chica, juego.jugador.global_position)
+	habia = _cuenta(Principal.campana)
+	p.ponerse(chica)
+	revisar(Inventario.en_ranura(inv.espaldar) == &"mochila_ligera" or "Libera o mueve" in p._aviso, "a una mochila más chica: cabe todo o avisa («%s»)" % p._aviso)
+	revisar(inv.propios().all(ver_todo), "y nada queda fuera de su celda")
+	# Vacía, sí
+	for o: Objeto in inv.mochila.objetos.duplicate():
+		inv.mochila.quitar(o)
+	p.elegido = inv.espaldar.objetos[0]
+	p.hacer(&"soltar")
+	revisar(inv.espaldar.objetos.is_empty() and inv.mochila.ancho == 0 and inv.limite() == 40.0, "vacía se suelta y sus celdas desaparecen")
+	p._ubicar()
+	revisar(not p._casillas.any(func(k: Array) -> bool: return k[0] == inv.mochila), "la lista solo muestra la silueta")
+	# Cargadores: sin chaleco van a los bolsillos, y de la mochila se recarga más lento
+	p.cerrar()
+	paused = false
+	# Caja fuerte: lo encontrado se pierde al abandonar, menos eso
+	await _salida_con(&"reconocer")
+	inv = juego.inventario
+	var halladas: Array[Objeto] = []
+	for id: StringName in [&"notas", &"bateria_chica", &"analgesico"]:
+		var o := Objeto.nuevo(id)
+		o.hallado = true
+		halladas.append(o)
+	inv.fuerte.guardar(halladas[0])
+	inv.guardar(halladas[1])
+	inv.guardar(halladas[2])
+	var mias := inv.cuantos(&"venda") + inv.cuantos(&"cargador")
+	juego.volver_a_base(false)
+	await _otra_escena()
+	inv = Principal.campana.inventario
+	revisar(inv.cuantos(&"notas") == 1 and inv.cuantos(&"bateria_chica") == 0 and inv.cuantos(&"analgesico") == 0 and Principal.campana.informe.perdido == 2, "al abandonar se pierde lo recogido, menos la caja fuerte")
+	revisar(inv.cuantos(&"venda") + inv.cuantos(&"cargador") == mias and inv.fuerte.objetos[0].hallado == false, "lo tuyo no se toca")
+	var c := Principal.campana
+	revisar(Campana.de_texto(c.a_texto()).inventario.fuerte.objetos.size() == 1, "la caja fuerte se guarda con la partida")
+	# Morir y reintentar
+	c.informe = {}
+	c.operacion = &"reconocer"
+	juego.base.modal = &""
+	juego.base.ir(&"personaje")
+	juego.desplegar()
+	await _otra_escena()
+	var llave := Objeto.nuevo(&"llave_taller")
+	llave.hallado = true
+	juego.inventario.guardar(llave)
+	var suelta := Objeto.nuevo(&"notas", 1)
+	suelta.hallado = true
+	juego.inventario.mochila.guardar(suelta)
+	juego.reintentar()
+	await _otra_escena()
+	revisar(juego.inventario.cuantos(&"llave_taller") == 1 and juego.inventario.cuantos(&"notas") == 1, "al reintentar quedan la llave y la caja fuerte, y lo demás como saliste")
+	# Equipar rápido
+	Principal.campana = Campana.new()
+	Principal.campana.operacion = &"reconocer"
+	Principal.en_base = true
+	await _abrir_escena()
+	var b := juego.base
+	c = Principal.campana
+	inv = c.inventario
+	b.ir(&"entrada")
+	await _pulsar(&"ir_personaje")
+	revisar(b.sub == &"rapido", "PERSONAJE abre en Equipar rápido")
+	malas.clear()
+	for tam: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(1920, 1440)]:
+		b.size = tam
+		for r: Array in EquipoRapido.RANURAS:
+			b.ranura_abierta = r[0]
+			b._abierto = 1.0
+			for e: StringName in [&"deposito", &"tienda"]:
+				b.estante = e
+				await process_frame
+				await process_frame
+				# Las casillas de la izquierda siguen a la vista y no chocan con el panel
+				if _encimados() != "":
+					malas.append("%s %s: %s" % [r[0], tam, _encimados()])
+	b.size = juego.hud.size
+	b.ranura_abierta = &""
+	b._abierto = 0.0
+	b.estante = &"deposito"
+	revisar(malas.is_empty(), "catorce ranuras en tres pantallas, sin botones encimados %s" % [malas.slice(0, 3)])
+	await _pulsar(&"ranura_casco")
+	await esperar(0.1)
+	var a_medias := b._abierto
+	await esperar(0.2)
+	revisar(a_medias > 0.1 and a_medias < 1.0 and b._abierto == 1.0, "tocar el casco desliza el panel")
+	await _pulsar(&"ranura_mascara")
+	await esperar(0.25)
+	revisar(b.ranura_abierta == &"mascara" and b._abierto == 1.0 and b._luz == 1.0, "otra ranura cambia el contenido sin cerrarlo")
+	await _pulsar(&"saltar_casco")
+	await esperar(0.25)
+	revisar(b.ranura_abierta == &"casco", "y el riel de iconos también")
+	var gorra := b.tengo(&"casco").map(func(o: Objeto) -> StringName: return o.id).find(&"gorra")
+	await _pulsar(StringName("tengo_%d" % gorra))
+	revisar(Inventario.en_ranura(inv.cabeza) == &"gorra" and _hay(&"casco") == 1, "tocar la gorra la pone, y el casco va al depósito")
+	await _pulsar(&"tengo_0")
+	revisar(inv.cabeza.objetos.is_empty() and _hay(&"gorra") == 1, "tocar lo puesto lo quita")
+	await _pulsar(&"conviene_casco_pesado")
+	revisar(b.modal == &"ficha" and b.articulo == &"casco_pesado", "un recomendado que no tienes abre su ficha para pedirlo")
+	c.presupuesto = 20000
+	await _pulsar(&"pedir")
+	await _pulsar(&"cerrar_modal")
+	await _pulsar(&"conviene_casco_pesado")
+	revisar(Inventario.en_ranura(inv.cabeza) == &"casco_pesado" and c.presupuesto < 20000, "pedido, y puesto con otro toque")
+	await _pulsar(&"estante_tienda")
+	revisar(b._botones.has(&"venta_casco_ligero") and not b._botones.has(&"venta_carabina"), "la Tienda muestra solo lo de esa ranura")
+	await _pulsar(&"estante_deposito")
+	await _pulsar(&"favorito_casco")
+	revisar(&"casco" in c.favoritos and b.tengo(&"casco")[1].id == &"casco", "un favorito sube en la lista")
+	await _pulsar(&"saltar_primaria")
+	await esperar(0.25)
+	await _pulsar(&"tengo_0")
+	revisar(inv.puesto != null and "cambia por otro" in b._aviso, "el rifle no se quita")
+	await _pulsar(&"saltar_armadura")
+	await esperar(0.25)
+	inv.frente.objetos[0].estado = 20.0
+	var buena := b.tengo(&"armadura").filter(func(o: Objeto) -> bool: return o.id == &"placa_ceramica" and o.estado == 100.0 and c.deposito.objetos.has(o))
+	b.equipar(buena[0])
+	revisar(inv.frente.objetos[0].estado == 100.0 and inv.espalda.objetos[0].estado == 100.0, "la placa nueva reemplaza a la gastada")
+	await _pulsar(&"saltar_pecho")
+	await esperar(0.25)
+	habia = _cuenta(c)
+	await _pulsar(&"tengo_0")
+	revisar(inv.torso.objetos.is_empty() and inv.chaleco.ancho == 0 and _cuenta(c) == habia and inv.propios().all(ver_todo), "quitar el chaleco pasa lo suyo a otro lado, sin perder nada")
+	await _pulsar(&"tengo_0")
+	revisar(inv.chaleco.ancho == 5, "y al ponerlo vuelven sus celdas")
+	juego.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await esperar(0.3)
+	revisar(b.ranura_abierta == &"" and b.seccion == &"personaje", "Atrás cierra el panel y no la pantalla")
+	# Lo recomendado depende del mapa
+	revisar(b.conviene(&"ghillie") == [&"ghillie_arido"], "en Afganistán conviene el ghillie árido")
+	c.operacion = &"selva_rio"
+	revisar(b.conviene(&"ghillie") == [&"ghillie_selva"] and &"pila_aa" in b.conviene(&"mochila"), "en el Amazonas, el de selva y pilas de más")
+	c.operacion = &"reconocer"
+	c.comprar(&"ghillie_arido")
+	inv.oidos.objetos.clear()
+	c.comprar(&"auricular")
+	await _pulsar(&"rapido_conviene")
+	revisar(Inventario.en_ranura(inv.capa) == &"ghillie_arido" and Inventario.en_ranura(inv.oidos) == &"auricular", "lo recomendado se pone de un toque: «%s»" % b._aviso)
+	# Lo anterior: se recuerda al salir y vuelve solo
+	await _pulsar(&"rapido_anterior")
+	revisar("no hay" in b._aviso, "sin salidas no hay configuración anterior")
+	await _pulsar(&"auto_equipar")
+	revisar(c.auto_equipar, "la casilla se marca")
+	juego.vida.salud = 100.0
+	juego.vida.descanso = 100.0
+	c.canon = 90.0
+	if inv.kilos() > 35.0:
+		for o: Objeto in inv.mochila.objetos.duplicate():
+			if inv.kilos() > 34.0 and o.id != &"agua":
+				b.al_deposito(o)
+	print("        avisos: ", b._alertas())
+	await _pulsar(&"siguiente")
+	if b != null and is_instance_valid(b) and b.modal == &"salida":
+		revisar(not b._alertas().is_empty(), "Siguiente avisa antes de salir si algo falta")
+		juego.desplegar()
+	await _otra_escena()
+	revisar(not Principal.en_base and not Principal.campana.anterior.is_empty(), "Siguiente lleva directo a la inserción")
+	inv = juego.inventario
+	inv.capa.objetos.clear()
+	Principal.campana.deposito.guardar(Objeto.nuevo(&"ghillie_arido"))
+	juego.volver_a_base(true)
+	await _otra_escena()
+	revisar(Inventario.en_ranura(Principal.campana.inventario.capa) == &"ghillie_arido", "al volver se equipa solo como la vez anterior")
+	revisar(Campana.de_texto(Principal.campana.a_texto()).auto_equipar, "y la casilla queda guardada")

@@ -391,14 +391,14 @@ func _volver(foto: Array) -> void:
 			c.objetos[k].cantidad = f[4][k][2]
 
 
-## Se quita el chaleco o la mochila y lo pone en esa celda, o donde quepa si no se dice. Falso, y todo igual, si lo que
+## Se quita el chaleco o la mochila y lo pone en esa celda, o donde quepa si no se dice o es negativa. Falso, y todo igual, si lo que
 ## llevaba dentro no tiene a dónde ir: `faltan` dice cuántas cosas estorban.
 func quitar_pieza(en: Contenedor, a: Contenedor = null, celda := Vector2i.ZERO, al_suelo := false) -> bool:
 	var antes := _foto([en, chaleco, mochila, bolsillos, almacen, a])
 	var o := en.objetos[0]
 	en.quitar(o)
 	faltan = 0
-	if ajustar_chaleco() and (al_suelo or (a.poner(o, celda) if a != null else guardar(o))):
+	if ajustar_chaleco() and (al_suelo or ((a.poner(o, celda) if celda.x >= 0 else a.guardar(o)) if a != null else guardar(o))):
 		return true
 	_volver(antes)
 	return false

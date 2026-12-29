@@ -432,9 +432,19 @@ func parte_a_la_vista() -> StringName:
 		return &"llavero"
 	var cual := &"puesto"
 	for s: Array in SECCIONES:
-		if _puntos.get(s[0], 0.0) <= va + _caja_lista.size.y * 0.3:
+		if _puntos.get(s[0], 0.0) <= va + minf(_caja_lista.size.y * 0.3, 240.0):
 			cual = s[0]
 	return cual
+
+
+## Deja a la vista, de una vez, la parte donde está ese contenedor.
+func ver(c: Contenedor) -> void:
+	_ubicar()
+	for k: Array in _casillas:
+		if k[0] == c:
+			corrido[&"equipo"] = (k[1] as Rect2).position.y - _caja_lista.position.y + (corrido[&"equipo"] as float)
+			_viaje = {}
+	_ubicar()
 
 
 func saltar_a(cual: StringName) -> void:

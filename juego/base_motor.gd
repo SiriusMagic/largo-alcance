@@ -355,7 +355,7 @@ func al_deposito(o: Objeto) -> bool:
 		avisar("El rifle se cambia por otro, no se quita", AMBAR)
 		return false
 	if c in [juego.inventario.torso, juego.inventario.espaldar]:
-		if not juego.inventario.quitar_pieza(c, d, d.hueco(o)):
+		if not juego.inventario.quitar_pieza(c, d, Vector2i(-1, -1)):
 			avisar(SIN_SITIO + " en el depósito", LED)
 			return false
 		vestir()
