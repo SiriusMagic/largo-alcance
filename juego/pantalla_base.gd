@@ -93,6 +93,7 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
 			filtro = &"todo"
 			camp.encuadrar(&"equipar")
+			retratos.pedir(Escuadra.ROLES, {})
 		&"armero":
 			sub = pestana_nueva if pestana_nueva != &"" else &"mantenimiento"
 			camp.encuadrar(&"mesa")
@@ -143,6 +144,7 @@ func _draw() -> void:
 		&"entrada": _entrada()
 		&"personaje":
 			match sub:
+				&"elegir": _elegir()
 				&"vida": _vida()
 				&"paquetes": _paquetes()
 				&"equipamiento": _equipamiento()
@@ -271,11 +273,53 @@ func _clima() -> String:
 
 # --- Personaje: equipamiento --------------------------------------------------------------------
 
-const PESTANAS_PERSONAJE: Array = [[&"rapido", "Equipar rápido"], [&"equipamiento", "Mochila y depósito"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
+const PESTANAS_PERSONAJE: Array = [[&"elegir", "Elegir personaje"], [&"rapido", "Equipar rápido"], [&"equipamiento", "Mochila y depósito"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
 
 func _pantalla_rapida() -> void:
 	_rapido()
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"rapido")
+
+
+## [lo que hace, lo que cambia si juegas con él]
+const PERSONAJES := {
+	&"francotirador": ["Tira de lejos", "Acciona el cerrojo 10 % más rápido", "Van contigo el observador, el de la radio y el médico"],
+	&"observador": ["Encuentra a los enemigos", "Los que tengas de frente se marcan solos en el mapa", "El tirador te cubre con su fusil hasta 420 m"],
+	&"operador_radio": ["Sostiene la señal", "Llevas la radio grande: 25 puntos más de señal", "Llegas a la base desde sitios más bajos"],
+	&"medico_campo": ["Mantiene a todos de pie", "Cuatro curas para ti o para el que caiga", "Levantas a un herido sin gastar botiquín"]}
+
+## Los cuatro de la escuadra: juegas con uno y los otros van contigo.
+func _elegir() -> void:
+	velo(0.72)
+	var m := _margen.x
+	var hueco := 20.0
+	var arriba := 108.0
+	var w := (size.x - m * 2 - hueco * 3) / 4.0
+	var h := size.y - arriba - 40.0
+	for i in Escuadra.ROLES.size():
+		var id: StringName = Escuadra.ROLES[i]
+		var d: Dictionary = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return c.id == id)[0]
+		var caja := Rect2(m + i * (w + hueco), arriba, w, h)
+		var suyo := id == _c.personaje
+		draw_style_box(_borde(Color(d.fondo as Color).darkened(0.62), NARANJA if suyo else LINEA, 4 if suyo else 1, 6), caja)
+		for k in 8:
+			draw_rect(Rect2(caja.position.x + 4, caja.position.y + 4 + k * h * 0.055, w - 8, h * 0.055), Color(d.fondo, 0.46 * (1.0 - k / 8.0)))
+		var lado := minf(w - 16, h * 0.50)
+		if retratos.fotos.has(id):
+			draw_texture_rect(retratos.fotos[id], Rect2(caja.get_center().x - lado * 0.5, caja.position.y + 14, lado, lado), false)
+		icono(d.icono, caja.position + Vector2(34, 36), 20)
+		var y := caja.position.y + lado + 14.0
+		for k in 4:
+			draw_rect(Rect2(caja.position.x + 4, y - 18 * (4 - k), w - 8, 18), Color(0.03, 0.035, 0.04, 0.17 * (k + 1)))
+		draw_rect(Rect2(caja.position.x + 4, y, w - 8, caja.end.y - y - 4), Color(0.045, 0.054, 0.062, 0.94))
+		var x := caja.position.x + 22
+		_texto_max_izq((Escuadra.NOMBRE[id] as String).to_upper() if id != &"francotirador" else "FRANCOTIRADOR", Vector2(x, y + 32), 34, NARANJA if suyo else LETRA, w - 40)
+		_texto_max_izq("%s • %s" % [d.nombre, PERSONAJES[id][0].to_lower()], Vector2(x, y + 68), 23, APAGADO, w - 40)
+		var fila := y + 112.0
+		for texto: String in PERSONAJES[id].slice(1):
+			draw_circle(Vector2(x + 5, fila), 4, NARANJA)
+			fila = parrafo(texto, Vector2(x + 22, fila), w - 62, 23, LETRA) + 10
+		boton(StringName("elige_" + id), Rect2(caja.position.x + 18, caja.end.y - 92, w - 36, 72), "JUEGAS CON ESTE" if suyo else "ELEGIR", suyo, 28)
+	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"elegir")
 
 
 ## La misma lista que en el valle, junto al depósito.
@@ -577,7 +621,7 @@ func _contactos() -> void:
 		_texto_max_der(d.nombre, caja.end - Vector2(18, 58), 31, LETRA if not cerrado else APAGADO, w * 0.62)
 		_texto_max_der(d.rol, caja.end - Vector2(18, 24), 23, APAGADO, w * 0.66)
 		if d.get("escuadra", false):
-			_texto_der("VA CONTIGO" if d.id in _c.escuadra else "SE QUEDA", Vector2(caja.end.x - 78, caja.position.y + 42), 22, VERDE if d.id in _c.escuadra else APAGADO, true)
+			_texto_der("ERES TÚ" if d.id == _c.personaje else ("VA CONTIGO" if d.id in _c.escuadra else "SE QUEDA"), Vector2(caja.end.x - 78, caja.position.y + 42), 22, NARANJA if d.id == _c.personaje else (VERDE if d.id in _c.escuadra else APAGADO), true)
 		elif d.id in _c.favoritos:
 			Iconos.estrella(self, caja.position + Vector2(28, 28), 13, DORADO)
 		if d.id == contacto:
@@ -630,9 +674,12 @@ func _ofrece(quien: StringName) -> Array:
 				[[&"alijo", "ENVIAR ALIJO • 900", true]] if not _c.alijo else []]
 		&"temporada":
 			return ["Ropa según el clima. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_uniforme", "ELEGIR ROPA", true]]]
+	if quien == _c.personaje:
+		return ["Juegas con este personaje. Para cambiarlo, ve a PERSONAJE.", [[&"ir_elegir", "ELEGIR PERSONAJE", true]]]
 	if quien in Escuadra.ROLES:
 		var va: bool = quien in _c.escuadra
-		return [{&"observador": "Camina a tu lado. Marca a los talibanes que ve, te dice a cuántos metros están y te avisa si uno viene por detrás. Si los descubren, dispara.",
+		return [{&"francotirador": "Lleva un fusil de largo alcance: si los descubren, tira hasta 420 m y falla menos.",
+			&"observador": "Camina a tu lado. Marca a los talibanes que ve, te dice a cuántos metros están y te avisa si uno viene por detrás. Si los descubren, dispara.",
 			&"operador_radio": "Lleva la radio grande: cerca de él la señal sube 25 puntos y llegas a Charlie Bravo desde sitios más bajos. Si cae, la pierdes hasta que lo curen.",
 			&"medico_campo": "Cuida la espalda. Tiene cuatro curas por salida para ti o para el resto: +45 % de vida, limpia heridas y quita torceduras."}[quien],
 			[[&"en_escuadra", "VA CONTIGO: SÍ" if va else "VA CONTIGO: NO", va]]]
@@ -861,7 +908,7 @@ func _salida() -> void:
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
 	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
-			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú y %d más" % _c.escuadra.size()], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
+			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.escuadra.size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y), 27, LETRA)
 		y += 50
@@ -1439,6 +1486,7 @@ func _tocar(id: StringName) -> void:
 	match id:
 		&"volver": _volver()
 		&"sonido": juego._al_tocar(&"sonido")
+		&"ir_elegir": ir(&"personaje", &"elegir")
 		&"reportes": modal = &"informe"
 		&"en_escuadra":
 			if contacto in _c.escuadra:
@@ -1587,6 +1635,11 @@ func _tocar(id: StringName) -> void:
 					_c.kits.remove_at(int(String(cual)))
 				"contacto":
 					contacto = cual
+				"elige":
+					_c.elegir_personaje(cual)
+					vestir()
+					_c.guardar()
+					avisar("Ahora juegas como %s" % ("francotirador" if cual == &"francotirador" else (Escuadra.NOMBRE[cual] as String).to_lower()), VERDE)
 				"operacion":
 					_c.operacion = cual
 				"mapa":

@@ -825,7 +825,7 @@ func _lista_escuadra() -> void:
 		return
 	var e := caja.size.y / 224.0
 	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.55 if ordenes or tocando(&"ordenes") else 0.34), 8), caja)
-	var filas: Array = [["Tú", vida.salud, true, -1.0]]
+	var filas: Array = [["Tú" if juego.campana.personaje == &"francotirador" else "Tú • %s" % Escuadra.NOMBRE[juego.campana.personaje], vida.salud, true, -1.0]]
 	if hay_escuadra():
 		for c: Companero in juego.escuadra.gente:
 			filas.append([Escuadra.NOMBRE[c.rol], c.vida, c.en_forma(), c.global_position.distance_to(jugador.global_position)])

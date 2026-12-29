@@ -42,6 +42,10 @@ func _ready() -> void:
 	add_child(_sombra)
 
 
+func alcance() -> float:
+	return ALCANCE if rol != &"francotirador" else 420.0
+
+
 func ojos() -> Vector3:
 	return global_position + Vector3(0, OJOS[postura], 0)
 
@@ -142,7 +146,7 @@ func _pelear(delta: float) -> void:
 	_quieto(delta, _rumbo(blanco.global_position))
 	_gatillo -= delta
 	if _gatillo <= 0.0:
-		_gatillo = _azar.randf_range(1.5, 2.8)
+		_gatillo = _azar.randf_range(1.5, 2.8) * (1.5 if rol == &"francotirador" else 1.0)
 		escuadra.tira(self, blanco)
 
 

@@ -193,6 +193,17 @@ static func valor(o: Objeto) -> float:
 	return (PRECIO.get(o.id, 0) as float) * o.cantidad / maxf(1.0, lote(o.id))
 
 
+## Cambia con quién juegas. El de antes pasa a la escuadra, y el nuevo deja su puesto en ella.
+func elegir_personaje(cual: StringName) -> void:
+	if cual == personaje:
+		return
+	var iba_alguien := not escuadra.is_empty()
+	escuadra.erase(cual)
+	if iba_alguien and not personaje in escuadra:
+		escuadra.append(personaje)
+	personaje = cual
+
+
 func vaciar_equipo() -> void:
 	for c: Contenedor in inventario.propios() + inventario.ranuras():
 		if c == inventario.arnes:

@@ -17,6 +17,8 @@ const CONTACTOS: Array = [
 		"cara": {&"cabeza": &"rizos", &"oidos": &"auricular", &"pelo": Color("8a4f2a"), &"piel": Color("b58a70")}},
 	{"id": &"temporada", "nombre": "Mateo Rivas", "rol": "Suministros de temporada", "icono": "cumbres", "fondo": Color("8a949b"),
 		"cara": {&"cabeza": &"gorro", &"oidos": &"", &"cara": &"buff", &"pelo": Color("1d1715"), &"piel": Color("8f6446"), &"patron": &"roca", &"torso": &"polar"}},
+	{"id": &"francotirador", "nombre": "Marco Salvatierra", "rol": "Francotirador", "icono": "reticula", "fondo": Color("4d4a3a"), "escuadra": true,
+		"cara": {&"cabeza": &"casco", &"oidos": &"auricular", &"cara": &"buff", &"patron": &"arido"}},
 	{"id": &"observador", "nombre": "Iván Quiroga", "rol": "Observador de tu escuadra", "icono": "ojo", "fondo": Color("5a5538"), "escuadra": true,
 		"cara": {&"cabeza": &"casco_ligero", &"oidos": &"auricular", &"patron": &"arido", &"piel": Color("a57b5e"), &"pelo": Color("6d4a2c")}},
 	{"id": &"operador_radio", "nombre": "Samuel Ortega", "rol": "Radio de tu escuadra", "icono": "radio", "fondo": Color("3d5260"), "escuadra": true,

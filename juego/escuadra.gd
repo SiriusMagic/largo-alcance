@@ -2,26 +2,27 @@ class_name Escuadra
 extends Node3D
 ## Los tres que van contigo: el observador marca y avisa, el de la radio sostiene la señal y el médico cura.
 
-const ROLES: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]
-const NOMBRE := {&"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico"}
+const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo"]
+const NOMBRE := {&"francotirador": "Tirador", &"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico"}
 ## Sitio de cada uno respecto a hacia dónde avanza la escuadra: x a la derecha, z hacia atrás.
-const PUESTOS := {&"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8)}
-const MIRA_HACIA := {&"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI}
+const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8)}
+const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI}
 const SE_PIERDE := 70.0             ## más lejos que esto, reaparece en su puesto
 const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vuelven contigo
 const EMBOSCA := 85.0               ## metros a los que salta la emboscada
 const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
-const VOZ := {&"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"base": Color("f0a35a")}
+const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"base": Color("f0a35a")}
 
 ## Lo que lleva cada uno al salir, y lo mínimo que se guarda para sí.
 const LLEVA := {
+	&"francotirador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 1, &"energia": 18.5},
 	&"observador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
 	&"operador_radio": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
 	&"medico_campo": {&"municion": 90, &"venda": 6, &"torniquete": 3, &"comida": 3, &"agua": 2, &"analgesico": 6, &"energia": 18.5}}
-const TOPE_WH := {&"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5}
-const CALIBRE := {&"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera"}
+const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5}
+const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera"}
 ## [qué, letrero, objeto, cuánto por vez]
 const RECURSOS: Array = [[&"municion", "Munición", &"", 10], [&"venda", "Vendas", &"venda", 1], [&"torniquete", "Torniquetes", &"torniquete", 1], [&"analgesico", "Analgésicos", &"analgesico", 1], [&"comida", "Raciones", &"racion", 1], [&"agua", "Agua", &"botella", 1], [&"energia", "Energía, Wh", &"", 5]]
 const TARDA_EL_PASE := 2.0
@@ -47,7 +48,7 @@ var _avisado := {}                  ## guardia -> cuándo se avisó de él
 
 static func traje_de(rol: StringName, noche: bool) -> Dictionary:
 	var t := Operador.TRAJE.duplicate()
-	t[&"larga"] = &"carabina"
+	t[&"larga"] = &"carabina" if rol != &"francotirador" else &"fusil_762"
 	t[&"gafas"] = &"puestas" if noche else &"arriba"
 	t[&"rol"] = rol
 	for c: Dictionary in Retratos.CONTACTOS:
@@ -59,7 +60,7 @@ static func traje_de(rol: StringName, noche: bool) -> Dictionary:
 func _ready() -> void:
 	_rumbo = juego.jugador.guinada
 	for rol in ROLES:
-		if rol in juego.campana.escuadra:
+		if rol in juego.campana.escuadra and rol != juego.campana.personaje:
 			var c := Companero.new()
 			c.rol = rol
 			c.escuadra = self
@@ -152,7 +153,10 @@ func alcance_de_vista() -> float:
 
 ## Busca a los que faltan marcar, unos pocos por vez, y marca también a los que están con él.
 func _observar() -> void:
-	var o := activo(&"observador")
+	var o: Node3D = activo(&"observador")
+	var eres_tu: bool = juego.campana.personaje == &"observador"
+	if eres_tu:
+		o = juego.jugador
 	if o == null:
 		return
 	var alcance := alcance_de_vista()
@@ -169,24 +173,44 @@ func _observar() -> void:
 		if not mirar.has(otro):
 			mirar.append(otro)
 	for g: Guardia in mirar:
-		if not o.hay_linea(g.centro()):
+		if not _linea_de(o, g.centro()) or (eres_tu and not _de_frente(g)):
 			continue
 		var grupo := 0
 		for x: Guardia in faltan:
-			if x == g or (x.global_position.distance_to(g.global_position) < 45.0 and o.hay_linea(x.centro())):
+			if x == g or (x.global_position.distance_to(g.global_position) < 45.0 and _linea_de(o, x.centro())):
 				x.visto = true
 				grupo += 1
+		if eres_tu:
+			return
 		if _callado <= 0.0:
 			decir(&"observador", "%s a %s, al %s" % ["Un talibán" if grupo == 1 else "%d talibanes" % grupo, metros_a(g, juego.jugador), rumbo_a(g, juego.jugador)])
 			_callado = 5.0
 		return
 
 
+func _linea_de(quien_mira: Node3D, punto: Vector3) -> bool:
+	if quien_mira is Companero:
+		return (quien_mira as Companero).hay_linea(punto)
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(juego.jugador.ojos(), punto, 1)).is_empty()
+
+
+## Si eres el observador, marcas a los que tienes delante.
+func _de_frente(g: Guardia) -> bool:
+	var de := g.global_position - juego.jugador.global_position
+	return absf(angle_difference(juego.jugador.guinada + juego.jugador.mirada.x, atan2(-de.x, -de.z))) < 0.75
+
+
 ## Avisa de los que vienen, sobre todo por donde no estás mirando.
 func _vigilar() -> void:
 	var o := activo(&"observador")
+	var avisa_a := AVISA
+	if o == null and juego.campana.personaje == &"observador":
+		# Los demás también avisan, pero ven menos lejos
+		o = activo(_quien_habla())
+		avisa_a = 80.0
 	if o == null:
 		return
+	var quien_avisa := o.rol
 	var j := juego.jugador
 	var ahora := juego.clima.tiempo
 	var elegido: Guardia = null
@@ -201,7 +225,7 @@ func _vigilar() -> void:
 		var acorta: float = (_antes.get(g, d) as float) - d
 		_antes[g] = d
 		var busca := g.estado == Guardia.Estado.SOSPECHA or g.estado == Guardia.Estado.BUSCA
-		var viene := acorta > 0.5 and d < AVISA
+		var viene := acorta > 0.5 and d < avisa_a
 		var atras := _atras(g)
 		if g.estado == Guardia.Estado.ALERTA:
 			if not atras:
@@ -221,13 +245,13 @@ func _vigilar() -> void:
 	_callado = 4.0
 	var donde := "a %s, al %s" % [metros_a(elegido, juego.jugador), rumbo_a(elegido, juego.jugador)]
 	if elegido.estado == Guardia.Estado.ALERTA:
-		decir(&"observador", "¡Nos tiran por detrás! %s" % _mayuscula(donde), true)
+		decir(quien_avisa, "¡Nos tiran por detrás! %s" % _mayuscula(donde), true)
 	elif _atras(elegido):
-		decir(&"observador", "¡Detrás de nosotros! Uno %s" % donde, true)
+		decir(quien_avisa, "¡Detrás de nosotros! Uno %s" % donde, true)
 	elif elegido.estado != Guardia.Estado.PATRULLA:
-		decir(&"observador", "Uno nos busca %s. Al suelo" % donde, true)
+		decir(quien_avisa, "Uno nos busca %s. Al suelo" % donde, true)
 	else:
-		decir(&"observador", "Uno se acerca, %s" % donde, true)
+		decir(quien_avisa, "Uno se acerca, %s" % donde, true)
 
 
 static func _mayuscula(t: String) -> String:
@@ -262,7 +286,7 @@ func a_quien_tira(c: Companero) -> Guardia:
 	if sena == &"orden_retirada" and c.va_en_camino():
 		return null
 	var mejor: Guardia = null
-	var menor := 80.0 if sena == &"orden_sigilo" else Companero.ALCANCE
+	var menor := 80.0 if sena == &"orden_sigilo" else c.alcance()
 	var libre := fuego_libre or _suelta > 0.0
 	for g in juego.patrullas.guardias:
 		if g.en_pie and g.visible and not g.es_jefe and (g.estado == Guardia.Estado.ALERTA or (libre and g.visto)):
@@ -281,8 +305,8 @@ func tira(c: Companero, g: Guardia) -> void:
 	juego.sonar(&"tiro_fusil", -11.0, randf_range(0.94, 1.06))
 	juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 0.9, 0.09, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
 	# Desde una emboscada tiran apoyados y con el blanco elegido
-	var tino := 1.4 if sena == &"orden_emboscada" else 1.0
-	if randf() < clampf(0.48 * (1.0 - d / (Companero.ALCANCE * 1.2)), 0.05, 0.45) * tino:
+	var tino := (1.4 if sena == &"orden_emboscada" else 1.0) * (1.35 if c.rol == &"francotirador" else 1.0)
+	if randf() < clampf(0.48 * (1.0 - d / (c.alcance() * 1.2)), 0.05, 0.45) * tino:
 		if g.recibir_bala(false, 0.5):
 			decir(c.rol, "Cayó uno, al %s" % rumbo_a(g, juego.jugador))
 
@@ -338,12 +362,17 @@ func hace_falta_curar() -> bool:
 
 ## El botón CURAR sale si el médico puede venir.
 func puede_curarte() -> bool:
+	if juego.campana.personaje == &"medico_campo":
+		return curas > 0 and hace_falta_curar()
 	var m := activo(&"medico_campo")
 	return m != null and curas > 0 and m.estado == Companero.Estado.SIGUE and hace_falta_curar()
 
 
 func pedir_cura() -> void:
 	if not puede_curarte():
+		return
+	if juego.campana.personaje == &"medico_campo":
+		juego.pasar_cosas("Curándote", func() -> void: curo(null))
 		return
 	var m := activo(&"medico_campo")
 	m.paciente = null
@@ -361,7 +390,7 @@ func _atender_heridos() -> void:
 		return
 	m.paciente = caidos[0]
 	m.estado = Companero.Estado.ATIENDE
-	decir(&"medico_campo", "Voy con %s" % ("el observador" if caidos[0].rol == &"observador" else "el de la radio"))
+	decir(&"medico_campo", "Voy con %s" % ({&"observador": "el observador", &"francotirador": "el tirador"}.get(caidos[0].rol, "el de la radio")))
 
 
 func curo(a: Companero) -> void:
@@ -377,6 +406,9 @@ func curo(a: Companero) -> void:
 	v.sangra.clear()
 	v.torcedura = 0.0
 	v.sucia = 0.0
+	if juego.campana.personaje == &"medico_campo":
+		juego.hud.avisar("Vida al %d %%. Te quedan %d curas" % [roundi(v.salud), curas], Colores.VERDE, 3.0)
+		return
 	decir(&"medico_campo", "Listo: vida al %d %%. Me quedan %d curas" % [roundi(v.salud), curas] if curas != 1 else "Listo: vida al %d %%. Me queda una cura" % roundi(v.salud))
 
 
@@ -390,6 +422,11 @@ func a_tu_lado() -> Companero:
 
 ## Lo atiendes tú, con lo que lleves. Falso si no llevas nada que sirva.
 func atender(c: Companero) -> bool:
+	if juego.campana.personaje == &"medico_campo" and curas > 0:
+		curas -= 1
+		c.levantar()
+		decir(c.rol, "Gracias, doc. Ya puedo seguir")
+		return true
 	for id: StringName in [&"botiquin", &"primeros_auxilios", &"kit_medico"]:
 		if juego.inventario.gastar(id):
 			c.levantar()
@@ -419,8 +456,10 @@ func ordenar(cual: StringName) -> void:
 		&"orden_curar":
 			if puede_curarte():
 				pedir_cura()
-			elif activo(&"medico_campo") == null:
+			elif activo(&"medico_campo") == null and juego.campana.personaje != &"medico_campo":
 				juego.hud.avisar("No hay médico que pueda venir", Hud.AMBAR, 3.0)
+			elif juego.campana.personaje == &"medico_campo":
+				juego.hud.avisar("No te quedan curas" if curas <= 0 else "Estás bien, no hace falta", Hud.AMBAR, 2.5)
 			elif curas <= 0:
 				decir(&"medico_campo", "Ya no me quedan curas", true)
 			else:
@@ -503,7 +542,7 @@ static func _hacia(v: Vector3) -> float:
 
 ## Reparte al grupo alrededor de un punto, mirando hacia `cara`.
 func _repartir(centro: Vector3, quienes: Array[Companero] = gente) -> void:
-	const ABIERTOS := {&"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0)}
+	const ABIERTOS := {&"francotirador": Vector3(-0.5, 0, -7.0), &"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0)}
 	for c in quienes:
 		metas[c.rol] = _suelo_libre(c.global_position, centro + Basis(Vector3.UP, cara) * (ABIERTOS[c.rol] as Vector3))
 
@@ -593,8 +632,8 @@ func _suelo_libre(desde: Vector3, hasta: Vector3) -> Vector3:
 ## Al llegar, en fila junto al helicóptero.
 func bajar_de(lugar: Vector3) -> void:
 	for i in gente.size():
-		gente[i].poner(lugar + [Vector3(5.6, 0, 1.4), Vector3(6.8, 0, -2.6), Vector3(4.4, 0, -4.8)][i])
-		gente[i].rotation.y = [-0.4, -1.1, 0.2][i]
+		gente[i].poner(lugar + [Vector3(5.6, 0, 1.4), Vector3(6.8, 0, -2.6), Vector3(4.4, 0, -4.8), Vector3(7.6, 0, 0.6)][i])
+		gente[i].rotation.y = [-0.4, -1.1, 0.2, -0.8][i]
 
 
 func quietos(delta: float) -> void:
@@ -607,6 +646,8 @@ func presentarse() -> void:
 	var o := activo(&"observador")
 	if o != null:
 		decir(&"observador", "Estoy contigo. Te marco a los que vea")
+	elif not gente.is_empty():
+		decir(_quien_habla(), "Aquí estamos, contigo")
 
 
 # --- Dar y pedir ----------------------------------------------------------------------

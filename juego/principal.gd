@@ -35,7 +35,7 @@ var _era_noche := false
 var _reloj_aire := 0.0
 var _reloj_tos := 0.0
 var _polvo_en_ojos := ColorRect.new()
-var _niebla_base := 0.00036
+const _niebla_base := 0.00036      ## fija: el ambiente se comparte entre salidas, y leerla de ahí la multiplicaba cada vez
 var vida := Supervivencia.new()
 var inventario := Inventario.new()
 var con_sonido := true
@@ -115,7 +115,6 @@ func _ready() -> void:
 	clima.grados = campana.grados + (9 if en_selva else 0)
 	clima._azar.randomize()
 	_era_noche = campana.es_noche()
-	_niebla_base = (($Ambiente as WorldEnvironment).environment).fog_density
 	_polvo_en_ojos.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_polvo_en_ojos.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_polvo_en_ojos.visible = false
@@ -366,6 +365,8 @@ func medir_senal() -> float:
 		var r := escuadra.activo(&"operador_radio")
 		if r != null and r.global_position.distance_to(jugador.global_position) < 40.0:
 			s += 35.0 if r.con_panel else 25.0
+	if campana.personaje == &"operador_radio":
+		s += 25.0            # la radio grande la llevas tú
 	# En la selva, la humedad y las copas se comen parte de la señal
 	if mundo.selva != null:
 		s = minf(s, 100.0) * lerpf(0.68, 0.95, cobertura(jugador.global_position))
@@ -726,6 +727,12 @@ func traje() -> Dictionary:
 	t[&"capa"] = Inventario.en_ranura(inventario.capa)
 	t[&"mochila"] = Inventario.en_ranura(inventario.espaldar)
 	t[&"gafas"] = &"arriba" if not inventario.nocturnas.objetos.is_empty() and not inventario.nocturnas.objetos[0].dato("de_mano") else &""
+	if campana.personaje != &"francotirador":
+		var suya: Dictionary = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return c.id == campana.personaje)[0].cara
+		for que: StringName in [&"piel", &"pelo", &"barba"]:
+			if suya.has(que):
+				t[que] = suya[que]
+		t[&"rol"] = campana.personaje
 	t[&"clip"] = Inventario.en_ranura(inventario.clip)
 	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
@@ -2048,7 +2055,7 @@ func disparar() -> void:
 	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
 	campana.supresor = minf(100.0, campana.supresor + 0.3)
 	var datos := datos_arma()
-	_ciclo = datos.cada * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
+	_ciclo = datos.cada * (0.9 if campana.personaje == &"francotirador" else 1.0) * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
 	if campana.canon < 30.0 and randf() < 0.15:
 		_ciclo += 2.0
 		hud.avisar("Se trabó el cerrojo: el rifle está sucio", Hud.AMBAR, 2.5)
