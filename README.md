@@ -12,6 +12,10 @@ RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado pa
 
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
+Se juega en primera persona, con el arma en la mano, y un botón pasa a tercera. Se salta, se cambia de arma con las tarjetas y se apunta manteniendo o tocando. En CONFIGURACIÓN eliges cómo apuntar, la sensibilidad, el giroscopio y los gráficos, y AJUSTAR BOTONES deja mover y agrandar cada botón.
+
+La mochila es una sola lista: lo puesto, las armas, el uso rápido, los bolsillos, el chaleco, la mochila, la caja fuerte y el llavero, con un riel de iconos que salta a cada parte. El chaleco y la mochila solo tienen celdas si los llevas puestos. Si caes o abandonas, pierdes lo que recogiste en esa salida, menos lo de la caja fuerte y el llavero. Las casas con munición están con llave: la llevan los líderes, o las tumbas corriendo y se oye.
+
 Hay dos mapas. Afganistán es el valle abierto y el Amazonas es una selva cerrada, con río, campamento y muelle, donde ves a unos 300 m. Se elige en OPERACIONES. En MISIONES hay metas de campaña, diarias, semanales y de evento, que se cobran ahí mismo.
 
 En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, las camionetas tiradas y los cuerpos se revisan sin detener el juego. El cilindro de gas explota. El cielo cambia cada 8 minutos: despejado, nublado, lluvia, tormenta, niebla o arena. La salud va en siete zonas (445 puntos), con sangrado leve o grave. El panel solar llena un cargador, y el cargador llena la radio, las gafas y el telémetro.
@@ -31,6 +35,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/balistica.gd` | Caída y freno de la bala. Cambia aquí la velocidad o el freno |
 | `juego/principal.gd` | Láser, torretas, paralaje, munición, disparo, guía y menú |
 | `juego/pantalla_base.gd` | Las pantallas de la base y qué hace cada botón |
+| `juego/equipo_rapido.gd` | Equipar rápido: las ranuras, el panel que se desliza y lo que conviene en cada mapa |
 | `juego/base_motor.gd` | Botones, listas y depósito que usan esas pantallas |
 | `juego/armeria.gd` | Todo lo que se vende: armas, balas, cargadores, protección, medicina, comida y telémetros, con sus números y sus modelos. Agrega aquí lo nuevo |
 | `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
@@ -45,7 +50,10 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
-| `juego/pantalla_mochila.gd` | Mochila, Vida, Misión y Mapa |
+| `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |
+| `juego/en_mano.gd` | El arma y las manos en primera persona |
+| `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |
+| `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
 | `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Lo que se compra está en `armeria.gd` |
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
@@ -82,9 +90,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## Dinero de prueba
 
