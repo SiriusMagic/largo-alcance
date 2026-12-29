@@ -6,10 +6,10 @@ extends RefCounted
 const PROPIOS := {
 	&"brujula": {"nombre": "Brújula", "categoria": &"tactico", "kilos": 0.08, "w": 1, "h": 1, "max": 1},
 	&"pila": {"nombre": "Pilas telémetro", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "Telémetro al 100 %"},
-	&"venda": {"nombre": "Venda táctica", "categoria": &"medicina", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "Cura una torcedura"},
-	&"torniquete": {"nombre": "Torniquete", "categoria": &"medicina", "kilos": 0.08, "w": 1, "h": 1, "max": 2, "hace": "+10 % de vida"},
+	&"venda": {"nombre": "Venda táctica", "categoria": &"medicina", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "+30 en una zona, corta el sangrado leve y venda torceduras"},
+	&"torniquete": {"nombre": "Torniquete", "categoria": &"medicina", "kilos": 0.08, "w": 1, "h": 1, "max": 2, "hace": "Detiene una hemorragia grave de brazo o pierna"},
 	&"linterna": {"nombre": "Linterna táctica", "categoria": &"tactico", "kilos": 0.18, "w": 1, "h": 1, "max": 1},
-	&"botiquin": {"nombre": "Botiquín IFAK", "categoria": &"medicina", "kilos": 0.30, "w": 2, "h": 2, "max": 3, "hace": "+40 % de vida", "usos": true},
+	&"botiquin": {"nombre": "Botiquín IFAK", "categoria": &"medicina", "kilos": 0.30, "w": 2, "h": 2, "max": 3, "hace": "+75 puntos y corta el sangrado", "usos": true},
 	&"kit_medico": {"nombre": "Kit médico estuche", "categoria": &"medicina", "kilos": 1.20, "w": 2, "h": 2, "max": 1, "hace": "Vida completa"},
 	&"mochila_simple": {"nombre": "Mochila simple", "categoria": &"mochila", "kilos": 0.85, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
@@ -157,6 +157,8 @@ func seccion() -> StringName:
 		&"cabeza": return &"cascos"
 		&"placa", &"chaleco": return &"chalecos"
 		&"telemetro": return &"telemetros"
+		&"mochila", &"capa", &"cara": return &"ropa"
+		&"panel", &"malla": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
 	if tipo_de_caja() != &"":

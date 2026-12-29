@@ -3,7 +3,7 @@ extends Caminante
 ## Un guardia que patrulla. Oye tus pasos y tus tiros, te ve según tu postura y la distancia, avisa a los suyos,
 ## te busca donde te oyó por última vez y dispara si te tiene a la vista.
 
-enum Estado { PATRULLA, SOSPECHA, ALERTA, BUSCA, CAIDO }
+enum Estado { PATRULLA, SOSPECHA, ALERTA, BUSCA, CAIDO, CUBRE, HUYE }
 
 signal vio(guardia: Guardia)            ## pasó a alerta
 signal tiro(guardia: Guardia, dano: float)   ## disparó; daño 0 si falló
@@ -30,6 +30,17 @@ var resiste := 1.0
 var placa := false                       ## lleva placa: aguanta una bala común
 
 var es_jefe := false
+var de_selva := false
+var rol := &"fusilero"                   ## fusilero, tirador o lider: dice qué lleva encima
+var moral := 1.0                         ## de 0 a 1; con poca, huye
+var hallado := false                     ## ya caído: otro encontró el cuerpo
+var gastadas := 0                        ## balas que disparó
+var a_la_cabeza := false                 ## dónde le pegó el tiro que lo bajó
+var placa_rota := false
+var _refugio := Vector3.INF              ## detrás de qué se cubre, o hacia dónde huye
+var _dura := 0.0
+var _flanco := Vector3.INF               ## da un rodeo antes de ir a buscarte
+var _plazo := 32.0                       ## cuánto busca antes de rendirse
 var refuerzo := false                    ## llegó en la camioneta: no cuenta para el encargo
 var a_bordo: Camioneta
 var variante := 0
@@ -62,7 +73,7 @@ func preparar(camino: PackedVector2Array, semilla: int) -> void:
 
 func _ready() -> void:
 	add_child(_pose)
-	_lejos.mesh = FiguraGuardia.lejana(variante, es_jefe)
+	_lejos.mesh = FiguraGuardia.lejana(variante, es_jefe, de_selva)
 	_lejos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pose.add_child(_lejos)
 	_capsula.radius = 0.30
@@ -85,6 +96,7 @@ func detallar(alto: float, a_la_vista: bool) -> void:
 		_figura.variante = variante
 		_figura.con_placa = placa
 		_figura.es_jefe = es_jefe
+		_figura.de_selva = de_selva
 		_pose.add_child(_figura)
 	if _figura != null:
 		_figura.visible = entero and a_la_vista
@@ -117,6 +129,10 @@ func avanzar(delta: float, oido: float, tapa: float) -> void:
 			_combatir(delta)
 		Estado.BUSCA:
 			_buscar(delta)
+		Estado.CUBRE:
+			_cubrirse(delta)
+		Estado.HUYE:
+			_huir(delta)
 
 
 # --- Oír y ver ---------------------------------------------------------------
@@ -140,6 +156,8 @@ func _sentir(paso: float, oido: float, tapa: float) -> void:
 	if sospecha <= antes and estado == Estado.PATRULLA:
 		sospecha -= paso * 9.0
 	sospecha = clampf(sospecha, 0.0, 100.0)
+	if estado == Estado.HUYE:
+		return
 	if sospecha >= 100.0 and estado != Estado.ALERTA:
 		alertar(ultimo, true)
 	elif sospecha > 35.0 and estado == Estado.PATRULLA:
@@ -150,7 +168,7 @@ func _limite(tapa: float) -> float:
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
-	return limite * (1.5 if estado == Estado.ALERTA else 1.0)
+	return limite * jugador.delata * (1.5 if estado == Estado.ALERTA else 1.0)
 
 
 func _lo_ve(d: float, tapa: float) -> bool:
@@ -175,16 +193,22 @@ func _cerca_de(p: Vector3, error: float) -> Vector3:
 
 ## Un tiro que se oye, o una bala que pega cerca. `error` en metros.
 func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
-	if not en_pie or a_bordo != null or estado == Estado.ALERTA:
+	if not en_pie or a_bordo != null or estado in [Estado.ALERTA, Estado.HUYE]:
 		return
 	sospecha = clampf(maxf(sospecha, cuanto), 0.0, 95.0)
-	ultimo = _cerca_de(origen, error)
+	ultimo = _cerca_de(origen, minf(error, 45.0))
+	_flanco = Vector3.INF
+	# Los que están cerca se toman el trabajo de subir hasta ahí
+	var lejos := global_position.distance_to(origen)
+	_plazo = clampf(lejos / 2.2 + 14.0, 32.0, 130.0) if lejos < 330.0 else 32.0
+	if estado == Estado.CUBRE:
+		return
 	_pasar(Estado.BUSCA if cuanto > 70.0 else Estado.SOSPECHA)
 
 
 ## Corre hacia un sitio, aunque esté lejos, y al llegar busca.
 func acudir(donde: Vector3) -> void:
-	if not en_pie or estado == Estado.ALERTA:
+	if not en_pie or estado in [Estado.ALERTA, Estado.HUYE]:
 		return
 	ultimo = _cerca_de(donde, 14.0)
 	sospecha = maxf(sospecha, 45.0)
@@ -211,7 +235,7 @@ func bajar(donde: Vector3) -> void:
 
 
 func alertar(donde: Vector3, avisar: bool) -> void:
-	if not en_pie or a_bordo != null:
+	if not en_pie or a_bordo != null or estado == Estado.HUYE:
 		return
 	ultimo = donde
 	sospecha = 100.0
@@ -263,13 +287,19 @@ func _investigar(delta: float) -> void:
 	_postura = 0
 	if _reloj < 1.6:
 		_quieto(delta, _rumbo(ultimo))
-	elif _ir(ultimo, 4.4 if _acude else 2.1, delta) or _reloj > (240.0 if _acude else 40.0):
+	elif _flanco != Vector3.INF:
+		if _ir(_flanco, 3.4, delta, 4.0) or _reloj > 70.0:
+			_flanco = Vector3.INF
+			_reloj = 1.6
+	elif _ir(ultimo, 4.4 if _acude else 2.1, delta) or _reloj > (240.0 if _acude else maxf(40.0, _plazo)):
 		_pasar(Estado.BUSCA)
 
 
 func _buscar(delta: float) -> void:
-	if _reloj > 32.0:
+	if _reloj > _plazo:
 		sospecha = 20.0
+		_plazo = 32.0
+		_flanco = Vector3.INF
 		_postura = 0
 		_pasar(Estado.PATRULLA)
 		return
@@ -282,7 +312,12 @@ func _buscar(delta: float) -> void:
 	if _espera > 0.0:
 		_espera -= delta
 		_quieto(delta, rotation.y + _lado * 0.8 * delta)
+	elif _flanco != Vector3.INF:
+		if _ir(_flanco, 3.4, delta, 4.0):
+			_flanco = Vector3.INF
 	elif _ir(ultimo, 2.6, delta):
+		# Ya llegó: revisa los alrededores un rato más
+		_plazo = minf(_plazo, _reloj + 26.0) if _plazo > 32.0 else 32.0
 		ultimo = _cerca_de(ultimo, 16.0)
 		_espera = _azar.randf_range(1.2, 2.8)
 
@@ -307,6 +342,81 @@ func _combatir(delta: float) -> void:
 		_ir(ultimo, 4.4, delta)
 
 
+## Una bala que pega cerca, o el compañero que cae al lado: primero se cubre; si ya no le queda ánimo, corre.
+func asustar(cuanto: float, desde: Vector3, segundos: float) -> void:
+	if not en_pie or a_bordo != null or estado == Estado.HUYE:
+		return
+	moral = maxf(0.0, moral - cuanto)
+	if moral < 0.30 and not es_jefe:
+		huir(desde, 30.0)
+	elif not (estado == Estado.ALERTA and te_ve):
+		cubrirse(desde, segundos)
+
+
+func cubrirse(desde: Vector3, segundos: float) -> void:
+	if not en_pie or a_bordo != null:
+		return
+	_pasar(Estado.CUBRE)
+	_dura = segundos
+	_refugio = mundo.refugio(global_position, desde, 26.0)
+
+
+## Tarda 0,4 s en reaccionar, corre a la roca más cercana y espera agachado. Luego sale a buscar.
+func _cubrirse(delta: float) -> void:
+	if _reloj < 0.4:
+		_quieto(delta, rotation.y)
+		return
+	if _refugio != Vector3.INF and _reloj < 9.0:
+		_postura = 0
+		if _ir(_refugio, 5.2, delta, 0.7):
+			_refugio = Vector3.INF
+			_reloj = 0.4
+		return
+	_postura = 1
+	_quieto(delta, _rumbo(ultimo))
+	if _reloj > _dura:
+		_postura = 0
+		_pasar(Estado.BUSCA)
+
+
+## Corre cuesta abajo, lejos de `de`. Al calmarse vuelve a su ronda.
+func huir(de: Vector3, segundos: float) -> void:
+	if not en_pie or a_bordo != null:
+		return
+	_pasar(Estado.HUYE)
+	_dura = segundos
+	te_ve = false
+	turno = false
+	var lejos := Vector2(global_position.x - de.x, global_position.z - de.z)
+	var base := lejos.normalized() if lejos.length() > 0.5 else Vector2.from_angle(_azar.randf() * TAU)
+	var mejor := INF
+	for giro: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var p := Vector2(global_position.x, global_position.z) + base.rotated(giro) * 190.0
+		var y := mundo.altura(p.x, p.y) + absf(giro) * 6.0
+		if y < mejor:
+			mejor = y
+			_refugio = Vector3(p.x, 0, p.y)
+
+
+func _huir(delta: float) -> void:
+	_postura = 0
+	if _ir(_refugio, 5.4, delta, 6.0) or _reloj > _dura:
+		moral = 0.65
+		sospecha = 25.0
+		_pasar(Estado.PATRULLA)
+
+
+## Da la vuelta por un lado para llegarte por detrás.
+func rodear(lugar: Vector3, lado: float) -> void:
+	if estado != Estado.SOSPECHA and estado != Estado.BUSCA:
+		return
+	var hacia := Vector2(lugar.x - global_position.x, lugar.z - global_position.z)
+	var paso := hacia.normalized()
+	var p := Vector2(lugar.x, lugar.z) + paso * 22.0 + paso.orthogonal() * lado * clampf(hacia.length() * 0.35, 35.0, 80.0)
+	_flanco = Vector3(p.x, 0, p.y)
+	_plazo = maxf(_plazo, hacia.length() / 3.0 + 45.0)
+
+
 func punteria(d: float) -> float:
 	var p := 0.60 * (1.0 - d / (ALCANCE * 1.15))
 	p *= [1.0, 0.60, 0.35][jugador.postura]
@@ -318,6 +428,7 @@ func punteria(d: float) -> float:
 
 
 func _disparar(d: float) -> void:
+	gastadas += 1
 	tiro.emit(self, _azar.randf_range(12.0, 20.0) if _azar.randf() < punteria(d) else 0.0)
 
 
@@ -338,12 +449,18 @@ func _mostrar(rapidez: float, delta: float) -> void:
 
 ## Verdadero si lo abatió. La placa para la primera bala, menos si es perforante o si pega en la cabeza.
 ## `fuerza` 1 es la del rifle; las armas de apoyo necesitan varios tiros.
-func recibir_bala(perforante: bool, fuerza := 1.0, a_la_cabeza := false) -> bool:
-	if placa and not perforante and not a_la_cabeza:
+func recibir_bala(perforante: bool, fuerza := 1.0, en_la_cabeza := false) -> bool:
+	if placa and not perforante and not en_la_cabeza:
 		placa = false
+		placa_rota = true
 		return false
-	resiste -= 1.0 if a_la_cabeza else fuerza
+	a_la_cabeza = en_la_cabeza
+	resiste -= 1.0 if en_la_cabeza else fuerza
 	if resiste > 0.001:
+		# Herido y sin nadie al lado, corre
+		moral = maxf(0.0, moral - 0.45)
+		if moral < 0.6 and not es_jefe and not companeros.any(func(c: Guardia) -> bool: return c != self and c.en_pie and c.global_position.distance_to(global_position) < 45.0):
+			huir(jugador.global_position, 30.0)
 		return false
 	caer()
 	return true

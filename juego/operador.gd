@@ -67,7 +67,9 @@ func _armar() -> void:
 	_torso()
 	_mochila()
 	_de_rol()
+	_panel_en_la_tapa()
 	_cabeza()
+	_hojarasca()
 	_hacer_brazos()
 	for lado: float in [-1.0, 1.0]:
 		_pierna(lado)
@@ -233,6 +235,49 @@ func _mochila() -> void:
 
 
 ## Lo que distingue a los de tu escuadra: la radio con su antena, la cruz del médico o el catalejo del observador.
+var _panel: Node3D
+
+func _panel_en_la_tapa() -> void:
+	_panel = null
+	if traje.get(&"panel", &"") == &"" or traje.get(&"mochila", &"mochila_media") == &"":
+		return
+	_panel = Node3D.new()
+	_cuerpo.add_child(_panel)
+	_panel.transform = Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 0.655, 0.285))
+	var m := Molde.new()
+	m.poner(Molde.bloque(Vector3(0.30, 0.016, 0.21), 8.0), Colores.polimero())
+	for i in 4:
+		for k in 3:
+			m.poner(Molde.bloque(Vector3(0.064, 0.006, 0.058), 6.0), Colores.liso(Color("16294a"), 0.18, 0.4), Transform3D(Basis(), Vector3((i - 1.5) * 0.070, 0.011, (k - 1) * 0.064)))
+	m.en(_panel)
+
+
+func mostrar_panel(si: bool) -> void:
+	if is_instance_valid(_panel):
+		_panel.visible = si
+
+
+## Traje de hojarasca: hebras de tela sobre la espalda, los hombros y la cabeza.
+func _hojarasca() -> void:
+	var cual: StringName = traje.get(&"capa", &"")
+	if cual == &"":
+		return
+	var tonos: Array = [Color("8a7b52"), Color("6e6242"), Color("a3946a")] if cual == &"ghillie_arido" else [Color("4a6030"), Color("35491f"), Color("6a7d3f")]
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 5
+	for parte: Array in [[_cuerpo, 170, 0.02, 0.62], [_cuello, 46, 0.10, 0.30]]:
+		var m := Molde.new()
+		for i: int in parte[1]:
+			var a := azar.randf_range(-0.35, PI + 0.35)
+			var y := azar.randf_range(parte[2], parte[3])
+			var r := Vector2(0.235, 0.41 if y < 0.60 else 0.30) if parte[0] == _cuerpo else Vector2(0.125, 0.145)
+			var p := Vector3(cos(a) * r.x, y, sin(a) * r.y * (1.0 if sin(a) > 0.0 else 0.45))
+			var cae := Vector3(azar.randf_range(-0.05, 0.05) + p.x * 0.18, -azar.randf_range(0.10, 0.21), azar.randf_range(-0.01, 0.05))
+			var hebra := Molde.barra(p, p + cae, 0.013, 0.004, 3)
+			m.poner(hebra[0], Colores.liso(tonos[i % 3], 0.95), hebra[1])
+		m.en(parte[0])
+
+
 func _de_rol() -> void:
 	var rol: StringName = traje.get(&"rol", &"")
 	if rol == &"":

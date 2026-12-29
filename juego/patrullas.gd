@@ -14,10 +14,16 @@ var principal: Principal
 var _cuadro := 0
 var _reloj := 0.0
 var camioneta: Camioneta
+var bengala: Bengala
+var _otra_bengala := 0.0         ## segundos hasta poder lanzar la siguiente
+var _reloj_cuerpos := 0.0
 var jefe: Guardia                ## el objetivo de la salida de noche
 
 
 func desplegar(juego: Principal) -> void:
+	if juego.mundo.selva != null:
+		_en_la_selva()
+		return
 	var aldea := Vector2(-190, 120)
 	var rutas: Array[PackedVector2Array] = []
 	# Tres dan vueltas a la aldea, dos recorren el camino y uno vigila más al norte
@@ -54,12 +60,67 @@ func desplegar(juego: Principal) -> void:
 		if con_jefe and i == 6:
 			jefe = g
 			g.es_jefe = true
+		g.rol = &"lider" if g.es_jefe or i % 9 == 1 else (&"tirador" if i % 7 == 5 else &"fusilero")
 		add_child(g)
 	_esconder(con_jefe, 31 + rutas.size())
 	if juego.campana.operacion != &"" and Operaciones.LISTA[juego.campana.operacion].guardias:
 		camioneta = Camioneta.new()
 		camioneta.juego = juego
 		add_child(camioneta)
+
+
+const EN_LA_SELVA := 30
+
+## Contrabandistas: el campamento, el muelle, los senderos junto al río y varios quietos tras los troncos.
+func _en_la_selva() -> void:
+	var rutas: Array[PackedVector2Array] = []
+	# [centro, radio, cuántos]
+	for r: Array in [[Selva.CAMPO, 33.0, 5], [Selva.CAMPO, 47.0, 4], [Selva.MUELLE + Vector2(12, 0), 22.0, 4], [Vector2(190, 760), 20.0, 2], [Vector2(150, 330), 20.0, 2]]:
+		for k: int in r[2]:
+			var vuelta := PackedVector2Array()
+			for q in 7:
+				var a := TAU * (q / 7.0 + float(k) / (r[2] as int)) * (1.0 if k % 2 == 0 else -1.0)
+				vuelta.append((r[0] as Vector2) + Vector2(cos(a), sin(a)) * ((r[1] as float) + (k % 3) * 3.0))
+			rutas.append(vuelta)
+	for t: Array in [[430.0, 660.0, 3], [720.0, 900.0, 2]]:
+		for k: int in t[2]:
+			var tramo := PackedVector2Array()
+			for f: float in [0.0, 0.33, 0.66, 1.0, 0.66, 0.33]:
+				var z := lerpf(t[0], t[1], f)
+				tramo.append(Vector2(Selva.rio(z) + Selva.ANCHO + 14.0 + k * 3.0, z))
+			for giro in k * 2:
+				tramo.append(tramo[0])
+				tramo.remove_at(0)
+			rutas.append(tramo)
+	for i in rutas.size():
+		var g := _nuevo(rutas[i], 31 + i)
+		g.de_selva = true
+		g.placa = i % 9 == 4
+		g.rol = &"lider" if i in [2, 9, 14] else &"fusilero"
+		add_child(g)
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 12
+	var troncos := principal.mundo.guaridas.duplicate()
+	var puestos: Array[Vector2] = []
+	while puestos.size() < EN_LA_SELVA - rutas.size() and not troncos.is_empty():
+		var k := azar.randi_range(0, troncos.size() - 1)
+		var c := Vector2(troncos[k].x, troncos[k].y)
+		troncos.remove_at(k)
+		if c.distance_to(Selva.CLARO) < 190.0 or c.distance_to(Selva.CAMPO) > 330.0 or puestos.any(func(p: Vector2) -> bool: return p.distance_to(c) < 48.0):
+			continue
+		var fuera := (c - Selva.CLARO).normalized()
+		var ruta := PackedVector2Array()
+		for giro: float in [0.0, 0.8, 1.5, 0.8]:
+			ruta.append(c + fuera.rotated(giro) * 1.25)
+		if not _cabe(ruta):
+			continue
+		puestos.append(c)
+		var g := _nuevo(ruta, 80 + puestos.size())
+		g.escondido = true
+		g.de_selva = true
+		g.vigila = Selva.CLARO
+		g.rol = &"tirador" if puestos.size() % 4 == 0 else &"fusilero"
+		add_child(g)
 
 
 ## El resto, hasta 50: rondas alrededor de un punto y parejas por el camino, en cuadrillas.
@@ -124,6 +185,7 @@ func _esconder(de_noche: bool, semilla: int) -> void:
 		elegidas.append(c)
 		var g := _nuevo(ruta, semilla + ESCONDIDOS - faltan)
 		g.escondido = true
+		g.rol = &"tirador" if faltan % 3 == 0 else &"fusilero"
 		g.vigila = desde
 		add_child(g)
 		faltan -= 1
@@ -235,6 +297,11 @@ func avanzar(delta: float) -> void:
 		if i % 4 == _cuadro % 4 or g.estado == Guardia.Estado.ALERTA or g.global_position.distance_squared_to(yo) < 450.0 * 450.0:
 			g.avanzar(g.debe, oido, tapa)
 			g.debe = 0.0
+	_otra_bengala = maxf(0.0, _otra_bengala - delta)
+	_reloj_cuerpos -= delta
+	if _reloj_cuerpos <= 0.0:
+		_reloj_cuerpos = 0.6
+		_mirar_cuerpos()
 	_reloj -= delta
 	if _reloj <= 0.0:
 		_reloj = 0.2
@@ -264,10 +331,20 @@ func detallar() -> void:
 ## `fuerte` 1 es el rifle con silenciador.
 func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0) -> void:
 	var radio := OIDO_TIRO * fuerte * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
+	var oyeron: Array[Guardia] = []
 	for g in guardias:
+		if not g.en_pie:
+			continue
 		var d := g.global_position.distance_to(lugar)
 		if d < radio:
 			g.oir_tiro(lugar, d * (0.03 if trazadora else 0.12), lerpf(92.0, 45.0, d / radio))
+			oyeron.append(g)
+	# Uno de cada tres, si está cerca, da la vuelta para llegarte por detrás
+	oyeron.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(lugar) < b.global_position.distance_squared_to(lugar))
+	for i in mini(9, oyeron.size()):
+		if i % 3 == 2 and oyeron[i].global_position.distance_to(lugar) < 330.0:
+			oyeron[i].rodear(oyeron[i].ultimo, 1.0 if i % 2 == 0 else -1.0)
+	_pedir_bengala(oyeron, lugar)
 
 
 ## El helicóptero no se puede esconder: los que lo oyen corren hacia donde baja. Devuelve cuántos van.
@@ -296,12 +373,78 @@ func pego_una_bala(punto: Vector3, desde: Vector3) -> void:
 	for g in guardias:
 		if g.global_position.distance_to(punto) < OIDO_IMPACTO:
 			g.oir_tiro(desde, desde.distance_to(punto) * 0.18, 80.0)
+			g.asustar(0.22, desde, randf_range(4.0, 7.0))
 
 
 func _al_caer(caido: Guardia) -> void:
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)):
-			g.oir_tiro(principal.jugador.global_position, 60.0, 85.0)
+			g.oir_tiro(principal.jugador.global_position, 45.0, 85.0)
+			g.asustar(0.36 if caido.rol == &"lider" else 0.24, principal.jugador.global_position, randf_range(5.0, 9.0))
+	if caido.a_bordo == null:
+		principal.dejar_cuerpo(caido)
+
+
+## Quien ve un cuerpo se pone a buscar y avisa por radio a los que están cerca.
+func _mirar_cuerpos() -> void:
+	for c in guardias:
+		if c.en_pie or c.hallado or c.a_bordo != null:
+			continue
+		for g in guardias:
+			if not g.en_pie or g.a_bordo != null or not g.estado in [Guardia.Estado.PATRULLA, Guardia.Estado.SOSPECHA]:
+				continue
+			var de := c.global_position - g.global_position
+			if de.length() > 55.0 or (de.length() > 4.0 and absf(Vector2(de.x, de.z).angle_to(Vector2(-g.global_basis.z.x, -g.global_basis.z.z))) > 1.1) or not g.hay_linea(c.global_position + Vector3(0, 0.5, 0)):
+				continue
+			c.hallado = true
+			for otro in guardias:
+				if otro == g or (otro.en_pie and otro.global_position.distance_to(g.global_position) < 160.0):
+					otro.oir_tiro(c.global_position, 25.0 if otro == g else 40.0, 75.0 if otro == g else 60.0)
+			if g.global_position.distance_to(principal.jugador.global_position) < 700.0:
+				principal.hud.avisar("Encontraron un cuerpo y avisan por radio", Hud.AMBAR, 4.0)
+			break
+
+
+## De noche, si oyen un tiro cerca y nadie te ve, uno lanza una bengala hacia donde cree que estás.
+func _pedir_bengala(oyeron: Array[Guardia], lugar: Vector3) -> void:
+	if oyeron.is_empty() or _otra_bengala > 0.0 or not principal.campana.es_noche() or oyeron[0].global_position.distance_to(lugar) > 420.0 or guardias.any(func(g: Guardia) -> bool: return g.en_pie and g.te_ve):
+		return
+	_otra_bengala = 55.0
+	var donde := oyeron[0].ultimo
+	get_tree().create_timer(3.0, false).timeout.connect(func() -> void: lanzar_bengala(donde))
+
+
+func lanzar_bengala(donde: Vector3) -> void:
+	bengala = Bengala.new()
+	bengala.position = Vector3(donde.x, principal.mundo.altura(donde.x, donde.z), donde.z)
+	add_child(bengala)
+	principal.hud.avisar("¡Bengala! Quieto o fuera de la luz", Hud.AMBAR, 4.0)
+
+
+## El rescate urgente pasa rasante: los de cerca huyen y los demás se cubren. Devuelve cuántos huyen.
+func espantar(lugar: Vector3) -> int:
+	var huyen := 0
+	for g in guardias:
+		var d := g.global_position.distance_to(lugar)
+		if not g.en_pie or g.a_bordo != null or d > 300.0:
+			continue
+		g.moral = maxf(0.0, g.moral - 0.65)
+		if (d < 160.0 or g.moral < 0.30) and not g.es_jefe:
+			g.huir(lugar, 32.0)
+			huyen += 1
+		else:
+			g.cubrirse(lugar, randf_range(18.0, 28.0))
+	return huyen
+
+
+## Quiénes le pueden tirar ahora: armados, cerca, a la vista y sin miedo.
+func tiran_al_helicoptero(blanco: Vector3) -> Array[Guardia]:
+	var lista: Array[Guardia] = []
+	for g in guardias:
+		if g.en_pie and g.a_bordo == null and not g.estado in [Guardia.Estado.CUBRE, Guardia.Estado.HUYE] and g.global_position.distance_to(blanco) < 220.0 and lista.size() < 6 and randf() < 0.5 and g.hay_linea(blanco):
+			lista.append(g)
+			g.gastadas += 2
+	return lista
 
 
 func _al_disparar(g: Guardia, dano: float) -> void:

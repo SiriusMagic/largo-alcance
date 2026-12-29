@@ -13,6 +13,17 @@ const VE_DE_NOCHE := 800.0          ## con sus gafas
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
 const VOZ := {&"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"base": Color("f0a35a")}
 
+## Lo que lleva cada uno al salir, y lo mínimo que se guarda para sí.
+const LLEVA := {
+	&"observador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
+	&"operador_radio": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
+	&"medico_campo": {&"municion": 90, &"venda": 6, &"torniquete": 3, &"comida": 3, &"agua": 2, &"analgesico": 6, &"energia": 18.5}}
+const TOPE_WH := {&"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5}
+const CALIBRE := {&"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera"}
+## [qué, letrero, objeto, cuánto por vez]
+const RECURSOS: Array = [[&"municion", "Munición", &"", 10], [&"venda", "Vendas", &"venda", 1], [&"torniquete", "Torniquetes", &"torniquete", 1], [&"analgesico", "Analgésicos", &"analgesico", 1], [&"comida", "Raciones", &"racion", 1], [&"agua", "Agua", &"botella", 1], [&"energia", "Energía, Wh", &"", 5]]
+const TARDA_EL_PASE := 2.0
+
 var juego: Principal
 var gente: Array[Companero] = []
 var espera := false                 ## se quedan donde están
@@ -218,7 +229,10 @@ static func metros_a(g: Guardia, de_quien: Node3D) -> String:
 
 
 static func rumbo_a(g: Guardia, de_quien: Node3D) -> String:
-	var de := g.global_position - de_quien.global_position
+	return rumbo_de(g.global_position - de_quien.global_position)
+
+
+static func rumbo_de(de: Vector3) -> String:
 	return ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"][posmod(roundi(atan2(de.x, -de.z) / (PI / 4.0)), 8)]
 
 
@@ -265,7 +279,7 @@ func les_tiran(g: Guardia) -> void:
 
 func hace_falta_curar() -> bool:
 	var v := juego.vida
-	return v.salud < 80.0 or v.torcedura > 30.0 or v.sucia > 25.0
+	return v.salud < 80.0 or not v.sangra.is_empty() or v.torcedura > 30.0 or v.sucia > 25.0
 
 
 ## El botón CURAR sale si el médico puede venir.
@@ -306,6 +320,7 @@ func curo(a: Companero) -> void:
 		return
 	var v := juego.vida
 	v.salud = minf(100.0, v.salud + 45.0)
+	v.sangra.clear()
 	v.torcedura = 0.0
 	v.sucia = 0.0
 	decir(&"medico_campo", "Listo: vida al %d %%. Me quedan %d curas" % [roundi(v.salud), curas] if curas != 1 else "Listo: vida al %d %%. Me queda una cura" % roundi(v.salud))
@@ -373,3 +388,131 @@ func presentarse() -> void:
 	var o := activo(&"observador")
 	if o != null:
 		decir(&"observador", "Estoy contigo. Te marco a los que vea")
+
+
+# --- Dar y pedir ----------------------------------------------------------------------
+
+## El que tienes al lado, de pie, para pasarse cosas.
+func para_tratar() -> Companero:
+	var mejor: Companero = null
+	for c in gente:
+		var d := c.global_position.distance_to(juego.jugador.global_position)
+		if c.en_forma() and c.blanco == null and d < 3.4 and (mejor == null or d < mejor.global_position.distance_to(juego.jugador.global_position)):
+			mejor = c
+	return mejor
+
+
+func reserva(c: Companero, que: StringName) -> float:
+	match que:
+		&"municion":
+			return 5.0 if c.rol == &"observador" else 15.0
+		&"energia":
+			return 3.0 if c.rol == &"operador_radio" else 1.0
+		&"venda":
+			return 1.0 if c.vida < 60.0 else 0.0
+	return 0.0
+
+
+## Cuánto llevas tú de eso que a él le sirva.
+func tienes(c: Companero, que: StringName) -> float:
+	var inv := juego.inventario
+	match que:
+		&"municion":
+			return inv.sueltas(CALIBRE[c.rol])
+		&"energia":
+			var b := inv.bateria()
+			return 0.0 if b == null else b.estado / 100.0 * (b.dato("wh") as float)
+		&"agua":
+			return inv.cuantos(&"botella") + inv.cuantos(&"agua")
+	return inv.cuantos(_objeto(que))
+
+
+static func _objeto(que: StringName) -> StringName:
+	for r: Array in RECURSOS:
+		if r[0] == que:
+			return r[2]
+	return &""
+
+
+## Verdadero si alguna de tus armas dispara lo que él lleva.
+func calibre_sirve(c: Companero) -> bool:
+	for arma in juego.armas():
+		if CALIBRE[c.rol] in juego.inventario.tipos_de(arma):
+			return true
+	return false
+
+
+## Devuelve lo que contesta. Falso primero si no se pudo.
+func pedir(c: Companero, que: StringName) -> Array:
+	var inv := juego.inventario
+	var por_vez: float = RECURSOS.filter(func(r: Array) -> bool: return r[0] == que)[0][3]
+	if que == &"municion" and not calibre_sirve(c):
+		return [false, "La mía es %s: no entra en tus armas" % Objeto.BALAS[CALIBRE[c.rol]].nombre]
+	var libre: float = c.cosas[que] - reserva(c, que)
+	if libre < 0.5:
+		return [false, "Negativo, estoy sin reservas" if c.cosas[que] > 0 else "No me queda"]
+	var va := minf(por_vez, libre)
+	if que == &"energia":
+		var b := inv.bateria()
+		if b == null:
+			return [false, "No llevas cargador donde pasarla"]
+		var cabe: float = (b.dato("wh") as float) * (1.0 - b.estado / 100.0)
+		va = minf(va, cabe)
+		if va < 0.2:
+			return [false, "Tu cargador ya está lleno"]
+		b.estado += va / (b.dato("wh") as float) * 100.0
+	else:
+		var o := Objeto.nuevo(Objeto.BALAS[CALIBRE[c.rol]].caja if que == &"municion" else _objeto(que), roundi(va))
+		if not inv.guardar(o):
+			return [false, "No tienes dónde llevarlo"]
+	c.cosas[que] -= va
+	if que == &"municion":
+		return [true, "Toma %d balas" % roundi(va)]
+	if que == &"energia":
+		return [true, "Te pasé %s Wh" % Hud.decimal(va)]
+	return [true, "Toma, es lo último que tengo" if c.cosas[que] - reserva(c, que) < 0.5 else "Toma. Me quedan %d" % roundi(c.cosas[que])]
+
+
+func dar(c: Companero, que: StringName) -> Array:
+	var inv := juego.inventario
+	var por_vez: float = RECURSOS.filter(func(r: Array) -> bool: return r[0] == que)[0][3]
+	var va := minf(por_vez, tienes(c, que))
+	if va < 0.5:
+		return [false, "No tienes de eso para darle"]
+	match que:
+		&"energia":
+			va = minf(va, (TOPE_WH[c.rol] as float) - c.cosas[que])
+			if va < 0.2:
+				return [false, "Voy lleno, guárdala"]
+			var b := inv.bateria()
+			b.estado -= va / (b.dato("wh") as float) * 100.0
+		&"municion":
+			for i in roundi(va):
+				inv.gastar(Objeto.BALAS[CALIBRE[c.rol]].caja)
+		&"agua":
+			if not inv.gastar(&"botella"):
+				inv.gastar(&"agua")
+		_:
+			inv.gastar(_objeto(que))
+	c.cosas[que] += va
+	if que == &"venda" and c.vida < 100.0:
+		c.cosas[que] -= 1
+		c.vida = minf(100.0, c.vida + 30.0)
+		return [true, "Gracias, me la pongo ahora"]
+	return [true, "Recibido, gracias"]
+
+
+## El panel pasa de tu mochila a la del operador de radio, o vuelve.
+func pasar_panel(c: Companero) -> Array:
+	var inv := juego.inventario
+	if c.con_panel:
+		if not inv.panel.objetos.is_empty() or inv.espaldar.objetos.is_empty() or not inv.espaldar.objetos[0].dato("soporte"):
+			return [false, "Tu mochila no puede llevarlo ahora"]
+		c.con_panel = false
+		inv.panel.poner(Objeto.nuevo(&"panel_solar"), Vector2i.ZERO)
+		return [true, "Ahí tienes tu panel"]
+	if inv.panel.objetos.is_empty() or juego.energia.modo == Energia.Modo.AL_SOL:
+		return [false, "No llevas el panel puesto"]
+	inv.panel.quitar(inv.panel.objetos[0])
+	c.con_panel = true
+	return [true, "Con esto la radio aguanta: sube la señal"]

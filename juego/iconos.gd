@@ -209,9 +209,10 @@ static func silueta(d: CanvasItem, c: Vector2, alto: float, zonas: Dictionary) -
 	var borde := Color(0.86, 0.88, 0.88, 0.75)
 	var formas: Array = [
 		["cabeza", [Vector2(0, -50), Vector2(5, -48), Vector2(6.2, -42), Vector2(4.4, -36.5), Vector2(3, -34), Vector2(3, -31)]],
-		["torso", [Vector2(3, -31), Vector2(12, -28), Vector2(12, -18), Vector2(10, -8), Vector2(9.4, 0), Vector2(10.6, 6), Vector2(0, 8)]],
-		["brazos", [Vector2(12, -28), Vector2(16, -26), Vector2(18.4, -14), Vector2(21, 0), Vector2(23.5, 7), Vector2(21, 10), Vector2(18.6, 7), Vector2(16.6, 0), Vector2(13.6, -12), Vector2(12, -18)]],
-		["piernas", [Vector2(10.6, 6), Vector2(10.4, 20), Vector2(8.6, 30), Vector2(8.4, 42), Vector2(10, 49), Vector2(4, 50), Vector2(3.8, 42), Vector2(3, 30), Vector2(0.6, 10), Vector2(0.6, 8)]],
+		["torax", [Vector2(3, -31), Vector2(12, -28), Vector2(12, -18), Vector2(10, -8), Vector2(0, -8)]],
+		["estomago", [Vector2(10, -8), Vector2(9.4, 0), Vector2(10.6, 6), Vector2(0, 8), Vector2(0, -8)]],
+		["brazo", [Vector2(12, -28), Vector2(16, -26), Vector2(18.4, -14), Vector2(21, 0), Vector2(23.5, 7), Vector2(21, 10), Vector2(18.6, 7), Vector2(16.6, 0), Vector2(13.6, -12), Vector2(12, -18)]],
+		["pierna", [Vector2(10.6, 6), Vector2(10.4, 20), Vector2(8.6, 30), Vector2(8.4, 42), Vector2(10, 49), Vector2(4, 50), Vector2(3.8, 42), Vector2(3, 30), Vector2(0.6, 10), Vector2(0.6, 8)]],
 	]
 	for lado: float in [-1.0, 1.0]:
 		for forma: Array in formas:
@@ -220,9 +221,9 @@ static func silueta(d: CanvasItem, c: Vector2, alto: float, zonas: Dictionary) -
 				p.append(c + Vector2(q.x * lado, q.y) * u)
 			if forma[0] == "cabeza":
 				p.append(c + Vector2(0, -31) * u)
-			elif forma[0] == "torso":
+			elif forma[0] == "torax":
 				p.append(c + Vector2(0, -31) * u)
-			d.draw_colored_polygon(p, Color(zonas[forma[0]], 0.55))
+			d.draw_colored_polygon(p, Color(zonas[StringName(forma[0] + (("_izq" if lado < 0 else "_der") if forma[0] in ["brazo", "pierna"] else ""))], 0.55))
 			d.draw_polyline(p, borde, u * 0.7, true)
 	# Costillas, columna, pelvis y huesos largos, como en una radiografía
 	var hueso := Color(0.92, 0.93, 0.90, 0.62)

@@ -15,6 +15,11 @@ var _material_suelo: ShaderMaterial
 var _material_agua: ShaderMaterial
 var _polvos: Array[CPUParticles3D] = []
 var cesped: Cesped
+var mapa := &"valle"
+var selva: Selva                      ## arma el otro mapa; nada en el valle
+var casas: Array[Casa] = []           ## en las que se entra
+var aire_espeso := 1.0                ## la selva tiene más bruma
+var limite := 1960.0                  ## hasta dónde se camina, de este a oeste
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
 var guaridas: Array[Vector3] = []     ## rocas que tapan a una persona agachada: x, z, y en "z" el radio
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
@@ -23,12 +28,18 @@ var largo_sombra := 1.7               ## metros de sombra por metro de alto
 
 ## `mirador` y `blancos` sirven para no plantar nada que tape los tiros de prueba.
 func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
+	if mapa == &"selva":
+		add_child(_cuerpo)
+		selva = Selva.new()
+		selva.construir(self)
+		return
 	for b in blancos:
 		_lineas.append(PackedVector2Array([Vector2(mirador.x, mirador.z), Vector2(b.x, b.z)]))
 	_lineas.append(PackedVector2Array([Operaciones.PUNTO_DE_TIRO, Operaciones.JEFE]))
 	add_child(_cuerpo)
 	_terreno()
 	_aldea()
+	_casas_abiertas()
 	# Una casa junto a los dos blancos más lejanos de la izquierda, como referencia de tamaño
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 4
@@ -51,6 +62,82 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 
 func altura(x: float, z: float) -> float:
 	return datos.altura(x, z)
+
+
+## 1 a cielo abierto, 0 bajo un techo y 0,25 bajo los árboles de la selva.
+func cielo_abierto(p: Vector3) -> float:
+	for c in casas:
+		if absf(c.position.x - p.x) < 6.0 and c.adentro(p):
+			return 0.0
+	return 1.0 if selva == null else selva.cielo_abierto(p)
+
+
+## Dónde van las casas del valle en las que se entra: una cerca del Mirador y el resto en la aldea.
+## [sitio, giro, muebles, con gas]
+const CASAS: Array = [
+	[Vector2(-52, 1002), 0.7, [&"cajones", &"cama", &"despensa"], true],
+	[Vector2(-128, 246), 0.2, [&"cajones", &"armario", &"cama", &"despensa"], true],
+	[Vector2(-262, 40), -0.5, [&"armario", &"cajon_municion", &"cama"], false],
+	[Vector2(-105, 8), 0.4, [&"cajones", &"despensa", &"cama"], true],
+	[Vector2(-262, 208), 1.1, [&"cajon_municion", &"cajones", &"armario"], false]]
+
+func _casas_abiertas() -> void:
+	for i in CASAS.size():
+		abrir_casa(_sitio_llano(CASAS[i][0], 64.0 if i == 0 else 26.0), CASAS[i][1], CASAS[i][2], CASAS[i][3], i + 1)
+
+
+func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int, madera := false) -> Casa:
+	var c := Casa.new()
+	c.mundo = self
+	c.semilla = semilla
+	c.de_madera = madera
+	c.con_gas = gas
+	c.lleva.assign(muebles)
+	# La puerta da al lado donde el suelo queda a su nivel, para que no se entierre
+	var suave := INF
+	for k in 4:
+		var g := giro + k * PI * 0.5
+		var frente := p + Vector2(sin(g), cos(g)) * 4.2 + Vector2(cos(g), -sin(g)) * Casa.PUERTA.x
+		var salto := absf(altura(frente.x, frente.y) - altura(p.x, p.y)) + 0.06 * k
+		if salto < suave:
+			suave = salto
+			c.rotation.y = g
+	var umbral := p + Vector2(sin(c.rotation.y), cos(c.rotation.y)) * 3.1 + Vector2(cos(c.rotation.y), -sin(c.rotation.y)) * Casa.PUERTA.x
+	c.position = Vector3(p.x, maxf(altura(p.x, p.y), altura(umbral.x, umbral.y) - 0.1), p.y)
+	add_child(c)
+	casas.append(c)
+	if selva == null:
+		_sombra(p.x, p.y, 4.6, 3.0)
+	return c
+
+
+## Lo más llano y libre cerca de ese punto.
+func _sitio_llano(p: Vector2, radio: float) -> Vector2:
+	var mejor := p
+	var menor := INF
+	for r in range(0, int(radio) + 1, 4):
+		for k in (1 if r == 0 else 12):
+			var q := p + Vector2.from_angle(TAU * k / 12.0) * r
+			if _tapa_un_tiro(q, 9.0) or _cajas.any(func(o: Vector2) -> bool: return o.distance_to(q) < 14.5) or (selva == null and absf(q.x - pista(q.y)) < 8.0):
+				continue
+			var lomo := 0.0
+			for i in 8:
+				lomo = maxf(lomo, absf(altura(q.x + cos(TAU * i / 8.0) * 4.6, q.y + sin(TAU * i / 8.0) * 4.6) - altura(q.x, q.y)))
+			var nota := lomo + r * 0.012
+			if nota < menor:
+				menor = nota
+				mejor = q
+	_cajas.append(mejor)
+	return mejor
+
+
+var _cajas: Array[Vector2] = []       ## dónde hay casas
+
+func _hay_casa(x: float, z: float, tam: float) -> bool:
+	for c in casas:
+		if Vector2(c.position.x - x, c.position.z - z).length() < 6.5 + tam:
+			return true
+	return false
 
 
 func _terreno() -> void:
@@ -98,7 +185,7 @@ func _rocas() -> void:
 		if junto_al_camino:
 			x = camino(z) + azar.randf_range(22, 75) * (1.0 if azar.randf() < 0.5 else -1.0)
 		var tam := 0.22 + (0.8 if junto_al_camino else 3.0) * pow(azar.randf(), 3.0)
-		if _tapa_un_tiro(Vector2(x, z), LIBRE + tam) or Vector2(x, z - 1090).length() < 9.0 + tam * 9.0:
+		if _tapa_un_tiro(Vector2(x, z), LIBRE + tam) or Vector2(x, z - 1090).length() < 9.0 + tam * 9.0 or _hay_casa(x, z, tam):
 			continue
 		var base := Basis.from_euler(Vector3(azar.randf() * 0.4, azar.randf() * TAU, azar.randf() * 0.4))
 		base = base.scaled(Vector3(tam * azar.randf_range(0.8, 1.5), tam * azar.randf_range(0.6, 1.0), tam))
@@ -152,7 +239,7 @@ func _matas() -> void:
 		for i in azar.randi_range(3, 7):
 			var x := x0 + azar.randfn(0.0, 3.4)
 			var z := z0 + azar.randfn(0.0, 3.4)
-			if Vector2(x, z - 1080).length() < 4.0 or _tapa_un_tiro(Vector2(x, z), 3.0):
+			if Vector2(x, z - 1080).length() < 4.0 or _hay_casa(x, z, -1.5) or _tapa_un_tiro(Vector2(x, z), 3.0):
 				continue
 			var giro := Basis(Vector3.UP, azar.randf() * TAU)
 			var suelo := Vector3(x, altura(x, z), z)
@@ -215,6 +302,8 @@ func _mechon() -> ArrayMesh:
 
 ## Apunta una sombra alargada para una cosa de `radio` y `alto` metros parada en (x, z).
 func _sombra(x: float, z: float, radio: float, alto: float) -> void:
+	if mapa == &"selva":
+		return                    # bajo los árboles la sombra ya está en el suelo
 	_sombras.append(plano_sombra(Vector3(x, 0, z), radio, alto))
 
 
@@ -261,7 +350,7 @@ func _arboles() -> void:
 		var z := azar.randf_range(-1650, 1650)
 		var x := azar.randfn(0.0, 170.0)
 		var y := altura(x, z)
-		if y > 45.0 or _tapa_un_tiro(Vector2(x, z), LIBRE) or _tapa_un_tiro(Vector2(x, z), 2.0):
+		if y > 45.0 or _hay_casa(x, z, 2.0) or _tapa_un_tiro(Vector2(x, z), LIBRE) or _tapa_un_tiro(Vector2(x, z), 2.0):
 			continue
 		var alto := azar.randf_range(3.6, 7.0)
 		var giro := Basis(Vector3.UP, azar.randf() * TAU)
@@ -283,7 +372,8 @@ func _arboles() -> void:
 
 # --- Más vegetación -------------------------------------------------------------
 
-const CERCA := 380.0                     ## metros hasta donde los árboles se ven completos
+var cerca := 380.0                       ## metros hasta donde los árboles se ven completos
+var menudo_hasta: Array[float] = [430.0, 0.0]   ## a simple vista y con lente; 0 es sin límite
 var _dobles: Array = []                  ## [de cerca, de lejos]
 var _tapan := {}                         ## celdas de 2 m con arbusto o pasto alto
 
@@ -295,7 +385,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or p.distance_to(Operaciones.ATERRIZAJE) < 32.0:
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0:
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []
@@ -370,16 +460,29 @@ func _bosque() -> void:
 
 
 ## Verdadero si ahí hay arbustos o pasto alto que tapen a alguien agachado.
+## Detrás de la roca más cercana, del lado contrario a `desde`. INF si no hay ninguna.
+func refugio(p: Vector3, desde: Vector3, radio: float) -> Vector3:
+	var mejor := Vector3.INF
+	var menor := radio
+	for r in guaridas:
+		var d := Vector2(r.x - p.x, r.y - p.z).length()
+		if d < menor:
+			menor = d
+			var fuera := Vector2(r.x - desde.x, r.y - desde.z).normalized() * (r.z * 1.35 + 0.4)
+			mejor = Vector3(r.x + fuera.x, 0, r.y + fuera.y)
+	return mejor
+
+
 func hay_maleza(p: Vector3) -> bool:
 	return _tapan.has(Vector2i(floori(p.x / 2.0), floori(p.z / 2.0)))
 
 
 ## Lo mismo dos veces: completo de cerca y con pocos triángulos de lejos. Por la mira se ve siempre completo.
-func _sembrar_doble(cerca: Mesh, lejos: Mesh, lugares: Array[Transform3D]) -> void:
+func _sembrar_doble(entero: Mesh, lejos: Mesh, lugares: Array[Transform3D]) -> void:
 	for cual: int in 2:
-		for nodo in _sembrar(cerca if cual == 0 else lejos, lugares, Color.WHITE, Planta.material(), false, 256.0 if cual == 0 else 512.0):
+		for nodo in _sembrar(entero if cual == 0 else lejos, lugares, Color.WHITE, Planta.material(), false, 256.0 if cual == 0 else 512.0):
 			if cual == 1:
-				nodo.visibility_range_begin = CERCA
+				nodo.visibility_range_begin = cerca
 			_dobles.append([nodo, cual])
 	ver_detalle_lejano(false)
 
@@ -553,7 +656,7 @@ func fogata(p: Vector2) -> OmniLight3D:
 
 
 ## Mapa de relieve de todo el valle: norte arriba, curvas de nivel cada 50 m.
-static func hacer_mapa(relieve: TerrenoDatos) -> ImageTexture:
+static func hacer_mapa(relieve: TerrenoDatos, de_selva := false) -> ImageTexture:
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
 	var alto := int(TerrenoDatos.LARGO * TerrenoDatos.CELDA / paso)
@@ -561,7 +664,7 @@ static func hacer_mapa(relieve: TerrenoDatos) -> ImageTexture:
 	bytes.resize(ancho * alto * 3)
 	for iy in alto:
 		var z := (iy + 0.5) * paso - TerrenoDatos.MITAD
-		var cauce := camino(z)
+		var cauce := Selva.rio(z) if de_selva else camino(z)
 		for ix in ancho:
 			var x := (ix + 0.5) * paso - TerrenoDatos.MITAD
 			var h := relieve.altura(x, z)
@@ -569,8 +672,12 @@ static func hacer_mapa(relieve: TerrenoDatos) -> ImageTexture:
 			var dz := relieve.altura(x, z + paso) - h
 			var luz := clampf(0.72 + (dx * 0.6 + dz * 0.6) / paso * 0.42, 0.42, 1.10)
 			var c := Color("7d7a58").lerp(Color("a08a68"), smoothstep(40.0, 160.0, h)).lerp(Color("c9c6c0"), smoothstep(300.0, 620.0, h))
+			if de_selva:
+				c = Color("3f5a2e").lerp(Color("6d7f45"), smoothstep(4.0, 30.0, h))
+				if Selva.CLAROS.any(func(k: Array) -> bool: return Vector2(x, z).distance_to(k[0]) < (k[1] as float)):
+					c = Color("a5a562")
 			if absf(x - cauce) < 13.0:
-				c = Color("d8cba6")
+				c = Color("d8cba6") if not de_selva else Color("6f8d8f")
 			if int(floor(h / 50.0)) != int(floor((h + dx) / 50.0)) or int(floor(h / 50.0)) != int(floor((h + dz) / 50.0)):
 				luz *= 0.78
 			var i := (iy * ancho + ix) * 3
@@ -598,6 +705,7 @@ func _aldea() -> void:
 		if choca:
 			continue
 		puestas.append(p)
+		_cajas.append(p)
 		_casa(p, medida, azar.randf_range(-0.5, 0.5), azar)
 	# El pozo, en el hueco más céntrico
 	var mejor := INF
@@ -718,11 +826,11 @@ func ver_detalle_lejano(si: bool) -> void:
 	for par: Array in _dobles:
 		var nodo: GeometryInstance3D = par[0]
 		if par[1] == 0:
-			nodo.visibility_range_end = 0.0 if si else CERCA
+			nodo.visibility_range_end = 0.0 if si and selva == null else cerca
 		else:
-			nodo.visible = not si
+			nodo.visible = not si or selva != null
 	for nodo in _menudos:
-		nodo.visibility_range_end = 0.0 if si else 430.0
+		nodo.visibility_range_end = menudo_hasta[1 if si else 0]
 
 
 ## Polvo que el viento arrastra a ras del suelo: su rumbo dice de dónde sopla allá lejos.

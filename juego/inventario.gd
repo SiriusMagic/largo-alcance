@@ -21,6 +21,10 @@ var torso := Contenedor.new("Chaleco", 3, 3)
 var filo := Contenedor.new("Cuchillo", 4, 1)
 var visor := Contenedor.new("Telémetro", 2, 2)
 var nocturnas := Contenedor.new("Visión nocturna", 2, 1)
+var espaldar := Contenedor.new("Mochila puesta", 3, 4)
+var panel := Contenedor.new("Panel solar", 2, 2)
+var capa := Contenedor.new("Capa", 3, 2)
+var malla := Contenedor.new("Malla de la mira", 1, 1)
 ## Los cascos donde se pueden montar las gafas nocturnas.
 const CON_MONTURA: Array[StringName] = [&"casco", &"casco_ligero"]
 var ropa: Vestuario                         ## para sumar lo que pesa de más
@@ -38,20 +42,28 @@ class Bulto extends RefCounted:
 	var lugar := Vector3.ZERO
 	var dentro: Contenedor
 	var nodo: Node3D
+	var cuerpo := &""                ## de un enemigo: su rol
+	var mueble := &""                ## de una casa: qué es
+
+	func por_revisar() -> bool:
+		return (cuerpo != &"" or mueble != &"") and not dentro.buscado and dentro.vistos == 0
 
 
 func _init() -> void:
 	for d: Array in [[frente, &"placa", &"placa_ceramica"], [espalda, &"placa", &"placa_ceramica"], [cabeza, &"cabeza", &"casco"], [oidos, &"oidos", &"auricular"], [cara, &"cara", &"buff"], [pistolera, &"pistola", &"pistola"],
-			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"], [nocturnas, &"nocturnas", &"gafas_verdes"]]:
+			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"], [nocturnas, &"nocturnas", &"gafas_verdes"],
+			[espaldar, &"mochila", &"mochila_media"], [panel, &"panel", &"panel_solar"]]:
 		(d[0] as Contenedor).ranura = d[1]
 		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
 	colgada.ranura = &"larga"
+	capa.ranura = &"capa"
+	malla.ranura = &"malla"
 	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"venda", 1, 2, 0], [&"torniquete", 1, 3, 0], [&"linterna", 1, 2, 1], [&"cargador_pistola", 1, 4, 0]]:
 		_estrenar(chaleco, d)
 	for d: Array in [[&"agua", 2, 0, 0], [&"racion", 3, 2, 0], [&"botiquin", 3, 3, 0], [&"kit_medico", 1, 5, 0], [&"caja_balas", 30, 0, 2],
-			[&"mochila_simple", 1, 2, 2], [&"manta", 1, 0, 3], [&"pila_aa", 2, 2, 3], [&"libreta", 1, 3, 3]]:
+			[&"mochila_simple", 1, 2, 2], [&"manta", 1, 0, 3], [&"pila_aa", 2, 2, 3], [&"libreta", 1, 3, 3], [&"bateria_externa", 1, 6, 2]]:
 		_estrenar(mochila, d)
 
 
@@ -68,7 +80,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas]   # las nuevas van al final: así se leen las partidas viejas
+	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas, espaldar, panel, capa, malla]   # las nuevas van al final: así se leen las partidas viejas
 
 
 ## Qué hay en una ranura, o nada.
@@ -101,7 +113,20 @@ func kilos() -> float:
 
 ## 1 es el límite. Más de 1 es sobrecarga.
 func carga() -> float:
-	return kilos() / LIMITE
+	return kilos() / limite()
+
+
+## Cuánto aguantas sin sobrecarga: depende de la mochila.
+func limite() -> float:
+	return LIMITE if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("limite")
+
+
+## El primer cargador portátil que lleves, o nada.
+func bateria() -> Objeto:
+	for o in todo():
+		if o.dato("wh") != null:
+			return o
+	return null
 
 
 func cuantos(cual: StringName) -> int:
@@ -268,30 +293,35 @@ func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
 	o.tiros = tenia
 
 
-## Cuántas celdas tiene el chaleco puesto. Falso si lo que llevas no entra en uno más chico.
+## Cuántas celdas tienen el chaleco y la mochila puestos. Falso si lo que llevas no entra en uno más chico.
 func ajustar_chaleco() -> bool:
-	var bolsas: Vector2i = Vector2i(2, 1) if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas")
-	var antes := Vector2i(chaleco.ancho, chaleco.alto)
+	mochila.nombre = "Sin mochila" if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("nombre")
+	return _ajustar(chaleco, Vector2i(2, 1) if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas"), mochila) \
+		and _ajustar(mochila, Vector2i(3, 1) if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("bolsas"), chaleco)
+
+
+func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
+	var antes := Vector2i(cual.ancho, cual.alto)
 	if bolsas == antes:
 		return true
-	chaleco.ancho = bolsas.x
-	chaleco.alto = bolsas.y
+	cual.ancho = bolsas.x
+	cual.alto = bolsas.y
 	var sobran: Array[Objeto] = []
-	for o: Objeto in chaleco.objetos.duplicate():
+	for o: Objeto in cual.objetos.duplicate():
 		if not Rect2i(0, 0, bolsas.x, bolsas.y).encloses(Rect2i(o.celda, o.medida())):
 			sobran.append(o)
-			chaleco.quitar(o)
+			cual.quitar(o)
 	var bien := true
 	for o in sobran:
-		if not bien or (not chaleco.guardar(o) and not mochila.guardar(o) and not (almacen != null and almacen.guardar(o))):
+		if not bien or (not cual.guardar(o) and not otro.guardar(o) and not (almacen != null and almacen.guardar(o))):
 			if bien:
-				chaleco.ancho = antes.x      # no hay sitio en ningún lado: se queda como estaba
-				chaleco.alto = antes.y
+				cual.ancho = antes.x      # no hay sitio en ningún lado: se queda como estaba
+				cual.alto = antes.y
 				bien = false
-			if chaleco.hueco(o).x >= 0:
-				chaleco.guardar(o)
+			if cual.hueco(o).x >= 0:
+				cual.guardar(o)
 			else:
-				chaleco.objetos.append(o)
+				cual.objetos.append(o)
 	return bien
 
 
@@ -313,7 +343,7 @@ func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 			return false
 	o.girado = false
 	en.poner(o, Vector2i.ZERO)
-	if en == torso and not ajustar_chaleco():
+	if (en == torso or en == espaldar) and not ajustar_chaleco():
 		# Lo del chaleco viejo no cabe en el nuevo: vuelve todo atrás
 		en.quitar(o)
 		var vuelve := contenedor_de(vieja) if vieja != null else null

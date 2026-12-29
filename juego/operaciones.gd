@@ -11,6 +11,10 @@ const LISTA := {
 		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador y llama al helicóptero."},
 	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 4500, "por_uno": false,
 		"texto": "Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
+	&"selva_rio": {"nombre": "Río negro", "meta": 10, "mapa": &"selva", "clase": &"despejar", "tipo": "Interdicción en la selva", "guardias": true, "pago": 5200, "por_uno": false,
+		"texto": "Amazonas. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
+	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 4300, "por_uno": false,
+		"texto": "Amazonas. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 8200, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
@@ -22,11 +26,33 @@ const LEJOS := 1500.0              ## metros desde los que paga completo
 const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
 
 
+## Cómo se cumple: los de la selva copian a los del valle.
+static func clase(cual: StringName) -> StringName:
+	return LISTA[cual].get("clase", cual)
+
+
+static func mapa(cual: StringName) -> StringName:
+	return LISTA[cual].get("mapa", &"valle")
+
+
+## Cómo se llama a los enemigos de ese mapa.
+static func enemigo(varios := false) -> String:
+	var en_selva := Principal.campana != null and mapa(Principal.campana.operacion) == &"selva" and not Principal.en_base
+	return ("contrabandistas" if varios else "contrabandista") if en_selva else ("talibanes" if varios else "talibán")
+
+
+## Cambia «talibán» por como se llame en ese mapa.
+static func nombrar(texto: String) -> String:
+	if enemigo() == "talibán":
+		return texto
+	return texto.replace("talibanes", "contrabandistas").replace("Talibanes", "Contrabandistas").replace("TALIBANES", "ENEMIGOS").replace("talibán", "contrabandista").replace("Talibán", "Contrabandista")
+
+
 ## [cuántos van, cuántos son, qué se cuenta]
 static func avance(cual: StringName, juego: Principal) -> Array:
 	var gente := juego.patrullas.del_encargo()
 	var meta: int = mini(LISTA[cual].get("meta", 0), gente.size())
-	match cual:
+	match clase(cual):
 		&"reconocer":
 			return [mini(meta, gente.filter(func(g: Guardia) -> bool: return g.marcado or not g.en_pie).size()), meta, "marcados"]
 		&"recuperar":
@@ -42,6 +68,14 @@ static func avance(cual: StringName, juego: Principal) -> Array:
 static func cumplida(cual: StringName, juego: Principal) -> bool:
 	var a := avance(cual, juego)
 	return a[1] > 0 and a[0] >= a[1]
+
+
+## Salir con el rescate urgente: tres cuartos si ya habías cumplido y, si abortas, una parte de lo que llevabas hecho.
+static func pago_urgente(cual: StringName, juego: Principal) -> int:
+	if cumplida(cual, juego):
+		return roundi(pago(cual, juego) * 0.75)
+	var a := avance(cual, juego)
+	return roundi(LISTA[cual].pago * 0.35 * a[0] / maxi(1, a[1]))
 
 
 static func pago(cual: StringName, juego: Principal) -> int:

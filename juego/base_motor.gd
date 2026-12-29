@@ -411,7 +411,7 @@ func ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringName, pie 
 		_texto_der("%d %%" % ceili(o.estado) if o.estado > 0.0 else "ROTA", caja.end - Vector2(10, 18 + pie), 22, color, true)
 	elif o != null and o.caben() > 0:
 		_texto_der("%d/%d" % [o.balas, o.caben()], caja.end - Vector2(10, 18), 24, LED if o.balas == 0 else LETRA, true)
-	elif o == null:
+	elif o == null and caja.size.x > 130.0:
 		_texto_en("Vacía", caja.position + Vector2(12, caja.size.y - 18 - pie), 20, APAGADO)
 
 

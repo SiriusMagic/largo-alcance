@@ -14,6 +14,7 @@ const ASIENTOS: Array[Vector3] = [Vector3(-0.42, 0.55, -0.1), Vector3(0.42, 0.55
 enum Marcha { QUIETA, ANDA, PARADA }
 
 var juego: Principal
+var tirada := false                      ## abandonada junto al camino: no anda, solo se revisa
 var marcha := Marcha.QUIETA
 var motor := 1.0                         ## 0 es roto
 var rapidez := 0.0
@@ -43,6 +44,15 @@ func _ready() -> void:
 	_cuerpo.collision_mask = 0
 	_cuerpo.set_meta(&"camioneta", self)
 	add_child(_cuerpo)
+	if tirada:
+		_cuerpo.remove_meta(&"camioneta")
+		_ruedas[0].rotation.z += 0.35
+		rotation.z = 0.05
+		_faros.visible = false
+		for nodo: Node in [_polvo, _humo, _voz]:
+			nodo.free()
+		set_process(false)
+		return
 	_nube(_polvo, 60, 2.6, Color(0.62, 0.55, 0.45, 0.42))
 	_polvo.position = Vector3(0, 0.3, 2.2)
 	_nube(_humo, 34, 4.0, Color(0.16, 0.16, 0.17, 0.6))

@@ -18,6 +18,8 @@ const ARMAS := {
 		"cada": 0.20, "recarga": 2.2, "fuerza": 0.50, "fuerte": 0.75, "salto": 0.012, "abre": 0.009, "alcance": 280.0, "seguido": true, "sonido": &"tiro_fusil", "precio": 3600, "hace": "Tiros seguidos hasta 280 m"},
 	&"fusil_762": {"nombre": "Fusil de combate", "breve": "FUSIL 7,62", "ranura": &"larga", "kilos": 4.40, "w": 6, "caben": 20, "tipos": [&"c308", &"c308p"],
 		"cada": 0.28, "recarga": 2.4, "fuerza": 0.70, "fuerte": 0.90, "salto": 0.020, "abre": 0.010, "alcance": 340.0, "seguido": true, "sonido": &"tiro_762", "precio": 4700, "hace": "Pega más fuerte y usa la bala del .308"},
+	&"fusil_viejo": {"nombre": "Fusil de asalto 7,62 corto", "breve": "FUSIL VIEJO", "ranura": &"larga", "kilos": 3.80, "w": 6, "caben": 30, "tipos": [&"c39"],
+		"cada": 0.17, "recarga": 2.6, "fuerza": 0.55, "fuerte": 0.92, "salto": 0.018, "abre": 0.014, "alcance": 220.0, "seguido": true, "sonido": &"tiro_762", "precio": 1300, "hace": "El de los talibanes: 30 balas y sus cargadores los llevan ellos"},
 	&"subfusil": {"nombre": "Subfusil 9 mm", "breve": "SUBFUSIL", "ranura": &"larga", "kilos": 2.70, "w": 4, "caben": 25, "tipos": [&"nueve"],
 		"cada": 0.11, "recarga": 1.8, "fuerza": 0.35, "fuerte": 0.45, "salto": 0.008, "abre": 0.016, "alcance": 110.0, "seguido": true, "sonido": &"tiro_subfusil", "precio": 2900, "hace": "Muy rápido, corto y con bala de pistola"},
 	&"escopeta": {"nombre": "Escopeta de corredera", "breve": "ESCOPETA", "ranura": &"larga", "kilos": 3.30, "w": 6, "caben": 6, "tipos": [&"perdigon", &"posta"],
@@ -43,6 +45,7 @@ const BALAS := {
 	&"perforante": {"nombre": "Perforante", "caja": &"caja_perforante", "titulo": "Caja .338 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa las placas de los talibanes", "kilos": 0.045, "precio": 26, "max": 40, "lote": 10, "color": Color("3c454d"), "perfora": true},
 	&"c308": {"nombre": "7,62 común", "caja": &"caja_308", "titulo": "Caja .308 / 7,62", "punta": Color("c98a55"), "hace": "Para el rifle .308 y el fusil de combate", "kilos": 0.024, "precio": 5, "max": 60, "lote": 20, "color": Color("5b5233")},
 	&"c308p": {"nombre": "7,62 perforante", "caja": &"caja_308p", "titulo": "Caja .308 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa placas, para .308 y fusil de combate", "kilos": 0.024, "precio": 14, "max": 60, "lote": 10, "color": Color("32393f"), "perfora": true},
+	&"c39": {"nombre": "7,62 corto", "caja": &"caja_39", "titulo": "Balas 7,62 corto", "punta": Color("b9793f"), "hace": "Para el fusil de asalto que llevan los talibanes", "kilos": 0.016, "precio": 3, "max": 60, "lote": 30, "color": Color("7a6238")},
 	&"c300": {"nombre": ".300 Match", "caja": &"caja_300", "titulo": "Caja .300 Match", "punta": Color("d08a4e"), "hace": "Para el rifle .300", "kilos": 0.030, "precio": 7, "max": 40, "lote": 10, "color": Color("2f4a5c")},
 	&"c50": {"nombre": ".50", "caja": &"caja_50", "titulo": "Caja .50", "punta": Color("6b5340"), "hace": "Para el rifle .50. Atraviesa placas", "kilos": 0.115, "precio": 38, "max": 20, "lote": 5, "color": Color("262a2d"), "perfora": true},
 	&"ligera": {"nombre": "5,56", "caja": &"caja_carabina", "titulo": "Caja 5,56 fusil", "punta": Color("b9793f"), "hace": "Para el fusil de apoyo", "kilos": 0.013, "precio": 4, "max": 60, "lote": 20, "color": Color("6a6a4a")},
@@ -60,6 +63,7 @@ const CARGADORES := {
 	&"cargador_50": {"nombre": "Cargador .50", "kilos": 0.95, "h": 2, "caben": 5, "tipos": [&"c50"], "armas": [&"rifle_50"], "precio": 390},
 	&"cargador_carabina": {"nombre": "Cargador 5,56", "kilos": 0.22, "h": 2, "caben": 20, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 140},
 	&"cargador_762": {"nombre": "Cargador 7,62", "kilos": 0.32, "h": 2, "caben": 20, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 170},
+	&"cargador_39": {"nombre": "Cargador 7,62 corto", "kilos": 0.33, "h": 2, "caben": 30, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 90},
 	&"cargador_subfusil": {"nombre": "Cargador subfusil", "kilos": 0.18, "h": 2, "caben": 25, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 110},
 	&"cargador_pistola": {"nombre": "Cargador 9 mm", "kilos": 0.09, "h": 1, "caben": 12, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 70},
 	&"cargador_45": {"nombre": "Cargador .45", "kilos": 0.11, "h": 1, "caben": 8, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 80},
@@ -84,9 +88,22 @@ const EQUIPO := {
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
 	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 3200},
 	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 6400},
+	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 34.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
+	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(7, 4), "limite": 40.0, "soporte": true, "hace_ver": "28 celdas, con soporte para el panel solar", "precio": 390},
+	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(7, 5), "limite": 46.0, "soporte": true, "hace_ver": "35 celdas y aguanta 6 kg más, con soporte para el panel", "precio": 760},
+	&"panel_chico": {"nombre": "Panel solar 6 W", "categoria": &"tactico", "kilos": 0.28, "w": 1, "h": 2, "ranura": &"panel", "vatios": 6.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 240},
+	&"panel_solar": {"nombre": "Panel solar 10 W", "categoria": &"tactico", "kilos": 0.45, "w": 1, "h": 2, "ranura": &"panel", "vatios": 10.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 480},
+	&"panel_grande": {"nombre": "Panel solar 15 W", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"panel", "vatios": 15.0, "hace_ver": "Carga rápido, pero pesa el doble", "precio": 890},
+	&"bateria_externa": {"nombre": "Cargador portátil 37 Wh", "categoria": &"tactico", "kilos": 0.35, "w": 1, "h": 2, "max": 1, "wh": 37.0, "hace_ver": "Llena la radio, las gafas y el telémetro unas dos veces", "precio": 320},
+	&"bateria_chica": {"nombre": "Cargador portátil 18 Wh", "categoria": &"tactico", "kilos": 0.19, "w": 1, "h": 1, "max": 1, "wh": 18.5, "hace_ver": "La mitad de carga y de peso", "precio": 170},
+	&"ghillie_arido": {"nombre": "Traje de hojarasca árido", "categoria": &"chaleco", "kilos": 2.20, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"arido", "hace_ver": "Quieto te ven mucho menos en el valle. Tapa el panel", "precio": 680},
+	&"ghillie_selva": {"nombre": "Traje de hojarasca de selva", "categoria": &"chaleco", "kilos": 2.20, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"selva", "hace_ver": "Quieto te ven mucho menos en la selva. Tapa el panel", "precio": 680},
+	&"malla_mira": {"nombre": "Malla antirreflejo", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "ranura": &"malla", "hace_ver": "El sol no brilla en el lente: te ven menos al usar la mira", "precio": 95},
+	&"shemagh": {"nombre": "Pañuelo shemagh", "categoria": &"chaleco", "kilos": 0.16, "w": 1, "h": 1, "ranura": &"cara", "hace_ver": "Para la arena y el polvo, y abriga de noche", "precio": 40},
+	&"notas": {"nombre": "Notas de campo", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 3, "hace": "Marca a los enemigos a menos de 900 m", "precio": 60},
 	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "precio": 14},
 	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "precio": 26},
-	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "+60 % de vida y limpia heridas", "precio": 320},
+	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "+160 puntos, corta el sangrado y limpia heridas", "precio": 320},
 	&"purificador": {"nombre": "Filtro purificador", "categoria": &"comida", "kilos": 0.10, "w": 1, "h": 1, "max": 1, "hace": "Limpia el agua que recoges. Dura 25 envases", "precio": 85},
 	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Descansar 1 hora (+30 %)", "precio": 70},
 	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Descansar 1 hora (+40 %)", "precio": 260},
@@ -96,6 +113,7 @@ const EQUIPO := {
 ## Comida y agua: cuánto suben. `queda`: el envase que deja. `sucia`: hay que purificarla o enferma.
 const PROVISIONES := {
 	&"snack": {"nombre": "Frutos secos", "kilos": 0.05, "w": 1, "h": 1, "max": 6, "comida": 8, "precio": 8},
+	&"pan": {"nombre": "Pan plano", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "comida": 14, "agua": -2, "precio": 4},
 	&"chocolate": {"nombre": "Chocolate", "kilos": 0.05, "w": 1, "h": 1, "max": 6, "comida": 7, "descanso": 6, "precio": 10},
 	&"galletas": {"nombre": "Galletas saladas", "kilos": 0.09, "w": 1, "h": 1, "max": 4, "comida": 12, "agua": -3, "precio": 7},
 	&"carne_seca": {"nombre": "Carne seca", "kilos": 0.08, "w": 1, "h": 1, "max": 4, "comida": 16, "agua": -4, "precio": 19},
@@ -156,6 +174,8 @@ static func modelo(id: StringName, traje: Dictionary, bipode := false) -> Node3D
 	match id:
 		&"carabina":
 			return _fusil(Color("3a3c33"), Color("3a3c33"), -0.44, true)
+		&"fusil_viejo":
+			return _fusil(Color("7a4a26"), Color("7a4a26"), -0.44, false)
 		&"fusil_762":
 			return _fusil(Color("6b4a2e"), Color("6b4a2e"), -0.54, false)
 		&"subfusil":
@@ -263,8 +283,8 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 		var chico: bool = CARGADORES[id].h == 1
 		var largo := 1.0 if chico else 1.75
 		var ancho: float = 0.44 if chico else {&"cargador_308": 0.82, &"cargador_300": 0.86, &"cargador_50": 1.05, &"cargador_subfusil": 0.40}.get(id, 0.62)
-		var curvo := id in [&"cargador_carabina", &"cargador_762"]
-		var tono := Colores.liso({&"cargador_762": Color("5a4a36"), &"cargador_300": Color("4a4e52"), &"cargador_45": Color("7d8184")}.get(id, Color("2f3236")), 0.5, 0.3)
+		var curvo := id in [&"cargador_carabina", &"cargador_762", &"cargador_39"]
+		var tono := Colores.liso({&"cargador_762": Color("5a4a36"), &"cargador_39": Color("6b4426"), &"cargador_300": Color("4a4e52"), &"cargador_45": Color("7d8184")}.get(id, Color("2f3236")), 0.5, 0.3)
 		for k in 8:
 			var corre := pow(k / 7.0, 2.0) * 0.40 if curvo else 0.0
 			m.poner(Molde.bloque(Vector3(ancho, largo / 6.6, 0.34), 7.0), tono, Transform3D(Basis(Vector3.BACK, (k / 7.0) * 0.32 if curvo else 0.0), Vector3(corre - (0.12 if curvo else 0.0), largo * (0.5 - (k + 0.5) / 8.0), 0)))
@@ -381,6 +401,77 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				var giro := Basis(Vector3.RIGHT, PI * 0.5) if id == &"galletas" else Basis(Vector3.BACK, k * 0.9 if id != &"chocolate" else 0.0)
 				m.poner(bolita, Colores.liso({&"snack": Color("b98548"), &"chocolate": Color("2e1810"), &"galletas": Color("e3c07c"), &"carne_seca": Color("4a1a12")}[id], 0.6), Transform3D(giro, Vector3((k % 2 - 0.5) * 0.40, -0.12 - (k / 2) * 0.30, 0.14 if id == &"chocolate" else 0.24)))
 			return Vector3(10, -18, -12)
+		&"pan":
+			for k in 3:
+				m.poner(Molde.tubo([[-0.05, 0.80, 0.80], [-0.02, 0.88, 0.88], [0.03, 0.86, 0.86], [0.07, 0.74, 0.74]], 2.0, 26), Colores.liso([Color("c08a4a"), Color("cf9c5c"), Color("d9ab6c")][k], 0.85), Transform3D(Basis(Vector3.BACK, 0.05 * k), Vector3(0.04 * k, k * 0.14, -0.05 * k)))
+			for k in 9:
+				var a := TAU * k / 9.0
+				m.poner(Molde.bola(0.07, 0.015, 0.07), Colores.liso(Color("8a5526"), 0.9), Transform3D(Basis(), Vector3(cos(a) * 0.48 + 0.08, 0.36, sin(a) * 0.48 - 0.1)))
+			return Vector3(38, -20, 0)
+		&"notas":
+			m.poner(Molde.bloque(Vector3(1.15, 1.5, 0.12), 6.0), Colores.liso(Color("4b3a28"), 0.85))
+			m.poner(Molde.bloque(Vector3(1.02, 1.38, 0.05), 6.0), Colores.liso(Color("e4d9bb"), 0.9), Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0.05, 0.02, 0.09)))
+			for k in 6:
+				m.poner(Molde.bloque(Vector3(0.75 - 0.12 * (k % 3), 0.035, 0.02), 3.0), Colores.liso(Color("3a4a6a"), 0.9), Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0.0, 0.46 - k * 0.17, 0.125)))
+			m.poner(Molde.tubo([[-0.6, 0.035, 0.035], [0.5, 0.035, 0.035], [0.62, 0.004, 0.004]], 2.0, 10), rojo, Transform3D(Basis(Vector3.BACK, 0.7), Vector3(0.45, -0.35, 0.18)))
+			return Vector3(14, -20, 0)
+		&"panel_chico", &"panel_solar", &"panel_grande":
+			var ancho := 1.7 if id == &"panel_grande" else (0.85 if id == &"panel_solar" else 0.70)
+			var filas := 4
+			var columnas := 4 if id == &"panel_grande" else 2
+			m.poner(Molde.bloque(Vector3(ancho + 0.14, 1.78, 0.12), 6.0), Colores.polimero())
+			for i in columnas:
+				for k in filas:
+					m.poner(Molde.bloque(Vector3(ancho / columnas - 0.04, 0.38, 0.03), 5.0), Colores.liso(Color("16294a"), 0.18, 0.4), Transform3D(Basis(), Vector3((i - (columnas - 1) * 0.5) * ancho / columnas, 0.62 - k * 0.41, 0.065)))
+			for p: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+				m.poner(Molde.bola(0.06, 0.06, 0.05), negro, Transform3D(Basis(), Vector3(p.x * (ancho * 0.5 + 0.02), p.y * 0.84, 0.05)))
+			return Vector3(10, -28, 0)
+		&"bateria_externa", &"bateria_chica":
+			var alta := 1.75 if id == &"bateria_externa" else 0.95
+			m.poner(Molde.bloque(Vector3(0.88, alta, 0.34), 9.0), Colores.liso(Color("3c4636"), 0.6))
+			m.poner(Molde.bloque(Vector3(0.90, 0.16, 0.36), 7.0), negro, Transform3D(Basis(), Vector3(0, alta * 0.44, 0)))
+			for k in 4:
+				m.poner(Molde.bola(0.035, 0.035, 0.02), Colores.liso(Color("7fe08a"), 0.3), Transform3D(Basis(), Vector3(-0.21 + k * 0.14, alta * 0.26, 0.175)))
+			m.poner(Molde.bloque(Vector3(0.22, 0.05, 0.10), 4.0), Colores.liso(Color("aeb3b7"), 0.3, 0.6), Transform3D(Basis(), Vector3(0, alta * 0.52, 0)))
+			return Vector3(14, -26, 0)
+		&"malla_mira":
+			m.poner(Molde.tubo([[-0.35, 0.70, 0.70], [0.35, 0.70, 0.70], [0.36, 0.60, 0.60], [-0.34, 0.60, 0.60]], 2.0, 30), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+			for k in 7:
+				var x := -0.45 + k * 0.15
+				var l := sqrt(maxf(0.0, 0.36 - x * x))
+				m.poner(Molde.bloque(Vector3(0.03, l * 2.0, 0.03), 3.0), Colores.liso(Color("2c2f2a"), 0.9), Transform3D(Basis(), Vector3(x, 0, 0.05)))
+				m.poner(Molde.bloque(Vector3(l * 2.0, 0.03, 0.03), 3.0), Colores.liso(Color("2c2f2a"), 0.9), Transform3D(Basis(), Vector3(0, x, 0.05)))
+			return Vector3(8, -24, 0)
+		&"shemagh":
+			m.poner(Molde.tubo([[-0.55, 0.62, 0.46], [-0.40, 0.80, 0.62], [0.05, 0.74, 0.56], [0.40, 0.58, 0.44], [0.48, 0.40, 0.30]], 2.2, 26), Colores.tela(Color("a3936c"), 1.4))
+			for k in 4:
+				m.poner(Molde.tubo([[-0.46 + k * 0.22, 0.82 - k * 0.055, 0.64 - k * 0.045], [-0.41 + k * 0.22, 0.82 - k * 0.055, 0.64 - k * 0.045]], 2.2, 26), Colores.tela(Color("5a4f38"), 1.4))
+			m.poner(Molde.tubo([[-0.95, 0.03, 0.03], [-0.5, 0.36, 0.10], [-0.2, 0.20, 0.10]], 2.0, 16), Colores.tela(Color("8f7f5b"), 1.4), Transform3D(Basis(Vector3.BACK, 0.25), Vector3(0.15, 0, 0.52)))
+			return Vector3(14, -24, 0)
+		&"ghillie_arido", &"ghillie_selva":
+			var tonos: Array = [Color("8a7b52"), Color("6e6242"), Color("a3946a")] if id == &"ghillie_arido" else [Color("4a6030"), Color("35491f"), Color("6a7d3f")]
+			m.poner(Molde.tubo([[-0.55, 1.15, 0.40], [-0.2, 1.25, 0.55], [0.3, 1.0, 0.50], [0.55, 0.5, 0.3]], 2.4, 26), Colores.tela(tonos[1], 1.4))
+			var azar := RandomNumberGenerator.new()
+			azar.seed = 3
+			for k in 70:
+				var p := Vector3(azar.randf_range(-1.15, 1.15), azar.randf_range(-0.6, 0.5), azar.randf_range(0.1, 0.55))
+				var hebra := Molde.barra(p, p + Vector3(azar.randf_range(-0.12, 0.12), -azar.randf_range(0.2, 0.42), 0.08), 0.035, 0.012, 4)
+				m.poner(hebra[0], Colores.liso(tonos[k % 3], 0.95), hebra[1])
+			return Vector3(12, -18, 0)
+		&"mochila_ligera", &"mochila_media", &"mochila_grande":
+			var g: float = {&"mochila_ligera": 0.80, &"mochila_media": 1.0, &"mochila_grande": 1.18}[id]
+			var tela := Colores.tela({&"mochila_ligera": Color("6d6a55"), &"mochila_media": Color("5a5f43"), &"mochila_grande": Color("4b4a3a")}[id], 1.4)
+			var correa := Colores.tela(Color("2b2d2a"), 1.4)
+			m.poner(Molde.tubo([[-1.15 * g, 0.66, 0.36], [-1.0 * g, 0.74, 0.44], [0.55 * g, 0.72, 0.42], [0.95 * g, 0.58, 0.34], [1.08 * g, 0.40, 0.22]], 3.6, 26), tela)
+			m.poner(Molde.bloque(Vector3(1.05, 0.85 * g, 0.28), 8.0), tela, Transform3D(Basis(), Vector3(0, -0.45 * g, 0.48)))
+			for x: float in [-0.36, 0.36]:
+				m.poner(Molde.bloque(Vector3(0.10, 2.1 * g, 0.05), 5.0), correa, Transform3D(Basis(), Vector3(x, -0.02, 0.44)))
+			if id != &"mochila_ligera":
+				for x: float in [-0.82, 0.82]:
+					m.poner(Molde.bloque(Vector3(0.24, 0.9 * g, 0.42), 7.0), tela, Transform3D(Basis(), Vector3(x, -0.45 * g, 0.05)))
+			if id == &"mochila_grande":
+				m.poner(Molde.tubo([[-0.72, 0.20, 0.20], [0.72, 0.20, 0.20]], 2.0, 18), Colores.tela(Color("6d6a55"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, -1.32, 0.1)))
+			return Vector3(8, -24, 0)
 		&"lata":
 			m.poner(Molde.tubo([[-0.72, 0.70, 0.70], [-0.68, 0.74, 0.74], [-0.60, 0.70, 0.70], [0.60, 0.70, 0.70], [0.68, 0.74, 0.74], [0.72, 0.70, 0.70]], 2.0, 32), Colores.liso(Color("a9adb0"), 0.3, 0.7))
 			m.poner(Molde.tubo([[-0.54, 0.712, 0.712], [0.54, 0.712, 0.712]], 2.0, 32), Colores.liso(Color("5d6b3a"), 0.6))

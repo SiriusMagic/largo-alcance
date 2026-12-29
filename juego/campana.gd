@@ -10,6 +10,9 @@ const PRECIOS := {&"brujula": 90, &"pila": 25, &"venda": 18, &"torniquete": 45, 
 static var PRECIO := _precios()
 const NOMBRES_KIT: Array[String] = ["Montaña alta", "Reconocimiento ligero", "Lluvia y viento", "Noche", "Tiro largo", "Reserva"]
 
+## Para probar la tienda sin límite: al abrir el juego, el dinero sube hasta aquí.
+const DINERO_DE_PRUEBA := 999999
+
 var presupuesto := 18500
 var minutos := 14 * 60 + 30         ## desde la medianoche del día 1
 var deposito := Contenedor.new("Depósito", 8, 50)
@@ -28,6 +31,8 @@ var canon := 76.0                   ## limpieza del cañón, 0 a 100
 var cerrojo := 84.0                 ## lubricación
 var supresor := 8.0                 ## desgaste
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
+var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
+var misiones := {}                  ## por categoría: turno, desde dónde se cuenta y cuáles se cobraron
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
@@ -83,6 +88,7 @@ func dormir() -> void:
 	vida.agua = maxf(0.0, vida.agua - 14.0)
 	vida.comida = maxf(0.0, vida.comida - 12.0)
 	vida.descanso = maxf(vida.descanso, reposo())
+	vida.sangra.clear()
 	vida.salud = minf(100.0, vida.salud + 25.0 * (1.0 - vida.sucia / 100.0))
 	if vida.sucia > 0.0:
 		vida.sucia = minf(100.0, vida.sucia + 20.0)
@@ -128,7 +134,8 @@ func comprar(id: StringName) -> bool:
 	if presupuesto < precio(id):
 		return false
 	var o := Objeto.nuevo(id, lote(id))
-	if o.caben() > 0:
+	# Las armas traen su cargador lleno; los cargadores sueltos vienen vacíos
+	if o.caben() > 0 and not o.es_arma():
 		o.tiros.clear()
 	if not deposito.guardar(o):
 		return false
@@ -202,19 +209,20 @@ func _en_ranuras() -> Array[Objeto]:
 func equipar_kit(kit: Dictionary) -> Array:
 	var faltan := falta(kit)
 	vaciar_equipo()
-	# Primero el chaleco, que dice cuántas celdas hay
+	# Primero el chaleco y la mochila, que dicen cuántas celdas hay
 	for p: Array in kit.piezas:
-		if Objeto.CATALOGO[p[1].id].get("ranura") == &"chaleco":
-			for o: Objeto in deposito.objetos.duplicate():
-				if o.id == p[1].id and inventario.torso.objetos.is_empty():
-					deposito.quitar(o)
-					inventario.torso.poner(o, Vector2i.ZERO)
+		for a: Contenedor in [inventario.torso, inventario.espaldar]:
+			if Objeto.CATALOGO[p[1].id].get("ranura") == a.ranura:
+				for o: Objeto in deposito.objetos.duplicate():
+					if o.id == p[1].id and a.objetos.is_empty():
+						deposito.quitar(o)
+						a.poner(o, Vector2i.ZERO)
 	inventario.ajustar_chaleco()
 	var sitios := inventario.propios() + inventario.ranuras()
 	for p: Array in kit.piezas:
 		var quiere := _de_datos(p[1])
 		var a: Contenedor = sitios[p[0]]
-		if a == inventario.torso:
+		if a == inventario.torso or a == inventario.espaldar:
 			continue
 		if a == inventario.arnes:
 			if inventario.puesto.id != quiere.id:
@@ -262,8 +270,8 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra"]
-const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "cuentas", "misiones"]
+const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
 	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
@@ -285,6 +293,8 @@ static func de_texto(texto: String) -> Campana:
 		c.set(n, d.get(n, c.get(n)))      # lo que una partida vieja no traía queda como nuevo
 	for n in CUERPO:
 		c.vida.set(n, d.cuerpo.get(n, c.vida.get(n)))
+	if d.cuerpo.has("salud"):           # partidas de antes de las zonas
+		c.vida.salud = d.cuerpo.salud
 	c.vestuario.puesto = d.ropa
 	c.inventario.rapido = d.rapido
 	c.deposito.objetos.assign(d.deposito.map(_de_datos))
@@ -302,6 +312,6 @@ func guardar() -> void:
 
 
 static func cargar() -> Campana:
-	if not FileAccess.file_exists(ARCHIVO):
-		return Campana.new()
-	return de_texto(FileAccess.get_file_as_string(ARCHIVO))
+	var c := de_texto(FileAccess.get_file_as_string(ARCHIVO)) if FileAccess.file_exists(ARCHIVO) else Campana.new()
+	c.presupuesto = maxi(c.presupuesto, DINERO_DE_PRUEBA)
+	return c

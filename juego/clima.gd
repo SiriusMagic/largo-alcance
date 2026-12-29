@@ -1,21 +1,95 @@
 class_name Clima
 extends RefCounted
-## El tiempo del valle. Por ahora es ambiente: mueve la lluvia, la hierba y el polvo, no la bala.
+## El tiempo del valle: cambia cada ocho minutos. Mueve la lluvia, la niebla, la hierba y el polvo, no la bala.
 
 enum Lluvia { NADA, LIGERA }
+enum Cielo { DESPEJADO, NUBLADO, LLUVIA, TORMENTA, NIEBLA, ARENA }
 
 const RUMBO := deg_to_rad(135.0)     ## hacia dónde va el aire: viene del noroeste
+const DURA := 480.0                  ## segundos de cada tiempo
+const NOMBRE := {Cielo.DESPEJADO: "DESPEJADO", Cielo.NUBLADO: "NUBLADO", Cielo.LLUVIA: "LLUVIA", Cielo.TORMENTA: "TORMENTA", Cielo.NIEBLA: "NIEBLA", Cielo.ARENA: "ARENA"}
+## Metros por segundo, cuánto multiplica la niebla, cuánto se ve (1 = todo) y cuánta luz llega al panel.
+const DATOS := {
+	Cielo.DESPEJADO: [4.6, 1.0, 1.0, 1.0], Cielo.NUBLADO: [5.8, 1.3, 1.0, 0.55], Cielo.LLUVIA: [6.2, 1.7, 0.85, 0.25],
+	Cielo.TORMENTA: [10.5, 3.2, 0.60, 0.05], Cielo.NIEBLA: [1.8, 9.0, 0.45, 0.25], Cielo.ARENA: [12.5, 13.0, 0.35, 0.10]}
+## Qué suele venir después, según el mapa.
+const SIGUE := {&"valle": [Cielo.DESPEJADO, Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA, Cielo.ARENA],
+	&"selva": [Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA]}
 
-var lluvia := Lluvia.LIGERA
+var cielo := Cielo.LLUVIA
+var mapa := &"valle"
+var falta := DURA                    ## segundos hasta que cambie
+var fijo := false                    ## lo elegiste en el menú: no cambia solo
 var tiempo := 0.0
 var grados := 18
+var mezcla := 1.0                    ## de 0 a 1 mientras entra el tiempo nuevo
+var antes := Cielo.LLUVIA
+var lluvia: Lluvia:
+	get:
+		return Lluvia.LIGERA if cielo in [Cielo.LLUVIA, Cielo.TORMENTA] else Lluvia.NADA
+	set(cual):
+		if cual != lluvia:
+			poner(Cielo.LLUVIA if cual == Lluvia.LIGERA else Cielo.NUBLADO)
+			mezcla = 1.0
+var _azar := RandomNumberGenerator.new()
+
+
+func poner(cual: Cielo) -> void:
+	antes = cielo
+	cielo = cual
+	mezcla = 0.0
+	falta = DURA
+
+
+## Verdadero cuando acaba de cambiar.
+func avanzar(delta: float) -> bool:
+	tiempo += delta
+	mezcla = minf(1.0, mezcla + delta / 20.0)
+	falta -= delta
+	if falta > 0.0 or fijo:
+		return false
+	var lista: Array = (SIGUE[mapa] as Array).filter(func(c: Cielo) -> bool: return c != cielo)
+	poner(lista[_azar.randi() % lista.size()])
+	return true
+
+
+func _dato(k: int) -> float:
+	return lerpf(DATOS[antes][k], DATOS[cielo][k], mezcla)
+
+
+## Cuánto se espesa el aire.
+func niebla() -> float:
+	return _dato(1)
+
+
+## Cuánto alcanzan a verte, de 0 a 1.
+func vista() -> float:
+	return _dato(2)
+
+
+func luz() -> float:
+	return _dato(3)
+
+
+## Arena en el aire, de 0 a 1.
+func arena() -> float:
+	return mezcla if cielo == Cielo.ARENA else (1.0 - mezcla if antes == Cielo.ARENA else 0.0)
+
+
+## Cuánta agua cae: 0, 1 o 1,7.
+func agua() -> float:
+	return 0.0 if lluvia == Lluvia.NADA else (1.7 if cielo == Cielo.TORMENTA else 1.0)
 
 
 ## Metros por segundo en el plano, con rachas suaves. -Z es el norte.
 func viento() -> Vector3:
-	var rapidez := 5.8 + 0.5 * sin(tiempo * 0.21) + 0.3 * sin(tiempo * 0.67 + 1.0)
+	var rapidez := _dato(0) * (1.0 + 0.09 * sin(tiempo * 0.21) + 0.05 * sin(tiempo * 0.67 + 1.0))
 	return Vector3(sin(RUMBO), 0, -cos(RUMBO)) * rapidez
 
 
+func minutos() -> int:
+	return maxi(1, ceili(falta / 60.0))
+
+
 func texto() -> String:
-	return "LLUVIA: %s • VIENTO: %s m/s NW • %d °C" % ["LIGERA" if lluvia == Lluvia.LIGERA else "NO", Hud.decimal(viento().length()), grados]
+	return "%s • %s m/s NW • %d °C • %s" % [NOMBRE[cielo], Hud.decimal(viento().length()), grados, "FIJO" if fijo else "%d min" % minutos()]

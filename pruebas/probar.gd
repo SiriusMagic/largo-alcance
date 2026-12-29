@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -54,6 +54,11 @@ func correr() -> void:
 			"camioneta": await camioneta()
 			"escuadra": await escuadra()
 			"nocturna": await nocturna()
+			"abortar": await abortar()
+			"heridas": await heridas()
+			"casas": await casas()
+			"selva": await selva()
+			"misiones": await misiones()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -374,7 +379,7 @@ func tactil() -> void:
 			revisar(limpio, "botones sin encimarse, vista %d en %dx%d" % [vista, tam.x, tam.y])
 	j.vista = Jugador.Vista.VALLE
 	j.vista = Jugador.Vista.VALLE
-	juego.hud.bulto_cerca = true
+	juego.hud.bulto_cerca = juego.inventario.bultos[0]
 	juego.hud.eligiendo = true
 	juego.hud._ubicar_botones()
 	revisar(sin_encimar(juego.hud._botones, ["rapido"], Rect2(Vector2.ZERO, juego.hud.size)), "acceso rápido abierto y REGISTRAR sin encimarse")
@@ -430,10 +435,16 @@ func inicio() -> void:
 	var tiempo := juego.clima.tiempo
 	await esperar(0.5)
 	revisar(vida.agua == agua and juego.clima.tiempo == tiempo, "en pausa no pasa el tiempo")
-	await tocar(&"lluvia")
-	revisar(juego.clima.lluvia == Clima.Lluvia.NADA and not juego._voces[&"lluvia"].playing, "la lluvia se apaga")
-	await tocar(&"lluvia")
-	revisar(juego.clima.lluvia == Clima.Lluvia.LIGERA, "y vuelve")
+	var cielos := {}
+	var calla := true
+	for i in 6:
+		await tocar(&"lluvia")
+		cielos[juego.clima.cielo] = true
+		calla = calla and juego._voces[&"lluvia"].playing == (juego.clima.lluvia != Clima.Lluvia.NADA)
+	revisar(cielos.size() == 6 and calla and juego.clima.fijo, "CIELO pasa por los seis y la lluvia suena solo cuando llueve")
+	juego.clima.fijo = false
+	juego.clima.poner(Clima.Cielo.LLUVIA)
+	juego.poner_lluvia(Clima.Lluvia.LIGERA)
 	await tocar(&"sonido")
 	revisar(AudioServer.is_bus_mute(0), "SONIDO silencia")
 	await tocar(&"sonido")
@@ -451,7 +462,7 @@ func inicio() -> void:
 	vida.descanso = 0.0
 	revisar(vida.velocidad(0.7) < 0.55, "sin descanso se anda más lento")
 	vida.descanso = 80.0
-	revisar(is_equal_approx(snappedf(vida.velocidad(0.71), 0.01), 0.86), "con 28,4 kg la velocidad es 86 %")
+	revisar(vida.velocidad(0.6) - vida.velocidad(0.9) > (vida.velocidad(0.3) - vida.velocidad(0.6)) * 1.15, "pasado el 60 %% de carga, cada kilo pesa más (%d %% con la mitad, %d %% casi lleno)" % [roundi(vida.velocidad(0.5) * 100), roundi(vida.velocidad(0.95) * 100)])
 	revisar(not vida.puede_correr(1.05), "con sobrecarga no se corre")
 	j.postura = Jugador.Postura.ACOSTADO
 	await esperar(1.0)
@@ -502,7 +513,7 @@ func ver_todo(c: Contenedor) -> bool:
 func mochila() -> void:
 	var inv := juego.inventario
 	var p := juego.pantalla_mochila
-	revisar(is_equal_approx(snappedf(inv.kilos(), 0.1), 29.0), "empieza con %s kg" % Hud.decimal(inv.kilos()))
+	revisar(is_equal_approx(snappedf(inv.kilos(), 0.1)  , 31.3), "empieza con %s kg" % Hud.decimal(inv.kilos()))
 	revisar(inv.balas() == 40, "40 balas de reserva: cargadores y caja")
 	revisar(inv.propios().all(ver_todo), "nada se encima al empezar")
 	for tam: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(1920, 1440)]:
@@ -526,6 +537,12 @@ func mochila() -> void:
 	for o in caja.objetos:
 		if o.id == &"mochila_simple":
 			rollo = o
+	# La última fila, libre para mover cosas
+	var aparte: Array = []
+	for o in caja.objetos.duplicate():
+		if o.id in [&"manta", &"pila_aa", &"libreta", &"bateria_externa"]:
+			caja.quitar(o)
+			aparte.append(o)
 	# Arrastrar con el dedo: el rollo a la última fila, a la derecha
 	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(4, 3))
 	revisar(rollo.celda == Vector2i(4, 3), "arrastrar mueve la cosa")
@@ -541,6 +558,8 @@ func mochila() -> void:
 	var pesa := rollo.kilos()
 	var linterna := inv.chaleco.en(Vector2i(2, 1))
 	revisar(p.mover(linterna, caja, Vector2i(6, 3), Vector2i(6, 3)), "del chaleco a la mochila")
+	for o: Objeto in aparte:
+		caja.guardar(o)
 	p.elegido = rollo
 	p.hacer(&"desdoblar")
 	revisar(rollo.plegado and "espacio" in p._aviso, "sin sitio no se desdobla")
@@ -1426,6 +1445,7 @@ func nocturna() -> void:
 	var j := juego.jugador
 	var p := juego.patrullas
 	revisar(juego.escuadra.visible and juego.escuadra.gente.all(func(c: Companero) -> bool: return c.global_position.distance_to(j.global_position) < 15.0), "la escuadra baja contigo")
+	juego.energia.enchufado[&"gafas"] = false    # sin el cargador
 	juego._al_tocar(&"gafas")
 	await esperar(1.0)
 	revisar(juego.nocturna and juego.gafas.visible, "GAFAS las enciende")
@@ -1796,7 +1816,7 @@ func base() -> void:
 	await _otra_escena()
 	revisar(not Principal.en_base and juego.patrullas.guardias.size() == Patrullas.TOTAL and not paused, "se despliega en el valle con los talibanes")
 	revisar(juego.jugador.ambiente_mira() != null and Principal.campana == c, "el equipo es el mismo de la base")
-	var bultos := juego.inventario.bultos.map(func(x: Inventario.Bulto) -> String: return x.dentro.nombre)
+	var bultos := juego.inventario.bultos.filter(func(x: Inventario.Bulto) -> bool: return x.mueble == &"").map(func(x: Inventario.Bulto) -> String: return x.dentro.nombre)
 	revisar("Alijo" in bultos and not c.alijo and bultos.size() == 2, "el alijo espera en el valle: %s" % [bultos])
 	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
 	var radio: Objeto = null
@@ -1828,10 +1848,333 @@ func base() -> void:
 	await _pulsar(&"desplegar")
 	await _pulsar(&"confirmar")
 	await _otra_escena()
-	revisar(juego.patrullas.guardias.is_empty() and juego.inventario.bultos.size() == 1, "la práctica sale sin guardias y con un solo bulto")
+	revisar(juego.patrullas.guardias.is_empty() and juego.inventario.bultos.filter(func(x: Inventario.Bulto) -> bool: return x.mueble == &"").size() == 1, "la práctica sale sin guardias y con un solo bulto")
 	revisar(juego.inventario.bultos[0].dentro.objetos.all(func(o: Objeto) -> bool: return o.id != &"radio"), "la radio solo aparece en su encargo")
 	juego.placas_caidas = 2
 	juego._al_tocar(&"a_la_base")
 	await _otra_escena()
 	revisar(Principal.en_base and c.presupuesto == antes + 2600 + 300, "cada placa del campo de tiro paga 150")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
+
+
+# --- 0.11.0 ---------------------------------------------------------------------
+
+func _poner_en(p: Vector3) -> void:
+	juego.jugador.position = p
+	juego.jugador.velocity = Vector3.ZERO
+
+
+## ABORTAR: dos toques, llega donde estés, espanta y se cobra una parte.
+func abortar() -> void:
+	await _salida_con(&"despejar")
+	var j := juego.jugador
+	var p := juego.patrullas
+	juego.vida.set("salud", 100.0)
+	_poner_en(Vector3(Mundo.camino(700.0), juego.mundo.altura(Mundo.camino(700.0), 700.0) + 0.2, 700.0))
+	juego.escuadra.formar()
+	await esperar(0.5)
+	juego.senal = 80.0
+	juego.hud.canal = true
+	for g in p.guardias.slice(0, 5):
+		g.caer()
+	juego._al_tocar(&"radio_abortar")
+	revisar(not is_instance_valid(juego.recogida), "un toque en ABORTAR solo pide confirmar")
+	juego.senal = 80.0
+	juego._al_tocar(&"radio_abortar")
+	revisar(is_instance_valid(juego.recogida) and juego.recogida.urgente, "el segundo toque llama al rescate")
+	if not is_instance_valid(juego.recogida):
+		return
+	var r := juego.recogida
+	var lejos := Vector2(r.lugar.x - j.position.x, r.lugar.z - j.position.z).length()
+	revisar(r.llega >= 90.0 and r.llega <= 150.0 and lejos < 130.0, "llega en %d s a un claro a %d m, sin volver al Mirador" % [roundi(r.llega), roundi(lejos)])
+	# Unos cuantos cerca, para ver que huyan
+	var cerca: Array = p.guardias.filter(func(g: Guardia) -> bool: return g.en_pie).slice(0, 6)
+	r.tiempo = r.llega - Recogida.RASANTE
+	var bajo := INF
+	var choca := false
+	var huyen := {}
+	for i in 60 * 60:
+		await physics_frame
+		juego.vida.salud = 100.0
+		for k in cerca.size():
+			if i == 60:
+				cerca[k].position = r.lugar + Vector3(cos(k), 0, sin(k)) * 38.0
+				cerca[k].position.y = juego.mundo.altura(cerca[k].position.x, cerca[k].position.z)
+		for g: Guardia in cerca:
+			if g.estado == Guardia.Estado.HUYE or g.estado == Guardia.Estado.CUBRE:
+				huyen[g] = true
+		if r.heli.visible and r.fase == Recogida.Fase.VIENE and Vector2(r.heli.position.x - r.lugar.x, r.heli.position.z - r.lugar.z).length() > 60.0:
+			var alto := r.heli.position.y - juego.mundo.altura(r.heli.position.x, r.heli.position.z)
+			bajo = minf(bajo, alto)
+			choca = choca or alto < 3.0
+		if r.fase == Recogida.Fase.POSADO:
+			break
+	revisar(r.fase == Recogida.Fase.POSADO, "aterriza")
+	revisar(bajo < 40.0 and not choca, "pasa bajo, a %d m del suelo, sin chocar" % roundi(bajo))
+	revisar(huyen.size() >= 3, "espanta a %d de %d que estaban cerca" % [huyen.size(), cerca.size()])
+	_poner_en(r.lugar + Vector3(1.7, 0.3, -0.6))
+	await esperar(0.3)
+	revisar(r.se_puede_subir(), "se sube por la puerta")
+	var antes := Principal.campana.presupuesto
+	r.subir()
+	r.saltar()
+	await esperar(2.0)
+	await _otra_escena()
+	var i := Principal.campana.informe
+	revisar(Principal.en_base and i.abortada and i.salvo and i.pago > 0 and i.pago < 4500 * 0.35 and Principal.campana.presupuesto > antes, "vuelves a salvo y cobras una parte: %s de 4500" % i.pago)
+	# La inteligencia: un tiro cerca los manda a cubrirse, a huir o a rodear
+	await _salida_con(&"despejar")
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	_poner_en(Vector3(0, juego.mundo.altura(0, 1078) + 0.2, 1078))
+	var visto := {}
+	for ronda in 3:
+		for g in juego.patrullas.guardias:
+			if g.en_pie and not g.escondido:
+				juego.patrullas.pego_una_bala(g.global_position + Vector3(2, 0, 1), juego.jugador.ojos())
+				break
+		juego.patrullas.se_oyo_un_tiro(juego.jugador.global_position + Vector3(0, 0, -300), false, 1.6)
+		for f in 60 * 8:
+			await physics_frame
+			juego.vida.salud = 100.0
+			for g in juego.patrullas.guardias:
+				visto[g.estado] = true
+	revisar(visto.has(Guardia.Estado.CUBRE), "con los tiros, alguno se cubre")
+	var g2: Guardia = juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie)[4]
+	var desde := g2.global_position
+	g2.huir(juego.jugador.global_position, 12.0)
+	await esperar(5.0)
+	revisar(g2.estado == Guardia.Estado.HUYE and g2.global_position.distance_to(juego.jugador.global_position) > desde.distance_to(juego.jugador.global_position), "y si huye, se aleja")
+
+
+## Zonas, sangrado, energía, cuerpos, dar y pedir, clima.
+func heridas() -> void:
+	var v := Supervivencia.new()
+	var suma := 0.0
+	for z: StringName in v.zonas:
+		suma += v.zonas[z]
+	revisar(is_equal_approx(suma, 445.0) and v.zonas.size() == 7, "siete zonas y 445 puntos")
+	v.herir(10.0, &"brazo_izq")
+	revisar(v.zonas[&"brazo_izq"] < 60.0 and v.zonas[&"torax"] == 88.0, "el golpe baja solo su zona")
+	v.sangra.clear()
+	var sin: Array = v.usar(&"torniquete")
+	revisar(not sin[0], "sin hemorragia grave el torniquete no se gasta: «%s»" % sin[1])
+	v.sangra[&"pierna_der"] = Supervivencia.Sangra.GRAVE
+	v.usar(&"venda", &"pierna_der")
+	revisar(v.sangra.has(&"pierna_der"), "una venda no corta una hemorragia grave")
+	revisar(v.usar(&"torniquete", &"pierna_der")[0] and v.sangra.is_empty(), "el torniquete sí")
+	v.zonas[&"torax"] = 40.0
+	v.usar(&"venda", &"torax")
+	revisar(is_equal_approx(v.zonas[&"torax"], 70.0), "la venda cura 30 puntos donde la pones")
+	v.usar(&"kit_medico")
+	revisar(v.salud > 99.9, "el kit médico cura todo")
+	revisar(v.herir(80.0, &"cabeza"), "la cabeza sin puntos te tumba")
+	await _salida_con(&"despejar")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	# Energía
+	var inv := juego.inventario
+	var e := juego.energia
+	var b := inv.bateria()
+	b.estado = 40.0
+	juego.vida.pila_radio = 50.0
+	e.modo = Energia.Modo.AL_SOL
+	for k in 20:
+		e.tick(3.0, inv, juego.vida, 12.0, 1.0, 1.0, false)
+	revisar(e.entra > 2.0 and e.ritmo > 0.0, "a mediodía entran %s W, +%s %% por minuto" % [Hud.decimal(e.entra), Hud.decimal(e.ritmo)])
+	revisar(juego.vida.pila_radio > 50.5, "el cargador llena la radio: %s %%" % Hud.decimal(juego.vida.pila_radio))
+	e.tick(3.0, inv, juego.vida, 1.0, 1.0, 1.0, false)
+	revisar(e.entra < 0.01, "de noche el panel no da nada")
+	e.modo = Energia.Modo.CUBIERTO
+	e.tick(3.0, inv, juego.vida, 12.0, 1.0, 1.0, false)
+	revisar(e.entra < 0.01 and e.destello == 0.0, "tapado no carga ni brilla")
+	# Cuerpos
+	var g: Guardia = juego.patrullas.guardias[3]
+	g.caer()
+	await esperar(0.3)
+	_poner_en(g.global_position + Vector3(0.8, 0.3, 0.8))
+	await esperar(0.4)
+	revisar(juego.hud.bulto_cerca != null and juego.hud.bulto_cerca.cuerpo != &"", "junto a un caído sale REVISAR")
+	juego._al_tocar(&"registrar")
+	await esperar(1.0)
+	revisar(not juego.pantalla_mochila.visible, "revisar toma su tiempo")
+	await esperar(3.0)
+	revisar(juego.pantalla_mochila.visible and not paused and juego.revisados[0] == 1, "se abre sin detener el juego")
+	juego.pantalla_mochila._tocar(&"cerrar")
+	# Dar y pedir
+	var c: Companero = juego.escuadra.gente[2]
+	_poner_en(Vector3(0, juego.mundo.altura(0, 1078) + 0.2, 1078))
+	juego.escuadra.formar()
+	var vendas := inv.cuantos(&"venda")
+	revisar(juego.escuadra.pedir(c, &"venda")[0] and inv.cuantos(&"venda") > vendas, "el médico te pasa vendas")
+	vendas = inv.cuantos(&"venda")
+	revisar(juego.escuadra.dar(c, &"venda")[0] and inv.cuantos(&"venda") < vendas, "y se las puedes devolver")
+	# Clima
+	var clima := juego.clima
+	clima.fijo = false
+	clima.falta = 0.5
+	var antes := clima.cielo
+	await esperar(1.0)
+	revisar(clima.cielo != antes and clima.falta > 470.0, "a los 8 minutos cambia el cielo: %s" % clima.texto())
+	clima.poner(Clima.Cielo.NIEBLA)
+	clima.mezcla = 1.0
+	var ve := clima.vista()
+	clima.poner(Clima.Cielo.DESPEJADO)
+	clima.mezcla = 1.0
+	revisar(ve < clima.vista() * 0.7, "con niebla te ven bastante menos")
+	# Hojarasca y malla
+	inv.capa.objetos.assign([Objeto.nuevo(&"ghillie_arido")])
+	juego.jugador.velocity = Vector3.ZERO
+	juego.jugador.cambiar_postura(Jugador.Postura.ACOSTADO)
+	var bien := juego._hojarasca()
+	inv.capa.objetos.assign([Objeto.nuevo(&"ghillie_selva")])
+	revisar(bien < 0.5 and juego._hojarasca() > 1.0, "la hojarasca del valle esconde y la de selva delata")
+	# Animales
+	juego.fauna.espantar_aves(true)
+	revisar(not juego.fauna._posadas and juego.fauna.cabras.size() == 5, "hay cabras y las aves levantan vuelo")
+	# Guardar y leer
+	juego.vida.sangra[&"pierna_izq"] = 1
+	var otra := Campana.de_texto(Principal.campana.a_texto())
+	revisar(otra.vida.sangra.get(&"pierna_izq", 0) == 1 and otra.inventario.capa.objetos.size() == 1 and otra.inventario.panel.objetos.size() == inv.panel.objetos.size(), "se guardan heridas, traje y panel")
+
+
+func casas() -> void:
+	await _salida_con(&"despejar")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	var lista := juego.mundo.casas
+	revisar(lista.size() == 5, "cinco casas abiertas")
+	var muebles := juego.inventario.bultos.filter(func(b: Inventario.Bulto) -> bool: return b.mueble != &"")
+	revisar(muebles.size() >= 12, "%d muebles para revisar" % muebles.size())
+	for n in lista.size():
+		var c := lista[n]
+		var puerta := c.puerta()
+		var frente := c.global_basis.z.normalized()
+		var fuera := puerta + frente * 1.4
+		fuera.y = juego.mundo.altura(fuera.x, fuera.z) + 0.3
+		_poner_en(fuera)
+		juego.jugador.guinada = atan2(frente.x, frente.z)
+		await esperar(0.5)
+		juego.hud.palanca = Vector2(0, -1)
+		await esperar(1.2)
+		var paso := c.adentro(juego.jugador.global_position)
+		juego.hud.palanca = Vector2.ZERO
+		_poner_en(fuera)
+		await esperar(0.3)
+		var hay := juego.hud.puerta
+		juego._al_tocar(&"puerta")
+		await esperar(1.0)
+		juego.hud.palanca = Vector2(0, -1)
+		await esperar(1.6)
+		juego.hud.palanca = Vector2.ZERO
+		if paso or hay != &"ABRIR" or not c.adentro(juego.jugador.global_position):
+			print("        ", paso, " ", hay, " fuera ", c.to_local(fuera), " quedó ", c.to_local(juego.jugador.global_position), " puerta ", c.to_local(puerta), " abierta ", c.abierta)
+		revisar(not paso and hay == &"ABRIR" and c.adentro(juego.jugador.global_position), "casa %d: cerrada no pasas, abierta entras" % (n + 1))
+		if n == 0:
+			revisar(juego.cobertura(juego.jugador.global_position) < 0.3, "bajo techo no da el sol")
+		var alcanza := 0
+		for cual in c.lleva:
+			var m := c.lugar_de(cual)
+			var hacia := c.global_position - m
+			hacia.y = 0.0
+			_poner_en(m + hacia.normalized() * 1.1)
+			await esperar(0.35)
+			if juego.hud.bulto_cerca != null and juego.hud.bulto_cerca.mueble != &"":
+				alcanza += 1
+		revisar(alcanza == c.lleva.size(), "casa %d: se revisan sus %d muebles" % [n + 1, alcanza])
+	var con_gas := lista.filter(func(c: Casa) -> bool: return c.con_gas)
+	revisar(not con_gas.is_empty(), "hay casas con cilindro de gas")
+	var gas: Node3D = null
+	for s: Node in con_gas[0].find_children("*", "StaticBody3D", true, false):
+		if s.has_meta(&"explosivo"):
+			gas = s
+	var g: Guardia = juego.patrullas.guardias[2]
+	g.position = gas.global_position + Vector3(3, 0, 0)
+	var alla := gas.global_position + Vector3(30, 0, 0)
+	_poner_en(Vector3(alla.x, juego.mundo.altura(alla.x, alla.z) + 0.2, alla.z))
+	juego.vida.salud = 100.0
+	await esperar(0.5)
+	juego.explotar(gas)
+	await esperar(0.3)
+	revisar(not g.en_pie and not is_instance_valid(gas), "el gas explota y alcanza al que está al lado")
+	revisar(juego.vida.salud > 99.0, "a 30 m no te pasa nada")
+
+
+func selva() -> void:
+	await _salida_con(&"selva_rio")
+	var j := juego.jugador
+	revisar(juego.mundo.selva != null and juego.patrullas.guardias.size() == Patrullas.EN_LA_SELVA, "el Amazonas carga con %d contrabandistas" % juego.patrullas.guardias.size())
+	revisar(j.is_on_floor() and juego.mundo.casas.size() == 7, "pisas el claro y hay siete chozas")
+	revisar(Operaciones.nombrar("Talibán abatido") == "Contrabandista abatido", "se les llama por su nombre")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	var espacio := j.get_world_3d().direct_space_state
+	var peor := 0.0
+	var n := 0
+	for i in 200:
+		var x := randf_range(-400, 400)
+		var z := randf_range(200, 1200)
+		var y := juego.mundo.altura(x, z)
+		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 0.5, z), Vector3(x, y - 0.5, z), 1))
+		if not golpe.is_empty():
+			peor = maxf(peor, absf(golpe.position.y - y))
+			n += 1
+	revisar(peor < 0.3 and n > 150, "el suelo que se ve es el que se pisa (peor %.2f m)" % peor)
+	_poner_en(Vector3(-10, juego.mundo.altura(-10, 800) + 0.3, 800))
+	await esperar(0.5)
+	revisar(juego.senal < 90.0 and juego.senal > 15.0, "la selva come señal: %d %%" % roundi(juego.senal))
+	revisar(juego.fauna.cabras.size() == 4 and juego.fauna.perro.is_empty(), "hay animales de la selva")
+	_poner_en(Vector3(0, juego.mundo.altura(0, 1040) + 0.3, 1040))
+	# Caminar al norte entre los árboles
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	var desde := j.global_position
+	j.guinada = 0.0
+	juego.hud.palanca = Vector2(0, -1)
+	await esperar(20.0)
+	juego.hud.palanca = Vector2.ZERO
+	revisar(desde.distance_to(j.global_position) > 40.0, "se avanza entre los troncos: %d m en 20 s" % roundi(desde.distance_to(j.global_position)))
+	# Agua del río y recogida
+	var orilla := Vector3(Selva.rio(700.0) + Selva.ANCHO + 1.0, 0, 700.0)
+	_poner_en(Vector3(orilla.x, juego.mundo.altura(orilla.x, orilla.z) + 0.4, orilla.z))
+	await esperar(0.5)
+	revisar(juego.hay_agua_cerca(), "en la orilla se puede recolectar agua")
+	for g in juego.patrullas.guardias.slice(0, 10):
+		g.caer()
+	revisar(Operaciones.cumplida(&"selva_rio", juego), "con diez abatidos se cumple")
+	_poner_en(Vector3(0, juego.mundo.altura(0, 1078) + 0.3, 1078))
+	await esperar(0.5)
+	juego.senal = 90.0
+	juego.pedir_extraccion()
+	revisar(is_instance_valid(juego.recogida), "el helicóptero viene al claro")
+	if is_instance_valid(juego.recogida):
+		var r := juego.recogida
+		r.tiempo = r.llega - 0.2
+		await esperar(0.6)
+		_poner_en(r.lugar + Vector3(1.7, 0.3, -0.6))
+		await esperar(0.3)
+		r.subir()
+		r.saltar()
+		await esperar(2.0)
+		await _otra_escena()
+		revisar(Principal.campana.informe.cumplida and Principal.campana.informe.pago == 5200, "vuelves y cobras %s" % Principal.campana.informe.pago)
+		revisar(Misiones.lleva(&"amazonas", Principal.campana) == 1 and Misiones.lleva(&"ev_rio", Principal.campana) == 10, "y cuenta para las misiones del Amazonas")
+
+
+func misiones() -> void:
+	var c := Campana.new()
+	revisar(Misiones.CATEGORIAS.size() == 4 and Misiones.CATEGORIAS.all(func(k: Array) -> bool: return Misiones.de(k[0], c).size() >= 1), "cuatro categorías con misiones")
+	revisar(Misiones.LISTA.values().all(func(d: Array) -> bool: return Operaciones.LISTA.has(d[6])), "cada una dice dónde se hace")
+	Misiones.contar(c, &"cumplidas", 2)
+	revisar(Misiones.lleva(&"primera", c) == 1 and Misiones.lleva(&"sem_cumplir", c) == 2 and not Misiones.cobrar(&"sem_cumplir", c), "la cuenta avanza y no se cobra antes de tiempo")
+	Misiones.contar(c, &"cumplidas")
+	var antes := c.presupuesto
+	revisar(Misiones.cobrar(&"sem_cumplir", c) and c.presupuesto == antes + 5000 and not Misiones.cobrar(&"sem_cumplir", c), "se cobra una sola vez")
+	c = Campana.de_texto(c.a_texto())
+	revisar(Misiones.cobrada(&"sem_cumplir", c), "y queda guardado")
+	c.minutos += 7 * 1440
+	revisar(not Misiones.cobrada(&"sem_cumplir", c) and Misiones.lleva(&"sem_cumplir", c) == 0 and Misiones.lleva(&"cinco", c) == 3, "a la semana la semanal empieza de cero y la campaña sigue")
+	Misiones.contar(c, &"metros", 1200)
+	Misiones.contar(c, &"metros", 800)
+	revisar(Misiones.lleva(&"dos_mil", c) == 1200, "el tiro más largo es una marca, no una suma")
+	# Tienda y panel
+	revisar(Campana.DINERO_DE_PRUEBA == 999999 and Campana.cargar().presupuesto >= 999999, "la partida abre con 999 999 para probar")
+	c.presupuesto = 99999
+	revisar(c.comprar(&"rifle_308") and c.deposito.todo().any(func(o: Objeto) -> bool: return o.id == &"rifle_308" and o.balas == 10), "un arma comprada trae su cargador lleno")
+	await process_frame

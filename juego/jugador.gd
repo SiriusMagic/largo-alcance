@@ -43,6 +43,7 @@ var _sombra := MeshInstance3D.new()
 var _ojos := OJOS[0]
 var mundo: Mundo
 var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
+var delata := 1.0                 ## una bengala encima o el reflejo del panel: te ven desde más lejos
 var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
 signal piso
@@ -80,6 +81,11 @@ func _ready() -> void:
 
 func vestir(traje: Dictionary) -> void:
 	_figura.rehacer(traje)
+
+
+## El panel solar en la tapa de la mochila.
+func mostrar_panel(si: bool) -> void:
+	_figura.mostrar_panel(si)
 
 
 func empunar(cual: StringName) -> void:
@@ -224,7 +230,8 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	move_and_slide()
 	if en_aire and is_on_floor() and bajando > 8.0:
 		cayo.emit(bajando)
-	position.x = clampf(position.x, -LIMITE, LIMITE)
+	var lejos := LIMITE if mundo == null else mundo.limite
+	position.x = clampf(position.x, -lejos, lejos)
 	position.z = clampf(position.z, -LIMITE, TerrenoDatos.SUR - 90.0)
 	# Red de seguridad: si algo lo mete bajo el terreno, vuelve a la superficie
 	var piso_y: float = suelo.call(position.x, position.z)
@@ -284,13 +291,20 @@ func _actualizar_camaras() -> void:
 	# Acostado, la cámara se aleja y sube para que las botas no tapen el valle
 	var tendido := clampf((1.02 - _ojos) / 0.66, 0.0, 1.0)
 	var lugar := pivote + base * Vector3(0.40, 0.10, 2.45).lerp(Vector3(0.70, 0.10, 1.55), _apunta).lerp(Vector3(0.75, 0.62, 3.9), tendido * (1.0 - _apunta * 0.6))
-	_camara.fov = lerpf(58.0, 40.0, _apunta)
+	var techado := false
+	if mundo != null:
+		for c in mundo.casas:
+			techado = techado or c.adentro(pivote)
+	# Dentro de una casa la cámara va pegada al hombro y no mira el suelo desde el techo
+	if techado and tendido < 0.5:
+		lugar = pivote + base * Vector3(0.36, 0.22, 1.45)
+	_camara.fov = lerpf(66.0 if techado else 58.0, 40.0, _apunta)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)
 	if not pared.is_empty():
 		lugar = pared.position + (pivote - pared.position).normalized() * 0.35
 	# Y siempre algo por encima del suelo, para no verlo por debajo
-	var abajo := PhysicsRayQueryParameters3D.create(lugar + Vector3(0, 2.5, 0), lugar - Vector3(0, 0.75, 0), 1)
+	var abajo := PhysicsRayQueryParameters3D.create(lugar + Vector3(0, 0.05 if techado else 2.5, 0), lugar - Vector3(0, 0.75, 0), 1)
 	var suelo := get_world_3d().direct_space_state.intersect_ray(abajo)
 	if not suelo.is_empty() and suelo.position.y < pivote.y + 1.5:
 		lugar.y = maxf(lugar.y, suelo.position.y + 0.75)

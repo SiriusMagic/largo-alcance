@@ -18,6 +18,8 @@ var postura := 0
 var blanco: Guardia                 ## a quién le está tirando
 var paciente: Companero             ## solo el médico; nada = eres tú
 var figura := Operador.new()
+var cosas := {}                     ## lo que lleva para compartir: qué -> cuánto
+var con_panel := false              ## el de la radio, si le diste el tuyo
 var _andando := false
 var _curando := 0.0
 var _gatillo := 0.0
@@ -27,6 +29,7 @@ var _sombra := MeshInstance3D.new()
 
 func _ready() -> void:
 	_azar.seed = hash(rol)
+	cosas = (Escuadra.LLEVA[rol] as Dictionary).duplicate()
 	_lado = 1.0 if _azar.randf() < 0.5 else -1.0
 	figura.traje = Escuadra.traje_de(rol, escuadra.de_noche)
 	add_child(figura)

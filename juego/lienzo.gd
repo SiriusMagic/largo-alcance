@@ -102,6 +102,12 @@ func _texto_max(texto: String, c: Vector2, tam: int, color: Color, ancho: float)
 	_texto(texto, c, tam, color)
 
 
+func _texto_max_izq(texto: String, p: Vector2, tam: int, color: Color, ancho: float) -> void:
+	while tam > 13 and _ancho(texto, tam) > ancho:
+		tam -= 1
+	_texto_en(texto, p, tam, color)
+
+
 func _texto_izq(texto: String, base: Vector2, tam: int, color: Color) -> void:
 	var fuente := get_theme_default_font()
 	draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(0, 0, 0, 0.55))

@@ -141,7 +141,11 @@ func _draw() -> void:
 				&"paquetes": _paquetes()
 				_: _equipamiento()
 		&"contactos": _contactos()
-		&"operaciones": _operaciones()
+		&"operaciones":
+			if sub == &"misiones":
+				_misiones()
+			else:
+				_operaciones()
 		&"armero":
 			match sub:
 				&"recarga": _recarga()
@@ -236,7 +240,7 @@ func _entrada() -> void:
 	var kilos := inv.kilos()
 	for f: Array in [["termometro", "Temp. corporal", "%s °C" % decimal(v.temperatura), v.color_temperatura()], ["cama", "Descanso", "%d %%" % roundi(v.descanso), Supervivencia.color_barra(v.descanso, LETRA)],
 			["gota", "Agua", "%d %%" % roundi(v.agua), Supervivencia.color_barra(v.agua, LETRA)], ["muslo", "Comida", "%d %%" % roundi(v.comida), Supervivencia.color_barra(v.comida, LETRA)],
-			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(Inventario.LIMITE)], VERDE if kilos <= 35.0 else (AMBAR if kilos <= Inventario.LIMITE else LED)],
+			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], VERDE if kilos <= 35.0 else (AMBAR if kilos <= juego.inventario.limite() else LED)],
 			["rifle", inv.puesto.nombre(), "%d / %d • %d de reserva" % [juego.cargador, inv.puesto.caben(), inv.balas()], LETRA if juego.cargador > 0 else LED]]:
 		icono(f[0], Vector2(caja.position.x + 36, y), 15)
 		_texto_en(f[1], Vector2(caja.position.x + 70, y), 25, APAGADO)
@@ -255,7 +259,7 @@ func _boton_desplegar(caja: Rect2, id: StringName, texto := "DESPLEGAR") -> void
 
 
 func _clima() -> String:
-	return "LLUVIA: %s • VIENTO: %s m/s NW • %d °C" % ["LIGERA" if _c.lluvia else "NO", decimal(juego.clima.viento().length()), _c.grados]
+	return "%s • VIENTO: %s m/s • %d °C" % ["LLUVIA" if _c.lluvia else "SIN LLUVIA", decimal(juego.clima.viento().length()), _c.grados + (9 if Operaciones.mapa(_c.operacion) == &"selva" else 0)]
 
 
 # --- Personaje: equipamiento --------------------------------------------------------------------
@@ -275,7 +279,7 @@ func _equipamiento() -> void:
 	var kilos := inv.kilos()
 	boton(&"ver_puesto", Rect2(caja.position + Vector2(10, 10), Vector2(170, 46)), "Puesto", not _ver_mochila, 26)
 	boton(&"ver_mochila", Rect2(caja.position + Vector2(190, 10), Vector2(170, 46)), "Mochila", _ver_mochila, 26)
-	_texto_der("%s / %s kg" % [decimal(kilos), decimal(Inventario.LIMITE)], caja.position + Vector2(ancho - 20, 33), 32, VERDE if kilos <= 35.0 else (AMBAR if kilos <= Inventario.LIMITE else LED))
+	_texto_der("%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], caja.position + Vector2(ancho - 20, 33), 32, VERDE if kilos <= 35.0 else (AMBAR if kilos <= juego.inventario.limite() else LED))
 	var y := caja.position.y + 66
 	var b := (ancho - 50) / 4.0
 	for i in 4:
@@ -318,17 +322,24 @@ func _ranuras(caja: Rect2) -> void:
 	ranura(inv.espalda, Rect2(pecho.position.x + 20 + p, pecho.end.y - 128, p, 118), "Espalda", &"placa_ceramica")
 	# Lo que viste, con acceso directo
 	var ropa := Rect2(x + lado + medio + h * 2, y + alto + h, lado, alto)
+	var franja := (alto - h) * 0.5
+	ropa.size.y = franja
 	boton(&"ir_uniforme", ropa)
-	icono("camisa", ropa.get_center() - Vector2(0, 14), 32)
-	_texto_max("Uniforme", ropa.get_center() + Vector2(0, 44), 23, APAGADO, lado - 12)
+	ranura(inv.capa, Rect2(ropa.position.x, ropa.end.y + h, lado, franja), "Ghillie", &"ghillie_arido")
+	icono("camisa", ropa.get_center() - Vector2(0, 12), 20)
+	_texto_max("Uniforme", ropa.get_center() + Vector2(0, 26), 23, APAGADO, lado - 12)
 	y += alto * 2 + h * 2
 	draw_rect(Rect2(x, y, caja.size.x, 46), Color(0.05, 0.06, 0.07, 1))
 	_texto_der("Armas", Vector2(caja.end.x - 12, y + 24), 27, LETRA)
 	y += 46 + h
 	var largo := lado + medio + h
-	ranura(inv.arnes, Rect2(x, y, largo, alto), "En arnés", &"rifle")
+	var chica := lado * 0.62
+	ranura(inv.arnes, Rect2(x, y, largo - chica - h, alto), "En arnés", &"rifle")
+	ranura(inv.malla, Rect2(x + largo - chica, y, chica, alto), "Malla", &"malla_mira")
 	ranura(inv.pistolera, Rect2(x + largo + h, y, lado, alto), "Pistola", &"pistola")
-	ranura(inv.colgada, Rect2(x, y + alto + h, largo, alto), "En la espalda", &"carabina")
+	ranura(inv.colgada, Rect2(x, y + alto + h, largo - (chica + h) * 2, alto), "En la espalda", &"carabina")
+	ranura(inv.espaldar, Rect2(x + largo - chica * 2 - h, y + alto + h, chica, alto), "Mochila", &"mochila_media")
+	ranura(inv.panel, Rect2(x + largo - chica, y + alto + h, chica, alto), "Panel", &"panel_solar")
 	ranura(inv.filo, Rect2(x + largo + h, y + alto + h, lado, alto), "Cuchillo", &"cuchillo")
 
 
@@ -441,10 +452,9 @@ func _vida() -> void:
 		draw_line(Vector2(m, 112 + k * 92), Vector2(der.position.x - 30, 112 + k * 92), Color(1, 1, 1, 0.045), 1)
 	Iconos.silueta(self, c, alto, Hud.zonas(v, carga))
 	var u := alto / 100.0
-	var brazos := "Firmes" if v.brazos_mal() < 0.2 else ("Con frío" if v.temperatura < 35.9 else "Cansados")
-	var piernas := "Bien" if v.piernas_mal(carga) < 0.2 else ("Torcedura" if v.torcedura > 20.0 else ("Sobrecarga" if carga > 1.0 else "Fatiga leve"))
-	for n: Array in [[Vector2(5, -40), 1.0, "CABEZA / CUELLO:", "OK" if v.salud > 35.0 else "Golpeado", VERDE if v.salud > 35.0 else LED], [Vector2(-6, -20), -1.0, "TORSO:", "%s °C" % decimal(v.temperatura), v.color_temperatura()],
-			[Vector2(17, -8), 1.0, "BRAZOS:", brazos, LETRA if v.brazos_mal() < 0.2 else AMBAR], [Vector2(7, 24), 1.0, "PIERNAS:", piernas, LETRA if v.piernas_mal(carga) < 0.2 else AMBAR]]:
+	for z: StringName in PantallaMochila.ZONA_EN:
+		var d: Array = PantallaMochila.ZONA_EN[z]
+		var n: Array = [d[0], d[1], (Supervivencia.ZONAS[z][0] as String).to_upper() + ":", "%d/%d" % [ceili(v.zonas[z]), roundi(Supervivencia.ZONAS[z][1])], Hud.color_zona(v, z)]
 		var p: Vector2 = c + (n[0] as Vector2) * u
 		var lado: float = n[1]
 		var codo := p + Vector2(lado * 9 * u, -3.5 * u)
@@ -462,7 +472,9 @@ func _vida() -> void:
 		lesion = "Mal del estómago"
 	elif v.torcedura >= 1.0:
 		lesion = "Torcedura, %d %%" % roundi(v.torcedura)
-	elif v.salud < 99.0:
+	if not v.sangra.is_empty():
+		lesion = "Sangra: " + ", ".join(v.sangra.keys().map(func(z: StringName) -> String: return Supervivencia.ZONAS[z][0]))
+	elif lesion == "Ninguna" and v.salud < 99.0:
 		lesion = "Heridas, vida al %d %%" % roundi(v.salud)
 	var cartel := Rect2(c.x - 240, size.y - 104, 480, 62)
 	panel(cartel)
@@ -668,10 +680,13 @@ func _ofrece(quien: StringName) -> Array:
 
 func _precio_cura() -> int:
 	var v := juego.vida
-	return roundi((100.0 - v.salud) * 6.0 + v.torcedura * 3.0)
+	return roundi((100.0 - v.salud) * 6.0 + v.torcedura * 3.0 + v.sangra.size() * 40.0)
 
 
 # --- Operaciones ---------------------------------------------------------------------------------------------
+
+const PESTANAS_OPERACIONES: Array = [[&"encargos", "Encargos"], [&"misiones", "Misiones"]]
+const MAPAS: Array = [[&"valle", "AFGANISTÁN", "Valle abierto: tiros de 400 a 2000 m"], [&"selva", "AMAZONAS", "Selva cerrada: calor, lluvia y tiros de hasta 300 m"]]
 
 func _operaciones() -> void:
 	velo(0.80)
@@ -682,31 +697,109 @@ func _operaciones() -> void:
 	_mapa_mision(mapa.grow(-10))
 	var x := mapa.end.x + 26
 	var ancho := size.x - m - x
-	var ids := Operaciones.LISTA.keys()
-	var h := (lado - 104 - 14 * ids.size()) / ids.size()
+	# Primero el lugar, después el encargo
+	var aqui := Operaciones.mapa(_c.operacion)
+	var medio := (ancho - 14) * 0.5
+	for i in 2:
+		var caja := Rect2(x + i * (medio + 14), 108, medio, 92)
+		boton(StringName("mapa_" + MAPAS[i][0]), caja, "", MAPAS[i][0] == aqui)
+		_texto_en(MAPAS[i][1], caja.position + Vector2(24, 32), 32, NARANJA if MAPAS[i][0] == aqui else LETRA)
+		_texto_max_izq(MAPAS[i][2], caja.position + Vector2(24, 68), 22, APAGADO, medio - 40)
+	var ids := Operaciones.LISTA.keys().filter(func(id: StringName) -> bool: return Operaciones.mapa(id) == aqui)
+	var h := minf(190.0, (lado - 104 - 106 - 14 * ids.size()) / ids.size())
 	for i in ids.size():
 		var id: StringName = ids[i]
 		var d: Dictionary = Operaciones.LISTA[id]
-		var caja := Rect2(x, 108 + i * (h + 14), ancho, h)
+		var caja := Rect2(x, 214 + i * (h + 14), ancho, h)
 		boton(StringName("operacion_" + id), caja, "", id == _c.operacion)
-		_texto_en(d.nombre, caja.position + Vector2(24, 34), 32, LETRA)
-		_texto_en(d.tipo, caja.position + Vector2(24, 70), 23, NARANJA if id == _c.operacion else APAGADO)
-		_texto_der("%s%s" % [miles(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 36), 29, VERDE)
-		_texto_der("Sin enemigos" if not d.guardias else ("Unos 50 talibanes • de noche" if d.has("noche") else "Unos 50 talibanes"), Vector2(caja.end.x - 24, caja.position.y + 72), 22, APAGADO)
-		parrafo(d.texto, caja.position + Vector2(24, 104), ancho - 48, 23, LETRA)
+		_texto_en(d.nombre, caja.position + Vector2(24, 28), 30, LETRA)
+		_texto_en(d.tipo, caja.position + Vector2(34 + _ancho(d.nombre, 30), 29), 22, NARANJA if id == _c.operacion else APAGADO)
+		_texto_der("%s%s" % [miles(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 30), 28, VERDE)
+		_texto_der("Sin enemigos" if not d.guardias else ("30 contrabandistas" if aqui == &"selva" else "Unos 50 talibanes" + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
+		parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
+	if aqui == &"selva":
+		_equipo_para_la_selva(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
 	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
 	_texto_en("%s • %s" % [_c.texto_hora(), _clima()], Vector2(x, abajo.get_center().y), 22, APAGADO)
 	_boton_desplegar(Rect2(abajo.end.x - 280, abajo.position.y, 280, 90), &"desplegar")
-	cabecera("OPERACIONES")
+	cabecera("OPERACIONES", PESTANAS_OPERACIONES, &"encargos")
 
+
+## Lo que conviene llevar ahí, y si ya lo tienes puesto.
+func _equipo_para_la_selva(caja: Rect2) -> void:
+	var inv := juego.inventario
+	panel(caja, 0.9)
+	_texto_en("Conviene llevar", caja.position + Vector2(24, 32), 27, LETRA)
+	var capa := inv.capa.objetos[0] if not inv.capa.objetos.is_empty() else null
+	var filas: Array = [["Traje ghillie de selva", capa != null and capa.dato("bioma") == &"selva"], ["Arma corta o fusil", not inv.colgada.objetos.is_empty() or not inv.pistolera.objetos.is_empty()],
+		["Purificador para el agua del río", inv.cuantos(&"purificador") > 0], ["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0],
+		["Pilas AA: hay poca señal", inv.cuantos(&"pila_aa") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+	for i in filas.size():
+		var p := caja.position + Vector2(24 + (i % 2) * caja.size.x * 0.5, 80 + (i / 2) * 44)
+		draw_circle(p + Vector2(9, 0), 8, VERDE if filas[i][1] else Color(HUESO, 0.25))
+		_texto_max_izq(filas[i][0], p + Vector2(30, 0), 24, LETRA if filas[i][1] else APAGADO, caja.size.x * 0.5 - 70)
+
+
+var categoria_mision := &"crecimiento"
+
+func _misiones() -> void:
+	velo(0.84)
+	var m := _margen.x
+	var w := (size.x - m * 2 - 3 * 14) / 4.0
+	for i in Misiones.CATEGORIAS.size():
+		var c: Array = Misiones.CATEGORIAS[i]
+		var caja := Rect2(m + i * (w + 14), 108, w, 92)
+		var activa: bool = c[0] == categoria_mision
+		boton(StringName("cat_" + c[0]), caja, "", activa)
+		var hechas := Misiones.de(c[0], _c).filter(func(id: StringName) -> bool: return Misiones.lleva(id, _c) >= (Misiones.LISTA[id][4] as int)).size()
+		_texto_max_izq(c[1], caja.position + Vector2(22, 32), 29, NARANJA if activa else LETRA, w - 120)
+		_texto_max_izq(c[2], caja.position + Vector2(22, 67), 21, APAGADO, w - 40)
+		_texto_der("%d/%d" % [hechas, Misiones.de(c[0], _c).size()], Vector2(caja.end.x - 20, caja.position.y + 32), 27, LETRA)
+		if Misiones.por_cobrar(c[0], _c) > 0:
+			draw_circle(caja.position + Vector2(w - 8, 8), 9, NARANJA)
+	var ids := Misiones.de(categoria_mision, _c)
+	var dentro := Rect2(m, 218, size.x - m * 2 - 12, size.y - 218 - 30)
+	var h := 118.0
+	var columnas := 2
+	var ancho := (dentro.size.x - 14) / columnas
+	h = minf(196.0, (dentro.size.y - 14 * 3) / 4.0)
+	for i in ids.size():
+		var id: StringName = ids[i]
+		var d: Array = Misiones.LISTA[id]
+		var caja := Rect2(dentro.position.x + (i % columnas) * (ancho + 14), dentro.position.y + (i / columnas) * (h + 14), ancho, h)
+		var va := Misiones.lleva(id, _c)
+		var lista_ya: bool = va >= (d[4] as int)
+		var cobrada := Misiones.cobrada(id, _c)
+		panel(caja, 0.95)
+		_texto_max_izq(d[1], caja.position + Vector2(24, 34), 30, LETRA if not cobrada else APAGADO, ancho - 260)
+		_texto_max_izq(d[2], caja.position + Vector2(24, 72), 24, APAGADO, ancho - 280)
+		_texto_der("+%s" % miles(d[5]), Vector2(caja.end.x - 24, caja.position.y + 34), 29, VERDE if not cobrada else APAGADO)
+		var barra := Rect2(caja.position + Vector2(24, h - 34), Vector2(ancho - 300, 8))
+		_barrita(barra, 100.0 * va / (d[4] as int), VERDE if lista_ya else NARANJA)
+		_texto_en("%s / %s" % [miles(va), miles(d[4])], barra.position + Vector2(0, -22), 24, LETRA)
+		var b := Rect2(caja.end.x - 254, caja.end.y - 76, 232, 58)
+		if cobrada:
+			_texto("COBRADA", b.get_center(), 25, APAGADO)
+		elif lista_ya:
+			boton(StringName("cobrar_" + id), b, "COBRAR", true, 27)
+		else:
+			boton(StringName("lugar_" + id), b, "VER UBICACIÓN", false, 24)
+	cabecera("OPERACIONES", PESTANAS_OPERACIONES, &"misiones")
+
+
+var _mapa_selva: ImageTexture
 
 func _mapa_mision(caja: Rect2) -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
+	var selva := Operaciones.mapa(_c.operacion) == &"selva"
+	if selva and _mapa_selva == null:
+		_mapa_selva = Mundo.hacer_mapa(Selva.datos(), true)
+	var dibujo := _mapa_selva if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion == &"infiltrar"
-	var medio := 2750.0 if noche else 1250.0
-	var medio_z := 1060.0 if noche else 0.0
+	var medio := 2750.0 if noche else (560.0 if selva else 1250.0)
+	var medio_z := 1060.0 if noche else (700.0 if selva else 0.0)
 	var por_pixel := TerrenoDatos.MITAD * 2.0 / _mapa.get_width()
 	var parte := Rect2(Vector2(TerrenoDatos.MITAD - medio, TerrenoDatos.MITAD + medio_z - medio) / por_pixel, Vector2.ONE * medio * 2.0 / por_pixel)
 	var aire := caja.size.x / caja.size.y
@@ -714,13 +807,17 @@ func _mapa_mision(caja: Rect2) -> void:
 	# Si la caja es más ancha que el valle, los lados quedan vacíos
 	var sobra := maxf(0.0, -parte.position.x) / parte.size.x * caja.size.x
 	draw_rect(caja, Color(0.055, 0.066, 0.076, 1))
-	draw_texture_rect_region(_mapa, caja.grow_individual(-sobra, 0, -sobra, 0), Rect2(maxf(0.0, parte.position.x), parte.position.y, minf(parte.size.x, _mapa.get_width()), parte.size.y))
+	draw_texture_rect_region(dibujo, caja.grow_individual(-sobra, 0, -sobra, 0), Rect2(maxf(0.0, parte.position.x), parte.position.y, minf(parte.size.x, _mapa.get_width()), parte.size.y))
 	var a := func(px: float, pz: float) -> Vector2: return caja.get_center() + Vector2(px, pz - medio_z) / (medio * 2.0) * caja.size.y
-	for k in range(-2, 3) if not noche else range(-3, 8):
+	for k in range(-3, 8):
+		if absf(k * 500.0 - medio_z) > medio:
+			continue
 		draw_line(Vector2(caja.position.x, a.call(0, k * 500.0).y), Vector2(caja.end.x, a.call(0, k * 500.0).y), Color(0, 0, 0, 0.18), 1)
 	var hay: bool = Operaciones.LISTA[_c.operacion].guardias
-	var marcas: Array = [[Vector2(0, 1078), "Mirador", VERDE]]
-	if hay:
+	var marcas: Array = [[Vector2(0, 1078), "Claro de extracción" if selva else "Mirador", VERDE]]
+	if selva:
+		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
+	elif hay:
 		marcas.append([Vector2(-190, 120), "Aldea", LED])
 		if noche:
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro, 2 km", NARANJA], [Operaciones.JEFE, "Objetivo", LED]])
@@ -732,7 +829,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])
 	if _c.alijo:
-		marcas.append([Vector2(Mundo.camino(700.0) - 14, 700), "Alijo", DORADO])
+		marcas.append([Vector2(182, 768) if selva else Vector2(Mundo.camino(700.0) - 14, 700), "Alijo", DORADO])
 	for mk: Array in marcas:
 		var p: Vector2 = a.call(mk[0].x, mk[0].y)
 		draw_circle(p, 11, NEGRO)
@@ -767,7 +864,7 @@ func _alertas() -> Array[String]:
 			a.append("Sin gafas nocturnas")
 		elif not Inventario.en_ranura(inv.cabeza) in Inventario.CON_MONTURA:
 			a.append("Tu casco no tiene montura para las gafas nocturnas")
-	if kilos > Inventario.LIMITE:
+	if kilos > juego.inventario.limite():
 		a.append("Sobrecarga: %s kg, no podrás correr" % decimal(kilos))
 	elif kilos > 35.0:
 		a.append("Vas pesado: %s kg" % decimal(kilos))
@@ -801,7 +898,7 @@ func _salida() -> void:
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
-	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(Inventario.LIMITE)]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
+	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
 			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú y %d más" % _c.escuadra.size()], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y), 27, LETRA)
@@ -819,12 +916,6 @@ func _salida() -> void:
 	_boton_desplegar(Rect2(marco.end.x - 36 - 400, marco.end.y - 118, 400, 86), &"confirmar", "DESPLEGAR" if alertas.is_empty() else "SALIR IGUAL")
 
 
-func _texto_max_izq(texto: String, p: Vector2, tam: int, color: Color, ancho: float) -> void:
-	while tam > 14 and _ancho(texto, tam) > ancho:
-		tam -= 1
-	_texto_en(texto, p, tam, color)
-
-
 func _informe() -> void:
 	var marco := _marco_modal(Vector2(860, 600), "INFORME")
 	var i := _c.informe
@@ -833,7 +924,7 @@ func _informe() -> void:
 	else:
 		var bien: bool = i.cumplida
 		_texto_en(i.nombre, marco.position + Vector2(36, 128), 34, LETRA)
-		_texto_der("CUMPLIDA" if bien else ("DE VUELTA" if i.salvo else "ABANDONADA"), marco.position + Vector2(marco.size.x - 36, 128), 30, VERDE if bien else (AMBAR if i.salvo else LED))
+		_texto_der("CUMPLIDA" if bien else ("ABORTADA, A SALVO" if i.get("abortada", false) else "DE VUELTA" if i.salvo else "ABANDONADA"), marco.position + Vector2(marco.size.x - 36, 128), 30, VERDE if bien else (AMBAR if i.salvo else LED))
 		var y := marco.position.y + 186
 		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), miles(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % miles(i.pago)]]:
 			_texto_en(f[0], Vector2(marco.position.x + 36, y), 27, APAGADO)
@@ -992,6 +1083,9 @@ func _comprar() -> void:
 		if id == _c.oferta():
 			_texto_der("−30 %", caja.position + Vector2(w - 18, 30), 26, VERDE)
 		_texto_max_izq(d.nombre, Vector2(caja.position.x + 18, caja.end.y - 92), 28, LETRA, w - 36)
+		var dice := _dato_de_tarjeta(id)
+		if dice != "":
+			_texto_der(dice, Vector2(caja.end.x - 18, caja.end.y - 124), 22, HUESO, true)
 		draw_line(Vector2(caja.position.x + 18, caja.end.y - 66), Vector2(caja.end.x - 18, caja.end.y - 66), LINEA, 1)
 		Iconos.billete(self, Vector2(caja.position.x + 38, caja.end.y - 34), 16)
 		_texto_en(miles(_c.precio(id)), Vector2(caja.position.x + 68, caja.end.y - 34), 28, LETRA if _c.presupuesto >= _c.precio(id) else LED)
@@ -1016,6 +1110,25 @@ func _comprar() -> void:
 		_texto_max_izq(c[1], Vector2(caja.position.x + 18, caja.get_center().y), 26, NARANJA if c[0] == categoria else LETRA, izq - 34)
 	tapar(estantes)
 	cabecera("SUMINISTROS", PESTANAS_SUMINISTROS, &"comprar")
+
+
+## Lo que decide una compra, a la vista: calibre y balas, montura, kilos que aguanta o energía.
+func _dato_de_tarjeta(id: StringName) -> String:
+	var d: Dictionary = Objeto.CATALOGO[id]
+	var o := Objeto.nuevo(id)
+	if o.es_arma() and o.caben() > 0:
+		return "%s • %d/%d" % [Objeto.BALAS[o.acepta()[0]].nombre, o.caben(), o.caben()]
+	if o.es_cargador():
+		return "0/%d" % o.caben()
+	if d.get("ranura") == &"cabeza":
+		return "Con montura NVG" if id in Inventario.CON_MONTURA else "Sin montura NVG"
+	if d.has("limite"):
+		return "Hasta %s kg" % decimal(d.limite)
+	if d.has("vatios"):
+		return "%s W" % decimal(d.vatios)
+	if d.has("wh"):
+		return "%s Wh" % decimal(d.wh)
+	return ""
 
 
 func _articulos() -> Array:
@@ -1043,14 +1156,30 @@ func _ficha_articulo() -> void:
 			tiene += p.cantidad
 	var filas: Array = [["Precio", "%s%s" % [miles(_c.precio(articulo)), " por %d" % Campana.lote(articulo) if Campana.lote(articulo) > 1 else ""]],
 		["Tipo", Objeto.NOMBRE_CATEGORIA[d.categoria]], ["Ocupa", "%d×%d celdas" % [d.w, d.h]], ["Pesa", "%s kg" % _centesimas(o.kilos())], ["Ya tienes", str(tiene)]]
+	if o.es_arma() and o.caben() > 0:
+		filas.append(["Calibre", ", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))])
+		var reserva := 0
+		for p in juego.inventario.a_mano() + _c.deposito.todo():
+			if p.tipo_de_caja() in o.acepta():
+				reserva += p.cantidad
+		filas.append(["Cargador", "%d/%d incluido" % [o.caben(), o.caben()]])
+		filas.append(["Reserva", "%d balas tuyas de ese calibre" % reserva if reserva > 0 else "No tienes balas de ese calibre"])
 	if o.tipo_de_caja() != &"":
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
 	elif d.has("hace_ver") or d.has("hace"):
 		filas.append(["Sirve para", d.get("hace_ver", d.get("hace"))])
+	if d.get("ranura") == &"cabeza":
+		filas.append(["Nocturna", "Compatible con gafas NVG" if articulo in Inventario.CON_MONTURA else "Sin montura para NVG"])
+	if d.has("limite"):
+		filas.append(["Capacidad", "%d×%d celdas • hasta %s kg" % [d.bolsas.x, d.bolsas.y, decimal(d.limite)]])
+	if d.has("vatios"):
+		filas.append(["Potencia", "%s W a pleno sol" % decimal(d.vatios)])
+	if d.has("wh"):
+		filas.append(["Guarda", "%s Wh" % decimal(d.wh)])
 	if o.es_cargador():
 		filas.append(["Caben", "%d balas, %s" % [o.caben(), " o ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))]])
 		filas.append(["Entra en", ", ".join(o._tabla().armas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].nombre))])
-	elif o.caben() > 0:
+	elif o.caben() > 0 and not o.es_arma():
 		filas.append(["Munición", "%s • caben %d" % [", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre)), o.caben()]])
 	if d.has("material"):
 		filas.append(["Material", d.material])
@@ -1060,7 +1189,7 @@ func _ficha_articulo() -> void:
 	for f: Array in filas:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, marco.end.x - x - 180)
-		y += 50
+		y += minf(50.0, 420.0 / (filas.size() - 1))
 	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 112, 280, 82), "VOLVER", false, 28)
 	boton(&"pedir", Rect2(marco.end.x - 36 - 480, marco.end.y - 112, 480, 82), "PEDIR • %s" % miles(_c.precio(articulo)), _c.presupuesto >= _c.precio(articulo), 29)
 
@@ -1387,7 +1516,13 @@ func _tocar(id: StringName) -> void:
 				avisar("Son las %s del día %d" % [_c.texto_hora(), _c.dia()], VERDE))
 		&"comer": _usar_de([&"racion", &"barrita"])
 		&"beber": _usar_de([&"botella", &"agua"])
-		&"tratar": _usar_de([&"venda"] if juego.vida.torcedura >= 1.0 and juego.vida.salud > 95.0 else [&"torniquete" if juego.vida.salud > 88.0 else &"botiquin", &"botiquin", &"kit_medico"])
+		&"tratar":
+			if juego.vida.sangra.values().has(Supervivencia.Sangra.GRAVE):
+				_usar_de([&"torniquete", &"botiquin", &"primeros_auxilios", &"kit_medico"])
+			elif juego.vida.salud > 88.0:
+				_usar_de([&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"])
+			else:
+				_usar_de([&"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"])
 		&"contacto_favorito":
 			if contacto in _c.favoritos:
 				_c.favoritos.erase(contacto)
@@ -1471,6 +1606,19 @@ func _tocar(id: StringName) -> void:
 					contacto = cual
 				"operacion":
 					_c.operacion = cual
+				"mapa":
+					if Operaciones.mapa(_c.operacion) != cual:
+						_c.operacion = &"selva_rio" if cual == &"selva" else &"reconocer"
+				"cat":
+					categoria_mision = cual
+				"cobrar":
+					if Misiones.cobrar(cual, _c):
+						_c.guardar()
+						avisar("Cobraste %s" % miles(Misiones.LISTA[cual][5]), VERDE)
+				"lugar":
+					_c.operacion = Misiones.LISTA[cual][6]
+					ir(&"operaciones")
+					avisar("Se hace en %s" % Operaciones.LISTA[_c.operacion].nombre)
 				"categoria":
 					categoria = cual
 					_busca.text = ""
@@ -1548,6 +1696,8 @@ func _curar() -> void:
 	else:
 		_c.presupuesto -= precio
 		juego.vida.salud = 100.0
+		juego.vida.sangra.clear()
+		juego.vida.sucia = 0.0
 		juego.vida.torcedura = 0.0
 		_c.pasar(60)
 		_c.anotar("Curación completa", -precio)
