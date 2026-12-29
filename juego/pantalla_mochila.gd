@@ -550,7 +550,7 @@ func _dibujar_ranura(c: Contenedor, caja: Rect2, titulo: String, sombra: StringN
 	var o: Objeto = null if c.objetos.is_empty() else c.objetos[0]
 	var suyo := o != null and o == elegido
 	draw_style_box(_borde(Color(0.24, 0.15, 0.09, 1) if suyo else Color(0.10, 0.12, 0.135, 1), NARANJA if suyo else LINEA, 2 if suyo else 1), caja)
-	_foto_en(o.id if o != null else sombra, Rect2(caja.position + Vector2(12, 26), caja.size - Vector2(24, 46)), 1.0 if o != null and not (o == _agarrado and _moviendo) else 0.13)
+	_foto_en(Maquetas.clave(o) if o != null else sombra, Rect2(caja.position + Vector2(12, 26), caja.size - Vector2(24, 46)), 1.0 if o != null and not (o == _agarrado and _moviendo) else 0.13)
 	_texto_max_izq(titulo, caja.position + Vector2(10, 18), 20, LETRA if o != null else APAGADO, caja.size.x - 18)
 	if o == null:
 		_texto_en("Vacía", caja.position + Vector2(10, caja.size.y - 16), 19, APAGADO)
@@ -1073,7 +1073,7 @@ func _dibujar_mochila() -> void:
 	var pasa := kilos > juego.inventario.limite()
 	var botin := valor_del_botin()
 	_texto_en("Valor estimado del botín:", Vector2(x + 17, 108), 25, APAGADO)
-	_texto_en(miles(botin), Vector2(x + 27 + _ancho("Valor estimado del botín:", 25), 108), 27, DORADO if botin > 0 else LETRA)
+	_texto_en(dolares(botin), Vector2(x + 27 + _ancho("Valor estimado del botín:", 25), 108), 27, DORADO if botin > 0 else LETRA)
 	var limite := " / %s kg" % decimal(juego.inventario.limite())
 	var fin := x + _ancho_panel() - 17
 	_texto_der(limite, Vector2(fin, 108), 28, LED if pasa else VERDE)
@@ -1129,11 +1129,11 @@ func _barra_de_lo_elegido() -> void:
 	draw_line(Vector2(0, size.y - 90), Vector2(size.x, size.y - 90), LINEA, 1)
 	var foto := Rect2(x, size.y - 84, 76, 76)
 	draw_style_box(_borde(Color(0.13, 0.15, 0.165, 1), LINEA), foto)
-	_foto_en(StringName(String(o.id) + ("_plegado" if o.plegado else "")), foto.grow(-5))
+	_foto_en(Maquetas.clave(o), foto.grow(-5))
 	var filas := _partir(o.nombre(), 292, 23)
 	for i in mini(filas.size(), 2):
 		_texto_en(filas[i], Vector2(x + 90, size.y - 71 + i * 25), 23, LETRA)
-	_texto_en("%d×%d • %s kg • aprox. %s" % [o.medida().x, o.medida().y, _centesimas(o.kilos()), miles(roundi(Campana.valor(o)))], Vector2(x + 90, size.y - 19), 20, APAGADO)
+	_texto_en("%d×%d • %s kg • aprox. %s" % [o.medida().x, o.medida().y, _centesimas(o.kilos()), dolares(roundi(Campana.valor(o)))], Vector2(x + 90, size.y - 19), 20, APAGADO)
 	if ventana == null and cargando == null and not _moviendo and not inspeccion:
 		var c := _centro_libre()
 		var aviso := "Arrastra o toca la ubicación de destino"
@@ -1513,13 +1513,13 @@ func _ficha() -> void:
 	draw_line(marco.position + Vector2(0, 66), marco.position + Vector2(marco.size.x, 66), LINEA, 1)
 	var foto := Rect2(marco.position + Vector2(24, 86), Vector2(472, 270))
 	draw_style_box(_borde(Color(0.055, 0.066, 0.076, 1), LINEA), foto)
-	_foto_en(StringName(String(o.id) + ("_plegado" if o.plegado else "")), foto.grow(-20))
+	_foto_en(Maquetas.clave(o), foto.grow(-20))
 	var y := foto.end.y + 32
 	for l: Array in lineas:
 		for fila in _partir(l[0], 470, 23):
 			_texto_en(fila, Vector2(marco.position.x + 24, y), 23, l[1])
 			y += 30
-	_texto_en("Vale aprox. %s" % miles(roundi(Campana.valor(o))), Vector2(marco.position.x + 24, y), 23, DORADO)
+	_texto_en("Vale aprox. %s" % dolares(roundi(Campana.valor(o))), Vector2(marco.position.x + 24, y), 23, DORADO)
 
 
 const NOMBRES_CORTOS := {&"mochila_simple": "Mochila plegada", &"mochila_verde": "Mochila plegada", &"abrigo": "Abrigo enrollado"}
@@ -1664,7 +1664,7 @@ func _dibujar_encargo(d: Dictionary, x: float) -> void:
 	var a := Operaciones.avance(juego.campana.operacion, juego)
 	var hecho: bool = a[0] >= a[1]
 	_texto_en(d.nombre, Vector2(x, 140), 40, LETRA)
-	_texto_en("%s • paga %s" % [d.tipo, miles(d.pago)], Vector2(x, 186), 27, NARANJA)
+	_texto_en("%s • paga %s" % [d.tipo, dolares(d.pago)], Vector2(x, 186), 27, NARANJA)
 	var ancho := minf(1240.0, size.x - x - _margen.x - 40)
 	parrafo(d.texto, Vector2(x, 236), ancho, 27, APAGADO)
 	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al %s y llama con la RADIO" % ("claro" if juego.mundo.selva != null else "Mirador"), is_instance_valid(juego.recogida)], ["Aguanta hasta que aterrice y sube", false]]

@@ -59,7 +59,7 @@ func _init() -> void:
 			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"], [nocturnas, &"nocturnas", &"gafas_verdes"],
 			[espaldar, &"mochila", &"mochila_media"], [panel, &"panel", &"panel_solar"]]:
 		(d[0] as Contenedor).ranura = d[1]
-		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
+		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]).completar(), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
 	llavero.solo = "abre"

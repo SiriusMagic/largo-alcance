@@ -131,6 +131,11 @@ static func miles(n: int) -> String:
 	return "%d %03d" % [n / 1000, n % 1000] if n >= 1000 else str(n)
 
 
+## 1998 -> "$1 998"
+static func dolares(n: int) -> String:
+	return "$" + miles(n)
+
+
 ## 19.8 -> "19,8"
 static func decimal(n: float) -> String:
 	return ("%.1f" % n).replace(".", ",")

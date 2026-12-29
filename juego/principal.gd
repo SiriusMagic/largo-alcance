@@ -25,6 +25,16 @@ static var en_base := true        ## al abrir, primero la base
 static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 
 var clima := Clima.new()
+var vista_mira := VistaMira.new()    ## el lente, el tubo y el mundo alrededor al apuntar
+var vainas := Vainas.new()
+var guarda_vaina := false            ## el cerrojo despacio: la vaina se queda en la mano, no cae ni brilla
+const LENTO_CON_VAINA := 1.6
+var polvo_cerrojo := 0.0             ## arena metida en el arma, de 0 a 1
+var limpiando_cerrojo := -1.0        ## segundos que lleva; -1 = no
+const TARDA_CERROJO := 2.5
+var rapida := false                  ## recarga de apuro: el cargador que sale cae al suelo
+const APURO := 0.55                  ## lo que tarda frente a la normal
+var tirados: Array[Objeto] = []      ## cargadores que dejaste caer en esta salida
 var energia := Energia.new()
 var fauna: Fauna
 var trato: Companero            ## con quién te pasas cosas
@@ -154,6 +164,10 @@ func _ready() -> void:
 		for b in blancos:
 			b.queue_free()
 		blancos.clear()
+	vista_mira.juego = self
+	vista_mira.colocar($Pantalla)
+	vainas.juego = self
+	add_child(vainas)
 	hud.jugador = jugador
 	hud.patrullas = patrullas
 	hud.con_guardias = con_guardias
@@ -205,7 +219,7 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "vaina", "pano"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -474,6 +488,9 @@ func llamar_helicoptero() -> void:
 	recogida.juego = self
 	add_child(recogida)
 	hud.avisar("Piloto: recibido, dos minutos. Aguanta en el Mirador", Colores.VERDE, 5.0)
+	var quedan := cargadores_tirados()
+	if quedan.x > 0:
+		charlie_bravo("Te quedan %d cargador%s en el suelo: valen %s" % [quedan.x, "" if quedan.x == 1 else "es", Hud.dolares(quedan.y)])
 
 
 # --- Imagen y gafas nocturnas ---------------------------------------------------
@@ -710,7 +727,13 @@ func laser_se_ve() -> bool:
 ## La que tiene selector pasa de tiro a tiro a ráfaga, y al revés.
 func cambiar_modo() -> void:
 	var a := inventario.cargado(arma)
-	if a == null or not datos_arma().has("selector"):
+	if a == null:
+		return
+	if not datos_arma().has("selector"):
+		if arma == &"rifle":
+			guarda_vaina = not guarda_vaina
+			sonar(&"clic", -6.0, 0.9)
+			hud.avisar("Cerrojo despacio: guardas la vaina, no suena ni brilla" if guarda_vaina else "La vaina cae al suelo", Hud.AMBAR, 2.5)
 		return
 	a.auto = not a.auto
 	sonar(&"clic", -4.0, 0.75)
@@ -834,6 +857,8 @@ func traje() -> Dictionary:
 		var o: Objeto = null if par[1].objetos.is_empty() else par[1].objetos[0]
 		t[StringName("acabado_" + par[0])] = &"fabrica" if o == null or o.acabado == &"" else o.acabado
 		t[StringName("cargador_" + par[0])] = &"" if o == null else o.montado
+	for que in Objeto.PIEZAS:
+		t[que] = inventario.puesto.get(que)
 	t[&"clip"] = Inventario.en_ranura(inventario.clip)
 	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
@@ -1139,7 +1164,7 @@ func _physics_process(delta: float) -> void:
 		fauna.avanzar(delta)
 	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
 	jugador.delata = 1.6 if is_instance_valid(patrullas.bengala) and patrullas.bengala.alumbra(jugador.global_position) else 1.0
-	jugador.delata *= _hojarasca() * _brillo_del_lente()
+	jugador.delata *= _hojarasca() * _brillo_del_lente() * _brillo_de_vainas()
 	jugador.delata *= clima.vista() * (1.3 if energia.destello > 0.6 else 1.0)
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
@@ -1158,6 +1183,9 @@ func _physics_process(delta: float) -> void:
 		usar_puerta(true)
 	var puerta := casa_a_la_mano()
 	hud.puerta = &"" if puerta == null else (&"CERRAR" if puerta.abierta else &"ABRIR")
+	vista_mira.ensuciar(delta)
+	vainas.avanzar(delta)
+	_cuidar_cerrojo(delta)
 	_revisar(delta)
 	_avanzar_pase(delta)
 	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position)
@@ -1250,6 +1278,48 @@ func _brillo_del_lente() -> float:
 	if jugador.vista != Jugador.Vista.MIRA or clima.luz() < 0.5 or Energia.sol(campana.hora()) < 0.15 or cobertura(jugador.global_position) < 0.5:
 		return 1.0
 	return 1.10 if not inventario.malla.objetos.is_empty() else 1.35
+
+
+## Con sol, el latón en el suelo brilla y te delata un poco: 4 % por vaina, hasta 20 %.
+func _brillo_de_vainas() -> float:
+	if clima.luz() < 0.5 or Energia.sol(campana.hora()) < 0.15:
+		return 1.0
+	return 1.0 + 0.04 * mini(5, vainas.cerca(jugador.global_position, 5.0))
+
+
+## La primera vez que toca el suelo tintinea, y si hay alguien cerca lo oye.
+func vaina_en_el_suelo(p: Vector3) -> void:
+	var lejos := p.distance_to(jugador.global_position)
+	sonar(&"vaina", -13.0 - lejos * 2.0, randf_range(0.92, 1.10))
+	vida.ruido = maxf(vida.ruido, 0.34)
+
+
+## La arena se mete en el arma. Pasada la mitad, a veces se traba, hasta que la limpias.
+func _cuidar_cerrojo(delta: float) -> void:
+	if limpiando_cerrojo >= 0.0:
+		if recargando > 0.0 or jugador.saltando or hud.carrera:
+			limpiando_cerrojo = -1.0
+			return
+		limpiando_cerrojo += delta
+		if limpiando_cerrojo >= TARDA_CERROJO:
+			limpiando_cerrojo = -1.0
+			polvo_cerrojo = 0.0
+			sonar(&"cerrojo", -10.0, 1.1)
+			hud.avisar("Cerrojo limpio", Colores.VERDE, 2.0)
+		return
+	var antes := polvo_cerrojo
+	polvo_cerrojo = minf(1.0, polvo_cerrojo + delta * clima.arena() * cobertura(jugador.global_position) / 80.0)
+	if antes < 0.5 and polvo_cerrojo >= 0.5:
+		hud.avisar("Entró arena en el cerrojo: límpialo o se puede trabar", Hud.AMBAR, 4.0)
+
+
+func cerrojo_sucio() -> bool:
+	return polvo_cerrojo >= 0.5
+
+
+## Mientras limpia el lente o el cerrojo tiene las manos ocupadas.
+func limpiando() -> bool:
+	return vista_mira.limpiando >= 0.0 or limpiando_cerrojo >= 0.0
 
 
 ## Cielo abierto 1, sombra de la selva 0,25, techo 0.
@@ -1580,6 +1650,8 @@ func _registrar() -> void:
 		return
 	if revisando != null:
 		revisando = null
+	elif es_cargador_caido(b):
+		_recoger_cargador(b)
 	elif b.por_revisar():
 		revisando = b
 		revisado = 0.0
@@ -1613,6 +1685,13 @@ func mostrar_bulto(b: Inventario.Bulto) -> void:
 		return
 	b.nodo = Node3D.new()
 	add_child(b.nodo)
+	if b.dentro.objetos.size() == 1 and b.dentro.objetos[0].es_cargador():
+		# Un cargador que se cayó se ve como lo que es
+		Maquetas.armar(b.dentro.objetos[0].id, false, b.nodo)
+		b.nodo.scale = Vector3.ONE * (0.075 if Armeria.CARGADORES[b.dentro.objetos[0].id].h == 2 else 0.055)
+		b.nodo.position = b.lugar + Vector3(0, 0.03, 0)
+		b.nodo.rotation = Vector3(-PI * 0.5, randf() * TAU, 0)
+		return
 	Maquetas.armar(&"mochila_verde", false, b.nodo)
 	b.nodo.scale = Vector3.ONE * 0.24
 	b.nodo.position = Vector3(b.lugar.x, mundo.altura(b.lugar.x, b.lugar.z) + 0.20, b.lugar.z)
@@ -1657,9 +1736,18 @@ func _al_girar(id: StringName, pixeles: float) -> void:
 
 
 ## Cambia el cargador por el más lleno que lleves. Si no hay uno mejor, mete balas sueltas de una en una.
+## Un segundo toque al empezar la vuelve de apuro: tarda casi la mitad, pero el cargador que sale cae al suelo.
 func empezar_a_recargar() -> void:
 	if recargando > 0.0:
+		if _entra != null and not rapida and recargando > _tarda * vida.torpeza() * 0.55:
+			rapida = true
+			recargando *= APURO
+			_tarda *= APURO
+			sonar(&"recarga_corta", -4.0, 1.2)
+			hud.avisar("Recarga rápida: el cargador cae al suelo", Hud.AMBAR, 2.0)
 		return
+	rapida = false
+	limpiando_cerrojo = -1.0
 	var puesta := inventario.cargado(arma)
 	_entra = inventario.mejor_cargador(arma)
 	if _entra == null:
@@ -1699,10 +1787,69 @@ func _recargar(delta: float) -> void:
 	recargando = 0.0
 	if _entra != null:
 		if inventario.todo().has(_entra):
-			inventario.cambiar_cargador(_entra, arma)
+			if rapida:
+				_tirar_cargador()
+			else:
+				inventario.cambiar_cargador(_entra, arma)
 		_entra = null
+		rapida = false
 	elif _suelta() != &"" and inventario.meter_bala(inventario.cargado(arma), _suelta()) and inventario.cargado(arma).balas < inventario.cargado(arma).caben() and _suelta() != &"":
 		empezar_a_recargar()
+
+
+## El de apuro: entra el nuevo y el que estaba queda a tus pies, con las balas que tuviera.
+func _tirar_cargador() -> void:
+	inventario.cambiar_cargador(_entra, arma)      # ahora `_entra` es el que salió
+	var fuera := _entra
+	var c := inventario.contenedor_de(fuera)
+	if c != null:
+		c.quitar(fuera)
+	var va := Vector2.from_angle(randf() * TAU) * 0.35
+	var p := jugador.global_position + Vector3(va.x, 0.0, va.y)
+	p.y = maxf(jugador.global_position.y, mundo.altura(p.x, p.z))
+	# Va solo, sin mezclarse con lo que haya ahí, para que se vea
+	var b := Inventario.Bulto.new()
+	b.lugar = p
+	b.dentro = Contenedor.new("Cargador en el suelo", 2, 2)
+	b.dentro.guardar(fuera)
+	inventario.bultos.append(b)
+	tirados.append(fuera)
+	mostrar_bulto(b)
+	sonar(&"roce", -10.0, 0.7)
+	vida.ruido = maxf(vida.ruido, 0.40)
+	hud.avisar("Cargador en el suelo: vale %s" % Hud.dolares(roundi(Campana.PRECIO[fuera.id])), Hud.AMBAR, 3.0)
+
+
+static func es_cargador_caido(b: Inventario.Bulto) -> bool:
+	return b != null and b.cuerpo == &"" and b.mueble == &"" and b.dentro.objetos.size() == 1 and b.dentro.objetos[0].es_cargador()
+
+
+## De un toque, sin abrir la mochila.
+func _recoger_cargador(b: Inventario.Bulto) -> void:
+	var o := b.dentro.objetos[0]
+	b.dentro.quitar(o)
+	if not inventario.chaleco.guardar(o) and not inventario.guardar(o):
+		b.dentro.guardar(o)
+		hud.avisar("No cabe en ningún lado", Hud.LED, 2.5)
+		return
+	tirados.erase(o)
+	inventario.bultos.erase(b)
+	if b.nodo != null:
+		b.nodo.queue_free()
+	sonar(&"recarga_corta", -12.0, 0.9)
+	hud.avisar("%s, con %d balas" % [o.nombre(), o.balas], Colores.VERDE, 2.0)
+
+
+## Los que siguen en el suelo: cuántos y cuánto valen.
+func cargadores_tirados() -> Vector2i:
+	var n := 0
+	var vale := 0
+	for b in inventario.bultos:
+		for o in b.dentro.objetos:
+			if o in tirados:
+				n += 1
+				vale += roundi(Campana.PRECIO[o.id])
+	return Vector2i(n, vale)
 
 
 ## Con el telémetro puesto, qué blancos se ven sin nada delante.
@@ -1934,6 +2081,14 @@ func _al_tocar(id: StringName) -> void:
 			medir()
 		&"recargar":
 			empezar_a_recargar()
+		&"limpiar_lente":
+			if vista_mira.limpiando < 0.0 and recargando <= 0.0:
+				vista_mira.limpiar()
+				sonar(&"pano", -12.0)
+		&"limpiar_cerrojo":
+			if limpiando_cerrojo < 0.0 and recargando <= 0.0:
+				limpiando_cerrojo = 0.0
+				sonar(&"pano", -12.0, 0.8)
 		&"disparar":
 			disparar()
 
@@ -2110,6 +2265,9 @@ func _abrir(cual: StringName) -> void:
 
 
 func _cambiar_vista(vista: Jugador.Vista) -> void:
+	if vista == Jugador.Vista.MIRA and inventario.puesto.mira == &"":
+		hud.avisar("Este rifle no tiene mira: ponle una en ARMERÍA", Hud.AMBAR, 3.0)
+		return
 	if vista == Jugador.Vista.VALLE:
 		_fija = false
 	if vista == Jugador.Vista.MIRA:
@@ -2118,7 +2276,7 @@ func _cambiar_vista(vista: Jugador.Vista) -> void:
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
 	# El dedo que abrió la mira la sigue sosteniendo
-	var siguen: Array[StringName] = [&"mira", &"fuego", &"fuego_izq"]
+	var siguen: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"aire"]
 	hud.soltar_todo(siguen if vista == Jugador.Vista.MIRA else ([] as Array[StringName]))
 
 
@@ -2199,7 +2357,7 @@ func _rehacer_tarjeta() -> void:
 func disparar() -> void:
 	if _bajar_visor():
 		return
-	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0:
+	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or limpiando():
 		return
 	if cargador == 0:
 		sonar(&"vacio", -6.0)
@@ -2210,17 +2368,30 @@ func disparar() -> void:
 	# El rifle se ensucia: con el cerrojo seco se acciona más lento, y con el cañón sucio a veces se traba
 	campana.canon = maxf(0.0, campana.canon - 1.0)
 	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
-	campana.supresor = minf(100.0, campana.supresor + 0.3)
+	var con_supresor := inventario.puesto.boca != &""
+	if con_supresor:
+		campana.supresor = minf(100.0, campana.supresor + 0.3)
 	var datos := datos_arma()
 	var de_cerrojo := not datos.has("selector")
 	_ciclo = (datos.cada_auto if inventario.puesto.auto else datos.cada) * (0.9 if campana.personaje == &"francotirador" else 1.0) * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
 	if campana.canon < 30.0 and randf() < 0.15:
 		_ciclo += 2.0
 		hud.avisar("Se trabó el cerrojo: el rifle está sucio", Hud.AMBAR, 2.5)
+	elif _se_traba_por_arena():
+		_ciclo += 1.6
+	var retiene := de_cerrojo and guarda_vaina
+	if retiene:
+		_ciclo *= LENTO_CON_VAINA
 	recarga = _ciclo
-	sonar(datos.sonido, 0.0, randf_range(0.97, 1.03))
+	# Sin supresor se oye más fuerte. El .338 siempre sonó con él puesto
+	sonar(datos.sonido, (0.0 if con_supresor else 3.0) if inventario.puesto.id == &"rifle" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
 	if de_cerrojo:
-		get_tree().create_timer(0.75).timeout.connect(func() -> void: sonar(&"cerrojo", -8.0))
+		get_tree().create_timer(0.75).timeout.connect(func() -> void:
+			sonar(&"cerrojo", -8.0 if not retiene else -15.0, 1.0 if not retiene else 0.86)
+			if not retiene:
+				_expulsar(tipo))
+	else:
+		_expulsar(tipo)
 	var elevar := Balistica.angulo_cero() + (torreta * Balistica.MIL if jugador.con_lente() else 0.0)
 	var va := _salida(elevar)
 	var previsto := _resultado_previsto(elevar) if jugador.con_lente() else ""
@@ -2237,14 +2408,27 @@ func disparar() -> void:
 	bala.choco.connect(_al_chocar.bind(previsto))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(jugador.ojos(), va * Balistica.VELOCIDAD)
-	patrullas.se_oyo_un_tiro(jugador.global_position, tipo == &"trazadora", datos.fuerte)
+	var se_oye := Armeria.se_oye(inventario.puesto)
+	patrullas.se_oyo_un_tiro(jugador.global_position, tipo == &"trazadora", se_oye)
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
 	if fauna != null:
-		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float))
+		fauna.ruido_fuerte(jugador.global_position, 260.0 * se_oye)
 	deslumbrar(0.22 if tipo == &"trazadora" else 0.12)
 	# Agachado y acostado, el rifle salta menos
-	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * ([0.14, 0.08, 0.04][jugador.postura] as float) * (datos.salto as float)
+	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * ([0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
+
+
+## Con arena en el cerrojo, un tiro de cada cinco lo traba un momento.
+func _se_traba_por_arena() -> bool:
+	if not cerrojo_sucio() or randf() > 0.2:
+		return false
+	hud.avisar("Se trabó por la arena: limpia el cerrojo", Hud.AMBAR, 2.5)
+	return true
+
+
+func _expulsar(tipo: StringName) -> void:
+	vainas.soltar(jugador.ojos() + Basis(Vector3.UP, jugador.guinada) * Vector3(0.16, -0.12, -0.25), jugador.guinada, tipo)
 
 
 # --- Armas de apoyo ---------------------------------------------------------
@@ -2303,6 +2487,7 @@ func empunar(cual: StringName) -> void:
 		return
 	arma = cual
 	recargando = 0.0
+	limpiando_cerrojo = -1.0
 	_entra = null
 	_cambio = 0.45
 	_al_soltar_tira = false
@@ -2336,7 +2521,7 @@ func _fogonazo(rumbo: Vector3) -> void:
 func disparar_apoyo(con_toque: bool) -> void:
 	if arma != &"rifle" and _bajar_visor():
 		return
-	if arma == &"rifle" or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente():
+	if arma == &"rifle" or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando():
 		return
 	var datos: Dictionary = datos_arma()
 	var puesta := inventario.cargado(arma)
@@ -2353,6 +2538,9 @@ func disparar_apoyo(con_toque: bool) -> void:
 	if puesta.canon < 30.0 and randf() < 0.06:
 		_ciclo += 1.5
 		hud.avisar("Se trabó: está sucia, límpiala en la base", Hud.AMBAR, 2.5)
+	elif _se_traba_por_arena():
+		_ciclo += 1.2
+	_expulsar(tipo)
 	recarga = _ciclo
 	jugador.encarado = 1.6
 	sonar(datos.sonido, -2.0, randf_range(0.96, 1.04))

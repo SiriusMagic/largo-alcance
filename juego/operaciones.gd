@@ -5,17 +5,17 @@ extends RefCounted
 const LISTA := {
 	&"practica": {"nombre": "Campo de tiro", "tipo": "Práctica", "guardias": false, "pago": 150, "por_uno": true,
 		"texto": "Cinco placas entre 400 y 2000 m, sin enemigos. Paga por cada placa y sales cuando quieras."},
-	&"reconocer": {"nombre": "Ojos en el valle", "meta": 12, "tipo": "Reconocimiento", "guardias": true, "pago": 3200, "por_uno": false,
+	&"reconocer": {"nombre": "Ojos en el valle", "meta": 12, "tipo": "Reconocimiento", "guardias": true, "pago": 9000, "por_uno": false,
 		"texto": "Marca con el láser a doce talibanes y vuelve al Mirador. Si te descubren, paga la mitad."},
-	&"recuperar": {"nombre": "Radio perdida", "tipo": "Recuperación", "guardias": true, "pago": 2600, "por_uno": false,
+	&"recuperar": {"nombre": "Radio perdida", "tipo": "Recuperación", "guardias": true, "pago": 8000, "por_uno": false,
 		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador y llama al helicóptero."},
-	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 4500, "por_uno": false,
+	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 12500, "por_uno": false,
 		"texto": "Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
-	&"selva_rio": {"nombre": "Río negro", "meta": 10, "mapa": &"selva", "clase": &"despejar", "tipo": "Interdicción en la selva", "guardias": true, "pago": 5200, "por_uno": false,
+	&"selva_rio": {"nombre": "Río negro", "meta": 10, "mapa": &"selva", "clase": &"despejar", "tipo": "Interdicción en la selva", "guardias": true, "pago": 14500, "por_uno": false,
 		"texto": "Amazonas. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
-	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 4300, "por_uno": false,
+	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 11000, "por_uno": false,
 		"texto": "Amazonas. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
-	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 8200, "por_uno": false, "noche": true,
+	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.

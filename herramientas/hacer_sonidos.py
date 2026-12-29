@@ -56,6 +56,19 @@ guardar("acero", acero + az.normal(size=len(s)) * np.exp(-s * 220) * 1.2)
 s = t(0.05)
 guardar("clic", (np.sin(2 * np.pi * 2600 * s) + az.normal(size=len(s))) * np.exp(-s * 190), 0.6)
 
+# Vaina de latón: dos golpecitos agudos y un rebote
+s = t(0.5)
+vaina = np.zeros(len(s))
+for cuando, fuerza in ((0.0, 1.0), (0.11, 0.55), (0.18, 0.30), (0.225, 0.16)):
+    k = np.clip(s - cuando, 0, None)
+    vaina += fuerza * (s >= cuando) * sum(a * np.sin(2 * np.pi * f * k) * np.exp(-k * d) for f, a, d in ((3950, 1, 34), (6120, .7, 46), (8730, .4, 60)))
+guardar("vaina", vaina, 0.7)
+
+# Paño contra el vidrio: tres pasadas suaves
+s = t(1.5)
+pano = grave(np.random.default_rng(15).normal(size=len(s)), 2600) - grave(np.random.default_rng(15).normal(size=len(s)), 500)
+guardar("pano", pano * np.sin(np.pi * np.clip(s / 1.5, 0, 1)) * (0.25 + 0.75 * np.abs(np.sin(np.pi * s / 0.5))), 0.5)
+
 s = t(0.42)
 pitido = np.sin(2 * np.pi * 1950 * s) * (s < 0.05) + np.sin(2 * np.pi * 2600 * s) * ((s > 0.34) & (s < 0.41))
 guardar("laser", pitido, 0.5)

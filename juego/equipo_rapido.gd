@@ -325,7 +325,7 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 		foto = Rect2(caja.position + Vector2(caja.size.x * 0.44, 28), Vector2(caja.size.x * 0.18, caja.size.y - 34))
 	elif not chica:
 		foto = Rect2(caja.position + Vector2(caja.size.x * 0.42, 8), Vector2(caja.size.x * 0.34, caja.size.y - 16))
-	_foto_en(o.id if o != null else r[4], foto, 1.0 if o != null else 0.14)
+	_foto_en(Maquetas.clave(o) if o != null else r[4], foto, 1.0 if o != null else 0.14)
 	_texto_max_izq(r[1], caja.position + Vector2(10, 18), 21, LETRA if o != null else APAGADO, caja.size.x * (0.94 if chica else (0.80 if r[0] == &"armadura" else 0.55)))
 	if o == null:
 		if not chica:
@@ -409,7 +409,7 @@ func _panel_rapido(x: float) -> void:
 		icono(RANURAS[k][3], b.get_center(), 18, NARANJA if suya else HUESO)
 	draw_line(Vector2(x + 26, cuerpo.end.y + 12), Vector2(cuerpo.end.x, cuerpo.end.y + 12), LINEA, 1)
 	Iconos.billete(self, Vector2(x + 48, p.end.y - 44), 18)
-	_texto_en(miles(_c.presupuesto), Vector2(x + 80, p.end.y - 44), 30, LETRA)
+	_texto_en(dolares(_c.presupuesto), Vector2(x + 80, p.end.y - 44), 30, LETRA)
 	var b := Rect2(cuerpo.end.x - 340, p.end.y - 78, 340, 64)
 	boton(&"listo_ranura", b, "Equipamiento", true, 29)
 
@@ -499,7 +499,7 @@ func _tarjeta(id: StringName, caja: Rect2, cuerpo: Rect2, que: StringName, o: Ob
 	var derecha := _medida(muestra)
 	var tono := LETRA
 	if (mia == null and o == null) or estante == &"tienda":
-		derecha = miles(_c.precio(que))
+		derecha = dolares(_c.precio(que))
 		tono = AMBAR if _c.presupuesto >= _c.precio(que) else LED
 	elif muestra.caben() > 0 and muestra.balas == 0:
 		tono = LED

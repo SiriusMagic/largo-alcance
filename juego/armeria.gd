@@ -7,33 +7,33 @@ extends RefCounted
 ## cada: segundos entre tiros. fuerza: 1 abate; menos, varios tiros. fuerte: cuánto se oye frente al .338. abre: cuánto se desvía.
 const ARMAS := {
 	&"rifle": {"nombre": "Rifle .338", "breve": ".338", "ranura": &"principal", "kilos": 6.90, "w": 6, "caben": 5, "tipos": [&"match", &"trazadora", &"perforante"],
-		"cada": 1.6, "recarga": 2.2, "fuerza": 1.0, "fuerte": 1.0, "salto": 1.0, "sonido": &"disparo", "precio": 6200, "hace": "Equilibrado: silenciador y tres tipos de bala"},
+		"cada": 1.6, "recarga": 2.2, "fuerza": 1.0, "fuerte": 1.45, "salto": 1.0, "sonido": &"disparo", "precio": 6200, "hace": "Equilibrado, con tres tipos de bala. Solo el rifle y un cargador"},
 	&"rifle_308": {"nombre": "Rifle .308", "breve": ".308", "ranura": &"principal", "kilos": 5.10, "w": 6, "caben": 10, "tipos": [&"c308", &"c308p"],
-		"cada": 1.2, "recarga": 2.0, "fuerza": 1.0, "fuerte": 0.85, "salto": 0.75, "sonido": &"tiro_308", "precio": 3400, "hace": "Liviano, 10 balas y cerrojo rápido"},
+		"cada": 1.2, "recarga": 2.0, "fuerza": 1.0, "fuerte": 0.85, "salto": 0.75, "sonido": &"tiro_308", "precio": 900, "hace": "El primer rifle: barato, liviano y con 10 balas. Solo el rifle y un cargador"},
 	&"rifle_300": {"nombre": "Rifle .300", "breve": ".300", "ranura": &"principal", "kilos": 6.20, "w": 6, "caben": 5, "tipos": [&"c300"],
-		"cada": 1.4, "recarga": 2.1, "fuerza": 1.0, "fuerte": 0.92, "salto": 0.85, "sonido": &"tiro_300", "precio": 4800, "hace": "Un kilo menos que el .338"},
+		"cada": 1.4, "recarga": 2.1, "fuerza": 1.0, "fuerte": 0.92, "salto": 0.85, "sonido": &"tiro_300", "precio": 3400, "hace": "Más liviano que el .338. Solo el rifle y un cargador"},
 	&"rifle_50": {"nombre": "Rifle .50", "breve": ".50", "ranura": &"principal", "kilos": 11.80, "w": 7, "caben": 5, "tipos": [&"c50"],
-		"cada": 2.4, "recarga": 3.2, "fuerza": 1.0, "fuerte": 1.6, "salto": 1.8, "sonido": &"tiro_50", "precio": 12500, "hace": "Atraviesa placas, pesa mucho y se oye en todo el valle"},
+		"cada": 2.4, "recarga": 3.2, "fuerza": 1.0, "fuerte": 1.6, "salto": 1.8, "sonido": &"tiro_50", "precio": 8900, "hace": "Atraviesa placas y se oye en todo el valle. No admite supresor"},
 	&"rifle_50_auto": {"nombre": "Rifle .50 tipo Barrett", "breve": ".50 AUTO", "ranura": &"principal", "kilos": 13.40, "w": 7, "caben": 10, "tipos": [&"c50"],
-		"cada": 0.85, "cada_auto": 0.24, "recarga": 3.4, "fuerza": 1.0, "fuerte": 1.7, "salto": 1.9, "sonido": &"tiro_50", "precio": 21500, "selector": true, "hace": "Selector: tiro a tiro o ráfaga. Atraviesa placas y es el más pesado"},
+		"cada": 0.85, "cada_auto": 0.24, "recarga": 3.4, "fuerza": 1.0, "fuerte": 1.7, "salto": 1.9, "sonido": &"tiro_50", "precio": 12500, "selector": true, "hace": "Selector: tiro a tiro o ráfaga. Atraviesa placas y es el más pesado"},
 	&"carabina": {"nombre": "Fusil de apoyo", "breve": "FUSIL", "ranura": &"larga", "kilos": 3.40, "w": 6, "caben": 20, "tipos": [&"ligera"],
-		"cada": 0.20, "recarga": 2.2, "fuerza": 0.50, "fuerte": 0.75, "salto": 0.012, "abre": 0.009, "alcance": 280.0, "seguido": true, "sonido": &"tiro_fusil", "precio": 3600, "hace": "Tiros seguidos hasta 280 m"},
+		"cada": 0.20, "recarga": 2.2, "fuerza": 0.50, "fuerte": 0.75, "salto": 0.012, "abre": 0.009, "alcance": 280.0, "seguido": true, "sonido": &"tiro_fusil", "precio": 2050, "hace": "Tiros seguidos hasta 280 m"},
 	&"fusil_762": {"nombre": "Fusil de combate", "breve": "FUSIL 7,62", "ranura": &"larga", "kilos": 4.40, "w": 6, "caben": 20, "tipos": [&"c308", &"c308p"],
-		"cada": 0.28, "recarga": 2.4, "fuerza": 0.70, "fuerte": 0.90, "salto": 0.020, "abre": 0.010, "alcance": 340.0, "seguido": true, "sonido": &"tiro_762", "precio": 4700, "hace": "Pega más fuerte y usa la bala del .308"},
+		"cada": 0.28, "recarga": 2.4, "fuerza": 0.70, "fuerte": 0.90, "salto": 0.020, "abre": 0.010, "alcance": 340.0, "seguido": true, "sonido": &"tiro_762", "precio": 2700, "hace": "Pega más fuerte y usa la bala del .308"},
 	&"fusil_viejo": {"nombre": "Fusil de asalto 7,62 corto", "breve": "FUSIL VIEJO", "ranura": &"larga", "kilos": 3.80, "w": 6, "caben": 30, "tipos": [&"c39"],
-		"cada": 0.17, "recarga": 2.6, "fuerza": 0.55, "fuerte": 0.92, "salto": 0.018, "abre": 0.014, "alcance": 220.0, "seguido": true, "sonido": &"tiro_762", "precio": 1300, "hace": "El de los talibanes: 30 balas y sus cargadores los llevan ellos"},
+		"cada": 0.17, "recarga": 2.6, "fuerza": 0.55, "fuerte": 0.92, "salto": 0.018, "abre": 0.014, "alcance": 220.0, "seguido": true, "sonido": &"tiro_762", "precio": 1150, "hace": "El de los talibanes: 30 balas y sus cargadores los llevan ellos"},
 	&"subfusil": {"nombre": "Subfusil 9 mm", "breve": "SUBFUSIL", "ranura": &"larga", "kilos": 2.70, "w": 4, "caben": 25, "tipos": [&"nueve"],
-		"cada": 0.11, "recarga": 1.8, "fuerza": 0.35, "fuerte": 0.45, "salto": 0.008, "abre": 0.016, "alcance": 110.0, "seguido": true, "sonido": &"tiro_subfusil", "precio": 2900, "hace": "Muy rápido, corto y con bala de pistola"},
+		"cada": 0.11, "recarga": 1.8, "fuerza": 0.35, "fuerte": 0.45, "salto": 0.008, "abre": 0.016, "alcance": 110.0, "seguido": true, "sonido": &"tiro_subfusil", "precio": 1650, "hace": "Muy rápido, corto y con bala de pistola"},
 	&"escopeta": {"nombre": "Escopeta de corredera", "breve": "ESCOPETA", "ranura": &"larga", "kilos": 3.30, "w": 6, "caben": 6, "tipos": [&"perdigon", &"posta"],
-		"cada": 0.95, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.040, "abre": 0.010, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "despues": &"bomba", "precio": 1500, "hace": "Ocho perdigones por tiro, hasta 45 m"},
+		"cada": 0.95, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.040, "abre": 0.010, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "despues": &"bomba", "precio": 520, "hace": "Ocho perdigones por tiro, hasta 45 m"},
 	&"escopeta_auto": {"nombre": "Escopeta semiautomática", "breve": "ESCOPETA", "ranura": &"larga", "kilos": 3.80, "w": 6, "caben": 8, "tipos": [&"perdigon", &"posta"],
-		"cada": 0.38, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.034, "abre": 0.011, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "precio": 2800, "hace": "Ocho cartuchos sin mover la corredera"},
+		"cada": 0.38, "recarga": 0.6, "fuerza": 0.20, "fuerte": 0.95, "salto": 0.034, "abre": 0.011, "alcance": 45.0, "seguido": false, "sonido": &"tiro_escopeta", "precio": 1450, "hace": "Ocho cartuchos sin mover la corredera"},
 	&"pistola": {"nombre": "Pistola 9 mm", "breve": "PISTOLA", "ranura": &"pistola", "kilos": 0.80, "w": 2, "caben": 12, "tipos": [&"nueve"],
-		"cada": 0.28, "recarga": 1.5, "fuerza": 0.35, "fuerte": 0.40, "salto": 0.022, "abre": 0.016, "alcance": 70.0, "seguido": false, "sonido": &"tiro_pistola", "precio": 1400, "hace": "Para cuando los tienes encima"},
+		"cada": 0.28, "recarga": 1.5, "fuerza": 0.35, "fuerte": 0.40, "salto": 0.022, "abre": 0.016, "alcance": 70.0, "seguido": false, "sonido": &"tiro_pistola", "precio": 620, "hace": "Para cuando los tienes encima"},
 	&"pistola_45": {"nombre": "Pistola .45", "breve": "PISTOLA .45", "ranura": &"pistola", "kilos": 1.10, "w": 2, "caben": 8, "tipos": [&"cuarenta"],
-		"cada": 0.34, "recarga": 1.6, "fuerza": 0.50, "fuerte": 0.45, "salto": 0.030, "abre": 0.017, "alcance": 65.0, "seguido": false, "sonido": &"tiro_45", "precio": 1900, "hace": "Dos tiros bastan, pero lleva 8"},
+		"cada": 0.34, "recarga": 1.6, "fuerza": 0.50, "fuerte": 0.45, "salto": 0.030, "abre": 0.017, "alcance": 65.0, "seguido": false, "sonido": &"tiro_45", "precio": 980, "hace": "Dos tiros bastan, pero lleva 8"},
 	&"pistola_sil": {"nombre": "Pistola silenciada", "breve": "SILENCIADA", "ranura": &"pistola", "kilos": 1.05, "w": 3, "caben": 12, "tipos": [&"nueve"],
-		"cada": 0.32, "recarga": 1.5, "fuerza": 0.35, "fuerte": 0.09, "salto": 0.016, "abre": 0.014, "alcance": 60.0, "seguido": false, "sonido": &"tiro_sil", "precio": 2600, "hace": "Solo se oye a unos 55 m"},
+		"cada": 0.32, "recarga": 1.5, "fuerza": 0.35, "fuerte": 0.09, "salto": 0.016, "abre": 0.014, "alcance": 60.0, "seguido": false, "sonido": &"tiro_sil", "precio": 1480, "hace": "Solo se oye a unos 55 m"},
 	&"cuchillo": {"nombre": "Cuchillo de campo", "breve": "CUCHILLO", "ranura": &"filo", "kilos": 0.32, "w": 3, "alcance": 2.0, "cada": 0.9, "precio": 160, "hace": "Abate en silencio por la espalda"},
 	&"navaja": {"nombre": "Navaja plegable", "breve": "NAVAJA", "ranura": &"filo", "kilos": 0.12, "w": 1, "alcance": 1.7, "cada": 1.5, "precio": 60, "hace": "Casi no pesa, pero tarda más"},
 	&"bayoneta": {"nombre": "Bayoneta de servicio", "breve": "BAYONETA", "ranura": &"filo", "kilos": 0.42, "w": 3, "alcance": 2.2, "cada": 0.7, "precio": 260, "hace": "La más rápida"},
@@ -42,46 +42,46 @@ const ARMAS := {
 
 ## Tipos de bala: su caja, su color de punta y para qué sirven. `perfora`: atraviesa placas.
 const BALAS := {
-	&"match": {"nombre": "Match", "caja": &"caja_balas", "titulo": "Caja munición .338 Lapua", "punta": Color("d08a4e"), "hace": "La de siempre", "kilos": 0.045, "precio": 9, "max": 40, "lote": 10, "color": Color("47603a")},
-	&"trazadora": {"nombre": "Trazadora", "caja": &"caja_trazadora", "titulo": "Caja .338 Trazadora", "punta": Color("ff5a3c"), "hace": "Ves su vuelo, y ellos ven de dónde salió", "kilos": 0.045, "precio": 12, "max": 40, "lote": 10, "color": Color("7a3a2b")},
-	&"perforante": {"nombre": "Perforante", "caja": &"caja_perforante", "titulo": "Caja .338 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa las placas de los talibanes", "kilos": 0.045, "precio": 26, "max": 40, "lote": 10, "color": Color("3c454d"), "perfora": true},
-	&"c308": {"nombre": "7,62 común", "caja": &"caja_308", "titulo": "Caja .308 / 7,62", "punta": Color("c98a55"), "hace": "Para el rifle .308 y el fusil de combate", "kilos": 0.024, "precio": 5, "max": 60, "lote": 20, "color": Color("5b5233")},
-	&"c308p": {"nombre": "7,62 perforante", "caja": &"caja_308p", "titulo": "Caja .308 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa placas, para .308 y fusil de combate", "kilos": 0.024, "precio": 14, "max": 60, "lote": 10, "color": Color("32393f"), "perfora": true},
-	&"c39": {"nombre": "7,62 corto", "caja": &"caja_39", "titulo": "Balas 7,62 corto", "punta": Color("b9793f"), "hace": "Para el fusil de asalto que llevan los talibanes", "kilos": 0.016, "precio": 3, "max": 60, "lote": 30, "color": Color("7a6238")},
-	&"c300": {"nombre": ".300 Match", "caja": &"caja_300", "titulo": "Caja .300 Match", "punta": Color("d08a4e"), "hace": "Para el rifle .300", "kilos": 0.030, "precio": 7, "max": 40, "lote": 10, "color": Color("2f4a5c")},
-	&"c50": {"nombre": ".50", "caja": &"caja_50", "titulo": "Caja .50", "punta": Color("6b5340"), "hace": "Para el rifle .50. Atraviesa placas", "kilos": 0.115, "precio": 38, "max": 20, "lote": 5, "color": Color("262a2d"), "perfora": true},
-	&"ligera": {"nombre": "5,56", "caja": &"caja_carabina", "titulo": "Caja 5,56 fusil", "punta": Color("b9793f"), "hace": "Para el fusil de apoyo", "kilos": 0.013, "precio": 4, "max": 60, "lote": 20, "color": Color("6a6a4a")},
-	&"nueve": {"nombre": "9 mm", "caja": &"caja_pistola", "titulo": "Caja 9 mm", "punta": Color("c98a55"), "hace": "Para pistolas de 9 mm y el subfusil", "kilos": 0.012, "precio": 2, "max": 50, "lote": 25, "color": Color("8a2f2a")},
-	&"cuarenta": {"nombre": ".45", "caja": &"caja_45", "titulo": "Caja .45", "punta": Color("a8703f"), "hace": "Para la pistola .45", "kilos": 0.021, "precio": 3, "max": 50, "lote": 25, "color": Color("3d4a7a")},
-	&"perdigon": {"nombre": "Perdigón 12", "caja": &"caja_perdigon", "titulo": "Cartuchos 12 perdigón", "punta": Color("b5372a"), "hace": "Ocho perdigones que se abren. Para escopetas", "kilos": 0.045, "precio": 4, "max": 30, "lote": 10, "color": Color("a5432f")},
-	&"posta": {"nombre": "Bala única 12", "caja": &"caja_posta", "titulo": "Cartuchos 12 bala única", "punta": Color("2f5a3a"), "hace": "Un solo golpe hasta 90 m. Para escopetas", "kilos": 0.050, "precio": 8, "max": 30, "lote": 10, "color": Color("355c3c")},
+	&"match": {"nombre": "Match", "caja": &"caja_balas", "titulo": "Caja munición .338 Lapua", "punta": Color("d08a4e"), "hace": "La de siempre", "kilos": 0.045, "precio": 6.60, "max": 40, "lote": 20, "color": Color("47603a")},
+	&"trazadora": {"nombre": "Trazadora", "caja": &"caja_trazadora", "titulo": "Caja .338 Trazadora", "punta": Color("ff5a3c"), "hace": "Ves su vuelo, y ellos ven de dónde salió", "kilos": 0.045, "precio": 7.00, "max": 40, "lote": 20, "color": Color("7a3a2b")},
+	&"perforante": {"nombre": "Perforante", "caja": &"caja_perforante", "titulo": "Caja .338 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa las placas de los talibanes", "kilos": 0.045, "precio": 7.25, "max": 40, "lote": 20, "color": Color("3c454d"), "perfora": true},
+	&"c308": {"nombre": "7,62 común", "caja": &"caja_308", "titulo": "Caja .308 / 7,62", "punta": Color("c98a55"), "hace": "Para el rifle .308 y el fusil de combate", "kilos": 0.024, "precio": 1.40, "max": 60, "lote": 20, "color": Color("5b5233")},
+	&"c308p": {"nombre": "7,62 perforante", "caja": &"caja_308p", "titulo": "Caja .308 Perforante", "punta": Color("5d6a75"), "hace": "Atraviesa placas, para .308 y fusil de combate", "kilos": 0.024, "precio": 2.50, "max": 60, "lote": 20, "color": Color("32393f"), "perfora": true},
+	&"c39": {"nombre": "7,62 corto", "caja": &"caja_39", "titulo": "Balas 7,62 corto", "punta": Color("b9793f"), "hace": "Para el fusil de asalto que llevan los talibanes", "kilos": 0.016, "precio": 0.49, "max": 60, "lote": 30, "color": Color("7a6238")},
+	&"c300": {"nombre": ".300 Match", "caja": &"caja_300", "titulo": "Caja .300 Match", "punta": Color("d08a4e"), "hace": "Para el rifle .300", "kilos": 0.030, "precio": 4.20, "max": 40, "lote": 20, "color": Color("2f4a5c")},
+	&"c50": {"nombre": ".50", "caja": &"caja_50", "titulo": "Caja .50", "punta": Color("6b5340"), "hace": "Para el rifle .50. Atraviesa placas", "kilos": 0.115, "precio": 5.50, "max": 20, "lote": 10, "color": Color("262a2d"), "perfora": true},
+	&"ligera": {"nombre": "5,56", "caja": &"caja_carabina", "titulo": "Caja 5,56 fusil", "punta": Color("b9793f"), "hace": "Para el fusil de apoyo", "kilos": 0.013, "precio": 0.60, "max": 60, "lote": 20, "color": Color("6a6a4a")},
+	&"nueve": {"nombre": "9 mm", "caja": &"caja_pistola", "titulo": "Caja 9 mm", "punta": Color("c98a55"), "hace": "Para pistolas de 9 mm y el subfusil", "kilos": 0.012, "precio": 0.32, "max": 50, "lote": 25, "color": Color("8a2f2a")},
+	&"cuarenta": {"nombre": ".45", "caja": &"caja_45", "titulo": "Caja .45", "punta": Color("a8703f"), "hace": "Para la pistola .45", "kilos": 0.021, "precio": 0.55, "max": 50, "lote": 25, "color": Color("3d4a7a")},
+	&"perdigon": {"nombre": "Perdigón 12", "caja": &"caja_perdigon", "titulo": "Cartuchos 12 perdigón", "punta": Color("b5372a"), "hace": "Ocho perdigones que se abren. Para escopetas", "kilos": 0.045, "precio": 1.10, "max": 30, "lote": 10, "color": Color("a5432f")},
+	&"posta": {"nombre": "Bala única 12", "caja": &"caja_posta", "titulo": "Cartuchos 12 bala única", "punta": Color("2f5a3a"), "hace": "Un solo golpe hasta 90 m. Para escopetas", "kilos": 0.050, "precio": 1.40, "max": 30, "lote": 10, "color": Color("355c3c")},
 }
 
 ## Cargadores sueltos: cuántas caben, qué tipos aceptan y en qué armas entran.
 const CARGADORES := {
-	&"cargador": {"nombre": "Cargador .338", "kilos": 0.40, "h": 2, "caben": 5, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 220},
-	&"cargador_308": {"nombre": "Cargador .308", "kilos": 0.28, "h": 2, "caben": 10, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 150},
-	&"cargador_300": {"nombre": "Cargador .300", "kilos": 0.34, "h": 2, "caben": 5, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 180},
-	&"cargador_50": {"nombre": "Cargador .50", "kilos": 0.95, "h": 2, "caben": 5, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 390},
-	&"cargador_carabina": {"nombre": "Cargador 5,56", "kilos": 0.22, "h": 2, "caben": 20, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 140},
-	&"cargador_762": {"nombre": "Cargador 7,62", "kilos": 0.32, "h": 2, "caben": 20, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 170},
-	&"cargador_39": {"nombre": "Cargador 7,62 corto", "kilos": 0.33, "h": 2, "caben": 30, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 90},
-	&"cargador_subfusil": {"nombre": "Cargador subfusil", "kilos": 0.18, "h": 2, "caben": 25, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 110},
-	&"cargador_pistola": {"nombre": "Cargador 9 mm", "kilos": 0.09, "h": 1, "caben": 12, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 70},
-	&"cargador_45": {"nombre": "Cargador .45", "kilos": 0.11, "h": 1, "caben": 8, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 80},
+	&"cargador": {"nombre": "Cargador .338", "kilos": 0.40, "h": 2, "caben": 5, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 125},
+	&"cargador_308": {"nombre": "Cargador .308", "kilos": 0.28, "h": 2, "caben": 10, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 36},
+	&"cargador_300": {"nombre": "Cargador .300", "kilos": 0.34, "h": 2, "caben": 5, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 98},
+	&"cargador_50": {"nombre": "Cargador .50", "kilos": 0.95, "h": 2, "caben": 5, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 140},
+	&"cargador_carabina": {"nombre": "Cargador 5,56", "kilos": 0.22, "h": 2, "caben": 20, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 13},
+	&"cargador_762": {"nombre": "Cargador 7,62", "kilos": 0.32, "h": 2, "caben": 20, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 21},
+	&"cargador_39": {"nombre": "Cargador 7,62 corto", "kilos": 0.33, "h": 2, "caben": 30, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 18},
+	&"cargador_subfusil": {"nombre": "Cargador subfusil", "kilos": 0.18, "h": 2, "caben": 25, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 27},
+	&"cargador_pistola": {"nombre": "Cargador 9 mm", "kilos": 0.09, "h": 1, "caben": 12, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 24},
+	&"cargador_45": {"nombre": "Cargador .45", "kilos": 0.11, "h": 1, "caben": 8, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 28},
 	# Los grandes: `de` es el normal al que reemplazan. Mismas celdas, muchas más balas y bastante más peso
-	&"grande_338": {"nombre": "Cargador .338 largo", "de": &"cargador", "kilos": 0.78, "h": 2, "caben": 10, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 480},
-	&"tambor_338": {"nombre": "Tambor .338", "de": &"cargador", "kilos": 1.90, "h": 2, "caben": 25, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 1350},
-	&"grande_308": {"nombre": "Cargador .308 largo", "de": &"cargador_308", "kilos": 0.72, "h": 2, "caben": 25, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 420},
-	&"grande_300": {"nombre": "Cargador .300 largo", "de": &"cargador_300", "kilos": 1.05, "h": 2, "caben": 15, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 520},
-	&"cargador_50g": {"nombre": "Cargador .50 de diez", "de": &"cargador_50", "kilos": 1.85, "h": 2, "caben": 10, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 760},
-	&"tambor_50": {"nombre": "Tambor .50", "de": &"cargador_50", "kilos": 4.60, "h": 2, "caben": 25, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 2400},
-	&"grande_carabina": {"nombre": "Cargador 5,56 largo", "de": &"cargador_carabina", "kilos": 0.48, "h": 2, "caben": 45, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 360},
-	&"grande_762": {"nombre": "Cargador 7,62 largo", "de": &"cargador_762", "kilos": 0.74, "h": 2, "caben": 40, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 410},
-	&"tambor_39": {"nombre": "Tambor 7,62 corto", "de": &"cargador_39", "kilos": 1.10, "h": 2, "caben": 75, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 380},
-	&"grande_subfusil": {"nombre": "Cargador subfusil largo", "de": &"cargador_subfusil", "kilos": 0.40, "h": 2, "caben": 50, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 290},
-	&"grande_pistola": {"nombre": "Cargador 9 mm largo", "de": &"cargador_pistola", "kilos": 0.24, "h": 1, "caben": 25, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 210},
-	&"grande_45": {"nombre": "Cargador .45 largo", "de": &"cargador_45", "kilos": 0.29, "h": 1, "caben": 20, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 230},
+	&"grande_338": {"nombre": "Cargador .338 largo", "de": &"cargador", "kilos": 0.78, "h": 2, "caben": 10, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 181},
+	&"tambor_338": {"nombre": "Tambor .338", "de": &"cargador", "kilos": 1.90, "h": 2, "caben": 25, "tipos": [&"match", &"trazadora", &"perforante"], "armas": [&"rifle"], "precio": 420},
+	&"grande_308": {"nombre": "Cargador .308 largo", "de": &"cargador_308", "kilos": 0.72, "h": 2, "caben": 25, "tipos": [&"c308", &"c308p"], "armas": [&"rifle_308"], "precio": 62},
+	&"grande_300": {"nombre": "Cargador .300 largo", "de": &"cargador_300", "kilos": 1.05, "h": 2, "caben": 15, "tipos": [&"c300"], "armas": [&"rifle_300"], "precio": 165},
+	&"cargador_50g": {"nombre": "Cargador .50 de diez", "de": &"cargador_50", "kilos": 1.85, "h": 2, "caben": 10, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 190},
+	&"tambor_50": {"nombre": "Tambor .50", "de": &"cargador_50", "kilos": 4.60, "h": 2, "caben": 25, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 460},
+	&"grande_carabina": {"nombre": "Cargador 5,56 largo", "de": &"cargador_carabina", "kilos": 0.48, "h": 2, "caben": 45, "tipos": [&"ligera"], "armas": [&"carabina"], "precio": 32},
+	&"grande_762": {"nombre": "Cargador 7,62 largo", "de": &"cargador_762", "kilos": 0.74, "h": 2, "caben": 40, "tipos": [&"c308", &"c308p"], "armas": [&"fusil_762"], "precio": 48},
+	&"tambor_39": {"nombre": "Tambor 7,62 corto", "de": &"cargador_39", "kilos": 1.10, "h": 2, "caben": 75, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 110},
+	&"grande_subfusil": {"nombre": "Cargador subfusil largo", "de": &"cargador_subfusil", "kilos": 0.40, "h": 2, "caben": 50, "tipos": [&"nueve"], "armas": [&"subfusil"], "precio": 58},
+	&"grande_pistola": {"nombre": "Cargador 9 mm largo", "de": &"cargador_pistola", "kilos": 0.24, "h": 1, "caben": 25, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil"], "precio": 42},
+	&"grande_45": {"nombre": "Cargador .45 largo", "de": &"cargador_45", "kilos": 0.29, "h": 1, "caben": 20, "tipos": [&"cuarenta"], "armas": [&"pistola_45"], "precio": 46},
 }
 
 ## Lo demás. `protege` es la parte del golpe que para y `aguanta`, cuánto daño soporta antes de romperse.
@@ -101,13 +101,20 @@ const EQUIPO := {
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
-	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 3200},
-	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 6400},
+	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 2900},
+	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 3895},
 	&"visor_mano": {"nombre": "Visor nocturno de mano, fósforo verde", "categoria": &"tactico", "kilos": 0.33, "w": 1, "h": 1, "ranura": &"nocturnas", "de_mano": true, "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.0, "dura": 3000.0, "hace_ver": "Se sostiene con la mano: no pide casco, pero bajas el arma", "precio": 1150},
 	&"visor_mano_blanco": {"nombre": "Visor nocturno de mano, fósforo blanco", "categoria": &"tactico", "kilos": 0.30, "w": 1, "h": 1, "ranura": &"nocturnas", "de_mano": true, "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 3.7, "dura": 3600.0, "hace_ver": "Más nítido. No pide casco, pero bajas el arma", "precio": 2300},
 	&"clip_verde": {"nombre": "Visor nocturno de mira, fósforo verde", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.6, "dura": 3000.0, "hace_ver": "Va delante de la mira: ves de noche por el lente, sin casco", "precio": 3100},
 	&"clip_blanco": {"nombre": "Visor nocturno de mira, fósforo blanco", "categoria": &"tactico", "kilos": 0.38, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.4, "dura": 3900.0, "hace_ver": "Va delante de la mira. Más nítido y la batería dura más", "precio": 6100},
 	&"clip_termico": {"nombre": "Mira térmica", "categoria": &"tactico", "kilos": 0.64, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(1, 1, 1), "ganancia": 1.0, "dura": 2100.0, "termica": true, "hace_ver": "Va delante de la mira. Las personas y los animales brillan en blanco, de día y con niebla también", "precio": 8900},
+	# Las piezas del rifle: se compran sueltas y se ponen en ARMERÍA
+	&"mira_525": {"nombre": "Mira 5-25×56", "categoria": &"tactico", "kilos": 1.10, "w": 2, "h": 1, "pieza": &"mira", "corto": "5-25×56", "hace_ver": "Negra. Por ahora, mismos aumentos que las otras", "precio": 3900},
+	&"mira_636": {"nombre": "Mira 6-36×56", "categoria": &"tactico", "kilos": 1.35, "w": 2, "h": 1, "pieza": &"mira", "corto": "6-36×56", "hace_ver": "Bronce, torretas altas. Por ahora, mismos aumentos que las otras", "precio": 3000},
+	&"mira_110": {"nombre": "Mira 1-10×24", "categoria": &"tactico", "kilos": 0.62, "w": 2, "h": 1, "pieza": &"mira", "corto": "1-10×24", "hace_ver": "La más liviana. Por ahora, mismos aumentos que las otras", "precio": 2500},
+	&"montura_34": {"nombre": "Montura de 34 mm", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "pieza": &"montura", "corto": "34 mm", "hace_ver": "Las anillas que sujetan la mira al riel. Sin ella no se puede poner una mira", "precio": 230},
+	&"bipode": {"nombre": "Bípode plegable", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "pieza": &"bipode", "corto": "plegable", "hace_ver": "Acostado, el rifle salta menos y ves el lente más grande", "precio": 340},
+	&"supresor": {"nombre": "Supresor", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "pieza": &"boca", "corto": "puesto", "hace_ver": "El tiro se oye desde un tercio menos de distancia. No entra en los .50", "precio": 1250},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
 	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 55.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
@@ -208,11 +215,32 @@ static func cargadores_de(arma: StringName) -> Array:
 	return ids
 
 
+## Lo que pesa el rifle solo. En ARMAS está con la mira, la montura, el bípode y el supresor que traía antes.
+static func pelado(id: StringName) -> float:
+	var a: Dictionary = ARMAS[id]
+	if a.ranura != &"principal":
+		return a.kilos
+	var quita: float = EQUIPO[&"mira_525"].kilos + EQUIPO[&"montura_34"].kilos + EQUIPO[&"bipode"].kilos
+	return snappedf(a.kilos - quita - (EQUIPO[&"supresor"].kilos if FORMAS[id].sil else 0.0), 0.01)
+
+
+## Cuánto se oye un tiro de esa arma: con supresor, un tercio menos.
+const CALLA := 0.69
+
+static func se_oye(o: Objeto) -> float:
+	return (ARMAS[o.id].get("fuerte", 1.0) as float) * (CALLA if o.boca != &"" else 1.0)
+
+
+## Si esa pieza se puede montar en ese rifle.
+static func admite(arma: StringName, pieza: StringName) -> bool:
+	return ARMAS[arma].ranura == &"principal" and (pieza != &"boca" or not arma in [&"rifle_50", &"rifle_50_auto"])
+
+
 static func catalogo() -> Dictionary:
 	var c := {}
 	for id: StringName in ARMAS:
 		var a: Dictionary = ARMAS[id]
-		c[id] = {"nombre": a.nombre, "categoria": &"arma", "kilos": a.kilos, "w": a.w, "h": 1 if a.ranura == &"filo" else 2, "max": 1, "ranura": a.ranura, "hace_ver": a.hace, "precio": a.precio}
+		c[id] = {"nombre": a.nombre, "categoria": &"arma", "kilos": pelado(id), "w": a.w, "h": 1 if a.ranura == &"filo" else 2, "max": 1, "ranura": a.ranura, "hace_ver": a.hace, "precio": a.precio}
 	for id: StringName in CARGADORES:
 		var k: Dictionary = CARGADORES[id]
 		c[id] = {"nombre": k.nombre, "categoria": &"municion", "kilos": k.kilos, "w": 1, "h": k.h, "max": 1, "precio": k.precio, "hace_ver": "Lleva %d balas" % k.caben}
@@ -492,6 +520,40 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 		m.poner(Molde.tubo([[0, 0.085, 0.085], [ancho * 0.62, 0.085, 0.085]], 2.0, 14), Colores.laton(), arriba)
 		m.poner(Molde.tubo([[ancho * 0.62, 0.070, 0.070], [ancho * 0.86, 0.045, 0.045], [ancho * 0.97, 0.008, 0.008]], 2.0, 14), Colores.liso(BALAS[CARGADORES[id].tipos[0]].punta, 0.35, 0.4), arriba)
 		return Vector3(12, -26, 0)
+	match id:
+		&"mira_525", &"mira_636", &"mira_110":
+			var gris: Material = Colores.liso(Color("6d5a44"), 0.55, 0.3) if id == &"mira_636" else negro
+			var corta := 0.80 if id == &"mira_110" else 1.0
+			var acostada := Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(corta, 1, 1)), Vector3.ZERO)
+			var ancha := 0.17 if id == &"mira_110" else 0.30
+			m.poner(Molde.tubo([[-1.05, 0.23, 0.23], [-1.02, 0.25, 0.25], [-0.66, 0.24, 0.24], [-0.52, 0.16, 0.16], [0.42, 0.16, 0.16], [0.66, ancha, ancha], [1.05, ancha, ancha]], 2.0, 26), gris, acostada)
+			m.poner(Molde.tubo([[1.051, ancha * 0.86, ancha * 0.86], [1.06, ancha * 0.85, ancha * 0.85]], 2.0, 26), Colores.liso(Color("5a7f96"), 0.1, 0.4), acostada)
+			for lugar: Array in [[Vector3(0.08, 0.10, 0), Basis(), 0.30 if id == &"mira_636" else 0.24], [Vector3(0.08, 0, 0.10), Basis(Vector3.RIGHT, PI * 0.5), 0.22]]:
+				m.poner(Molde.tubo([[0.0, 0.15, 0.15], [0.08, 0.15, 0.15], [0.09, 0.13, 0.13], [lugar[2], 0.13, 0.13]], 2.0, 20), gris, Transform3D(lugar[1], lugar[0]))
+			return Vector3(14, -24, 0)
+		&"montura_34":
+			m.poner(Molde.bloque(Vector3(1.30, 0.16, 0.42), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.42, 0)))
+			for x: float in [-0.42, 0.42]:
+				for k in 24:
+					var a := TAU * k / 24.0
+					m.poner(Molde.bloque(Vector3(0.24, 0.10, 0.13), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, -a), Vector3(x, cos(a) * 0.36, -sin(a) * 0.36)))
+				for z: float in [-0.44, 0.44]:
+					m.poner(Molde.bloque(Vector3(0.28, 0.16, 0.12), 5.0), negro, Transform3D(Basis(), Vector3(x, 0, z)))
+			return Vector3(18, -38, 0)
+		&"bipode":
+			m.poner(Molde.bloque(Vector3(0.44, 0.20, 0.30), 6.0), negro, Transform3D(Basis(), Vector3(0, 0.42, 0)))
+			for lado: float in [-1.0, 1.0]:
+				var pata := Molde.barra(Vector3(lado * 0.16, 0.36, 0), Vector3(lado * 0.86, -0.42, 0), 0.070, 0.055, 12)
+				m.poner(pata[0], negro, pata[1])
+				m.poner(Molde.bola(0.11, 0.10, 0.11), Colores.liso(Color("1a1b1c"), 0.9), Transform3D(Basis(), Vector3(lado * 0.88, -0.45, 0)))
+			return Vector3(10, -24, 0)
+		&"supresor":
+			var tendido := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO)
+			m.poner(Molde.tubo([[-1.0, 0.20, 0.20], [-0.97, 0.23, 0.23], [0.80, 0.23, 0.23], [0.83, 0.19, 0.19], [1.0, 0.19, 0.19]], 2.0, 26), Colores.liso(Color("6e6352"), 0.55, 0.3), tendido)
+			for k in 3:
+				m.poner(Molde.tubo([[0.50 + k * 0.10, 0.236, 0.236], [0.54 + k * 0.10, 0.236, 0.236]], 2.0, 26), negro, tendido)
+			m.poner(Molde.tubo([[-1.004, 0.075, 0.075], [-1.001, 0.075, 0.075]], 2.0, 16), Colores.liso(Color("0c0c0c"), 0.9), tendido)
+			return Vector3(12, -30, 0)
 	for t: StringName in BALAS:
 		if BALAS[t].caja != id:
 			continue

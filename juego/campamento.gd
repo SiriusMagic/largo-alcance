@@ -114,6 +114,8 @@ func mostrar_arma(o: Objeto, prueba := &"") -> void:
 	var que := "rifle" if ranura == &"principal" else String(ranura)
 	t[&"arma" if ranura == &"principal" else StringName("acabado_" + que)] = acabado
 	t[StringName("cargador_" + que)] = o.montado
+	for cual in Objeto.PIEZAS:
+		t[cual] = o.get(cual)
 	var r := Armeria.modelo(o.id, t, true)
 	# Acostada sobre el bípode o el cargador: la boca a la derecha y la mira arriba
 	var escala: float = 1.0 if ranura == &"principal" else (1.12 if ranura == &"larga" else 2.6)

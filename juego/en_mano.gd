@@ -64,7 +64,7 @@ func rehacer(traje: Dictionary) -> void:
 		_brazo(izquierda, -1.0, agarre.izq, ranura, traje)
 		nodo.add_child(izquierda)
 		add_child(nodo)
-		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": _boca(id)}
+		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": _boca(id, traje)}
 	_hacer_manos_sena(traje)
 	_ver()
 
@@ -167,9 +167,9 @@ func _mover_sena(delta: float) -> float:
 	return arriba
 
 
-static func _boca(id: StringName) -> float:
+static func _boca(id: StringName, traje: Dictionary) -> float:
 	if Armeria.FORMAS.has(id):
-		return Armeria.FORMAS[id].boca - (0.20 if Armeria.FORMAS[id].sil else 0.0)
+		return Armeria.FORMAS[id].boca - (0.20 if traje.get(&"boca", &"") != &"" else 0.0)
 	return {&"carabina": -0.485, &"fusil_viejo": -0.485, &"fusil_762": -0.585, &"subfusil": -0.24, &"escopeta": -0.58, &"escopeta_auto": -0.58, &"pistola_sil": -0.27}.get(id, -0.112)
 
 

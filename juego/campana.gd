@@ -140,7 +140,7 @@ static func lote(id: StringName) -> int:
 
 
 func precio(id: StringName) -> int:
-	var p: int = PRECIO[id] * lote(id)
+	var p := roundi(PRECIO[id] * lote(id))      # las balas cuestan centavos: el precio es por el lote
 	return roundi(p * 0.7) if id == oferta() else p
 
 
@@ -178,7 +178,9 @@ func comprar_ropa(id: StringName) -> bool:
 
 ## La mitad de lo que cuesta, según su estado.
 static func reembolso(o: Objeto) -> int:
-	var n := o.cantidad * (PRECIO.get(o.id, 0) as int) * 0.5 * o.estado / 100.0
+	var n := o.cantidad * (PRECIO.get(o.id, 0) as float) * 0.5 * o.estado / 100.0
+	for que in o.piezas():
+		n += PRECIO[que] * 0.5
 	for t in o.tiros:
 		n += PRECIO[Objeto.BALAS[t].caja] * 0.5
 	return roundi(n)
@@ -212,7 +214,7 @@ func hacer_kit(nombre: String) -> Dictionary:
 
 ## Lo que vale en la tienda, por la cantidad que hay.
 static func valor(o: Objeto) -> float:
-	return (PRECIO.get(o.id, 0) as float) * o.cantidad / maxf(1.0, lote(o.id))
+	return (PRECIO.get(o.id, 0) as float) * o.cantidad
 
 
 ## Cambia con quién juegas. El de antes pasa a la escuadra, y el nuevo deja su puesto en ella.
@@ -305,7 +307,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 # --- Guardar en el teléfono ------------------------------------------------------
 
 static func _a_datos(o: Objeto) -> Dictionary:
-	return {"id": o.id, "n": o.cantidad, "e": o.estado, "p": o.plegado, "g": o.girado, "c": o.celda, "t": o.tiros.duplicate(), "m": o.montado, "a": o.auto, "k": o.acabado, "s": [o.canon, o.cerrojo, o.supresor],
+	return {"id": o.id, "n": o.cantidad, "e": o.estado, "p": o.plegado, "g": o.girado, "c": o.celda, "t": o.tiros.duplicate(), "m": o.montado, "a": o.auto, "k": o.acabado, "s": [o.canon, o.cerrojo, o.supresor], "x": [o.mira, o.montura, o.bipode, o.boca],
 		"d": o.dentro.objetos.map(_a_datos) if o.dentro != null else []}
 
 
@@ -323,6 +325,11 @@ static func _de_datos(d: Dictionary) -> Objeto:
 		o.canon = d.s[0]
 		o.cerrojo = d.s[1]
 		o.supresor = d.s[2]
+	if d.has("x"):
+		for k in Objeto.PIEZAS.size():
+			o.set(Objeto.PIEZAS[k], d.x[k])
+	else:
+		o.completar()                        # hasta la 0.14.0 el rifle traía todo: lo conserva
 	if o.dentro != null:
 		for hijo: Dictionary in d.d:
 			o.dentro.objetos.append(_de_datos(hijo))

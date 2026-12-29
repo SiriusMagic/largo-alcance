@@ -719,6 +719,11 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	var acabado: StringName = con[&"arma"]
 	var negro: Material = Colores.metal()
 	var forma: Dictionary = Armeria.FORMAS[con.get(&"rifle", &"rifle")]
+	# Lo que no diga, lo lleva puesto: así salen los rifles de los demás
+	var mira: StringName = con.get(&"mira", &"mira_525")
+	var con_montura: bool = con.get(&"montura", &"montura_34") != &""
+	var con_bipode: bool = con.get(&"bipode", &"bipode") != &""
+	var suprime: bool = con.get(&"boca", &"supresor" if forma.sil else &"") != &""
 	var polimero: Material = Colores.tela(forma.tono)
 	if acabado == &"pintura":
 		polimero = Colores.camuflaje(5.0, con[&"patron"])
@@ -730,7 +735,7 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	if acabado == &"arpillera":
 		# Vendas con hilos sueltos en el cañón, el guardamanos, la culata y la mira
 		var venda := Colores.tela(Color("a08a5e"), 12.0)
-		for zona: Array in [[-0.56, -0.29, 0.019, 0.019, 0.0], [-0.24, 0.04, 0.026, 0.037, 0.0], [0.53, 0.64, 0.026, 0.068, -0.022], [0.115, 0.29, 0.0215, 0.0215, 0.088]]:
+		for zona: Array in [[-0.56, -0.29, 0.019, 0.019, 0.0], [-0.24, 0.04, 0.026, 0.037, 0.0], [0.53, 0.64, 0.026, 0.068, -0.022], [0.115, 0.29 if mira != &"" else 0.0, 0.0215, 0.0215, 0.088]]:
 			var y: float = zona[0]
 			var k := 0
 			while y < zona[1]:
@@ -742,7 +747,7 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 					m.poner(hilo[0], venda, hilo[1])
 				y += 0.026
 				k += 1
-	if con[&"rejilla"]:
+	if con[&"rejilla"] and mira != &"":
 		m.poner(Molde.tubo([[-0.035, 0.0305, 0.0305, 0, 0.088], [0.0, 0.0305, 0.0305, 0, 0.088]], 2.0, 16), Colores.metal())
 		for k in 5:
 			m.poner(Molde.bloque(Vector3(0.056, 0.004, 0.003), 5.0), Colores.liso(Color("6e7276"), 0.6), Transform3D(Basis(), Vector3(0, -0.036, 0.088 + (k - 2) * 0.011)))
@@ -766,19 +771,25 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	var boca: float = forma.boca
 	var grueso: float = forma.grueso
 	m.poner(Molde.tubo([[boca, 0.0105 * grueso, 0.0105 * grueso], [-0.25, 0.0125 * grueso, 0.0125 * grueso]]), negro)            # cañón
-	if forma.sil:
-		m.poner(Molde.tubo([[-0.80, 0.017, 0.017], [-0.795, 0.021, 0.021], [-0.585, 0.021, 0.021], [-0.58, 0.014, 0.014]]), negro)   # silenciador
+	if suprime:
+		m.poner(Molde.tubo([[boca - 0.20, 0.017, 0.017], [boca - 0.195, 0.021, 0.021], [boca + 0.015, 0.021, 0.021], [boca + 0.02, 0.014, 0.014]]), negro)   # silenciador
 	else:
 		# Freno de boca, con sus ranuras
 		for k in 3:
 			m.poner(Molde.bloque(Vector3(0.042 * grueso, 0.014, 0.026 * grueso), 5.0), negro, Transform3D(Basis(), Vector3(0, boca - 0.004 - k * 0.022, 0)))
 		m.poner(Molde.tubo([[boca - 0.062, 0.012 * grueso, 0.012 * grueso], [boca, 0.012 * grueso, 0.012 * grueso]]), negro)
 	# Mira telescópica con sus torretas
-	m.poner(Molde.tubo([[0.00, 0.030, 0.030, 0, 0.088], [0.075, 0.029, 0.029, 0, 0.088], [0.115, 0.0165, 0.0165, 0, 0.088], [0.285, 0.0165, 0.0165, 0, 0.088],
-		[0.315, 0.023, 0.023, 0, 0.088], [0.375, 0.023, 0.023, 0, 0.088]], 2.0, 16), negro)
-	m.poner(Molde.tubo([[0.0, 0.015, 0.015], [0.040, 0.015, 0.015]]), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.200, 0.095)))
-	m.poner(Molde.tubo([[0.0, 0.014, 0.014], [0.038, 0.014, 0.014]]), negro, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.010, 0.200, 0.088)))
-	for y: float in [0.135, 0.265]:
+	var gris := negro
+	if mira == &"mira_636" and acabado != &"pintura":
+		gris = Colores.liso(Color("6d5a44"), 0.55, 0.3)
+	var frente := 0.021 if mira == &"mira_110" else 0.030
+	var alta := 0.048 if mira == &"mira_636" else (0.032 if mira == &"mira_110" else 0.040)
+	if mira != &"":
+		m.poner(Molde.tubo([[0.00, frente, frente, 0, 0.088], [0.075, frente - 0.001, frente - 0.001, 0, 0.088], [0.115, 0.0165, 0.0165, 0, 0.088], [0.285, 0.0165, 0.0165, 0, 0.088],
+			[0.315, 0.023, 0.023, 0, 0.088], [0.375, 0.023, 0.023, 0, 0.088]], 2.0, 16), gris)
+		m.poner(Molde.tubo([[0.0, 0.015, 0.015], [alta, 0.015, 0.015]]), gris, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.200, 0.095)))
+		m.poner(Molde.tubo([[0.0, 0.014, 0.014], [0.038, 0.014, 0.014]]), gris, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.010, 0.200, 0.088)))
+	for y: float in [0.135, 0.265] if con_montura else []:
 		m.poner(Molde.bloque(Vector3(0.036, 0.020, 0.062), 5.0), negro, Transform3D(Basis(), Vector3(0, y, 0.065)))
 	# Lo que le pongas: el visor nocturno delante de la mira y el láser a un costado
 	if con.get(&"clip", &"") != &"":
@@ -790,7 +801,7 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	if con.get(&"laser", &"") != &"":
 		Armeria._laser_puesto(m, Vector3(0.034, -0.190, 0.004))
 	# Bípode plegado
-	for lado: float in [-1.0, 1.0]:
+	for lado: float in [-1.0, 1.0] if con_bipode else []:
 		var pata := Molde.barra(Vector3(lado * 0.012, -0.22, -0.036), Vector3(lado * 0.024, -0.43, -0.040), 0.006, 0.005, 6)
 		if bipode:
 			pata = Molde.barra(Vector3(lado * 0.012, -0.22, -0.036), Vector3(lado * 0.105, -0.245, -0.235), 0.0075, 0.006, 8)

@@ -70,7 +70,7 @@ func cabecera(titulo: String, pestanas: Array = [], activa := &"") -> float:
 
 ## El presupuesto, terminando en `p`.
 func _dinero(p: Vector2, tam := 28) -> void:
-	var texto := miles(Principal.campana.presupuesto)
+	var texto := dolares(Principal.campana.presupuesto)
 	_texto_der(texto, p, tam, LETRA)
 	Iconos.billete(self, p - Vector2(_ancho(texto, tam) + 30, 0), tam * 0.62)
 

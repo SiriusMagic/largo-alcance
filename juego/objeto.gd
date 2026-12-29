@@ -58,6 +58,12 @@ var acabado := &""                ## solo armas: cómo está pintada
 var canon := 100.0                ## solo armas: limpieza del cañón, 0 a 100
 var cerrojo := 100.0              ## solo armas: lubricación
 var supresor := 0.0               ## solo armas: desgaste del silenciador
+## Solo rifles con mira: lo que tienen montado, cada cosa comprada aparte. Vacío = no la tiene
+var mira := &""
+var montura := &""
+var bipode := &""
+var boca := &""                   ## el supresor
+const PIEZAS: Array[StringName] = [&"mira", &"montura", &"bipode", &"boca"]
 var dentro: Contenedor            ## solo si guarda cosas
 var celda := Vector2i.ZERO        ## dónde está en su contenedor
 
@@ -82,6 +88,26 @@ func llenar_de(tipo: StringName, n := -1) -> void:
 	tiros.clear()
 	for i in (caben() if n < 0 else n):
 		tiros.append(tipo)
+
+
+## Con todo montado: así vienen el rifle del principio y los de las partidas de antes, que lo traían incluido.
+func completar() -> Objeto:
+	if dato("ranura") == &"principal":
+		mira = &"mira_525"
+		montura = &"montura_34"
+		bipode = &"bipode"
+		if Armeria.FORMAS[id].sil:
+			boca = &"supresor"
+	return self
+
+
+## Lo montado, para sumar pesos y precios.
+func piezas() -> Array[StringName]:
+	var lista: Array[StringName] = []
+	for que in PIEZAS:
+		if get(que) != &"":
+			lista.append(get(que))
+	return lista
 
 
 ## Un cargador suelto, no el arma que lo usa.
@@ -158,6 +184,8 @@ func kilos() -> float:
 	var total: float = dato("kilos") * cantidad
 	for t in tiros:
 		total += peso_bala(t)
+	for que in piezas():
+		total += CATALOGO[que].kilos
 	if montado != &"":
 		total += Armeria.CARGADORES[montado].kilos - Armeria.CARGADORES[Armeria.cargador_de(id)].kilos
 	if tipo_de_caja() != &"":
@@ -181,6 +209,8 @@ func seccion() -> StringName:
 		&"panel", &"malla", &"clip", &"laser", &"nocturnas": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
+	if dato("pieza") != null:
+		return &"piezas"
 	if tipo_de_caja() != &"" or id == &"granada":
 		return &"municion"
 	if dato("reposo") != null or id == &"manta":

@@ -48,6 +48,8 @@ func _acomodar() -> int:
 		todas.append([id, false, Vector2i(datos.w, datos.h)])
 		if datos.has("plegado"):
 			todas.append([id, true, datos.plegado])
+		elif datos.get("ranura") == &"principal":
+			todas.append([id, true, Vector2i(datos.w, datos.h)])   # el rifle con la mira puesta
 	todas.sort_custom(func(a: Array, b: Array) -> bool: return a[2].y > b[2].y if a[2].y != b[2].y else a[2].x > b[2].x)
 	var x := 0
 	var y := 0
@@ -70,8 +72,13 @@ func retratar() -> void:
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Qué foto le toca: doblado, o con la mira puesta si es un rifle que la tiene.
+static func clave(o: Objeto) -> StringName:
+	return StringName(String(o.id) + ("_plegado" if o.plegado or o.mira != &"" else ""))
+
+
 func region(o: Objeto) -> Rect2:
-	return _regiones[StringName(String(o.id) + ("_plegado" if o.plegado else ""))]
+	return _regiones[clave(o)]
 
 
 func region_de(id: StringName) -> Rect2:
@@ -122,7 +129,10 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 	var acostado := Basis(Vector3.RIGHT, PI * 0.5)
 	var angulo := Vector3(22, -28, 0)
 	if Armeria.ARMAS.has(id) and Armeria.ARMAS[id].ranura != &"filo":
-		var arma := Armeria.modelo(id, Operador.TRAJE)
+		var traje := Operador.TRAJE.duplicate()
+		if not plegado:
+			traje.merge({&"mira": &"", &"montura": &"", &"bipode": &"", &"boca": &""}, true)
+		var arma := Armeria.modelo(id, traje)
 		arma.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 		en.add_child(arma)
 		return Vector3(4, -12 if Armeria.ARMAS[id].ranura == &"pistola" else 0, 0)

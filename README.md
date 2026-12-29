@@ -10,6 +10,10 @@ En los encargos van contigo tres compañeros. El observador señala a los taliba
 
 RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en 6×: de ahí en adelante es zoom digital, con más grano y más gasto de batería.
 
+Al apuntar ves el lente con su tubo y sus torretas, y alrededor el mundo a simple vista, oscuro y borroso. AIRE acerca el lente, y al girar o disparar una sombra se corre dentro del tubo. Eso es solo el aspecto: no cambia a dónde va la bala. En gráficos BAJA y MEDIA lo de afuera es una imagen fija que se corre contigo; desde ALTA se mueve. La lluvia moja el lente, el aliento lo empaña y la arena ensucia el lente y el cerrojo: LIMPIAR LENTE tarda un segundo y medio.
+
+Dos toques a RECARGAR hacen una recarga de apuro: tarda casi la mitad, pero el cargador cae al suelo y hay que recogerlo. Con VAINA: GUARDAR el cerrojo va más lento y el casquillo no cae, no suena ni brilla.
+
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
 Se juega en primera persona, con el arma en la mano, y un botón pasa a tercera. Se salta, se cambia de arma con las tarjetas y se apunta manteniendo o tocando. En CONFIGURACIÓN eliges cómo apuntar, la sensibilidad, el giroscopio y los gráficos, y AJUSTAR BOTONES deja mover y agrandar cada botón.
@@ -20,7 +24,7 @@ Hay dos mapas. Afganistán es el valle abierto y el Amazonas es una selva cerrad
 
 En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, las camionetas tiradas y los cuerpos se revisan sin detener el juego. El cilindro de gas explota. El cielo cambia cada 8 minutos: despejado, nublado, lluvia, tormenta, niebla o arena. La salud va en siete zonas (445 puntos), con sangrado leve o grave. El panel solar llena un cargador, y el cargador llena la radio, las gafas y el telémetro.
 
-Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
 ## Abrirlo
 
@@ -56,6 +60,9 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
+| `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
+| `juego/vainas.gd` | Los casquillos que caen |
+| `herramientas/hornear_tubo.gd` | Dibuja los tubos de `pantallas/tubo_*.png` |
 | `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Lo que se compra está en `armeria.gd` |
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |

@@ -225,7 +225,7 @@ func _panel_ropa() -> void:
 		boton(StringName("vestir_" + id), caja, "", si or probando == id)
 		_recortes[StringName("vestir_" + id)] = dentro
 		_foto_ropa(id, Rect2(caja.position + Vector2(8, 8), Vector2(126, h - 16)), 1.0 if mia or probando == id else 0.75)
-		var der := "PUESTO" if si else ("TUYO" if mia else miles(cuesta(id)))
+		var der := "PUESTO" if si else ("TUYO" if mia else dolares(cuesta(id)))
 		var ancho_der := _ancho(der, 23) + 24
 		_texto_max_izq(_nombre_ropa(id).trim_prefix("Camuflaje "), Vector2(caja.position.x + 148, caja.position.y + 38), 26, LETRA, w - 160)
 		var dice := datos_ropa(id) if cuadro != &"patron" else "Aquí te tapa: %s" % _tapa(id).to_lower()
@@ -256,7 +256,7 @@ func _panel_ropa() -> void:
 		_texto_en(filas[i][0], en, 22, APAGADO)
 		_texto_max_izq(filas[i][1], en + Vector2(108, 0), 23, filas[i][2], w * 0.5 - 116)
 	if probando != &"":
-		boton(&"comprar_probado", Rect2(x, size.y - 36 - 146, w, 74), "Comprar y ponerme • %s" % miles(cuesta(probando)), true, 27)
+		boton(&"comprar_probado", Rect2(x, size.y - 36 - 146, w, 74), "Comprar y ponerme • %s" % dolares(cuesta(probando)), true, 27)
 	boton(&"cerrar_cuadro_2", Rect2(x, size.y - 36 - 60, w, 60), "Listo", false, 27)
 
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -63,6 +63,7 @@ func correr() -> void:
 			"trece": await trece()
 			"senas": await senas()
 			"catorce": await catorce()
+			"quince": await quince()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -1395,7 +1396,7 @@ func noche() -> void:
 	revisar(juego.en_escena() and not juego.hud.visible, "la cámara lo ve despegar")
 	await esperar(Recogida.SALIDA + 0.3)
 	await _otra_escena()
-	revisar(Principal.en_base and c.presupuesto == tenia + 8200 and c.informe.salvo, "vuelves a la base y paga 8200")
+	revisar(Principal.en_base and c.presupuesto == tenia + 18000 and c.informe.salvo, "vuelves a la base y paga 18000")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
 
 
@@ -2059,7 +2060,7 @@ func base() -> void:
 	await esperar(Recogida.SALIDA + 0.3)
 	await _otra_escena()
 	b = juego.base
-	revisar(Principal.en_base and c.informe.get("cumplida", false) and c.presupuesto == antes + 2600, "volver con la radio cumple y paga 2600")
+	revisar(Principal.en_base and c.informe.get("cumplida", false) and c.presupuesto == antes + 8000, "volver con la radio cumple y paga 8000")
 	revisar(b.modal == &"informe" and c.confianza[&"mando"] == 1 and c.inventario.cuantos(&"radio") == 0, "se lee el informe, sube la confianza y se entrega la radio")
 	await _pulsar(&"cerrar_modal")
 	# El valle no se queda con cosas viejas
@@ -2072,7 +2073,7 @@ func base() -> void:
 	juego.placas_caidas = 2
 	juego._al_tocar(&"a_la_base")
 	await _otra_escena()
-	revisar(Principal.en_base and c.presupuesto == antes + 2600 + 300, "cada placa del campo de tiro paga 150")
+	revisar(Principal.en_base and c.presupuesto == antes + 8000 + 300, "cada placa del campo de tiro paga 150")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
 
 
@@ -2140,7 +2141,7 @@ func abortar() -> void:
 	await esperar(2.0)
 	await _otra_escena()
 	var i := Principal.campana.informe
-	revisar(Principal.en_base and i.abortada and i.salvo and i.pago > 0 and i.pago < 4500 * 0.35 and Principal.campana.presupuesto > antes, "vuelves a salvo y cobras una parte: %s de 4500" % i.pago)
+	revisar(Principal.en_base and i.abortada and i.salvo and i.pago > 0 and i.pago < 12500 * 0.35 and Principal.campana.presupuesto > antes, "vuelves a salvo y cobras una parte: %s de 12500" % i.pago)
 	# La inteligencia: un tiro cerca los manda a cubrirse, a huir o a rodear
 	await _salida_con(&"despejar")
 	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2396,7 +2397,7 @@ func selva() -> void:
 		r.saltar()
 		await esperar(2.0)
 		await _otra_escena()
-		revisar(Principal.campana.informe.cumplida and Principal.campana.informe.pago == 5200, "vuelves y cobras %s" % Principal.campana.informe.pago)
+		revisar(Principal.campana.informe.cumplida and Principal.campana.informe.pago == 14500, "vuelves y cobras %s" % Principal.campana.informe.pago)
 		revisar(Misiones.lleva(&"amazonas", Principal.campana) == 1 and Misiones.lleva(&"ev_rio", Principal.campana) == 10, "y cuenta para las misiones del Amazonas")
 
 
@@ -2967,3 +2968,176 @@ func catorce() -> void:
 	revisar(juego.zoom_digital() == 1.0, "el de fósforo no gasta más con el zoom")
 	juego._al_tocar(&"salir")
 	await esperar(0.3)
+
+
+## La vista por la mira, las piezas del rifle, los precios y lo que se cae o se ensucia.
+func quince() -> void:
+	# Una partida de la 0.14.0 conserva lo que traían sus rifles
+	var vieja := _leer("0.14.0")
+	var suyo := vieja.inventario.puesto
+	revisar(vieja.presupuesto == 4140 and suyo.mira == &"mira_525" and suyo.montura != &"" and suyo.bipode != &"" and suyo.boca == &"supresor" and roundi(suyo.supresor) == 37, "el rifle de una partida de la 0.14.0 sigue con mira, montura, bípode y supresor")
+	var otros := vieja.deposito.todo().filter(func(o: Objeto) -> bool: return o.id in [&"rifle_308", &"rifle_50"])
+	revisar(otros.size() == 2 and otros.all(func(o: Objeto) -> bool: return o.mira != &"" and o.bipode != &"" and o.boca == &""), "y los guardados, con mira y bípode")
+	revisar(absf(suyo.kilos() - suyo.balas * 0.045 - 6.90) < 0.02, "y pesa lo mismo que antes: %.2f kg" % suyo.kilos())
+	var texto := vieja.a_texto()
+	revisar(Campana.de_texto(texto).a_texto() == texto, "y se vuelve a guardar igual")
+	# La tienda
+	var c := Campana.new()
+	c.presupuesto = 30000
+	for d: Array in [[&"rifle", 5500, 6985], [&"rifle_308", 500, 1000], [&"carabina", 1556, 2528], [&"fusil_viejo", 1049, 1289], [&"mira_525", 2750, 5200], [&"supresor", 1196, 1329], [&"gafas_blancas", 2799, 5449],
+			[&"cargador", 108, 141], [&"grande_338", 181, 181], [&"cargador_308", 29, 40], [&"cargador_carabina", 10, 15], [&"caja_balas", 6.0, 7.25], [&"caja_carabina", 0.55, 0.66], [&"caja_308", 1.25, 1.50]]:
+		if Campana.PRECIO[d[0]] < d[1] or Campana.PRECIO[d[0]] > d[2]:
+			revisar(false, "%s cuesta %s, fuera de %s a %s" % [d[0], Campana.PRECIO[d[0]], d[1], d[2]])
+	revisar(c.precio(&"caja_balas") == 132 or c.oferta() == &"caja_balas", "veinte balas .338 cuestan %d" % c.precio(&"caja_balas"))
+	c.comprar(&"rifle")
+	var nuevo: Objeto = c.deposito.todo().filter(func(o: Objeto) -> bool: return o.id == &"rifle")[0]
+	revisar(nuevo.piezas().is_empty() and nuevo.balas == 5 and nuevo.kilos() < suyo.kilos() - 2.0, "un rifle comprado viene sin piezas y con su cargador (%.2f kg)" % nuevo.kilos())
+	revisar(Armeria.se_oye(nuevo) > 1.4 and absf(Armeria.se_oye(suyo) - 1.0) < 0.01, "sin supresor se oye más lejos: %.2f y %.2f" % [Armeria.se_oye(nuevo), Armeria.se_oye(suyo)])
+	revisar(not Armeria.admite(&"rifle_50", &"boca") and Armeria.admite(&"rifle_308", &"boca"), "el .50 no admite supresor")
+	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k == &"practica" or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)), "los encargos pagan de $8 000 a $18 000")
+	# Armar un rifle en la armería
+	c = Campana.new()
+	c.presupuesto = 20000
+	Principal.campana = c
+	Principal.en_base = true
+	await _abrir_escena()
+	var b := juego.base
+	c.deposito.guardar(Objeto.nuevo(&"rifle_308"))
+	await _pulsar(&"ir_armero")
+	var pelado: Objeto = c.deposito.todo().filter(func(o: Objeto) -> bool: return o.id == &"rifle_308")[0]
+	b.ver_arma(pelado)
+	await _pulsar(&"pieza_mira")
+	var tenia := c.presupuesto
+	await _pulsar(&"opcion_mira_110")
+	await _pulsar(&"comprar_opcion")
+	revisar(pelado.mira == &"" and c.presupuesto == tenia - c.precio(&"mira_110") and _hay(&"mira_110") == 1, "sin montura, la mira comprada queda en el depósito")
+	await _pulsar(&"cerrar_pieza")
+	await _pulsar(&"pieza_montura")
+	await _pulsar(&"opcion_montura_34")
+	await _pulsar(&"comprar_opcion")
+	await _pulsar(&"cerrar_pieza")
+	await _pulsar(&"pieza_mira")
+	await _pulsar(&"opcion_mira_110")
+	revisar(pelado.montura == &"montura_34" and pelado.mira == &"mira_110" and _hay(&"mira_110") == 0, "con montura, se pone")
+	await _pulsar(&"cerrar_pieza")
+	await _pulsar(&"pieza_montura")
+	await _pulsar(&"opcion_nada")
+	revisar(pelado.montura != &"", "no deja quitar la montura con la mira puesta")
+	await _pulsar(&"cerrar_pieza")
+	await _pulsar(&"pieza_boca")
+	await _pulsar(&"opcion_supresor")
+	await _pulsar(&"comprar_opcion")
+	pelado.supresor = 40.0
+	await _pulsar(&"opcion_nada")
+	var suelto: Objeto = b.tengo_suelto(&"supresor")
+	revisar(pelado.boca == &"" and suelto != null and roundi(suelto.estado) == 60, "un supresor quitado recuerda su desgaste")
+	await _pulsar(&"opcion_supresor")
+	revisar(pelado.boca == &"supresor" and roundi(pelado.supresor) == 40, "y al ponerlo otra vez sigue igual")
+	revisar(_encimados() == "", "nada se encima en la armería %s" % _encimados())
+	# Sin mira no se abre la mira
+	await _salida_con(&"despejar")
+	var hud := juego.hud
+	var inv := juego.inventario
+	var v := juego.vista_mira
+	var j := juego.jugador
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.poner_lluvia(Clima.Lluvia.NADA)
+	juego.clima.fijo = true
+	inv.puesto.mira = &""
+	juego._al_tocar(&"mira")
+	await esperar(0.2)
+	revisar(j.vista == Jugador.Vista.VALLE, "un rifle sin mira no la abre")
+	inv.puesto.mira = &"mira_525"
+	# El lente deja ver alrededor, y acercarlo no mueve la puntería
+	juego._al_tocar(&"mira")
+	await esperar(1.0)
+	var parte := hud.radio_mira() * 2.0 / hud.size.y
+	revisar(v.visible and parte > 0.52 and parte < 0.62 and v._hay, "el lente ocupa el %d %% del alto" % roundi(parte * 100))
+	var iba := [j.guinada, j.cabeceo, hud.centro_mira(), j.desvio, hud.pixeles_por_mil()]
+	dedo(5, en_boton(&"aire"), true)
+	await esperar(1.0)
+	var cerca := hud.radio_mira() * 2.0 / hud.size.y
+	revisar(cerca > 0.70 and cerca < 0.74, "aguantando el aire, el %d %%" % roundi(cerca * 100))
+	revisar(iba == [j.guinada, j.cabeceo, hud.centro_mira(), j.desvio, hud.pixeles_por_mil()], "y el centro no se mueve ni un punto")
+	dedo(5, en_boton(&"aire"), false)
+	await esperar(1.0)
+	revisar(v.ojo.length() < 0.15, "quieto, la sombra vuelve al centro (%.2f)" % v.ojo.length())
+	for i in 10:
+		j.guinada += 0.004
+		await process_frame
+	revisar(v.ojo.length() > 0.3, "al girar, se corre (%.2f)" % v.ojo.length())
+	Ajustes.graficos = 0
+	await esperar(0.2)
+	var tomada := v._tomada
+	j.guinada += 0.01
+	await esperar(0.1)
+	var quieta := v._tomada == tomada
+	j.guinada += 0.4
+	await esperar(0.1)
+	revisar(quieta and v._tomada != tomada, "en BAJA usa una sola imagen, y toma otra si giras mucho")
+	Ajustes.graficos = 2
+	# Lente sucio
+	juego.poner_lluvia(Clima.Lluvia.LIGERA)
+	juego.clima.mezcla = 1.0
+	await esperar(16.0)
+	revisar(v.gotas > VistaMira.SUCIO and hud._botones.has(&"limpiar_lente"), "con lluvia el lente se moja (%.2f) y sale LIMPIAR LENTE" % v.gotas)
+	var choca := []
+	for id: StringName in hud._botones:
+		for otro: StringName in hud._botones:
+			if id < otro and (hud._botones[id] as Rect2).intersects(hud._botones[otro]):
+				choca.append([id, otro])
+	revisar(choca.is_empty(), "ningún botón de la mira tapa a otro %s" % [choca])
+	juego._al_tocar(&"limpiar_lente")
+	await esperar(0.5)
+	var antes := juego.cargador
+	juego.recarga = 0.0
+	juego.disparar()
+	revisar(juego.cargador == antes, "limpiando no se dispara")
+	await esperar(1.3)
+	revisar(v.sucio() < 0.1, "en un segundo y medio queda limpio (%.2f)" % v.sucio())
+	juego.poner_lluvia(Clima.Lluvia.NADA)
+	# Vainas
+	juego.recarga = 0.0
+	juego.disparar()
+	var normal := juego.recarga
+	await esperar(3.0)
+	var suelo := juego.vainas.cerca(j.global_position, 6.0)
+	juego._al_tocar(&"selector")
+	juego.recarga = 0.0
+	juego.disparar()
+	revisar(juego.guarda_vaina and juego.recarga > normal * 1.4, "guardar la vaina tarda más: %.1f s contra %.1f" % [juego.recarga, normal])
+	await esperar(3.0)
+	revisar(suelo == 1 and juego.vainas.cerca(j.global_position, 6.0) == 1, "la primera cayó y la segunda no (%d y %d)" % [suelo, juego.vainas.cerca(j.global_position, 6.0)])
+	# Recarga normal y de apuro
+	juego._al_tocar(&"salir")
+	await esperar(0.3)
+	var mios := func() -> int: return inv.todo().filter(func(o: Objeto) -> bool: return o.es_cargador() and o.entra_en(&"rifle")).size()
+	var habia: int = mios.call()
+	juego.empezar_a_recargar()
+	var largo := juego.recargando
+	await esperar(largo + 0.3)
+	revisar(mios.call() == habia and juego.cargadores_tirados().x == 0, "la recarga normal guarda el cargador")
+	juego.cargador = 1
+	for o in inv.todo():
+		if o.entra_en(&"rifle"):
+			o.llenar_de(&"match")
+	juego.empezar_a_recargar()
+	await esperar(0.1)
+	juego.empezar_a_recargar()
+	var corta := juego.recargando
+	await esperar(corta + 0.3)
+	revisar(corta < largo * 0.62 and juego.cargador == 5, "de apuro tarda %.1f s en vez de %.1f" % [corta, largo])
+	revisar(mios.call() == habia - 1 and juego.cargadores_tirados() == Vector2i(1, 125), "y el cargador queda en el suelo: %s" % juego.cargadores_tirados())
+	await esperar(0.2)
+	juego._al_tocar(&"registrar")
+	revisar(mios.call() == habia and juego.cargadores_tirados().x == 0, "un toque lo recoge")
+	# Arena
+	juego.clima.poner(Clima.Cielo.ARENA)
+	juego.clima.mezcla = 1.0
+	juego.polvo_cerrojo = 0.48
+	await esperar(4.0)
+	revisar(juego.cerrojo_sucio() and hud._botones.has(&"limpiar_cerrojo"), "la arena ensucia el cerrojo (%.2f)" % juego.polvo_cerrojo)
+	juego._al_tocar(&"limpiar_cerrojo")
+	await esperar(2.8)
+	revisar(juego.polvo_cerrojo < 0.1, "y se limpia ahí mismo")
