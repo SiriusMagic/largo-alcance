@@ -2,3 +2,5 @@
 salida/
 *.apk
 *.idsig
+sonidos/tuyos/*
+!sonidos/tuyos/LEEME.md

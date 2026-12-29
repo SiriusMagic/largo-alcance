@@ -1,0 +1,350 @@
+class_name Taller
+extends Ropero
+## La armería: todas tus armas a la izquierda, la elegida sobre la mesa con sus piezas señaladas, y a la derecha lo que se puede
+## hacer. Al tocar una pieza salen sus opciones: las tuyas se ponen de una vez y las demás se compran ahí mismo.
+
+const SUPRESOR_NUEVO := 600
+
+var arma_vista: Objeto               ## la que está en la mesa
+var pieza := &""                     ## la pieza abierta
+var elegida := &""                   ## la opción que no tienes, a punto de comprarse
+
+
+func _es_de_fuego(o: Objeto) -> bool:
+	return o.es_arma() and Armeria.ARMAS[o.id].ranura in [&"principal", &"larga", &"pistola"]
+
+
+## Las puestas primero, luego las guardadas.
+func mis_armas() -> Array[Objeto]:
+	var inv := juego.inventario
+	var lista_a: Array[Objeto] = []
+	for c: Contenedor in [inv.arnes, inv.colgada, inv.pistolera]:
+		lista_a.append_array(c.objetos)
+	for o in inv.todo() + _c.deposito.todo():
+		if _es_de_fuego(o):
+			lista_a.append(o)
+	return lista_a
+
+
+func puesta_en_mi(o: Objeto) -> bool:
+	return o in juego.inventario.arnes.objetos or o in juego.inventario.colgada.objetos or o in juego.inventario.pistolera.objetos
+
+
+func ver_arma(o: Objeto) -> void:
+	arma_vista = o
+	pieza = &""
+	elegida = &""
+	_pedir_acabados()
+	juego.campamento.mostrar_arma(o)
+
+
+func _acabado(o: Objeto) -> StringName:
+	return o.acabado if o.acabado != &"" else &"fabrica"
+
+
+func _pedir_acabados() -> void:
+	pass
+
+
+## Qué se le puede cambiar: [id, nombre, cómo está, punto en el arma, arriba, de 0 a 100]
+func piezas_de(o: Objeto) -> Array:
+	var d: Dictionary = Armeria.ARMAS[o.id]
+	var inv := juego.inventario
+	var mia := puesta_en_mi(o)
+	var lista_p: Array = []
+	var principal: bool = d.ranura == &"principal"
+	var corta: bool = d.ranura == &"pistola"
+	var boca: float = Armeria.FORMAS[o.id].boca if principal else 0.0
+	lista_p.append([&"cerrojo", "Cerrojo" if principal and not d.has("selector") else "Mecanismo", "%d %%" % roundi(o.cerrojo), Vector3(-0.03, 0.33, 0.012) if principal else (Vector3(0, 0.05, 0.030) if corta else Vector3(0, 0.22, 0.02)), true, o.cerrojo])
+	if principal and mia:
+		lista_p.append([&"malla", "Mira", "malla puesta" if not inv.malla.objetos.is_empty() else ("rejilla puesta" if _ropa().puesto[&"rejilla"] else "sin malla"), Vector3(0, 0.20, 0.120), true, 100.0])
+		lista_p.append([&"clip", "Visor", _corto_de(inv.clip) if not inv.clip.objetos.is_empty() else "ninguno", Vector3(0, -0.06, 0.110), true, 100.0])
+	if principal and Armeria.FORMAS[o.id].sil:
+		lista_p.append([&"supresor", "Supresor", "gastado %d %%" % roundi(o.supresor), Vector3(0, -0.69, 0.02), true, 100.0 - o.supresor])
+	lista_p.append([&"acabado", "Acabado", Vestuario.PIEZAS[_acabado(o)].nombre, Vector3(0, 0.57, -0.02) if not corta else Vector3(0, 0.065, -0.070), false, 100.0])
+	if Armeria.cargador_de(o.id) != &"":
+		lista_p.append([&"cargador", "Cargador", "%d balas" % o.caben(), Vector3(0, 0.17, -0.10) if principal else (Vector3(0, 0.080, -0.105) if corta else Vector3(0, 0.11, -0.13)), false, 100.0])
+	if mia and (principal or o.id in [&"carabina", &"fusil_762", &"fusil_viejo", &"subfusil"]):
+		lista_p.append([&"laser", "Láser", _corto_de(inv.laser) if not inv.laser.objetos.is_empty() else "ninguno", Vector3(0.034, -0.190, 0.004) if principal else Vector3(0.034, -0.10, 0.006), false, 100.0])
+	lista_p.append([&"canon", "Cañón", "limpio %d %%" % roundi(o.canon), Vector3(0, boca * 0.72, 0) if principal else (Vector3(0, -0.10, 0.022) if corta else Vector3(0, -0.34, 0)), false, o.canon])
+	return lista_p
+
+
+func _corto_de(c: Contenedor) -> String:
+	return {&"clip_verde": "fósforo verde", &"clip_blanco": "fósforo blanco", &"clip_termico": "térmico", &"laser_rojo": "rojo", &"laser_ir": "infrarrojo"}.get(c.objetos[0].id, c.objetos[0].nombre())
+
+
+## Cuántos de esos tienes guardados o encima, sin contar lo que está montado.
+func tengo_suelto(id: StringName) -> Objeto:
+	for o in juego.inventario.todo() + _c.deposito.todo():
+		if o.id == id:
+			return o
+	return null
+
+
+## [id, nombre, dato, puesta, tuya, precio]
+func opciones_de(cual: StringName) -> Array:
+	var o := arma_vista
+	var inv := juego.inventario
+	var lista_o: Array = []
+	match cual:
+		&"cargador":
+			for id: StringName in Armeria.cargadores_de(o.id):
+				var k: Dictionary = Armeria.CARGADORES[id]
+				lista_o.append([id, k.nombre, "%d balas • %s kg vacío" % [k.caben, _centesimas(k.kilos)], o.con_cargador() == id, tengo_suelto(id) != null, _c.precio(id)])
+		&"acabado":
+			for id: StringName in Vestuario.de_ranura(&"arma"):
+				var p: Dictionary = Vestuario.PIEZAS[id]
+				lista_o.append([id, p.nombre, "Brilla %s" % ("poco" if p.brillo < 10 else "algo") if p.brillo > 0 else "No brilla", _acabado(o) == id and elegida != id, _ropa().es_mia(id), p.precio])
+		&"clip", &"laser", &"malla":
+			var c: Contenedor = {&"clip": inv.clip, &"laser": inv.laser, &"malla": inv.malla}[cual]
+			for id: StringName in Objeto.CATALOGO:
+				if Objeto.CATALOGO[id].get("ranura") == cual:
+					lista_o.append([id, Objeto.CATALOGO[id].nombre, Objeto.CATALOGO[id].hace_ver, Inventario.en_ranura(c) == id, tengo_suelto(id) != null, _c.precio(id)])
+			if cual == &"malla":
+				lista_o.append([&"rejilla", "Rejilla antirreflejo", "Corta un poco el brillo del lente", _ropa().puesto[&"rejilla"], true, 0])
+			if not c.objetos.is_empty():
+				lista_o.append([&"nada", "Quitar", "Vuelve al depósito", false, true, 0])
+		&"supresor":
+			lista_o.append([&"supresor_nuevo", "Supresor nuevo", "El tuyo está gastado al %d %%" % roundi(o.supresor), o.supresor < 1.0, false, SUPRESOR_NUEVO])
+	return lista_o
+
+
+func tocar_pieza(cual: StringName) -> void:
+	elegida = &""
+	if cual in [&"cerrojo", &"canon"]:
+		pieza = &""
+		_limpiar()
+		return
+	pieza = &"" if pieza == cual else cual
+	corrido[&"opciones"] = 0.0
+	juego.campamento.mostrar_arma(arma_vista)
+
+
+func tocar_opcion(id: StringName) -> void:
+	for d: Array in opciones_de(pieza):
+		if d[0] != id:
+			continue
+		if d[3] and id != &"rejilla":
+			elegida = &""
+			juego.campamento.mostrar_arma(arma_vista)
+			return
+		if d[4]:
+			elegida = &""
+			_montar(id)
+		else:
+			elegida = id
+			juego.campamento.mostrar_arma(arma_vista, id if pieza == &"acabado" else &"")
+
+
+func _montar(id: StringName) -> void:
+	var o := arma_vista
+	var inv := juego.inventario
+	match pieza:
+		&"cargador":
+			inv.montar(o, tengo_suelto(id))
+		&"acabado":
+			o.acabado = id
+		&"supresor":
+			o.supresor = 0.0
+		_:
+			var c: Contenedor = {&"clip": inv.clip, &"laser": inv.laser, &"malla": inv.malla}[pieza]
+			if id == &"rejilla":
+				_ropa().puesto[&"rejilla"] = not _ropa().puesto[&"rejilla"]
+			elif id == &"nada":
+				if not al_deposito(c.objetos[0]):
+					return
+			elif not inv.cambiar_pieza(tengo_suelto(id), c):
+				avisar(SIN_SITIO, LED)
+				return
+	juego.sonar(&"recarga_corta", -8.0)
+	avisar("Listo: %s" % ("quitado" if id == &"nada" else "puesto"), VERDE)
+	vestir()
+	juego.campamento.mostrar_arma(o)
+	_c.guardar()
+
+
+func comprar_opcion() -> void:
+	var id := elegida
+	var cuanto := 0
+	for d: Array in opciones_de(pieza):
+		if d[0] == id:
+			cuanto = d[5]
+	if _c.presupuesto < cuanto:
+		avisar("No alcanza el presupuesto", LED)
+		return
+	if pieza == &"acabado":
+		_c.comprar_ropa(id)
+	elif pieza == &"supresor":
+		_c.presupuesto -= cuanto
+		_c.anotar("Supresor nuevo", -cuanto)
+	elif not _c.comprar(id):
+		avisar(SIN_SITIO + " en el depósito", LED)
+		return
+	elegida = &""
+	_montar(id)
+
+
+func _limpiar() -> void:
+	var o := arma_vista if arma_vista != null else juego.inventario.puesto
+	if o.canon > 97.0 and o.cerrojo > 97.0:
+		avisar("Esa arma ya está limpia")
+		return
+	if not juego.inventario.gastar(&"kit_limpieza"):
+		avisar("No te quedan kits de limpieza: pide uno", AMBAR)
+		return
+	empezar("Limpiando %s" % o.nombre().to_lower(), 3.0, func() -> void:
+		o.canon = 100.0
+		o.cerrojo = 100.0
+		_c.pasar(25)
+		juego.sonar(&"cerrojo", -6.0)
+		_c.guardar()
+		avisar("Limpia y aceitada", VERDE))
+
+
+func ranura_de(o: Objeto) -> StringName:
+	return {&"principal": &"primaria", &"larga": &"trasera", &"pistola": &"pistola"}[Armeria.ARMAS[o.id].ranura]
+
+
+# --- Dibujo ---------------------------------------------------------------------------
+
+func _taller() -> void:
+	var camp := juego.campamento
+	var armas := mis_armas()
+	if arma_vista == null or not arma_vista in armas:
+		ver_arma(armas[0])
+	var m := _margen.x
+	var izq := 316.0
+	var der := 440.0
+	draw_rect(Rect2(0, 84, m + izq + 16, size.y - 84), Color(0.05, 0.06, 0.07, 0.86))
+	# Mis armas
+	var dentro := Rect2(m, 148, izq - 14, size.y - 148 - 36 - 84)
+	var h := 128.0
+	var sube := lista(&"mis_armas", dentro, armas.size() * (h + 8))
+	for i in armas.size():
+		var o := armas[i]
+		var caja := Rect2(m, dentro.position.y + i * (h + 8) - sube, dentro.size.x, h)
+		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
+			continue
+		var id := StringName("miarma_%d" % i)
+		boton(id, caja, "", o == arma_vista)
+		_recortes[id] = dentro
+		_foto_en(o.id, Rect2(caja.position + Vector2(12, 26), Vector2(caja.size.x - 24, 62)))
+		_texto_max_izq(o.nombre(), caja.position + Vector2(12, 18), 21, LETRA, caja.size.x - 24)
+		_texto_max_izq(Armeria.modo(o.id, o.auto), Vector2(caja.position.x + 12, caja.end.y - 17), 19, HUESO, caja.size.x * 0.6)
+		var sucia := minf(o.canon, o.cerrojo)
+		_texto_der("PUESTA" if puesta_en_mi(o) else ("SUCIA" if sucia < 40.0 else "guardada"), Vector2(caja.end.x - 12, caja.end.y - 17), 19, NARANJA if puesta_en_mi(o) else (AMBAR if sucia < 40.0 else APAGADO))
+	draw_rect(Rect2(0, 84, m + izq + 14, 62), Color(0.05, 0.06, 0.07, 1))
+	draw_rect(Rect2(0, dentro.end.y + 2, m + izq + 14, 200), Color(0.05, 0.06, 0.07, 1))
+	_texto_en("Mis armas", Vector2(m, 118), 28, LETRA)
+	boton(&"comprar_arma", Rect2(m, size.y - 36 - 68, izq - 14, 68), "Comprar otra", false, 25)
+	# Las piezas, arriba y abajo del arma
+	var o := arma_vista
+	var medio := Rect2(m + izq + 34, 104, size.x - m * 2 - izq - der - 62, size.y - 140)
+	var piezas := piezas_de(o)
+	for arriba: bool in [true, false]:
+		var fila := piezas.filter(func(p: Array) -> bool: return p[4] == arriba)
+		fila.sort_custom(func(a: Array, b: Array) -> bool: return camp.en_rifle(a[3]).x < camp.en_rifle(b[3]).x)
+		var paso := medio.size.x / fila.size()
+		for i in fila.size():
+			var p: Array = fila[i]
+			var w := minf(paso - 14, 300.0)
+			var caja := Rect2(medio.position.x + (i + 0.5) * paso - w * 0.5, medio.position.y + (0.0 if arriba else medio.size.y - 96.0), w, 84)
+			var punto := camp.en_rifle(p[3])
+			draw_line(punto, Vector2(clampf(punto.x, caja.position.x + 14, caja.end.x - 14), caja.end.y if arriba else caja.position.y), Color(NARANJA if pieza == p[0] else LETRA, 0.65), 2, true)
+			draw_circle(punto, 7, NARANJA if pieza == p[0] else LETRA)
+			boton(StringName("pieza_" + p[0]), caja, "", pieza == p[0])
+			_texto_max_izq(p[1], caja.position + Vector2(16, 25), 24, LETRA, w - 28)
+			_texto_max_izq(p[2], caja.position + Vector2(16, 59), 21, APAGADO if p[5] > 50.0 else (AMBAR if p[5] > 30.0 else LED), w - 28)
+	var panel_d := Rect2(size.x - m - der, 104, der, size.y - 140)
+	panel(panel_d, 0.95)
+	if pieza == &"":
+		_panel_arma(panel_d, o)
+	else:
+		_panel_opciones(panel_d)
+
+
+func _panel_arma(p: Rect2, o: Objeto) -> void:
+	var d: Dictionary = Armeria.ARMAS[o.id]
+	var x := p.position.x + 26
+	var y := p.position.y + 40
+	var w := p.size.x - 52
+	_texto_max_izq(o.nombre(), Vector2(x, y), 31, LETRA, w)
+	draw_line(Vector2(x, y + 30), Vector2(x + w, y + 30), LINEA, 1)
+	y += 64
+	var lento := 1.0 + 0.8 * maxf(0.0, (50.0 - o.cerrojo) / 50.0)
+	var hay := {}
+	for k in juego.inventario.a_mano():
+		hay[k.id] = hay.get(k.id, 0) + k.cantidad
+	for f: Array in [["Dispara", Armeria.modos(o.id), LETRA], ["Calibre", Objeto.BALAS[o.acepta()[0]].nombre, LETRA], ["Balas", "%d de %d" % [o.balas, o.caben()], LETRA if o.balas > 0 else LED], ["Cada tiro", "%s s" % _centesimas((d.cada as float) * lento), LETRA if lento < 1.05 else AMBAR],
+			["Pesa", "%s kg" % decimal(o.kilos()), LETRA], ["Se traba", "sí, límpiala" if o.canon < 30.0 else "no", AMBAR if o.canon < 30.0 else LETRA], ["Kits de limpieza", "×%d" % hay.get(&"kit_limpieza", 0), LETRA if hay.get(&"kit_limpieza", 0) > 0 else LED]]:
+		_texto_en(f[0], Vector2(x, y), 24, APAGADO)
+		_texto_der(f[1], Vector2(x + w, y), 25, f[2])
+		y += 41
+	y += 4
+	_texto_max_izq("Toca una pieza para cambiarla o comprarla", Vector2(x, y), 20, DORADO, w)
+	var b := p.end.y - 26 - 4 * 78 + 8
+	var mia := puesta_en_mi(o)
+	if d.has("selector"):
+		boton(&"taller_modo", Rect2(x, b - 78, w, 70), "Selector: %s" % ("automático" if o.auto else "semiautomático"), o.auto, 25)
+	boton(&"limpiar", Rect2(x, b, w, 70), "Limpiar", minf(o.canon, o.cerrojo) < 97.0, 27)
+	boton(&"taller_llevar", Rect2(x, b + 78, w, 70), "Cambiar por otra" if mia else "Llevar esta arma", not mia, 26)
+	boton(&"cambiar_pila", Rect2(x, b + 156, w, 70), "Pila del telémetro (%d %%)" % roundi(juego.vida.pila), false, 25)
+	boton(&"cambiar_placas", Rect2(x, b + 234, w, 70), "Placas del chaleco", false, 25)
+
+
+func _panel_opciones(p: Rect2) -> void:
+	var x := p.position.x + 18
+	var w := p.size.x - 36
+	var titulo := ""
+	for q: Array in piezas_de(arma_vista):
+		if q[0] == pieza:
+			titulo = q[1]
+	var dentro := Rect2(x, p.position.y + 84, w, p.size.y - 84 - (112 if elegida != &"" else 18))
+	var ids := opciones_de(pieza)
+	var h := 122.0
+	var sube := lista(&"opciones", dentro, ids.size() * (h + 10))
+	for i in ids.size():
+		var d: Array = ids[i]
+		var caja := Rect2(x, dentro.position.y + i * (h + 10) - sube, w - 8, h)
+		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
+			continue
+		var id := StringName("opcion_" + d[0])
+		boton(id, caja, "", d[3] or elegida == d[0])
+		_recortes[id] = dentro
+		var foto := Rect2(caja.position + Vector2(8, 12), Vector2(104, h - 24))
+		if pieza == &"acabado":
+			_muestra_de_acabado(d[0], foto)
+		elif Objeto.CATALOGO.has(d[0]):
+			_foto_en(d[0], foto)
+		else:
+			icono("equis" if d[0] == &"nada" else "reticula", foto.get_center(), 22)
+		_texto_max_izq(d[1], caja.position + Vector2(124, 28), 23, LETRA, w - 144)
+		var filas := _partir(d[2], w - 150, 18)
+		for k in mini(2, filas.size()):
+			_texto_en(filas[k], caja.position + Vector2(124, 54 + k * 21), 18, APAGADO)
+		var dice := "PUESTO" if d[3] else ("TUYO" if d[4] else "Comprar • %s" % miles(d[5]))
+		_texto_en(dice, caja.position + Vector2(124, h - 17), 20, NARANJA if d[3] else (VERDE if d[4] else (AMBAR if _c.presupuesto >= d[5] else LED)))
+	draw_rect(Rect2(p.position + Vector2(2, 2), Vector2(p.size.x - 4, 80)), LISO)
+	draw_rect(Rect2(p.position.x + 2, dentro.end.y + 2, p.size.x - 4, p.end.y - dentro.end.y - 4), LISO)
+	_texto_max_izq(titulo, p.position + Vector2(24, 42), 31, LETRA, w - 90)
+	var cierre := Rect2(p.end.x - 78, p.position.y + 12, 62, 58)
+	boton(&"cerrar_pieza", cierre)
+	Iconos.equis(self, cierre.get_center(), 17, LETRA)
+	if elegida != &"":
+		for d: Array in ids:
+			if d[0] == elegida:
+				boton(&"comprar_opcion", Rect2(x, p.end.y - 94, w, 78), "Comprar y poner • %s" % miles(d[5]), true, 26)
+
+
+func _muestra_de_acabado(id: StringName, caja: Rect2) -> void:
+	var par := Armeria.pintura(id, _ropa().puesto[&"patron"]) if id != &"fabrica" else [Colores.tela(Armeria.FORMAS[arma_vista.id].tono) if Armeria.FORMAS.has(arma_vista.id) else Colores.polimero(), Colores.metal()]
+	var lado := minf(caja.size.x, caja.size.y)
+	var r := Rect2(caja.get_center() - Vector2.ONE * lado * 0.5, Vector2.ONE * lado)
+	var tela := par[0] as StandardMaterial3D
+	if id == &"pintura":
+		draw_texture_rect_region(tela.albedo_texture, r, Rect2(0, 0, 110, 110))
+	else:
+		draw_rect(r, tela.albedo_color)
+		draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.72), Vector2(r.size.x, r.size.y * 0.28)), (par[1] as StandardMaterial3D).albedo_color)
+	draw_rect(r, LINEA, false, 2)

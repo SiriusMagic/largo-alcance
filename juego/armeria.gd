@@ -107,6 +107,7 @@ const EQUIPO := {
 	&"visor_mano_blanco": {"nombre": "Visor nocturno de mano, fósforo blanco", "categoria": &"tactico", "kilos": 0.30, "w": 1, "h": 1, "ranura": &"nocturnas", "de_mano": true, "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 3.7, "dura": 3600.0, "hace_ver": "Más nítido. No pide casco, pero bajas el arma", "precio": 2300},
 	&"clip_verde": {"nombre": "Visor nocturno de mira, fósforo verde", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.6, "dura": 3000.0, "hace_ver": "Va delante de la mira: ves de noche por el lente, sin casco", "precio": 3100},
 	&"clip_blanco": {"nombre": "Visor nocturno de mira, fósforo blanco", "categoria": &"tactico", "kilos": 0.38, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.4, "dura": 3900.0, "hace_ver": "Va delante de la mira. Más nítido y la batería dura más", "precio": 6100},
+	&"clip_termico": {"nombre": "Mira térmica", "categoria": &"tactico", "kilos": 0.64, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(1, 1, 1), "ganancia": 1.0, "dura": 2100.0, "termica": true, "hace_ver": "Va delante de la mira. Las personas y los animales brillan en blanco, de día y con niebla también", "precio": 8900},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
 	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 55.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
@@ -243,11 +244,61 @@ static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca 
 	if FORMAS.has(id):
 		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode)
 	var nodo := _modelo(id, de_cerca)
+	var que := "pistola" if ARMAS[id].ranura == &"pistola" else "larga"
+	_pintar(nodo, traje.get(StringName("acabado_" + que), &"fabrica"), traje.get(&"patron", &"arido"))
+	_cargador_grande(nodo, id, traje.get(StringName("cargador_" + que), &""))
 	if traje.get(&"laser", &"") != &"" and id in [&"carabina", &"fusil_762", &"fusil_viejo", &"subfusil"]:
 		var m := Molde.new()
 		_laser_puesto(m, Vector3(0.034, -0.10 if id != &"subfusil" else -0.02, 0.006))
 		m.en(nodo)
 	return nodo
+
+
+## Lo que se pinta y lo que es de metal, para cada acabado.
+static func pintura(acabado: StringName, patron: StringName) -> Array:
+	match acabado:
+		&"pintura":
+			return [Colores.camuflaje(5.0, patron), Colores.tela(Color(Vestuario.PATRONES[patron].tonos[1]).darkened(0.15), 9.0)]
+		&"cinta":
+			return [Colores.tela(Color("7c6c4b"), 9.0), Colores.metal()]
+		&"arpillera":
+			return [Colores.tela(Color("a08a5e"), 12.0), Colores.metal()]
+		&"negro_mate":
+			return [Colores.liso(Color("1f2123"), 0.85), Colores.metal()]
+		&"arena_lisa":
+			return [Colores.liso(Color("a08c63"), 0.8), Colores.liso(Color("85734f"), 0.8)]
+		&"verde_monte":
+			return [Colores.liso(Color("4c5638"), 0.8), Colores.liso(Color("39412b"), 0.8)]
+		&"blanco_nieve":
+			return [Colores.liso(Color("dfe3e5"), 0.8), Colores.liso(Color("b4bcc1"), 0.8)]
+	return [Colores.polimero(), Colores.metal()]
+
+
+static func _pintar(nodo: Node3D, acabado: StringName, patron: StringName) -> void:
+	if acabado in [&"", &"fabrica"]:
+		return
+	var par := pintura(acabado, patron)
+	for pieza in nodo.get_children():
+		var malla := pieza as MeshInstance3D
+		if malla == null or not malla.material_override is StandardMaterial3D or (malla.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		malla.material_override = par[1] if malla.material_override == Colores.metal() else par[0]
+
+
+## Los cargadores largos y los tambores se ven más grandes.
+static func _cargador_grande(nodo: Node3D, id: StringName, puesto: StringName) -> void:
+	if puesto == &"":
+		return
+	var m := Molde.new()
+	var negro := Colores.metal()
+	if String(puesto).begins_with("tambor"):
+		for lado: float in [-1.0, 1.0]:
+			m.poner(Molde.tubo([[-0.034, 0.048, 0.048], [-0.028, 0.054, 0.054], [0.028, 0.054, 0.054], [0.034, 0.048, 0.048]], 2.0, 18), negro, Transform3D(Basis(), Vector3(lado * 0.046, 0.115, -0.115)))
+	elif ARMAS[id].ranura == &"pistola":
+		m.poner(Molde.bloque(Vector3(0.022, 0.040, 0.085), 6.0), negro, Transform3D(Basis(Vector3.RIGHT, -0.24), Vector3(0, 0.076, -0.130)))
+	else:
+		m.poner(Molde.bloque(Vector3(0.026, 0.062, 0.115), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(0, 0.075, -0.235)))
+	m.en(nodo)
 
 
 ## La cajita del láser, a un costado del guardamanos.
@@ -521,10 +572,14 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				var a := lerpf(-1.1, 1.1, k / 6.0)
 				m.poner(Molde.bloque(Vector3(0.05, 0.22, 0.20), 4.0), Colores.tela(Color("3a392c"), 1.4), Transform3D(Basis(Vector3.BACK, a), Vector3(-sin(a) * 0.36 , -cos(a) * 0.36 + 0.02, -0.02)))
 			return Vector3(20, -38, 0)
-		&"clip_verde", &"clip_blanco":
-			var cuerpo := Colores.polimero() if id == &"clip_verde" else Colores.liso(Color("77694c"), 0.65)
+		&"clip_verde", &"clip_blanco", &"clip_termico":
+			var cuerpo := Colores.polimero() if id != &"clip_blanco" else Colores.liso(Color("77694c"), 0.65)
+			if id == &"clip_termico":
+				m.poner(Molde.bloque(Vector3(0.72, 0.60, 0.80), 7.0), Colores.liso(Color("2a2c2e"), 0.55), Transform3D(Basis(), Vector3(0, 0.06, -0.10)))
+				for k in 4:
+					m.poner(Molde.bloque(Vector3(0.76, 0.05, 0.06), 4.0), negro, Transform3D(Basis(), Vector3(0, 0.30, -0.36 + k * 0.16)))
 			m.poner(Molde.tubo([[-0.92, 0.36, 0.36], [-0.84, 0.43, 0.43], [-0.55, 0.43, 0.43], [-0.47, 0.37, 0.37], [0.48, 0.37, 0.37], [0.56, 0.46, 0.46], [0.88, 0.47, 0.47], [0.95, 0.42, 0.42]], 2.0, 26), cuerpo, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.0), Vector3.ZERO))
-			m.poner(Molde.tubo([[0.95, 0.37, 0.37], [0.96, 0.36, 0.36]], 2.0, 26), Colores.liso(Color("2f6b45") if id == &"clip_verde" else Color("8fa9b8"), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+			m.poner(Molde.tubo([[0.95, 0.37, 0.37], [0.96, 0.36, 0.36]], 2.0, 26), Colores.liso({&"clip_verde": Color("2f6b45"), &"clip_termico": Color("a5502c")}.get(id, Color("8fa9b8")), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 			m.poner(Molde.bloque(Vector3(0.30, 0.16, 0.86), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.46, 0)))
 			m.poner(Molde.bloque(Vector3(0.46, 0.12, 0.60), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.56, 0)))
 			m.poner(Molde.tubo([[0.0, 0.13, 0.13], [0.16, 0.13, 0.13]], 2.0, 16), negro, Transform3D(Basis(), Vector3(0, 0.35, -0.10)))

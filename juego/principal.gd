@@ -207,11 +207,25 @@ func _ready() -> void:
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
 			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves"]:
 		var voz := AudioStreamPlayer.new()
-		voz.stream = load("res://sonidos/%s.wav" % nombre)
+		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
 		voz.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(voz)
 		_voces[StringName(nombre)] = voz
+	for nombre: String in ["recarga_fusil", "recarga_escopeta"]:
+		if ResourceLoader.exists(TUYOS % nombre):
+			var voz := AudioStreamPlayer.new()
+			voz.stream = sonido(nombre)
+			add_child(voz)
+			_voces[StringName(nombre)] = voz
+	if ResourceLoader.exists(TUYOS % "bosque"):
+		_bosque = AudioStreamPlayer.new()
+		_bosque.stream = sonido("bosque")
+		(_bosque.stream as AudioStreamOggVorbis).loop = true
+		_bosque.volume_db = -50.0
+		_bosque.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_bosque)
+		_bosque.play()
 	(_voces[&"ambiente"] as AudioStreamPlayer).finished.connect(func() -> void: sonar(&"ambiente", -20.0))
 	sonar(&"ambiente", -20.0)
 	(_voces[&"lluvia"] as AudioStreamPlayer).finished.connect(func() -> void: poner_lluvia(clima.lluvia))
@@ -548,8 +562,11 @@ func alternar_nocturna() -> void:
 		nocturna = true
 		_por_clip = en_mira and not inventario.clip.objetos.is_empty()
 		jugador.apuntando = false
-		_destello = 0.5
-		if not campana.es_noche():
+		_destello = 0.0 if termica() else 0.5
+		_reloj_calor = 0.0
+		if termica():
+			hud.avisar("Mira térmica: lo que tiene calor se ve blanco", Hud.LETRA, 2.5)
+		elif not campana.es_noche():
 			hud.avisar("Con luz de día las gafas se queman", Hud.AMBAR, 3.0)
 	sonar(&"clic", -8.0, 0.7)
 	poner_hora(campana.hora())
@@ -565,6 +582,55 @@ func fuente_nocturna() -> Objeto:
 	if o.dato("de_mano"):
 		return null if jugador.con_lente() else o
 	return o if Inventario.en_ranura(inventario.cabeza) in Inventario.CON_MONTURA else null
+
+
+## La mira térmica encendida.
+func termica() -> bool:
+	if not nocturna:
+		return false
+	var o := fuente_nocturna()
+	return o != null and o.dato("termica") == true
+
+
+var _calor: Array[ShaderMaterial] = []
+var _reloj_calor := 0.0
+var _tibios: Array[GeometryInstance3D] = []
+
+## Marca lo que tiene calor: personas y animales del todo, motores y fuego un poco menos.
+func _marcar_calor(si: bool) -> void:
+	if _calor.is_empty():
+		for g: float in [1.0, 0.55, 0.34]:
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://juego/calor.gdshader")
+			m.set_shader_parameter("grado", g)
+			_calor.append(m)
+	for n in _tibios:
+		if is_instance_valid(n):
+			n.material_overlay = null
+	_tibios.clear()
+	if not si:
+		return
+	var fuentes: Array = []
+	for g in patrullas.guardias:
+		fuentes.append([g, 0 if g.en_pie else 1])
+	if is_instance_valid(escuadra):
+		for c in escuadra.gente:
+			fuentes.append([c, 0])
+	if fauna != null:
+		for c in fauna.cabras:
+			fuentes.append([c.nodo, 0])
+	if is_instance_valid(patrullas.camioneta) and patrullas.camioneta.motor > 0.0:
+		fuentes.append([patrullas.camioneta, 1])
+	if is_instance_valid(recogida):
+		fuentes.append([recogida, 1])
+	for f: Array in fuentes:
+		if not is_instance_valid(f[0]):
+			continue
+		for n: GeometryInstance3D in (f[0] as Node).find_children("*", "MeshInstance3D", true, false):
+			if n.material_override is ShaderMaterial or (n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
+				continue
+			n.material_overlay = _calor[f[1]]
+			_tibios.append(n)
 
 
 ## Con el visor en la mano no hay con qué sostener el arma.
@@ -634,7 +700,7 @@ func _laser(delta: float) -> void:
 
 ## El infrarrojo solo aparece con visión nocturna.
 func laser_se_ve() -> bool:
-	return not inventario.laser.objetos.is_empty() and (nocturna or not inventario.laser.objetos[0].dato("ir"))
+	return not inventario.laser.objetos.is_empty() and ((nocturna and not termica()) or not inventario.laser.objetos[0].dato("ir"))
 
 
 ## La que tiene selector pasa de tiro a tiro a ráfaga, y al revés.
@@ -655,7 +721,7 @@ func alternar_laser() -> void:
 
 
 func deslumbrar(cuanto: float) -> void:
-	if nocturna:
+	if nocturna and not termica():
 		_destello = minf(1.0, _destello + cuanto)
 
 
@@ -667,6 +733,17 @@ func _gafas(delta: float) -> void:
 	jugador.manos_ocupadas = con_visor_en_mano()
 	gafas.visible = nocturna and not en_escena()
 	$Pantalla/Copia.visible = gafas.visible
+	var con_calor := termica()
+	if con_calor:
+		_reloj_calor -= delta
+		if _reloj_calor <= 0.0:
+			_reloj_calor = 0.6
+			_marcar_calor(true)
+	elif not _tibios.is_empty():
+		_marcar_calor(false)
+	(gafas.material as ShaderMaterial).set_shader_parameter("termica", 1.0 if con_calor else 0.0)
+	if con_calor:
+		(gafas.material as ShaderMaterial).set_shader_parameter("realce", lerpf(16.0, 2.6, clampf(clima.luz(), 0.0, 1.0)))
 	if not nocturna:
 		return
 	var datos: Dictionary = Objeto.CATALOGO[fuente_nocturna().id]
@@ -689,6 +766,8 @@ func _gafas(delta: float) -> void:
 	for l in luces:
 		var angulo := (-ojo.global_basis.z).angle_to(l - ojo.global_position)
 		fijo = maxf(fijo, 0.75 * (1.0 - smoothstep(20.0, 260.0, l.distance_to(ojo.global_position) / jugador.zoom())) * (1.0 - smoothstep(0.05, 0.55, angulo)))
+	if con_calor:
+		fijo = 0.0
 	_destello = maxf(fijo, move_toward(_destello, 0.0, delta * 1.3))
 	var tubo := gafas.material as ShaderMaterial
 	var f: Color = datos.fosforo
@@ -743,6 +822,12 @@ func traje() -> Dictionary:
 			if suya.has(que):
 				t[que] = suya[que]
 		t[&"rol"] = campana.personaje
+	t[&"arma"] = inventario.puesto.acabado if inventario.puesto.acabado != &"" else &"fabrica"
+	t[&"cargador_rifle"] = inventario.puesto.montado
+	for par: Array in [["larga", inventario.colgada], ["pistola", inventario.pistolera]]:
+		var o: Objeto = null if par[1].objetos.is_empty() else par[1].objetos[0]
+		t[StringName("acabado_" + par[0])] = &"fabrica" if o == null or o.acabado == &"" else o.acabado
+		t[StringName("cargador_" + par[0])] = &"" if o == null else o.montado
 	t[&"clip"] = Inventario.en_ranura(inventario.clip)
 	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
@@ -750,7 +835,7 @@ func traje() -> Dictionary:
 
 ## Cambia la figura del valle y lo que la ropa hace: cuánto te ven, el frío, el agua y el ruido.
 func vestir() -> void:
-	var ropa := campana.vestuario
+	campana.vestuario.puesto[&"arma"] = inventario.puesto.acabado if inventario.puesto.acabado != &"" else &"fabrica"
 	inventario.ajustar_chaleco()
 	jugador.vestir(traje())
 	if inventario.cargado(arma) == null:
@@ -890,7 +975,10 @@ func poner_hora(hora: float) -> void:
 		if e == null:
 			continue
 		# Las gafas suman su propia luz infrarroja
-		e.ambient_light_energy = lerpf(a[1], b[1], t) * (2.1 if nocturna and campana.es_noche() else 1.0)
+		e.ambient_light_energy = lerpf(a[1], b[1], t) * (2.1 if nocturna and not termica() and campana.es_noche() else 1.0)
+		if en_base:
+			# En la base se ve bien a cualquier hora; en las misiones la noche sigue oscura
+			e.ambient_light_energy = maxf(e.ambient_light_energy, 0.70)
 		e.ambient_light_color = mezcla.call(2)
 		e.fog_light_color = (mezcla.call(5) as Color).lerp(Color("b08a5c") if not campana.es_noche() else Color("3a2e22"), 0.85 * clima.arena())
 		e.fog_density = _niebla_base * mundo.aire_espeso * clima.niebla() * (0.5 if e == limpio else 1.0)
@@ -937,8 +1025,29 @@ func poner_lluvia(cual: Clima.Lluvia) -> void:
 		voz.stop()
 
 
+## Grabaciones que git no lleva (ver sonidos/tuyos/LEEME.md). Si falta una, suena la sintetizada.
+const TUYOS := "res://sonidos/tuyos/%s.ogg"
+const EN_SU_LUGAR := {&"recarga_fusil": &"recarga", &"recarga_escopeta": &"cartucho"}
+
+var _bosque: AudioStreamPlayer
+
+static func sonido(nombre: String) -> AudioStream:
+	return load(TUYOS % nombre if ResourceLoader.exists(TUYOS % nombre) else "res://sonidos/%s.wav" % nombre)
+
+
+## El bosque: fuerte en la selva, suave en la base, lejano en el valle. De noche baja y la lluvia lo tapa.
+func _oir_bosque(delta: float) -> void:
+	if _bosque == null:
+		return
+	var v := -8.0 if mundo.selva != null else (-17.0 if en_base else -25.0)
+	if campana.es_noche():
+		v -= 9.0
+	v -= clima.agua() * 3.0
+	_bosque.volume_db = move_toward(_bosque.volume_db, v, delta * 22.0)
+
+
 func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
-	var voz: AudioStreamPlayer = _voces[cual]
+	var voz: AudioStreamPlayer = _voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]]
 	voz.volume_db = volumen
 	voz.pitch_scale = tono
 	voz.play()
@@ -946,6 +1055,7 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	_reloj += delta
+	_oir_bosque(delta)
 	if _baja_en > 0.0:
 		_baja_en -= delta
 		if _baja_en <= 0.0:
@@ -1538,7 +1648,7 @@ func empezar_a_recargar() -> void:
 	if arma != &"rifle":
 		jugador.apuntando = false
 	recargando = _tarda * vida.torpeza()
-	sonar((&"recarga" if arma != &"pistola" else &"recarga_corta") if _entra != null else (&"cartucho" if puesta.id in [&"escopeta", &"escopeta_auto"] else &"clic"), -6.0)
+	sonar((&"recarga_corta" if arma == &"pistola" else (&"recarga" if arma == &"rifle" else &"recarga_fusil")) if _entra != null else (&"recarga_escopeta" if puesta.id in [&"escopeta", &"escopeta_auto"] else &"clic"), -6.0)
 
 
 func _suelta() -> StringName:
@@ -2406,12 +2516,34 @@ func recibir_tiro(g: Guardia, dano: float) -> void:
 	hud.carrera = false
 	var zona := Supervivencia.zona_al_azar()
 	dano = inventario.aliviar_casco(dano * 1.17)
+	_perder_lo_roto()
 	var sangraba := vida.sangra.size()
 	if vida.herir(dano, zona):
 		_caer()
 	elif vida.sangra.size() > sangraba or vida.sangra.get(zona, 0) == Supervivencia.Sangra.GRAVE:
 		var grave: bool = vida.sangra.get(zona, 0) == Supervivencia.Sangra.GRAVE
 		hud.avisar("%s: %s" % [Supervivencia.ZONAS[zona][0], "hemorragia grave, usa TORNIQUETE" if grave else "sangra, usa una VENDA"], Hud.LED if grave else Hud.AMBAR, 5.0)
+
+
+## Casco, chaleco o placa que se rompe desaparece de todos lados. Lo que no quepa queda en el suelo, a tus pies.
+func _dejar_en_el_suelo(o: Objeto) -> void:
+	var b := inventario.soltar(o, jugador.global_position)
+	mostrar_bulto(b)
+
+
+func _perder_lo_roto() -> void:
+	var caido: Array[Objeto] = []
+	var avisos := inventario.quitar_rotas(caido)
+	if avisos.is_empty():
+		return
+	for o in caido:
+		_dejar_en_el_suelo(o)
+	if nocturna and fuente_nocturna() == null:
+		nocturna = false
+		poner_hora(campana.hora())
+	vestir()
+	sonar(&"roce", -2.0, 0.6)
+	hud.avisar(avisos[-1], Hud.LED, 6.0)
 
 
 func _al_derribar(_b: Blanco) -> void:

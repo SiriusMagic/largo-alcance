@@ -58,6 +58,8 @@ func conviene(cual: StringName) -> Array:
 	# De noche, un casco donde se puedan montar las gafas
 	if cual == &"casco" and Operaciones.LISTA[_c.operacion].has("noche"):
 		lista_c = [&"casco", &"casco_ligero"]
+	if cual == &"clip" and (_c.es_noche() or Operaciones.LISTA[_c.operacion].has("noche")):
+		lista_c = [&"clip_termico", &"clip_blanco"]
 	return lista_c
 
 
@@ -239,6 +241,11 @@ func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
 
 # --- Dibujo ---------------------------------------------------------------------------
 
+## Lo que agrega la ropa a la derecha. Verdadero si tapa lo demás.
+func _otro_panel() -> bool:
+	return false
+
+
 func _izquierda_rapida() -> Rect2:
 	return Rect2(0, 84, size.x * 0.365, size.y - 84)
 
@@ -270,9 +277,12 @@ func _rapido() -> void:
 	var ancho := barra.size.x + 8.0
 	boton(&"rapido_conviene", Rect2(_margen.x, y, ancho, 60), "Equipar rápido: lo recomendado", true, 27)
 	boton(&"rapido_anterior", Rect2(_margen.x, y + 70, ancho, 60), "Equipar rápido: lo anterior", false, 27)
+	if _otro_panel():
+		return
 	var der := size.x - _margen.x
 	var selva := Operaciones.mapa(_c.operacion) == &"selva"
 	if ranura_abierta == &"":
+		_cuadros_de_ropa()
 		var letrero := Rect2(z.end.x + 24, 104, 420, 88)
 		panel(letrero, 0.8)
 		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 28), 28, NARANJA, 380)
@@ -435,6 +445,10 @@ func _cuerpo_rapido(cuerpo: Rect2, r: Array) -> void:
 			_tarjeta(StringName("venta_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, false)
 		y += ceilf(ids.size() / float(columnas)) * (h + 12)
 	lista(&"rapida", cuerpo, y - arriba)
+
+
+func _cuadros_de_ropa() -> void:
+	pass
 
 
 ## `o`: una tuya. Sin ella es del catálogo: se dice si ya la tienes o cuánto cuesta.

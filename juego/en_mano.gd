@@ -194,10 +194,12 @@ func _brazo(en: Node3D, lado: float, mano: Vector3, ranura: StringName, traje: D
 	m.poner(Molde.tubo(anillos, 2.0, 18), manga, eje)
 	m.poner(Molde.tubo([[0.016, 0.0335, 0.031], [0.024, 0.0365, 0.034], [0.044, 0.0365, 0.034], [0.050, 0.034, 0.032]], 2.0, 18), guante, eje)
 	m.poner(Molde.tubo([[0.004, 0.0315, 0.0275], [0.022, 0.0325, 0.029]], 2.0, 18), oscuro, eje)
-	if lado < 0.0:
+	var reloj: StringName = traje.get(&"reloj", &"tactico")
+	if lado < 0.0 and reloj != &"sin_reloj":
 		# Reloj sobre la manga
-		m.poner(Molde.tubo([[0.066, 0.0405, 0.0385], [0.086, 0.0415, 0.0395]], 2.0, 18), oscuro, eje)
-		m.poner(Molde.tubo([[0.0, 0.017, 0.017], [0.008, 0.017, 0.017], [0.009, 0.014, 0.014]], 2.0, 18), Colores.metal(), Transform3D(Basis(Quaternion(Vector3.UP, (Vector3.UP * 0.8 + Vector3(-0.3, 0, 0.35)).normalized())), eje * Vector3(0, 0.076, 0) + Vector3(-0.010, 0.036, 0.010)))
+		var par := Operador.tela_reloj(reloj)
+		m.poner(Molde.tubo([[0.066, 0.0405, 0.0385], [0.086, 0.0415, 0.0395]], 2.0, 18), par[0], eje)
+		m.poner(Molde.tubo([[0.0, 0.017, 0.017], [0.008, 0.017, 0.017], [0.009, 0.014, 0.014]], 2.0, 18), par[1], Transform3D(Basis(Quaternion(Vector3.UP, (Vector3.UP * 0.8 + Vector3(-0.3, 0, 0.35)).normalized())), eje * Vector3(0, 0.076, 0) + Vector3(-0.010, 0.036, 0.010)))
 	if lado > 0.0:
 		_mano_derecha(m, mano, guante, oscuro)
 	elif corta:

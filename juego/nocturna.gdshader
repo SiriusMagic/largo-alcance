@@ -10,6 +10,8 @@ uniform float destello = 0.0;     // 0 a 1: una luz fuerte que quema la imagen
 uniform float bateria = 1.0;      // por debajo de 0.15 parpadea
 uniform float aspecto = 1.7778;
 uniform float instante = 0.0;
+uniform float realce = 3.2;       // la térmica no depende de la luz: de noche se levanta
+uniform float termica = 0.0;      // 1: lo tibio en blanco y lo demás en gris oscuro
 
 float azar(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -20,6 +22,22 @@ float azar(vec2 p) {
 void fragment() {
 	vec2 p = (SCREEN_UV - 0.5) * vec2(aspecto, 1.0);
 	float r = length(p);
+	if (termica > 0.5) {
+		vec3 c = texture(pantalla, SCREEN_UV).rgb;
+		// Un poco de los vecinos: la imagen térmica es suave
+		vec2 q = SCREEN_PIXEL_SIZE * 1.6;
+		vec3 junto = (texture(pantalla, SCREEN_UV + q).rgb + texture(pantalla, SCREEN_UV - q).rgb + texture(pantalla, SCREEN_UV + vec2(q.x, -q.y)).rgb + texture(pantalla, SCREEN_UV + vec2(-q.x, q.y)).rgb) * 0.25;
+		vec3 m = mix(c, junto, 0.45);
+		float calor = max(0.0, min(m.r, m.b) - m.g * 1.15);
+		float gris = 1.0 - exp(-dot(m, vec3(0.30, 0.59, 0.11)) * realce);
+		float g = 0.07 + 0.30 * gris;
+		g = mix(g, 0.46 + 0.56 * calor, smoothstep(0.10, 0.34, calor));
+		g += (azar(floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0) + floor(instante * 20.0) * 5.7) - 0.5) * 0.045;
+		if (bateria < 0.15) {
+			g *= 0.62 + 0.38 * step(0.35, azar(vec2(floor(instante * 13.0), 3.0)));
+		}
+		COLOR = vec4(vec3(g) * vec3(0.97, 0.99, 1.02), 1.0);
+	} else {
 	float luz = dot(texture(pantalla, SCREEN_UV).rgb, vec3(0.30, 0.50, 0.20));
 	luz = 1.0 - exp(-luz * ganancia);
 	luz = luz * 0.92 + 0.035;
@@ -32,4 +50,5 @@ void fragment() {
 	vec3 color = fosforo * luz + vec3(0.55) * smoothstep(0.82, 1.15, luz);
 	float borde = smoothstep(0.66 * tubo, 0.60 * tubo, r) * (1.0 - 0.35 * smoothstep(0.35 * tubo, 0.62 * tubo, r));
 	COLOR = vec4(color * mix(1.0, borde, circulo), 1.0);
+	}
 }

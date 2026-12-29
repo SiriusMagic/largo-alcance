@@ -694,3 +694,15 @@ static func guante_tactico(d: CanvasItem, c: Vector2, t: float, color: Color) ->
 		for y: float in [-0.30, -0.56]:
 			var x := -0.34 + i * 0.225
 			d.draw_line(c + Vector2(x * (1.0 - y * 0.35) - 0.08, y) * t, c + Vector2(x * (1.0 - y * 0.35) + 0.08, y) * t, _TINTA, t * 0.05, true)
+
+
+static func reloj_pulsera(en: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for lado: float in [-1.0, 1.0]:
+		en.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.42, lado * 0.45) * t, c + Vector2(0.42, lado * 0.45) * t, c + Vector2(0.30, lado * 1.15) * t, c + Vector2(-0.30, lado * 1.15) * t]), color)
+	en.draw_arc(c, t * 0.58, 0, TAU, 28, color, t * 0.20, true)
+	en.draw_line(c, c + Vector2(0, -0.34) * t, color, t * 0.10, true)
+	en.draw_line(c, c + Vector2(0.24, 0.10) * t, color, t * 0.10, true)
+
+
+static func estrella_llena(en: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	estrella(en, c, t, color, true)

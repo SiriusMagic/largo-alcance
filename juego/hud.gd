@@ -1282,7 +1282,7 @@ func _boton_gafas() -> void:
 	_panel(caja, juego.nocturna)
 	var y := caja.get_center().y
 	Iconos.binoculares(self, Vector2(caja.position.x + 34, y), 14, Colores.VERDE if juego.nocturna else LETRA)
-	_texto_en("NVG" if jugador.con_lente() else ("DE MANO" if not inventario.nocturnas.objetos.is_empty() and inventario.nocturnas.objetos[0].dato("de_mano") else "NOCTURNA"), Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
+	_texto_en(("CALOR" if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty() and inventario.clip.objetos[0].dato("termica") else "NVG") if jugador.con_lente() else ("DE MANO" if not inventario.nocturnas.objetos.is_empty() and inventario.nocturnas.objetos[0].dato("de_mano") else "NOCTURNA"), Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
 	Iconos.pila(self, Vector2(caja.end.x - (32 if jugador.con_lente() else 20), y), 16 if jugador.con_lente() else 11, LED if vida.pila_gafas <= 15.0 else LETRA, vida.pila_gafas / 100.0)
 
 

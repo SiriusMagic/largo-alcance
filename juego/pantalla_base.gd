@@ -1,32 +1,19 @@
 class_name PantallaBase
-extends EquipoRapido
-## La Base de Operaciones: entrada, personaje, contactos, operaciones, armero, suministros y personalizar.
+extends Taller
+## La Base de Operaciones: entrada, personaje y su ropa, contactos, operaciones, armería y suministros.
 ## Todo sin internet y sin nada de pago: el presupuesto se gana cumpliendo encargos.
 
-const MODULOS: Array = [[&"personaje", "PERSONAJE", "Equipamiento y depósito", "chaleco"], [&"contactos", "CONTACTOS", "Encargos y apoyo", "personas"],
-	[&"operaciones", "OPERACIONES", "Elegir la misión", "tablero"], [&"armero", "ARMERO", "Rifle, cargadores y libreta", "rifle"],
-	[&"suministros", "SUMINISTROS", "Pedir y devolver", "caja"], [&"campo", "CAMPO DE TIRO", "Las cinco placas", "blanco"], [&"personalizar", "PERSONALIZAR", "Uniforme y camuflaje", "camisa"]]
+const MODULOS: Array = [[&"personaje", "PERSONAJE", "Equipo, ropa y depósito", "chaleco"], [&"contactos", "CONTACTOS", "Encargos y apoyo", "personas"],
+	[&"operaciones", "OPERACIONES", "Elegir la misión", "tablero"], [&"armero", "ARMERÍA", "Personalizar, limpiar y recargar", "rifle"],
+	[&"suministros", "SUMINISTROS", "Comprar equipo y ropa", "caja"], [&"campo", "CAMPO DE TIRO", "Las cinco placas", "blanco"]]
 const CATEGORIAS: Array = [[&"favorito", "Favorito"], [&"precision", "Rifles de francotirador"], [&"fusiles", "Fusiles y escopetas"], [&"pistolas", "Pistolas"], [&"cuchillos", "Cuchillos"],
 	[&"cargadores", "Cargadores"], [&"municion", "Munición"], [&"cascos", "Cascos y gorras"], [&"chalecos", "Chalecos y placas"], [&"ropa", "Ropa y mochilas"], [&"medicina", "Medicina"],
 	[&"comida", "Comida y agua"], [&"telemetros", "Telémetros"], [&"descanso", "Para dormir"], [&"herramientas", "Herramientas"], [&"todo", "Todo"]]
-const NODOS: Array = [        ## ranura, icono, punto del cuerpo, dónde va la casilla (fracción del alto, desde el centro del operador)
-	[&"cabeza", "casco", Vector3(-0.10, 1.80, 0.0), Vector2(0.36, 0.20)], [&"torso", "camisa", Vector3(0.05, 1.38, 0.0), Vector2(-0.40, 0.31)],
-	[&"cuchillo", "navaja", Vector3(-0.20, 0.72, 0.0), Vector2(-0.40, 0.53)], [&"guantes", "guante", Vector3(0.30, 0.86, 0.0), Vector2(0.36, 0.53)],
-	[&"pantalon", "pantalon", Vector3(-0.08, 0.55, 0.0), Vector2(-0.34, 0.74)], [&"botas", "bota", Vector3(0.10, 0.12, 0.0), Vector2(0.36, 0.82)]]
-const LUZ_PRUEBA: Array = [["Nublado", 14.0], ["Atardecer", 18.6], ["Noche", 23.0]]
-
 var seccion := &"entrada"
 var sub := &""
-var retratos := Retratos.new()
 var para_devolver: Array = []
 var categoria := &"todo"
 var contacto := &"mando"
-var terreno := &"arido"
-var eligiendo_terreno := false
-var nodo := &""                      ## casilla abierta en el uniforme
-var limpio := false                  ## el ojo: sin casillas
-var luz_prueba := 0
-var _antes := {}                     ## ropa al entrar, por si no se guarda
 var _busca := LineEdit.new()
 
 
@@ -67,55 +54,43 @@ func entrar() -> void:
 
 
 func ir(donde: StringName, pestana_nueva := &"") -> void:
-	if seccion == &"uniforme" or seccion == &"pieza":
-		_c.vestuario.puesto = _antes
-		juego.poner_hora(_c.hora())
-		vestir()
+	if cuadro != &"":
+		cerrar_cuadro()
 	seccion = donde
 	sub = pestana_nueva
 	elegido = null
 	cargando = null
 	tarea = {}
 	modal = &""
-	nodo = &""
-	limpio = false
+	pieza = &""
+	elegida = &""
 	ranura_abierta = &""
 	_abierto = 0.0
 	_cerrando = false
-	eligiendo_terreno = false
 	_busca.visible = false
 	_busca.release_focus()
 	var camp := juego.campamento
 	camp.vuelta = PI
-	camp.posar(not donde in [&"uniforme", &"pieza"])
+	camp.posar(true, not donde in [&"personaje", &"armero"])
 	match donde:
 		&"personaje":
 			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
 			filtro = &"todo"
 			camp.encuadrar(&"equipar")
 			retratos.pedir(Escuadra.ROLES, {})
+			retratos.pedir(CUADROS.map(func(d: Array) -> StringName: return StringName("ropa_" + _que_lleva(d[0]))).filter(func(id: StringName) -> bool: return Vestuario.PIEZAS.has(StringName(String(id).trim_prefix("ropa_")))), juego.traje())
 		&"armero":
 			sub = pestana_nueva if pestana_nueva != &"" else &"mantenimiento"
 			camp.encuadrar(&"mesa")
+			if arma_vista == null or not arma_vista in mis_armas():
+				arma_vista = juego.inventario.puesto
+			camp.mostrar_arma(arma_vista)
 		&"suministros":
 			sub = pestana_nueva if pestana_nueva != &"" else &"comprar"
 			filtro = &"todo"
 			para_devolver.clear()
 		&"contactos":
 			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id), {})
-		&"personalizar":
-			retratos.pedir([&"arma", &"parche", &"chaleco", &"cuchillo", &"uniforme"], juego.traje())
-			camp.encuadrar(&"entrada")
-		&"uniforme":
-			_antes = _c.vestuario.puesto.duplicate()
-			camp.encuadrar(&"operador")
-		&"pieza":
-			_antes = _c.vestuario.puesto.duplicate()
-			camp.encuadrar({&"arma": &"rifle", &"parche": &"espalda", &"chaleco": &"pecho", &"cuchillo": &"muslo"}[sub])
-			if sub == &"parche":
-				camp.vuelta = 0.25
-			elif sub == &"cuchillo":
-				camp.vuelta = PI - 1.0
 		_:
 			camp.encuadrar(&"entrada")
 
@@ -159,15 +134,15 @@ func _draw() -> void:
 			match sub:
 				&"recarga": _recarga()
 				&"libreta": _libreta()
-				_: _mantenimiento()
+				_:
+					_taller()
+					cabecera("ARMERÍA", PESTANAS_ARMERO, &"mantenimiento")
 		&"suministros":
 			match sub:
 				&"devolver": _devolver()
 				&"historial": _historial()
+				&"ropa": _tienda_de_ropa()
 				_: _comprar()
-		&"personalizar": _personalizar()
-		&"uniforme": _uniforme()
-		&"pieza": _pieza()
 	if modal != &"":
 		_botones = {}
 		_zonas = []
@@ -240,24 +215,14 @@ func _entrada() -> void:
 		_texto_en(d[1], Vector2(caja.position.x + 104, caja.get_center().y - 16), 30, LETRA)
 		_texto_en(d[2], Vector2(caja.position.x + 104, caja.get_center().y + 20), 22, APAGADO)
 	# Estado del operador y DESPLEGAR
-	var v := juego.vida
 	var ancho := 440.0
-	var caja := Rect2(x - ancho, size.y - 36 - 130 - 24 - 372, ancho, 372)
-	panel(caja, 0.88)
-	var y := caja.position.y + 34
+	var caja := Rect2(x - ancho, size.y - 36 - 130 - 16 - 60, ancho, 60)
+	# Solo el peso: puedes salir tan lleno como quieras
+	panel(caja, 0.80)
 	var inv := juego.inventario
-	var kilos := inv.kilos()
-	for f: Array in [["termometro", "Temp. corporal", "%s °C" % decimal(v.temperatura), v.color_temperatura()], ["cama", "Descanso", "%d %%" % roundi(v.descanso), Supervivencia.color_barra(v.descanso, LETRA)],
-			["gota", "Agua", "%d %%" % roundi(v.agua), Supervivencia.color_barra(v.agua, LETRA)], ["muslo", "Comida", "%d %%" % roundi(v.comida), Supervivencia.color_barra(v.comida, LETRA)],
-			["mochila", "Carga", "%s / %s kg" % [decimal(kilos), decimal(juego.inventario.limite())], VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= juego.inventario.limite() else LED)],
-			["rifle", inv.puesto.nombre(), "%d / %d • %d de reserva" % [juego.cargador, inv.puesto.caben(), inv.balas()], LETRA if juego.cargador > 0 else LED]]:
-		icono(f[0], Vector2(caja.position.x + 36, y), 15)
-		_texto_en(f[1], Vector2(caja.position.x + 70, y), 25, APAGADO)
-		_texto_der(f[2], Vector2(caja.end.x - 22, y), 25, f[3])
-		y += 51
-	draw_line(Vector2(caja.position.x + 20, y - 24), Vector2(caja.end.x - 20, y - 24), LINEA, 1)
-	_texto_en("Encargo", Vector2(caja.position.x + 22, y + 4), 22, APAGADO)
-	_texto_der(Operaciones.LISTA[_c.operacion].nombre, Vector2(caja.end.x - 22, y + 4), 27, NARANJA)
+	icono("mochila", Vector2(caja.position.x + 36, caja.get_center().y), 15)
+	_texto_en("Peso", Vector2(caja.position.x + 70, caja.get_center().y), 26, APAGADO)
+	_texto_der("%s kg" % decimal(inv.kilos()), Vector2(caja.end.x - 22, caja.get_center().y), 28, LETRA if inv.kilos() <= inv.limite() else AMBAR)
 	_boton_desplegar(Rect2(x - ancho, size.y - 36 - 130, ancho, 130), &"desplegar")
 
 
@@ -944,57 +909,7 @@ func _informe() -> void:
 
 # --- Armero -----------------------------------------------------------------------------------------------------
 
-const PESTANAS_ARMERO: Array = [[&"mantenimiento", "Mantenimiento"], [&"recarga", "Recarga"], [&"libreta", "Libreta"]]
-
-func _mantenimiento() -> void:
-	var camp := juego.campamento
-	for n: Array in [["Acción • Lubricación: %d %%" % roundi(_c.cerrojo), Vector3(-0.03, 0.33, 0.012), Vector2(-250, -110), _c.cerrojo], ["Mira • Cero: 100 m", Vector3(0, 0.20, 0.125), Vector2(60, -120), 100.0],
-			["Supresor • Desgaste: %d %%" % roundi(_c.supresor), Vector3(0, -0.69, 0.02), Vector2(-90, -170), 100.0 - _c.supresor], ["Cañón • Limpieza: %d %%" % roundi(_c.canon), Vector3(0, -0.40, -0.01), Vector2(30, 110), _c.canon]]:
-		var p := camp.en_rifle(n[1])
-		var fin: Vector2 = p + (n[2] as Vector2)
-		var ancho := _ancho(n[0], 26) + 36
-		var caja := Rect2(fin - Vector2(ancho * 0.5, 26), Vector2(ancho, 52))
-		draw_line(p, Vector2(clampf(p.x, caja.position.x + 12, caja.end.x - 12), caja.end.y if fin.y < p.y else caja.position.y), Color(LETRA, 0.6), 2, true)
-		draw_circle(p, 5, LETRA)
-		panel(caja, 0.94)
-		_texto(n[0], caja.get_center(), 26, LETRA if n[3] > 50.0 else (AMBAR if n[3] > 30.0 else LED))
-	var der := Rect2(size.x - _margen.x - 400, 170, 400, 700)
-	panel(der, 0.95)
-	var x := der.position.x + 28
-	var y := der.position.y + 40
-	_texto_en("MANTENIMIENTO", Vector2(x, y), 32, LETRA)
-	draw_line(Vector2(x, y + 30), Vector2(der.end.x - 28, y + 30), LINEA, 1)
-	_texto_en(juego.inventario.puesto.nombre().to_upper(), Vector2(x, y + 72), 28, LETRA)
-	var lento := 1.0 + 0.8 * maxf(0.0, (50.0 - _c.cerrojo) / 50.0)
-	_texto_en("Cerrojo: %s s por tiro" % decimal((Armeria.ARMAS[juego.inventario.puesto.id].cada as float) * lento), Vector2(x, y + 114), 25, APAGADO if lento < 1.05 else AMBAR)
-	_texto_en("Se puede trabar" if _c.canon < 30.0 else "No se traba", Vector2(x, y + 150), 25, AMBAR if _c.canon < 30.0 else APAGADO)
-	draw_line(Vector2(x, y + 184), Vector2(der.end.x - 28, y + 184), LINEA, 1)
-	var hay := {}
-	for o in juego.inventario.a_mano():
-		hay[o.id] = hay.get(o.id, 0) + o.cantidad
-	_texto_en("Kit de limpieza ×%d" % hay.get(&"kit_limpieza", 0), Vector2(x, y + 222), 25, LETRA if hay.get(&"kit_limpieza", 0) > 0 else LED)
-	_texto_en("Pilas telémetro ×%d (carga %d %%)" % [hay.get(&"pila", 0), roundi(juego.vida.pila)], Vector2(x, y + 260), 25, LETRA)
-	y += 306
-	for b: Array in [[&"limpiar", "Limpiar cañón y cerrojo", true], [&"cambiar_pila", "Cambiar pila del telémetro", false], [&"cambiar_placas", "Cambiar placas del chaleco", false], [&"sub_libreta", "Abrir libreta", false]]:
-		boton(b[0], Rect2(x, y, der.size.x - 56, 70), b[1], b[2], 26)
-		y += 84
-	cabecera("ARMERO / TALLER", PESTANAS_ARMERO, &"mantenimiento")
-
-
-func _limpiar() -> void:
-	if _c.canon > 97.0 and _c.cerrojo > 97.0:
-		avisar("El rifle ya está limpio")
-		return
-	if not juego.inventario.gastar(&"kit_limpieza"):
-		avisar("No te quedan kits de limpieza: pide uno", AMBAR)
-		return
-	empezar("Limpiando el rifle", 3.0, func() -> void:
-		_c.canon = 100.0
-		_c.cerrojo = 100.0
-		_c.pasar(25)
-		juego.sonar(&"cerrojo", -6.0)
-		avisar("Rifle limpio y aceitado", VERDE))
-
+const PESTANAS_ARMERO: Array = [[&"mantenimiento", "Mis armas"], [&"recarga", "Recarga"], [&"libreta", "Libreta"]]
 
 func _marco_cargador() -> Rect2:
 	return Rect2(Vector2(size.x - _margen.x - 640, 150), Vector2(620, 690))
@@ -1037,7 +952,7 @@ func _recarga() -> void:
 	_botones.erase(&"cargador_x")
 	_botones[&"cargador_x"] = Rect2(-500, -500, 1, 1)
 	_dibujar_cargador()
-	cabecera("ARMERO / TALLER", PESTANAS_ARMERO, &"recarga")
+	cabecera("ARMERÍA", PESTANAS_ARMERO, &"recarga")
 
 
 ## La misma tarjeta de tiro que sale en la mira, completa.
@@ -1060,12 +975,12 @@ func _libreta() -> void:
 			draw_line(Vector2(x - 10, y + salto * 0.5), Vector2(x + 350, y + salto * 0.5), Color(0.25, 0.35, 0.5, 0.25), 1)
 			_texto_en(miles(d), Vector2(x, y), 29, tinta)
 			_texto_en(decimal(Balistica.correccion(d)), Vector2(x + 210, y), 31, Color("8a3b22"))
-	cabecera("ARMERO / TALLER", PESTANAS_ARMERO, &"libreta")
+	cabecera("ARMERÍA", PESTANAS_ARMERO, &"libreta")
 
 
 # --- Suministros ----------------------------------------------------------------------------------------------------
 
-const PESTANAS_SUMINISTROS: Array = [[&"comprar", "Solicitar"], [&"devolver", "Devolver"], [&"historial", "Historial"]]
+const PESTANAS_SUMINISTROS: Array = [[&"comprar", "Solicitar"], [&"ropa", "Ropa"], [&"devolver", "Devolver"], [&"historial", "Historial"]]
 
 func _comprar() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LISO)
@@ -1267,170 +1182,80 @@ func _historial() -> void:
 	cabecera("SUMINISTROS", PESTANAS_SUMINISTROS, &"historial")
 
 
-# --- Personalizar ------------------------------------------------------------------------------------------------------
+# --- Ropa para cada ocasión ---------------------------------------------------------------------------------
 
-func _personalizar() -> void:
-	velo(0.70)
+var ocasion := &"hoy"
+var ropa_vista := &""
+
+func _ocasion_de_hoy() -> StringName:
+	return Vestuario.ocasion_de(_c.grados, _c.lluvia, _c.es_noche(), Operaciones.mapa(_c.operacion) == &"selva")
+
+
+func _tienda_de_ropa() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), LISO)
 	var m := _margen.x
-	var h := size.y - 112 - 40.0
-	var der := (size.x - m * 2) * 0.32
-	var izq := size.x - m * 2 - der - 20
-	var arriba := (h - 20) * 0.5
-	var cajas := {&"arma": Rect2(m, 112, izq * 0.64, arriba), &"parche": Rect2(m + izq * 0.64 + 20, 112, izq * 0.36 - 20, arriba),
-		&"chaleco": Rect2(m, 132 + arriba, izq * 0.45, arriba), &"cuchillo": Rect2(m + izq * 0.45 + 20, 132 + arriba, izq * 0.55 - 20, arriba), &"uniforme": Rect2(m + izq + 20, 112, der, h)}
-	for t: Array in Retratos.TARJETAS:
-		var caja: Rect2 = cajas[t[0]]
-		_botones[StringName("tarjeta_" + t[0])] = caja
-		draw_style_box(_borde(Color(0.12, 0.135, 0.13, 1), LINEA, 2), caja)
-		for k in 8:
-			draw_rect(Rect2(caja.position + Vector2(2, 2 + k * caja.size.y / 8.0), Vector2(caja.size.x - 4, caja.size.y / 8.0 - (4 if k == 7 else 0))), Color(0.42, 0.46, 0.47, 0.30 * (1.0 - k / 8.0)))
-		if retratos.fotos.has(t[0]):
-			var foto: Texture2D = retratos.fotos[t[0]]
-			# Llena la tarjeta sin deformar, recortando lo que sobra
-			var f := foto.get_size()
-			var escala := maxf((caja.size.x - 4) / f.x, (caja.size.y - 4) / f.y)
-			var parte := (caja.size - Vector2(4, 4)) / escala
-			draw_texture_rect_region(foto, caja.grow(-2), Rect2((f - parte) * 0.5, parte))
-		for k in 6:
-			draw_rect(Rect2(caja.position.x + 2, caja.end.y - 2 - 18 * (6 - k), caja.size.x - 4, 18), Color(0.03, 0.035, 0.04, 0.13 * (k + 1)))
-		draw_rect(Rect2(caja.position.x + 26, caja.end.y - 66, 5, 40), AMBAR)
-		_texto_max_izq(t[1], Vector2(caja.position.x + 46, caja.end.y - 45), 34, LETRA, caja.size.x - 64)
-		if _bajo == StringName("tarjeta_" + t[0]):
-			draw_rect(caja, Color(1, 1, 1, 0.06))
-	cabecera("PERSONALIZAR")
-
-
-func _uniforme() -> void:
-	var m := _margen.x
-	var izq := 420.0
-	draw_rect(Rect2(0, 84, m + izq + 24, size.y - 84), Color(0.05, 0.06, 0.07, 0.86))
-	draw_line(Vector2(m + izq + 24, 84), Vector2(m + izq + 24, size.y), LINEA, 1)
-	var ropa := _c.vestuario
-	var y := 116.0
-	if nodo != &"":
-		_opciones_nodo(y, izq)
-	else:
-		_patrones(y, izq)
-	var res := Rect2(m, size.y - 36 - 236, izq, 236)
-	panel(res)
-	var rango := ropa.rango()
-	var cam := ropa.texto_camuflaje(terreno)
-	var ry := res.position.y + 34
-	for f: Array in [["CAMUFLAJE:", cam, {"ALTO": VERDE, "MEDIO": AMBAR, "BAJO": LED}[cam]], ["ABRIGO:", "%d a %d °C" % rango, LETRA if _c.grados >= rango[0] and _c.grados <= rango[1] else AMBAR], ["IMPERMEABLE:", "%d %%" % ropa.impermeable(), LETRA],
-			["RUIDO DE TELA:", ropa.texto_ruido(), LETRA if ropa.ruido() < 1.1 else AMBAR], ["PESO:", "%s kg" % decimal(ropa.kilos()), LETRA]]:
-		_texto_en(f[0], Vector2(m + 22, ry), 26, APAGADO)
-		_texto_en(f[1], Vector2(m + 30 + _ancho(f[0], 26), ry), 27, f[2])
-		ry += 42
-	var camp := juego.campamento
-	var pies := camp.en_operador(Vector3.ZERO)
-	var cx := pies.x
-	if not limpio:
-		for n: Array in NODOS:
-			var casilla := Rect2(Vector2(clampf(cx + (n[3] as Vector2).x * size.y - 52, m + izq + 40, size.x - m - 104), 84 + (n[3] as Vector2).y * (size.y - 84) - 52), Vector2(104, 104))
-			var lado := signf((n[3] as Vector2).x)
-			var punto: Vector3 = n[2]
-			# El operador mira a la cámara: su derecha es la izquierda de la pantalla
-			var p := camp.en_operador(Basis(Vector3.UP, PI - camp.vuelta) * Vector3(-punto.x, punto.y, -0.12))
-			var sale := Vector2(casilla.position.x if lado > 0 else casilla.end.x, casilla.get_center().y)
-			draw_polyline(PackedVector2Array([sale, Vector2(lerpf(sale.x, p.x, 0.45), sale.y), p]), Color(LETRA, 0.6), 2, true)
-			draw_circle(p, 6, LETRA)
-			boton(StringName("nodo_" + n[0]), casilla, "", nodo == n[0])
-			icono(n[1], casilla.get_center(), 32, LETRA)
-	else:
-		var x := size.x - m - 3 * 168
-		for i in LUZ_PRUEBA.size():
-			boton(StringName("luz_%d" % i), Rect2(x + i * 168, 112, 158, 60), LUZ_PRUEBA[i][0], i == luz_prueba, 25)
-	boton(&"ojo", Rect2(size.x - m - 270 - 96, size.y - 36 - 84, 84, 84), "", limpio)
-	Iconos.ojo(self, Vector2(size.x - m - 270 - 54, size.y - 78), 28, LETRA)
-	boton(&"guardar_ropa", Rect2(size.x - m - 270, size.y - 36 - 84, 270, 84), "Guardar", _c.vestuario.puesto != _antes, 32)
-	cabecera("UNIFORME Y CAMUFLAJE")
-
-
-func _patrones(y: float, izq: float) -> void:
-	var m := _margen.x
-	var ropa := _c.vestuario
+	var izq := 300.0
+	var hoy := _ocasion_de_hoy()
+	var filas: Array = [[&"hoy", "Para hoy", "termometro"]] + Vestuario.OCASIONES + [[&"todo", "Toda la ropa", "camisa"]]
+	for i in filas.size():
+		var caja := Rect2(m, 108 + i * 96, izq, 84)
+		boton(StringName("ocasion_" + filas[i][0]), caja, "", ocasion == filas[i][0])
+		icono(filas[i][2], Vector2(caja.position.x + 40, caja.get_center().y), 19, NARANJA if ocasion == filas[i][0] else HUESO)
+		_texto_max_izq(filas[i][1], Vector2(caja.position.x + 78, caja.get_center().y), 26, LETRA, izq - 92)
+	var cual := hoy if ocasion == &"hoy" else (&"" if ocasion == &"todo" else ocasion)
+	var ids := Vestuario.de_ocasion(cual)
+	retratos.pedir(ids.filter(func(id: StringName) -> bool: return Vestuario.PIEZAS.has(id)).map(func(id: StringName) -> StringName: return StringName("ropa_" + id)), juego.traje())
+	var x := m + izq + 24
 	var nombre := ""
-	for t: Array in Vestuario.TERRENOS:
-		if t[0] == terreno:
-			nombre = t[1]
-	boton(&"terreno", Rect2(m, y, izq, 66), "", eligiendo_terreno)
-	_texto_en("Terreno: %s" % nombre, Vector2(m + 22, y + 33), 28, LETRA)
-	draw_polyline(PackedVector2Array([Vector2(m + izq - 46, y + 27), Vector2(m + izq - 34, y + 40), Vector2(m + izq - 22, y + 27)]), HUESO, 3, true)
-	y += 84
-	if eligiendo_terreno:
-		for t: Array in Vestuario.TERRENOS:
-			boton(StringName("terreno_" + t[0]), Rect2(m, y, izq, 62), "", t[0] == terreno)
-			_texto_en(t[1], Vector2(m + 22, y + 31), 27, LETRA)
-			y += 70
-	else:
-		for p: StringName in Vestuario.PATRONES:
-			var caja := Rect2(m, y, izq, 100)
-			boton(StringName("patron_" + p), caja, "", ropa.puesto[&"patron"] == p)
-			var tela := Colores.camuflaje(2.6, p).albedo_texture
-			draw_texture_rect_region(tela, Rect2(caja.position + Vector2(14, 14), Vector2(72, 72)), Rect2(0, 0, 110, 110))
-			draw_rect(Rect2(caja.position + Vector2(14, 14), Vector2(72, 72)), LINEA, false, 1)
-			_texto_en(Vestuario.PATRONES[p].nombre, caja.position + Vector2(106, 50), 29, LETRA)
-			y += 112
-
-
-## Las opciones de la casilla abierta, en el lugar de los patrones.
-func _opciones_nodo(y: float, w: float) -> void:
-	var x := _margen.x
-	boton(&"patrones", Rect2(x, y, w, 66))
-	Iconos.atras(self, Vector2(x + 34, y + 33), 13, HUESO)
-	_texto_en({&"cabeza": "Cabeza", &"torso": "Torso", &"guantes": "Guantes", &"pantalon": "Pantalón", &"botas": "Botas", &"cuchillo": "Cuchillo"}[nodo], Vector2(x + 66, y + 33), 29, LETRA)
-	y += 84
-	var ids: Array = [&"casco", &"gorra", &"boonie"] if nodo == &"cabeza" else Vestuario.de_ranura(nodo)
-	for id: StringName in ids:
-		var caja := Rect2(x, y, w, 100)
-		if nodo == &"cabeza":
-			var puesta := Inventario.en_ranura(juego.inventario.cabeza) == id
-			var hay := puesta or juego.inventario.a_mano().any(func(o: Objeto) -> bool: return o.id == id)
-			boton(StringName("cabeza_" + id), caja, "", puesta)
-			_texto_en(Objeto.CATALOGO[id].nombre, caja.position + Vector2(22, 34), 29, LETRA if hay else APAGADO)
-			_texto_max_izq("%s kg • %s" % [_centesimas(Objeto.CATALOGO[id].kilos), Objeto.CATALOGO[id].hace_ver] if hay else "No tienes: pídelo en SUMINISTROS", caja.position + Vector2(22, 72), 22, APAGADO, w - 40)
+	for o: Array in Vestuario.OCASIONES:
+		if o[0] == cual:
+			nombre = (o[1] as String).to_lower()
+	_texto_max_izq("Hoy: %d °C, %s%s. Te conviene ropa para %s" % [_c.grados, "lluvia" if _c.lluvia else "sin lluvia", ", de noche" if _c.es_noche() else "", nombre] if ocasion == &"hoy" else ("Ropa para %s" % nombre if cual != &"" else "Toda la ropa que se vende"), Vector2(x, 126), 27, HUESO, size.x - m - x)
+	var pie := 112.0 if ropa_vista != &"" and not _ropa().es_mia(ropa_vista) else 0.0
+	var dentro := Rect2(x, 156, size.x - m - x - 12, size.y - 156 - 36 - pie)
+	var columnas := 4 if dentro.size.x > 1500 else 3
+	var w := (dentro.size.x - (columnas - 1) * 16) / columnas
+	var h := 330.0
+	var sube := lista(&"ropa", dentro, ceilf(ids.size() / float(columnas)) * (h + 16))
+	for i in ids.size():
+		var id := ids[i]
+		var caja := Rect2(x + (i % columnas) * (w + 16), dentro.position.y + (i / columnas) * (h + 16) - sube, w, h)
+		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
+			continue
+		boton(StringName("prenda_" + id), caja, "", ropa_vista == id)
+		_recortes[StringName("prenda_" + id)] = dentro
+		_foto_ropa(id, Rect2(caja.position + Vector2(20, 16), Vector2(w - 40, h - 146)))
+		_texto_max_izq(_nombre_ropa(id), Vector2(caja.position.x + 18, caja.end.y - 104), 26, LETRA, w - 36)
+		_texto_max_izq(datos_ropa(id) if not String(id).begins_with("patron_") else "Cambia el dibujo de toda la tela", Vector2(caja.position.x + 18, caja.end.y - 72), 20, APAGADO, w - 36)
+		draw_line(Vector2(caja.position.x + 18, caja.end.y - 52), Vector2(caja.end.x - 18, caja.end.y - 52), LINEA, 1)
+		if _ropa().es_mia(id):
+			_texto_en("Ya es tuya", Vector2(caja.position.x + 18, caja.end.y - 26), 24, VERDE)
 		else:
-			var d: Dictionary = Vestuario.PIEZAS[id]
-			boton(StringName("ropa_" + id), caja, "", _c.vestuario.puesto[nodo] == id)
-			_texto_en(d.nombre, caja.position + Vector2(22, 34), 29, LETRA)
-			_texto_max_izq("%d a %d °C • ruido %d • %s kg" % [d.temp[0], d.temp[1], d.ruido, _centesimas(d.kilos)] if not (d.temp as Array).is_empty() else "Reflejo %d • %s kg" % [d.brillo, _centesimas(d.kilos)], caja.position + Vector2(22, 72), 22, APAGADO, w - 40)
-		y += 112
+			Iconos.billete(self, Vector2(caja.position.x + 38, caja.end.y - 26), 15)
+			_texto_en(miles(Vestuario.precio(id)), Vector2(caja.position.x + 66, caja.end.y - 26), 26, LETRA if _c.presupuesto >= Vestuario.precio(id) else LED)
+	tapar(dentro)
+	draw_rect(Rect2(x - 4, 84, dentro.size.x + 16, 70), LISO)
+	_texto_max_izq("Hoy: %d °C, %s%s. Te conviene ropa para %s" % [_c.grados, "lluvia" if _c.lluvia else "sin lluvia", ", de noche" if _c.es_noche() else "", nombre] if ocasion == &"hoy" else ("Ropa para %s" % nombre if cual != &"" else "Toda la ropa que se vende"), Vector2(x, 126), 27, HUESO, size.x - m - x)
+	if pie > 0.0:
+		boton(&"comprar_ropa_vista", Rect2(size.x - m - 720, size.y - 36 - 84, 720, 84), "Comprar y ponerme: %s • %s" % [_nombre_ropa(ropa_vista).to_lower(), miles(Vestuario.precio(ropa_vista))], true, 26)
+	cabecera("SUMINISTROS", PESTANAS_SUMINISTROS, &"ropa")
 
 
-## Rifle, parches, chaleco y cuchillo: lista a la izquierda y la pieza de cerca.
-func _pieza() -> void:
-	var m := _margen.x
-	var izq := 420.0
-	draw_rect(Rect2(0, 84, m + izq + 24, size.y - 84), Color(0.05, 0.06, 0.07, 0.86))
-	draw_line(Vector2(m + izq + 24, 84), Vector2(m + izq + 24, size.y), LINEA, 1)
-	var y := 116.0
-	for id in Vestuario.de_ranura(sub):
-		var caja := Rect2(m, y, izq, 96)
-		var d: Dictionary = Vestuario.PIEZAS[id]
-		boton(StringName("ropa_" + id), caja, "", _c.vestuario.puesto[sub] == id)
-		_texto_en(d.nombre, caja.position + Vector2(24, 34 if sub in [&"arma", &"cuchillo"] else 48), 30, LETRA)
-		if sub in [&"arma", &"cuchillo"]:
-			_texto_en("Reflejo %d • %s kg" % [d.brillo, _centesimas(d.kilos)], caja.position + Vector2(24, 70), 23, APAGADO)
-		y += 108
-	if sub == &"arma":
-		boton(&"rejilla", Rect2(m, y, izq, 96), "", _c.vestuario.puesto[&"rejilla"])
-		_texto_en("Rejilla antirreflejo", Vector2(m + 24, y + 34), 30, LETRA)
-		_texto_en("En la mira: %s" % ("puesta" if _c.vestuario.puesto[&"rejilla"] else "sin poner"), Vector2(m + 24, y + 70), 23, APAGADO)
-	var se_ve := _c.vestuario.se_ve(&"arido")
-	var res := Rect2(m, size.y - 36 - 140, izq, 140)
-	panel(res)
-	_texto_en("TE VEN A:", Vector2(m + 22, res.position.y + 40), 26, APAGADO)
-	_texto_en("%d m de pie" % roundi(Guardia.VISTA[0] * se_ve), Vector2(m + 150, res.position.y + 40), 28, VERDE if se_ve <= 1.0 else AMBAR)
-	_texto_en("PESO:", Vector2(m + 22, res.position.y + 90), 26, APAGADO)
-	_texto_en("%s kg con la ropa" % decimal(_c.vestuario.kilos()), Vector2(m + 110, res.position.y + 90), 27, LETRA)
-	boton(&"guardar_ropa", Rect2(size.x - m - 270, size.y - 36 - 84, 270, 84), "Guardar", _c.vestuario.puesto != _antes, 32)
-	for t: Array in Retratos.TARJETAS:
-		if t[0] == sub:
-			cabecera((t[1] as String).to_upper())
+func _comprar_ropa_vista() -> void:
+	var id := ropa_vista
+	if not _c.comprar_ropa(id):
+		avisar("No alcanza el presupuesto", LED)
+		return
+	_ropa().poner(id)
+	vestir()
+	ropa_vista = &""
+	juego.sonar(&"recarga", -10.0)
+	avisar("%s: ya la llevas puesta" % _nombre_ropa(id), VERDE)
+	_c.guardar()
 
 
 func _operador_en(p: Vector2) -> bool:
-	return (seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and p.x > size.x * 0.38) or seccion == &"entrada" and p.x > 460 and p.x < size.x - 500 or (seccion in [&"uniforme", &"pieza"] and p.x > 480)
+	return (seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and p.x > size.x * 0.38)
 
 
 func _girar_operador(x: float) -> void:
@@ -1459,8 +1284,6 @@ func _empezar_arrastre(va: Vector2) -> void:
 func _volver() -> void:
 	_c.guardar()
 	match seccion:
-		&"uniforme", &"pieza":
-			ir(&"personalizar")
 		_:
 			ir(&"entrada")
 
@@ -1471,6 +1294,12 @@ func atras() -> bool:
 		_tocar(&"cerrar_modal")
 	elif ranura_abierta != &"" and not _cerrando:
 		cerrar_ranura()
+	elif limpio:
+		_tocar(&"ojo")
+	elif cuadro != &"":
+		cerrar_cuadro()
+	elif pieza != &"":
+		_tocar(&"cerrar_pieza")
 	elif seccion != &"entrada":
 		_volver()
 	else:
@@ -1587,20 +1416,36 @@ func _tocar(id: StringName) -> void:
 			avisar("Reembolso: +%s" % miles(_c.devolver(lista_o)), VERDE)
 			para_devolver.clear()
 			_c.guardar()
-		&"terreno": eligiendo_terreno = not eligiendo_terreno
-		&"patrones": nodo = &""
+		&"terreno":
+			var todos: Array = Vestuario.TERRENOS.map(func(t: Array) -> StringName: return t[0])
+			terreno = todos[(todos.find(terreno) + 1) % todos.size()]
 		&"ojo":
 			limpio = not limpio
-			nodo = &""
-			juego.poner_hora(LUZ_PRUEBA[luz_prueba][1] if limpio else _c.hora())
-		&"rejilla":
-			_c.vestuario.puesto[&"rejilla"] = not _c.vestuario.puesto[&"rejilla"]
-			vestir()
-		&"guardar_ropa":
-			_antes = _c.vestuario.puesto.duplicate()
-			retratos.olvidar([&"arma", &"parche", &"chaleco", &"cuchillo", &"uniforme"])
+			if not limpio:
+				luz_prueba = 0
+				juego.poner_hora(_c.hora())
+		&"cerrar_cuadro", &"cerrar_cuadro_2": cerrar_cuadro()
+		&"comprar_probado": comprar_probado()
+		&"cerrar_pieza":
+			pieza = &""
+			elegida = &""
+			juego.campamento.mostrar_arma(arma_vista)
+		&"comprar_opcion": comprar_opcion()
+		&"comprar_arma":
+			ir(&"suministros")
+			categoria = {&"principal": &"precision", &"larga": &"fusiles", &"pistola": &"pistolas"}[Armeria.ARMAS[arma_vista.id].ranura]
+		&"taller_modo":
+			arma_vista.auto = not arma_vista.auto
 			_c.guardar()
-			avisar("Perfil guardado", VERDE)
+		&"taller_llevar":
+			if puesta_en_mi(arma_vista):
+				var cual_r := ranura_de(arma_vista)
+				ir(&"personaje")
+				abrir_ranura(cual_r)
+			elif equipar(arma_vista):
+				avisar("%s: la llevas puesta" % arma_vista.nombre(), VERDE)
+				juego.campamento.mostrar_arma(arma_vista)
+		&"comprar_ropa_vista": _comprar_ropa_vista()
 		&"cargador_llenar", &"cargador_vaciar", &"cargador_sacar":
 			super(id)
 		_:
@@ -1610,7 +1455,30 @@ func _tocar(id: StringName) -> void:
 				"sub":
 					ir(seccion, cual)
 				"ranura", "saltar":
-					abrir_ranura(cual)
+					var arma_r: Objeto = juego.inventario.cargado({&"primaria": &"rifle", &"trasera": &"larga", &"pistola": &"pistola"}[cual]) if tipo == "ranura" and cual in [&"primaria", &"trasera", &"pistola"] else null
+					if arma_r != null:
+						# El arma que llevas se personaliza al tocarla
+						arma_vista = arma_r
+						ir(&"armero")
+						ver_arma(arma_r)
+					else:
+						abrir_ranura(cual)
+				"cuadro":
+					abrir_cuadro(cual)
+				"vestir":
+					tocar_ropa(cual)
+				"miarma":
+					ver_arma(mis_armas()[int(String(cual))])
+				"pieza":
+					tocar_pieza(cual)
+				"opcion":
+					tocar_opcion(cual)
+				"ocasion":
+					ocasion = cual
+					ropa_vista = &""
+					corrido[&"ropa"] = 0.0
+				"prenda":
+					ropa_vista = &"" if ropa_vista == cual else cual
 				"estante":
 					estante = cual
 					corrido[&"rapida"] = 0.0
@@ -1671,27 +1539,9 @@ func _tocar(id: StringName) -> void:
 						_c.favoritos.append(cual)
 				"quitar":
 					para_devolver.remove_at(int(String(cual)))
-				"tarjeta":
-					if cual == &"uniforme":
-						ir(&"uniforme")
-					else:
-						ir(&"pieza", cual)
-				"terreno":
-					terreno = cual
-					eligiendo_terreno = false
-				"patron":
-					_c.vestuario.puesto[&"patron"] = cual
-					vestir()
-				"nodo":
-					nodo = &"" if nodo == cual else cual
-				"ropa":
-					_c.vestuario.puesto[Vestuario.PIEZAS[cual].ranura] = cual
-					vestir()
-				"cabeza":
-					_poner_cabeza(cual)
 				"luz":
 					luz_prueba = int(String(cual))
-					juego.poner_hora(LUZ_PRUEBA[luz_prueba][1])
+					juego.poner_hora(LUZ_PRUEBA[luz_prueba][1] if luz_prueba > 0 else _c.hora())
 	if modal == &"ficha" or seccion != &"suministros" or sub != &"comprar":
 		_busca.visible = false
 
@@ -1713,15 +1563,6 @@ func _cargadores() -> Array[Objeto]:
 				otros.append(o)
 	todos.append_array(otros)
 	return todos
-
-
-func _poner_cabeza(id: StringName) -> void:
-	for o in juego.inventario.a_mano():
-		if o.id == id:
-			ponerse(o)
-			return
-	if Inventario.en_ranura(juego.inventario.cabeza) != id:
-		avisar("No tienes eso en la base", AMBAR)
 
 
 func _curar() -> void:

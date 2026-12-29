@@ -349,15 +349,19 @@ func mejor_cargador(arma := &"rifle") -> Objeto:
 	return mejor
 
 
-## El que sale queda en el sitio del que entra: se cambian las balas de uno por las del otro.
-func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
-	var a := cargado(arma)
+## En la armería: pone un cargador suelto en cualquier arma, y el que tenía queda suelto en su lugar.
+func montar(a: Objeto, o: Objeto) -> void:
 	var tenia := a.tiros
 	var era := a.con_cargador()
 	a.tiros = o.tiros
 	a.montado = &"" if o.id == Armeria.cargador_de(a.id) else o.id
 	o.tiros = tenia
 	o.id = era
+
+
+## El que sale queda en el sitio del que entra: se cambian las balas de uno por las del otro.
+func cambiar_cargador(o: Objeto, arma := &"rifle") -> void:
+	montar(cargado(arma), o)
 
 
 ## Cuántas celdas tienen el chaleco y la mochila puestos. Falso si lo que llevas no entra en uno más chico.
@@ -455,6 +459,10 @@ func parar_golpe(dano: float, de_frente: float) -> Array:
 		if tela == null or tela.estado <= 0.0 or tela.dato("protege") <= 0.0:
 			return [dano, "Te dieron de costado: ahí no hay placa"]
 		return [dano - _para(tela, dano), "De costado: el chaleco paró una parte"]
+	# Cada golpe también gasta el chaleco, más si no hay placa que lo cubra
+	if not torso.objetos.is_empty():
+		var t := torso.objetos[0]
+		t.estado = maxf(0.0, t.estado - dano * (12.0 if not (frente if de_frente > 0.0 else espalda).objetos.is_empty() else 55.0) / (t.dato("aguanta") as float))
 	var c := frente if de_frente > 0.0 else espalda
 	if c.objetos.is_empty() or torso.objetos.is_empty():
 		return [dano, "Sin %s" % c.nombre.to_lower()]
@@ -472,6 +480,37 @@ func _para(o: Objeto, dano: float) -> float:
 	var para: float = dano * (o.dato("protege") as float) * (0.4 + 0.6 * o.estado / 100.0)
 	o.estado = maxf(0.0, o.estado - dano * 100.0 / (o.dato("aguanta") as float))
 	return para
+
+
+const NOMBRE_ROTA := {&"placa": "placa", &"cabeza": "casco", &"chaleco": "chaleco"}
+
+## Lo que se rompió deja de existir. Lo que iba en el chaleco pasa a la mochila y los bolsillos, y lo que no quepa sale en `caido`.
+## Devuelve lo que hay que avisar.
+func quitar_rotas(caido: Array[Objeto]) -> Array[String]:
+	var avisos: Array[String] = []
+	for c: Contenedor in [frente, espalda, cabeza, torso]:
+		if c.objetos.is_empty() or c.objetos[0].dato("aguanta") == null or c.objetos[0].estado > 0.0:
+			continue
+		var rota := c.objetos[0]
+		c.quitar(rota)
+		if c != torso:
+			avisos.append("%s: se rompió y la perdiste" % c.nombre if c != cabeza else "Tu %s se rompió y lo perdiste" % rota.nombre().to_lower())
+			continue
+		# El chaleco se lleva sus celdas y ya no sostiene las placas
+		var iba: Array[Objeto] = chaleco.objetos.duplicate()
+		for p: Contenedor in [frente, espalda]:
+			iba.append_array(p.objetos)
+			p.objetos.clear()
+		chaleco.objetos.clear()
+		ajustar_chaleco()
+		iba.sort_custom(func(p: Objeto, q: Objeto) -> bool: return p.medida().x * p.medida().y > q.medida().x * q.medida().y)
+		var al_suelo := 0
+		for o in iba:
+			if not guardar(o) and not (almacen != null and almacen.guardar(o)):
+				caido.append(o)
+				al_suelo += 1
+		avisos.append("Tu %s se rompió: lo que llevaba pasó a la mochila%s" % [rota.nombre().to_lower(), "" if al_suelo == 0 else " y %d cosa%s al suelo" % [al_suelo, "" if al_suelo == 1 else "s"]])
+	return avisos
 
 
 ## El casco quita una parte de cualquier golpe y se gasta.

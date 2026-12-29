@@ -1855,25 +1855,20 @@ func base() -> void:
 	# Todas las pantallas, sin botones encimados
 	var malas: Array[String] = []
 	for s: Array in [[&"entrada", &""], [&"personaje", &"rapido"], [&"personaje", &"equipamiento"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
-			[&"suministros", &"comprar"], [&"suministros", &"devolver"], [&"suministros", &"historial"], [&"personalizar", &""], [&"uniforme", &""], [&"pieza", &"arma"], [&"pieza", &"parche"], [&"pieza", &"chaleco"], [&"pieza", &"cuchillo"]]:
+			[&"suministros", &"comprar"], [&"suministros", &"devolver"], [&"suministros", &"historial"], [&"suministros", &"ropa"], [&"personaje", &"elegir"]]:
 		b.ir(s[0], s[1])
 		await process_frame
 		await process_frame
-		var mal := _encimados() if s[0] != &"uniforme" else ""
+		var mal := _encimados()
 		if mal != "":
 			malas.append("%s/%s: %s" % [s[0], s[1], mal])
-		if s[0] == &"uniforme":
-			for k in 90:        # la cámara llega a su sitio
-				await process_frame
-			mal = _encimados()
-			if mal != "":
-				malas.append("uniforme: " + mal)
-			for n: Array in PantallaBase.NODOS:
-				b.nodo = n[0]
-				await process_frame
-				await process_frame
-				if _encimados() != "":
-					malas.append("nodo %s: %s" % [n[0], _encimados()])
+	b.ir(&"personaje", &"rapido")
+	await process_frame
+	for d: Array in Ropero.CUADROS:
+		await _pulsar(StringName("cuadro_" + d[0]))
+		if _encimados() != "":
+			malas.append("cuadro %s: %s" % [d[0], _encimados()])
+		await _pulsar(&"cerrar_cuadro")
 	for modal: StringName in [&"salida", &"informe", &"ficha"]:
 		b.ir(&"entrada")
 		b.articulo = &"casco"
@@ -1992,17 +1987,22 @@ func base() -> void:
 	# Ropa: efecto y guardar
 	juego.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	revisar(b.seccion == &"entrada", "el botón Atrás del teléfono vuelve a la entrada")
-	b.ir(&"uniforme")
+	b.ir(&"personaje", &"rapido")
+	await _pulsar(&"cuadro_patron")
 	var se_ve := c.vestuario.se_ve(&"arido")
-	await _pulsar(&"patron_noche")
+	var tenia := c.presupuesto
+	b.tocar_ropa(&"patron_noche")
 	revisar(c.vestuario.se_ve(&"arido") > se_ve and c.vestuario.se_ve(&"noche") < c.vestuario.se_ve(&"arido"), "el patrón de noche se ve más de día en lo árido")
-	await _pulsar(&"volver")
-	revisar(c.vestuario.puesto[&"patron"] == &"arido", "salir sin Guardar no cambia la ropa")
-	b.ir(&"uniforme")
-	await _pulsar(&"nodo_torso")
-	await _pulsar(&"ropa_impermeable")
-	await _pulsar(&"guardar_ropa")
-	await _pulsar(&"volver")
+	await _pulsar(&"cerrar_cuadro")
+	revisar(c.vestuario.puesto[&"patron"] == &"arido" and c.presupuesto == tenia, "probarse ropa sin comprarla no la cambia ni cobra")
+	await _pulsar(&"cuadro_torso")
+	c.presupuesto += 2000
+	b.tocar_ropa(&"impermeable")
+	await process_frame
+	await _pulsar(&"comprar_probado")
+	await _pulsar(&"cerrar_cuadro")
+	revisar(c.vestuario.es_mia(&"impermeable") and c.presupuesto == tenia + 2000 - c.vestuario.precio(&"impermeable"), "comprar la capa la deja puesta y descuenta %d" % c.vestuario.precio(&"impermeable"))
+	c.presupuesto = tenia
 	revisar(c.vestuario.puesto[&"torso"] == &"impermeable" and c.vestuario.moja() < 1.0 and c.vestuario.ruido() > 1.0, "la capa impermeable moja menos y suena más")
 	# Guardar y cargar
 	var copia := Campana.de_texto(c.a_texto())

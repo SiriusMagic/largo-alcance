@@ -101,8 +101,37 @@ func _estudio(id: StringName, traje: Dictionary) -> SubViewport:
 			camara.fov = 20.0
 			camara.look_at_from_position(Vector3(0, 1.66, 1.95), Vector3(0, 1.58, 0))
 			return v
+	if String(id).begins_with("ropa_"):
+		_prenda(StringName(String(id).trim_prefix("ropa_")), traje, v, camara)
+		return v
 	_tarjeta(id, traje, v, camara)
 	return v
+
+
+## Una prenda puesta, de cerca. El operador mira a la cámara: su izquierda queda a la derecha.
+func _prenda(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D) -> void:
+	v.size = Vector2i(260, 260)
+	var ranura: StringName = Vestuario.PIEZAS[id].ranura
+	var o := Operador.new()
+	var t := Operador.TRAJE.merged(traje, true)
+	t.merge({&"capa": &"", &"larga": &"", &"rol": &"", ranura: id}, true)
+	if ranura == &"torso":
+		t[&"portaplacas"] = &""
+	if ranura == &"parche":
+		t[&"mochila"] = &""
+	o.traje = t
+	v.add_child(o)
+	o.posar(false)
+	o.rotation.y = PI - 0.3
+	var toma: Array = {&"torso": [Vector3(0, 1.42, 2.5), Vector3(0, 1.20, 0), 20.0], &"reloj": [Vector3(0.55, 1.12, 0.95), Vector3(0.28, 0.955, 0.02), 13.0], &"guantes": [Vector3(-0.42, 1.02, 1.3), Vector3(-0.28, 0.90, 0.05), 13.0],
+		&"pantalon": [Vector3(0, 0.80, 2.6), Vector3(0, 0.55, 0), 24.0], &"botas": [Vector3(-0.35, 0.75, 1.7), Vector3(0, 0.12, 0.02), 21.0], &"chaleco": [Vector3(0, 1.42, 2.3), Vector3(0, 1.28, 0), 17.0],
+		&"cuchillo": [Vector3(0.55, 0.95, 1.4), Vector3(0.18, 0.74, 0.0), 17.0], &"parche": [Vector3(0, 1.42, 1.5), Vector3(0, 1.36, 0), 14.0]}.get(ranura, [Vector3(0, 1.4, 2.4), Vector3(0, 1.3, 0), 20.0])
+	if ranura == &"parche":
+		o.rotation.y = 0.0
+	if ranura == &"cuchillo":
+		o.rotation.y = PI - 1.0
+	camara.fov = toma[2]
+	camara.look_at_from_position(toma[0], toma[1])
 
 
 func _tarjeta(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D) -> void:

@@ -46,7 +46,7 @@ var auto_equipar := false           ## volver a equiparlo solo al regresar
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
-const NUEVO_13: Array = [[&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
+const NUEVO_13: Array = [[&"clip_termico", 1], [&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
 
 func _init() -> void:
 	canon = 76.0
@@ -161,6 +161,18 @@ func comprar(id: StringName) -> bool:
 		return false
 	presupuesto -= precio(id)
 	anotar("Pediste %s%s" % [o.dato("nombre"), " ×%d" % lote(id) if lote(id) > 1 else ""], -precio(id))
+	return true
+
+
+## Ropa, patrones y acabados: se compran una vez y quedan en tu ropero.
+func comprar_ropa(id: StringName) -> bool:
+	if vestuario.es_mia(id):
+		return true
+	if presupuesto < Vestuario.precio(id):
+		return false
+	presupuesto -= Vestuario.precio(id)
+	vestuario.mias.append(id)
+	anotar("Compraste %s" % Vestuario.nombre_de(id), -Vestuario.precio(id))
 	return true
 
 
@@ -286,7 +298,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 			va.plegado = quiere.plegado if va.vacio() else false
 			if not a.poner(va, quiere.celda) and not a.guardar(va) and not inventario.guardar(va):
 				deposito.guardar(va)
-	vestuario.puesto = kit.ropa.duplicate()
+	vestuario.puesto = Vestuario.DE_SERIE.merged(kit.ropa, true)
 	return faltan
 
 
@@ -321,7 +333,7 @@ const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
-	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
+	var d := {"version": 1, "ropa": vestuario.puesto, "mias": vestuario.mias, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
 	for n in SUELTOS:
 		d[n] = get(n)
 	d["cuerpo"] = {}
@@ -342,7 +354,8 @@ static func de_texto(texto: String) -> Campana:
 		c.vida.set(n, d.cuerpo.get(n, c.vida.get(n)))
 	if d.cuerpo.has("salud"):           # partidas de antes de las zonas
 		c.vida.salud = d.cuerpo.salud
-	c.vestuario.puesto = d.ropa
+	c.vestuario.puesto = Vestuario.DE_SERIE.merged(d.ropa, true)
+	c.vestuario.mias = d.get("mias", Vestuario.DE_ENTRADA + Vestuario.DE_ANTES.filter(func(id: StringName) -> bool: return not id in Vestuario.DE_ENTRADA))
 	c.inventario.rapido = d.rapido
 	c.deposito.objetos.assign(d.deposito.map(_de_datos))
 	var sitios := c.inventario.sitios()
@@ -352,8 +365,17 @@ static func de_texto(texto: String) -> Campana:
 		c.canon = d.canon
 		c.cerrojo = d.cerrojo
 		c.supresor = d.supresor
+	if not d.has("mias"):                    # antes el acabado era uno solo, el del rifle puesto
+		c.inventario.puesto.acabado = c.vestuario.puesto[&"arma"]
 	c.inventario.almacen = c.deposito       # lo que ya no quepa va al depósito, nunca se pierde
 	c.inventario.ajustar_chaleco()
+	c.inventario.almacen = null
+	# Lo que ya estaba roto en una partida vieja desaparece, sin perder lo que llevaba dentro
+	for o: Objeto in c.deposito.objetos.duplicate():
+		if o.dato("aguanta") != null and o.estado <= 0.0:
+			c.deposito.quitar(o)
+	c.inventario.almacen = c.deposito
+	c.inventario.quitar_rotas([] as Array[Objeto])
 	c.inventario.almacen = null
 	if not d.has("personaje"):               # lo que estrena la 0.13.0 también llega a las partidas de antes
 		for n: Array in NUEVO_13:

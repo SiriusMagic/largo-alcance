@@ -57,6 +57,7 @@ func rehacer(nuevo: Dictionary) -> void:
 	_rodillas.clear()
 	_de_apoyo.clear()
 	_posado = false
+	_sentado = false
 	_colgada = null
 	_culata = null
 	_armar()
@@ -180,6 +181,12 @@ static func tela_torso(con: Dictionary) -> Material:
 			return Colores.tela(Color(Vestuario.PATRONES[con[&"patron"]].tonos[1]).lerp(Color("5a5a4c"), 0.4), 3.0)
 		&"impermeable":
 			return Colores.liso(Color(Vestuario.PATRONES[con[&"patron"]].tonos[1]).darkened(0.12), 0.66)
+		&"camiseta":
+			return Colores.tela(Color("8c8567"), 3.0)
+		&"negra":
+			return Colores.tela(Color("24282c"), 3.0)
+		&"parka":
+			return Colores.tela(Color("d5dadd"), 4.0)
 	return Colores.camuflaje(2.6, con[&"patron"])
 
 
@@ -199,10 +206,39 @@ func _tela_guante() -> Material:
 
 
 static func tela_guante(con: Dictionary) -> Material:
-	return Colores.tela(Color("33342f") if con[&"guantes"] == &"gruesos" else Color("6b5c45"))
+	if con[&"guantes"] == &"sin_guantes":
+		return Colores.liso(con.get(&"piel", Color("8a654d")), 0.75)
+	return Colores.tela({&"gruesos": Color("33342f"), &"nieve_g": Color("c9cfd3")}.get(con[&"guantes"], Color("6b5c45")))
+
+
+## Correa y caja de cada reloj.
+static func tela_reloj(cual: StringName) -> Array:
+	match cual:
+		&"digital":
+			return [Colores.tela(Color("9a8760"), 6.0), Colores.liso(Color("7d6d4b"), 0.6)]
+		&"altimetro":
+			return [Colores.liso(Color("20262b"), 0.7), Colores.liso(Color("c46a2a"), 0.4, 0.3)]
+		&"acero_r":
+			return [Colores.liso(Color("aeb4b8"), 0.3, 0.7), Colores.liso(Color("d5dadd"), 0.2, 0.8)]
+	return [Colores.tela(Color("26272a")), Colores.metal()]
+
+
+## El reloj de la muñeca izquierda, a lo largo del antebrazo.
+func _reloj(m: Molde, codo: Vector3, mano: Vector3) -> void:
+	var cual: StringName = traje.get(&"reloj", &"tactico")
+	if cual == &"sin_reloj":
+		return
+	var par := tela_reloj(cual)
+	var hacia := (codo - mano).normalized()
+	var eje := Transform3D(Basis(Quaternion(Vector3.UP, hacia)), mano + hacia * 0.055)
+	m.poner(Molde.tubo([[-0.011, 0.044, 0.044], [0.011, 0.045, 0.045]], 2.0, 16), par[0], eje)
+	var sale := (Vector3(-0.8, 0.35, -0.5) - hacia * hacia.dot(Vector3(-0.8, 0.35, -0.5))).normalized()
+	m.poner(Molde.tubo([[0.0, 0.019, 0.019], [0.010, 0.019, 0.019], [0.011, 0.015, 0.015]], 2.0, 16), par[1], Transform3D(Basis(Quaternion(Vector3.UP, sale)), eje.origin + sale * 0.040))
 
 
 func _mochila() -> void:
+	if traje.get(&"mochila", &"mochila_media") == &"":
+		return
 	var m := Molde.new()
 	var camo := _camo()
 	var oliva := Colores.tela(Color("5c5a42"))
@@ -504,6 +540,8 @@ func _par_de_brazos(en: Node3D, izquierdo: Array, derecho: Array) -> void:
 			var b := Molde.barra(tramo[0], tramo[1], tramo[2], tramo[3], 12)
 			m.poner(b[0], camo, b[1])
 		m.poner(Molde.bola(0.056, 0.056, 0.056), camo, Transform3D(Basis(), codo))
+		if lado < 0.0:
+			_reloj(m, codo, mano)
 		m.poner(Molde.bola(0.040, 0.034, 0.050), guante, Transform3D(Basis(), mano + Vector3(-lado * 0.012, 0, -0.03)))
 		# Bolsillo en la manga
 		m.poner(Molde.bloque(Vector3(0.030, 0.105, 0.085), 5.0), Colores.tela(Color("5f5c44")), Transform3D(Basis(Vector3.BACK, lado * 0.34), Vector3(lado * 0.292, -0.095, 0.0)))
@@ -538,6 +576,8 @@ func posar(con_rifle := true) -> void:
 			var b := Molde.barra(tramo[0], tramo[1], tramo[2], tramo[3], 14)
 			m.poner(b[0], camo, b[1])
 		m.poner(Molde.bola(0.052, 0.052, 0.052), camo, Transform3D(Basis(), datos[1]))
+		if datos[0] < 0.0:
+			_reloj(m, datos[1], datos[2])
 		var mano := Transform3D(base if con_rifle else Basis(Vector3.RIGHT, -0.25), datos[2])
 		m.poner(Molde.bola(0.042, 0.046, 0.036) if con_rifle else Molde.bola(0.036, 0.058, 0.044), guante, mano)
 		if not con_rifle:
@@ -556,9 +596,54 @@ func posar(con_rifle := true) -> void:
 	_cuerpo.add_child(_rifle_espalda)
 
 
+var _sentado := false
+
+## En el banco, con un palo largo y un malvavisco en la punta. `position` queda a la altura del asiento.
+func sentar() -> MeshInstance3D:
+	_sentado = true
+	_posado = true
+	_brazos.visible = false
+	for b: Node3D in _de_apoyo.values():
+		b.visible = false
+	var m := Molde.new()
+	var camo := _tela_mangas()
+	var guante := _tela_guante()
+	var punta := Vector3(0.20, 0.27, -1.06)
+	var palo := Molde.barra(Vector3(0.14, 0.10, -0.24), punta, 0.0075, 0.0045, 7)
+	m.poner(palo[0], Colores.madera(), palo[1])
+	# La derecha sostiene el palo; la izquierda lo acompaña más adelante
+	for datos: Array in [[1.0, Vector3(0.315, 0.235, -0.10), Vector3(0.140, 0.105, -0.27)], [-1.0, Vector3(-0.265, 0.240, -0.13), Vector3(0.105, 0.110, -0.44)]]:
+		var hombro := Vector3((datos[0] as float) * 0.200, 0.50, 0.0)
+		m.poner(Molde.bola(0.080, 0.074, 0.080), camo, Transform3D(Basis(), hombro))
+		for tramo: Array in [[hombro, datos[1], 0.068, 0.051], [datos[1], datos[2], 0.052, 0.036]]:
+			var b := Molde.barra(tramo[0], tramo[1], tramo[2], tramo[3], 14)
+			m.poner(b[0], camo, b[1])
+		m.poner(Molde.bola(0.052, 0.052, 0.052), camo, Transform3D(Basis(), datos[1]))
+		if datos[0] < 0.0:
+			_reloj(m, datos[1], datos[2])
+		m.poner(Molde.bola(0.040, 0.038, 0.048), guante, Transform3D(Basis(), datos[2]))
+		for k in 4:
+			var d: Vector3 = datos[2] + Vector3(0, -0.006, -0.030 + k * 0.019)
+			var dedo := Molde.barra(d + Vector3(-0.030, 0.018, 0), d + Vector3(0.026, -0.022, 0), 0.0110, 0.0095, 8)
+			m.poner(dedo[0], guante, dedo[1])
+	m.en(_cuerpo)
+	var dulce := MeshInstance3D.new()
+	dulce.mesh = Molde.tubo([[-0.026, 0.016, 0.016], [-0.020, 0.024, 0.024], [0.020, 0.024, 0.024], [0.026, 0.016, 0.016]], 2.0, 14)
+	dulce.material_override = Colores.liso(Color("f6f0e4"), 0.85).duplicate()
+	dulce.position = punta
+	dulce.rotation = Vector3(PI * 0.5, 0, 0)
+	_cuerpo.add_child(dulce)
+	animar(0.0, 0.0)
+	return dulce
+
+
 func _tela_pantalon() -> Material:
 	if traje[&"pantalon"] == &"lluvia":
 		return Colores.liso(Color(Vestuario.PATRONES[traje[&"patron"]].tonos[1]).darkened(0.18), 0.42)
+	if traje[&"pantalon"] == &"termico":
+		return Colores.tela(Color(Vestuario.PATRONES[traje[&"patron"]].tonos[2]).lerp(Color("4a4d50"), 0.5), 3.0)
+	if traje[&"pantalon"] == &"negro_p":
+		return Colores.tela(Color("1f2327"), 3.0)
 	return _ropa()
 
 
@@ -590,12 +675,17 @@ func _pierna(lado: float) -> void:
 	rodilla.position.y = -MUSLO
 	muslo.add_child(rodilla)
 	var c := Molde.new()
-	c.poner(Molde.tubo([[-0.33, 0.050, 0.056], [-0.27, 0.060, 0.066, 0, 0.006], [-0.13, 0.066, 0.074, 0, 0.012], [0.0, 0.062, 0.068], [0.05, 0.050, 0.055]]), camo)
+	if traje[&"pantalon"] == &"corto":
+		var piel := Colores.liso(traje.get(&"piel", Color("8a654d")), 0.75)
+		c.poner(Molde.tubo([[-0.33, 0.040, 0.046], [-0.27, 0.050, 0.056, 0, 0.006], [-0.13, 0.057, 0.064, 0, 0.012], [0.0, 0.054, 0.060], [0.05, 0.046, 0.050]]), piel)
+		c.poner(Molde.tubo([[-0.03, 0.070, 0.077], [0.05, 0.066, 0.072]]), camo)
+	else:
+		c.poner(Molde.tubo([[-0.33, 0.050, 0.056], [-0.27, 0.060, 0.066, 0, 0.006], [-0.13, 0.066, 0.074, 0, 0.012], [0.0, 0.062, 0.068], [0.05, 0.050, 0.055]]), camo)
 	if traje[&"pantalon"] == &"reforzado":
 		c.poner(Molde.tubo([[-0.055, 0.050, 0.030, 0, -0.050], [0.0, 0.058, 0.036, 0, -0.050], [0.055, 0.046, 0.026, 0, -0.046]], 3.0), Colores.tela(Color("4e4d39")))
 		c.poner(Molde.tubo([[-0.045, 0.069, 0.073], [-0.030, 0.069, 0.073]]), correa)
 	# Bota
-	var bota := Colores.tela({&"montana": Color("5a4936"), &"suaves": Color("6f654d"), &"nieve": Color("2e2f2e")}[traje[&"botas"]])
+	var bota := Colores.tela({&"montana": Color("5a4936"), &"suaves": Color("6f654d"), &"nieve": Color("2e2f2e"), &"selva_b": Color("4a5038")}[traje[&"botas"]])
 	if traje[&"botas"] == &"nieve":
 		c.poner(Molde.tubo([[-0.30, 0.066, 0.074, 0, 0.006], [-0.21, 0.074, 0.082, 0, 0.010], [-0.20, 0.068, 0.076, 0, 0.010]]), bota)
 	c.poner(Molde.tubo([[-CANILLA - 0.02, 0.046, 0.062, 0, -0.005], [-0.37, 0.050, 0.060], [-0.27, 0.056, 0.064, 0, 0.004]]), bota)
@@ -633,8 +723,10 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	if acabado == &"pintura":
 		polimero = Colores.camuflaje(5.0, con[&"patron"])
 		negro = Colores.tela(Color(Vestuario.PATRONES[con[&"patron"]].tonos[1]).darkened(0.15), 9.0)
-	elif acabado == &"cinta":
-		polimero = Colores.tela(Color("7c6c4b"), 9.0)
+	elif acabado != &"fabrica" and acabado != &"arpillera":
+		var par := Armeria.pintura(acabado, con[&"patron"])
+		polimero = par[0]
+		negro = par[1]
 	if acabado == &"arpillera":
 		# Vendas con hilos sueltos en el cañón, el guardamanos, la culata y la mira
 		var venda := Colores.tela(Color("a08a5e"), 12.0)
@@ -660,7 +752,14 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	m.poner(Molde.bloque(Vector3(0.045, 0.030, 0.135), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.672, -0.024)))
 	m.poner(Molde.bloque(Vector3(0.036, 0.12, 0.034), 5.0), polimero, Transform3D(Basis(), Vector3(0, 0.57, 0.048)))             # apoyo de mejilla
 	m.poner(Molde.bloque(Vector3(0.032, 0.050, 0.095), 5.0), polimero, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.33, -0.080)))  # empuñadura
-	m.poner(Molde.bloque(forma.caja, 5.0), negro, Transform3D(Basis(), Vector3(0, 0.17, -0.030 - (forma.caja as Vector3).z * 0.5)))              # cargador
+	var caja_c: Vector3 = forma.caja
+	var puesto: StringName = con.get(&"cargador_rifle", &"")
+	if puesto != &"":
+		caja_c.z *= 1.0 if String(puesto).begins_with("tambor") else 1.65
+	m.poner(Molde.bloque(caja_c, 5.0), negro, Transform3D(Basis(), Vector3(0, 0.17, -0.030 - caja_c.z * 0.5)))              # cargador
+	if String(puesto).begins_with("tambor"):
+		for lado: float in [-1.0, 1.0]:
+			m.poner(Molde.tubo([[-0.040, 0.050, 0.050], [-0.034, 0.056, 0.056], [0.034, 0.056, 0.056], [0.040, 0.050, 0.050]], 2.0, 18), negro, Transform3D(Basis(), Vector3(lado * 0.050, 0.17, -0.055 - caja_c.z * 0.5)))
 	m.poner(Molde.tubo([[-0.26, 0.019, 0.026], [0.06, 0.021, 0.031]], 4.0), polimero)                                           # guardamanos
 	for y in 7:
 		m.poner(Molde.bloque(Vector3(0.024, 0.014, 0.010), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.22 + y * 0.085, 0.040)))
@@ -683,9 +782,9 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 		m.poner(Molde.bloque(Vector3(0.036, 0.020, 0.062), 5.0), negro, Transform3D(Basis(), Vector3(0, y, 0.065)))
 	# Lo que le pongas: el visor nocturno delante de la mira y el láser a un costado
 	if con.get(&"clip", &"") != &"":
-		var tubo := Colores.polimero() if con[&"clip"] == &"clip_verde" else Colores.liso(Color("77694c"), 0.65)
+		var tubo := Colores.polimero() if con[&"clip"] != &"clip_blanco" else Colores.liso(Color("77694c"), 0.65)
 		m.poner(Molde.tubo([[-0.150, 0.030, 0.030, 0, 0.088], [-0.142, 0.034, 0.034, 0, 0.088], [-0.112, 0.034, 0.034, 0, 0.088], [-0.106, 0.029, 0.029, 0, 0.088], [-0.020, 0.029, 0.029, 0, 0.088], [-0.014, 0.033, 0.033, 0, 0.088], [-0.004, 0.033, 0.033, 0, 0.088]], 2.0, 16), tubo)
-		m.poner(Molde.tubo([[-0.152, 0.025, 0.025, 0, 0.088], [-0.1505, 0.025, 0.025, 0, 0.088]], 2.0, 16), Colores.liso(Color("2f6b45") if con[&"clip"] == &"clip_verde" else Color("8fa9b8"), 0.12, 0.4))
+		m.poner(Molde.tubo([[-0.152, 0.025, 0.025, 0, 0.088], [-0.1505, 0.025, 0.025, 0, 0.088]], 2.0, 16), Colores.liso({&"clip_verde": Color("2f6b45"), &"clip_termico": Color("a5502c")}.get(con[&"clip"], Color("8fa9b8")), 0.12, 0.4))
 		m.poner(Molde.bloque(Vector3(0.026, 0.080, 0.040), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.070, 0.050)))
 		m.poner(Molde.tubo([[0.0, 0.010, 0.010], [0.016, 0.010, 0.010]], 2.0, 12), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.060, 0.115)))
 	if con.get(&"laser", &"") != &"":
@@ -697,6 +796,11 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 			pata = Molde.barra(Vector3(lado * 0.012, -0.22, -0.036), Vector3(lado * 0.105, -0.245, -0.235), 0.0075, 0.006, 8)
 			m.poner(Molde.bola(0.012, 0.014, 0.008), negro, Transform3D(Basis(), Vector3(lado * 0.105, -0.245, -0.235)))
 		m.poner(pata[0], negro, pata[1])
+	if forma.has("auto"):
+		# La grande: riel de disipar calor, asa y muelle a la vista
+		for k in 6:
+			m.poner(Molde.tubo([[-0.60 + k * 0.045, 0.024, 0.024], [-0.582 + k * 0.045, 0.024, 0.024]], 2.0, 12), negro)
+		m.poner(Molde.bloque(Vector3(0.024, 0.20, 0.016), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.05, 0.072)))
 	# Cerrojo
 	var cerrojo := Molde.barra(Vector3(-0.018, 0.315, 0.012), Vector3(-0.060, 0.325, -0.010), 0.006, 0.006, 6)
 	m.poner(cerrojo[0], negro, cerrojo[1])
@@ -728,6 +832,17 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 		_muslos[i].rotation.x = muslo
 		_muslos[i].rotation.z = _acostado * lado * 0.20 + de_pie * quieto * lado * 0.05
 		_rodillas[i].rotation.x = rodilla
+	if _sentado:
+		_cuerpo.position = Vector3(0, 0.075, 0)
+		_cuerpo.rotation = Vector3(-0.16 + sin(_reposo * 1.1) * 0.012, 0, 0)
+		for i in 2:
+			_muslos[i].rotation = Vector3([1.44, 1.52][i], 0, (-0.16 if i == 0 else 0.14))
+			_rodillas[i].rotation.x = [-1.22, -1.42][i]
+		_cuello.rotation = Vector3(-0.12 + sin(_reposo * 0.5) * 0.05, sin(_reposo * 0.23) * 0.22, 0)
+		for parte: Node3D in [_brazos, _rifle_manos, _rifle_espalda, _aparato, _colgada]:
+			if parte != null:
+				parte.visible = false
+		return
 	_cuerpo.position.y = (CADERA - 0.03 * _marcha + absf(cos(_fase)) * 0.05 * _marcha) * de_pie + 0.56 * _agachado + 0.20 * _acostado
 	var inclinar := 0.16 * _marcha * de_pie + 0.16 * _agachado + 1.36 * _acostado
 	_cuerpo.rotation.x = -inclinar

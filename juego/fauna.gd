@@ -343,4 +343,4 @@ func _insectos(yo: Vector3) -> void:
 	var d := 60.0 if cuerpo == Vector3.INF else cuerpo.distance_to(yo)
 	_zumbido.volume_db = lerpf(_zumbido.volume_db, -14.0 - d * 1.3 if d < 25.0 else -60.0, 0.4)
 	var suena := juego.mundo.selva != null or juego.campana.es_noche()
-	_fondo.volume_db = lerpf(_fondo.volume_db, (-19.0 if juego.mundo.selva != null else -27.0) if suena and juego.clima.agua() < 1.5 else -60.0, 0.2)
+	_fondo.volume_db = lerpf(_fondo.volume_db, ((-19.0 if juego._bosque == null else -26.0) if juego.mundo.selva != null else -27.0) if suena and juego.clima.agua() < 1.5 else -60.0, 0.2)

@@ -4,12 +4,20 @@ extends Node3D
 ## Solo existe mientras se está en la base.
 
 const TOMAS := {        ## cámara: lugar, hacia dónde mira y campo
-	&"entrada": [Vector3(-0.15, 1.55, 4.3), Vector3(0.10, 1.32, 0.0), 44.0],
-	&"equipar": [Vector3(-0.02, 1.16, 4.7), Vector3(-0.02, 0.96, 0.0), 30.0],
+	&"entrada": [Vector3(-0.55, 1.42, 4.35), Vector3(0.12, 0.92, 0.0), 42.0],
+	&"equipar": [Vector3(0.22, 1.16, 4.7), Vector3(0.22, 0.96, 0.0), 30.0],
 	&"operador": [Vector3(0.25, 1.22, 4.25), Vector3(0.25, 0.98, 0.0), 32.0],
 	&"espalda": [Vector3(1.05, 1.60, 2.1), Vector3(0.95, 1.36, 0.0), 30.0],
 	&"mesa": [Vector3(-2.74, 1.42, 2.80), Vector3(-2.70, 1.06, 0.4), 39.0],
 	&"rifle": [Vector3(-3.30, 1.42, 2.62), Vector3(-3.26, 1.06, 0.4), 38.0],
+	&"vestir": [Vector3(0.86, 1.10, 4.7), Vector3(0.86, 0.92, 0.0), 30.0],
+	&"v_cabeza": [Vector3(0.86, 1.74, 1.9), Vector3(0.86, 1.66, 0.0), 28.0],
+	&"v_torso": [Vector3(0.86, 1.42, 2.7), Vector3(0.86, 1.24, 0.0), 30.0],
+	&"v_reloj": [Vector3(1.42, 1.14, 1.10), Vector3(1.15, 0.95, 0.0), 27.0],
+	&"v_guantes": [Vector3(0.42, 1.10, 1.35), Vector3(0.56, 0.92, 0.0), 28.0],
+	&"v_pantalon": [Vector3(0.86, 0.85, 2.6), Vector3(0.86, 0.58, 0.0), 30.0],
+	&"v_botas": [Vector3(0.62, 0.70, 1.7), Vector3(0.86, 0.14, 0.0), 30.0],
+	&"v_muslo": [Vector3(1.10, 0.95, 1.5), Vector3(0.90, 0.72, 0.0), 26.0],
 	&"muslo": [Vector3(1.62, 0.95, 1.5), Vector3(1.0, 0.72, 0.0), 26.0],
 	&"pecho": [Vector3(0.80, 1.45, 2.0), Vector3(0.80, 1.32, 0.0), 32.0],
 }
@@ -17,14 +25,27 @@ const SITIO := Vector3(0.0, 0.0, 1083.0)
 const OPERADOR := Vector3(0.85, 0.0, 0.0)
 const MESA := Vector3(-3.0, 0.0, 0.4)
 const ALTO_MESA := 0.86
+const BANCO := Vector3(1.02, 0.0, 0.02)          ## donde se sienta en la entrada
+const FOGATA := Vector3(-0.08, 0.0, 0.92)
+const ALTO_BANCO := 0.44
 
 var juego: Principal
 var operador := Operador.new()
 var camara := Camera3D.new()
 var _rifle := Node3D.new()
 var _toma := &"entrada"
+var _sombra := MeshInstance3D.new()
 var vuelta := PI                 ## hacia dónde mira el operador
 var con_rifle := true
+var _en_mesa: Objeto
+var sentado := false             ## en la entrada, junto a la fogata
+var _hogar := Node3D.new()       ## fogata, banco y lo que hay alrededor
+var _apoyado := Node3D.new()     ## el rifle, recostado en el banco
+var _fuego: OmniLight3D
+var _farol: OmniLight3D
+var _malvavisco: MeshInstance3D
+var _dorado := 0.0               ## cuánto se ha tostado, de 0 a 1
+var _tiempo := 0.0
 
 
 func _ready() -> void:
@@ -36,10 +57,12 @@ func _ready() -> void:
 	_sacos()
 	_cajas()
 	_mesa()
+	_fogata()
+	_luces()
 	add_child(_rifle)
 	add_child(operador)
 	operador.position = OPERADOR + Vector3(0, _suelo(OPERADOR), 0)
-	var sombra := MeshInstance3D.new()
+	var sombra := _sombra
 	sombra.mesh = Mundo.malla_sombra()
 	sombra.material_override = Mundo.material_sombra()
 	add_child(sombra)
@@ -57,22 +80,66 @@ func _suelo(p: Vector3) -> float:
 
 
 func vestir() -> void:
-	operador.rehacer(juego.traje())
-	operador.posar(con_rifle)
+	if sentado:
+		# Se quita la mochila y deja el arma al lado
+		operador.rehacer(juego.traje().merged({&"mochila": &"", &"capa": &"", &"larga": &"", &"panel": &"", &"rol": &""}, true))
+		_malvavisco = operador.sentar()
+		_tostar()
+	else:
+		operador.rehacer(juego.traje())
+		operador.posar(con_rifle)
+	_acomodar_operador()
+	for hijo in _apoyado.get_children():
+		_apoyado.remove_child(hijo)
+		hijo.queue_free()
+	var suyo := Armeria.modelo(juego.inventario.puesto.id, juego.traje())
+	suyo.basis = Basis(Vector3.BACK, 0.20) * Basis(Vector3.RIGHT, PI - 0.14)
+	suyo.position = BANCO + Vector3(0.86, _suelo(BANCO) + 0.68, -0.12)
+	_apoyado.add_child(suyo)
+	mostrar_arma(_en_mesa if _en_mesa != null else juego.inventario.puesto)
+
+
+## Pone esa arma en la mesa, con su acabado y su cargador. `prueba`: un acabado que todavía no se compra.
+func mostrar_arma(o: Objeto, prueba := &"") -> void:
+	_en_mesa = o
 	for hijo in _rifle.get_children():
 		_rifle.remove_child(hijo)
 		hijo.queue_free()
-	var r := Armeria.modelo(juego.inventario.puesto.id, juego.traje(), true)
-	# Acostado sobre el bípode: la boca a la derecha y la mira arriba
-	r.basis = Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0))
-	r.position = MESA + Vector3(-0.05, _suelo(MESA) + ALTO_MESA + 0.275, 0.02)
+	var t := juego.traje()
+	var puesta := o == juego.inventario.puesto or o in juego.inventario.colgada.objetos or o in juego.inventario.pistolera.objetos
+	if not puesta:
+		t.merge({&"clip": &"", &"laser": &"", &"rejilla": false}, true)
+	var acabado := prueba if prueba != &"" else (o.acabado if o.acabado != &"" else &"fabrica")
+	var ranura: StringName = Armeria.ARMAS[o.id].ranura
+	var que := "rifle" if ranura == &"principal" else String(ranura)
+	t[&"arma" if ranura == &"principal" else StringName("acabado_" + que)] = acabado
+	t[StringName("cargador_" + que)] = o.montado
+	var r := Armeria.modelo(o.id, t, true)
+	# Acostada sobre el bípode o el cargador: la boca a la derecha y la mira arriba
+	var escala: float = 1.0 if ranura == &"principal" else (1.12 if ranura == &"larga" else 2.6)
+	var alto: float = 0.275 if ranura == &"principal" else (0.30 if ranura == &"larga" else 0.34)
+	r.basis = Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)).scaled(Vector3.ONE * escala)
+	r.position = MESA + Vector3(-0.05, _suelo(MESA) + ALTO_MESA + alto, 0.02)
 	_rifle.add_child(r)
 
 
-func posar(rifle: bool) -> void:
-	if con_rifle != rifle:
+func posar(rifle: bool, en_el_banco := false) -> void:
+	if con_rifle != rifle or sentado != en_el_banco:
 		con_rifle = rifle
+		sentado = en_el_banco
 		vestir()
+
+
+func _acomodar_operador() -> void:
+	var donde := BANCO if sentado else OPERADOR
+	operador.position = donde + Vector3(0, _suelo(donde) + (ALTO_BANCO if sentado else 0.0), 0)
+	_hogar.visible = sentado
+	_sombra.visible = not sentado
+	operador.rotation.y = _hacia_el_fuego() if sentado else vuelta
+
+
+func _hacia_el_fuego() -> float:
+	return atan2(-(FOGATA.x - BANCO.x), -(FOGATA.z - BANCO.z)) - 0.10
 
 
 func encuadrar(cual: StringName, de_una := false) -> void:
@@ -94,8 +161,16 @@ func en_operador(p: Vector3) -> Vector2:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	operador.rotation.y = vuelta
+	_tiempo += delta
+	operador.rotation.y = _hacia_el_fuego() if sentado else vuelta
 	operador.animar(0.0, delta)
+	var noche := juego.campana.es_noche()
+	var late := sin(_tiempo * 9.0) * 0.10 + sin(_tiempo * 23.0 + 1.0) * 0.07 + sin(_tiempo * 4.1) * 0.08
+	_fuego.light_energy = (2.1 if noche else 0.9) * (1.0 + late) if sentado else 0.0
+	_farol.light_energy = 2.6 if noche else 0.0
+	if sentado:
+		_dorado = minf(1.0, _dorado + delta / 26.0)
+		_tostar()
 	_mover_camara(1.0 - exp(-6.0 * delta))
 
 
@@ -188,6 +263,133 @@ func _malla(forma: Callable, nu: int, nv: int, material: Material) -> void:
 	pieza.mesh = st.commit()
 	pieza.material_override = material
 	add_child(pieza)
+
+
+## La fogata del campamento: piedras, leños cruzados, brasas, llamas y chispas. Al lado, un banco de tronco.
+func _fogata() -> void:
+	add_child(_hogar)
+	_hogar.add_child(_apoyado)
+	var m := Molde.new()
+	var y := _suelo(FOGATA)
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 21
+	for k in 11:
+		var a := TAU * k / 11.0
+		var r := azar.randf_range(0.075, 0.105)
+		m.poner(Molde.bola(r, r * 0.72, r * 0.85), Colores.roca(), Transform3D(Basis(Vector3.UP, azar.randf() * TAU), FOGATA + Vector3(cos(a) * 0.40, y + r * 0.45, sin(a) * 0.40)))
+	var carbon := Colores.tela(Color("1a1613"), 6.0)
+	m.poner(Molde.tubo([[0.0, 0.34, 0.34], [0.03, 0.30, 0.30], [0.045, 0.12, 0.12]], 2.0, 18), carbon, Transform3D(Basis(), FOGATA + Vector3(0, y, 0)))
+	for k in 6:
+		var a := TAU * k / 6.0 + 0.3
+		var tronco := Molde.barra(FOGATA + Vector3(cos(a) * 0.30, y + 0.04, sin(a) * 0.30), FOGATA + Vector3(cos(a) * 0.03, y + 0.30, sin(a) * 0.03), 0.034, 0.026, 9)
+		m.poner(tronco[0], Colores.madera() if k % 2 == 0 else carbon, tronco[1])
+	# Banco: medio tronco sobre dos tacos
+	var suelo := _suelo(BANCO)
+	var gira := Basis(Vector3.UP, -0.885)
+	var corteza := Colores.tela(Color("4d3b28"), 5.0)
+	var tabla := Colores.tela(Color("8a6a45"), 2.4)
+	m.poner(Molde.tubo([[-0.72, 0.10, 0.17], [-0.70, 0.11, 0.18], [0.70, 0.11, 0.18], [0.72, 0.10, 0.17]], 2.0, 16), corteza, Transform3D(gira * Basis(Vector3.BACK, PI * 0.5), BANCO + Vector3(0, suelo + ALTO_BANCO - 0.105, 0)))
+	m.poner(Molde.bloque(Vector3(1.40, 0.03, 0.30), 10.0), tabla, Transform3D(gira, BANCO + Vector3(0, suelo + ALTO_BANCO - 0.012, 0)))
+	for lado: float in [-0.48, 0.48]:
+		m.poner(Molde.tubo([[0.0, 0.12, 0.12], [ALTO_BANCO - 0.18, 0.11, 0.11]], 2.0, 14), corteza, Transform3D(Basis(), BANCO + gira * Vector3(lado, 0, 0) + Vector3(0, suelo, 0)))
+	# Bolsa de malvaviscos y taza, al alcance
+	var al_lado := BANCO + gira * Vector3(0.50, 0, 0.0) + Vector3(0, suelo + ALTO_BANCO, 0)
+	m.poner(Molde.bloque(Vector3(0.16, 0.13, 0.09), 4.0), Colores.liso(Color("d9dfe4"), 0.35), Transform3D(Basis(Vector3.UP, 0.3), al_lado + Vector3(0, 0.065, 0)))
+	m.poner(Molde.bloque(Vector3(0.165, 0.05, 0.094), 4.0), Colores.liso(Color("b5483c"), 0.4), Transform3D(Basis(Vector3.UP, 0.3), al_lado + Vector3(0, 0.07, 0)))
+	for k in 3:
+		m.poner(Molde.bola(0.022, 0.020, 0.022), Colores.liso(Color("f4efe6"), 0.9), Transform3D(Basis(), al_lado + Vector3(0.02 * k - 0.02, 0.14 + 0.006 * (k % 2), 0.01 * k)))
+	# Leña de repuesto
+	for k in 5:
+		var p := FOGATA + Vector3(-0.95 + 0.09 * (k % 3), 0.06 + 0.10 * (k / 3), 0.10)
+		p.y += _suelo(FOGATA + Vector3(-0.95, 0, 0.1))
+		var leno := Molde.barra(p + Vector3(0, 0, -0.24), p + Vector3(0.02, 0, 0.24), 0.050, 0.046, 10)
+		m.poner(leno[0], Colores.madera(), leno[1])
+	m.en(_hogar)
+	var brasas := MeshInstance3D.new()
+	brasas.mesh = Molde.tubo([[0.0, 0.24, 0.24], [0.03, 0.16, 0.16], [0.05, 0.05, 0.05]], 2.0, 16)
+	var roja := StandardMaterial3D.new()
+	roja.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	roja.albedo_color = Color(0.60, 0.13, 0.03)
+	roja.disable_fog = true
+	brasas.material_override = roja
+	brasas.position = FOGATA + Vector3(0, y + 0.03, 0)
+	_hogar.add_child(brasas)
+	for k in 3:
+		var llama := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.62 - k * 0.10, 0.92 - k * 0.17)
+		q.center_offset = Vector3(0, q.size.y * 0.5, 0)
+		llama.mesh = q
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://juego/fuego.gdshader")
+		material.set_shader_parameter("desfase", k * 3.7)
+		material.set_shader_parameter("fuerza", 0.85 - k * 0.12)
+		llama.material_override = material
+		llama.position = FOGATA + Vector3([0.0, -0.09, 0.08][k], y + 0.05, [0.0, 0.05, -0.04][k])
+		llama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_hogar.add_child(llama)
+	var chispas := CPUParticles3D.new()
+	chispas.amount = 14
+	chispas.lifetime = 1.8
+	chispas.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	chispas.emission_sphere_radius = 0.14
+	chispas.direction = Vector3.UP
+	chispas.spread = 16.0
+	chispas.gravity = Vector3(0.10, 0.35, 0.0)
+	chispas.initial_velocity_min = 0.35
+	chispas.initial_velocity_max = 0.85
+	chispas.scale_amount_min = 0.5
+	var punto := SphereMesh.new()
+	punto.radius = 0.006
+	punto.height = 0.012
+	punto.radial_segments = 5
+	punto.rings = 3
+	var arde := roja.duplicate() as StandardMaterial3D
+	arde.albedo_color = Color(1.0, 0.62, 0.22)
+	punto.material = arde
+	chispas.mesh = punto
+	chispas.position = FOGATA + Vector3(0, y + 0.35, 0)
+	_hogar.add_child(chispas)
+
+
+## De noche se ve: el fuego y un farol colgado de la viga.
+func _luces() -> void:
+	_fuego = OmniLight3D.new()
+	_fuego.light_color = Color(1.0, 0.62, 0.30)
+	_fuego.omni_range = 7.5
+	_fuego.omni_attenuation = 1.1
+	_fuego.position = FOGATA + Vector3(0.05, _suelo(FOGATA) + 0.62, 0.12)
+	add_child(_fuego)
+	_farol = OmniLight3D.new()
+	_farol.light_color = Color(1.0, 0.86, 0.66)
+	_farol.omni_range = 9.0
+	_farol.omni_attenuation = 0.9
+	_farol.position = Vector3(-0.75, 2.25, 2.3)
+	add_child(_farol)
+	var m := Molde.new()
+	var cuelga := Vector3(-1.75, 2.18, -1.42)
+	m.poner(Molde.tubo([[0.0, 0.055, 0.055], [0.02, 0.060, 0.060], [0.03, 0.045, 0.045]], 2.0, 14), Colores.metal(), Transform3D(Basis(), cuelga))
+	m.poner(Molde.tubo([[0.17, 0.045, 0.045], [0.19, 0.060, 0.060], [0.24, 0.018, 0.018]], 2.0, 14), Colores.metal(), Transform3D(Basis(), cuelga))
+	var cable := Molde.barra(cuelga + Vector3(0, 0.23, 0), cuelga + Vector3(0, 0.44, 0), 0.004, 0.004, 5)
+	m.poner(cable[0], Colores.metal(), cable[1])
+	m.en(self)
+	var vidrio := MeshInstance3D.new()
+	vidrio.mesh = Molde.tubo([[0.03, 0.040, 0.040], [0.10, 0.048, 0.048], [0.17, 0.040, 0.040]], 2.0, 14)
+	var brilla := StandardMaterial3D.new()
+	brilla.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brilla.albedo_color = Color(1.0, 0.85, 0.58)
+	vidrio.material_override = brilla
+	vidrio.position = cuelga
+	add_child(vidrio)
+
+
+## Del blanco al dorado, y vuelve a empezar con uno nuevo.
+func _tostar() -> void:
+	if not is_instance_valid(_malvavisco):
+		return
+	if _dorado >= 1.0:
+		_dorado = 0.0
+	(_malvavisco.material_override as StandardMaterial3D).albedo_color = Color("f6f0e4").lerp(Color("b97a35"), _dorado * _dorado)
 
 
 func _sacos() -> void:
