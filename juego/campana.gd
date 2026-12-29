@@ -31,6 +31,7 @@ var canon := 76.0                   ## limpieza del cañón, 0 a 100
 var cerrojo := 84.0                 ## lubricación
 var supresor := 8.0                 ## desgaste
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
+var personaje := &"francotirador"   ## con quién juegas; los otros van contigo
 var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
 var misiones := {}                  ## por categoría: turno, desde dónde se cuenta y cuáles se cobraron
 var anterior := {}                  ## con qué saliste la última vez: un paquete sin nombre
@@ -38,10 +39,12 @@ var auto_equipar := false           ## volver a equiparlo solo al regresar
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
+const NUEVO_13: Array = [[&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
+
 func _init() -> void:
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
 			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
-			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]]:
+			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13:
 		deposito.guardar(Objeto.nuevo(d[0], d[1]))
 	deposito.ordenar()
 
@@ -185,6 +188,11 @@ func hacer_kit(nombre: String) -> Dictionary:
 	return {"nombre": nombre, "piezas": piezas, "ropa": vestuario.puesto.duplicate(), "kilos": roundi(inventario.kilos() * 100.0) / 100.0}
 
 
+## Lo que vale en la tienda, por la cantidad que hay.
+static func valor(o: Objeto) -> float:
+	return (PRECIO.get(o.id, 0) as float) * o.cantidad / maxf(1.0, lote(o.id))
+
+
 func vaciar_equipo() -> void:
 	for c: Contenedor in inventario.propios() + inventario.ranuras():
 		if c == inventario.arnes:
@@ -281,7 +289,7 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "cuentas", "misiones", "anterior", "auto_equipar"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -315,6 +323,9 @@ static func de_texto(texto: String) -> Campana:
 	c.inventario.almacen = c.deposito       # lo que ya no quepa va al depósito, nunca se pierde
 	c.inventario.ajustar_chaleco()
 	c.inventario.almacen = null
+	if not d.has("personaje"):               # lo que estrena la 0.13.0 también llega a las partidas de antes
+		for n: Array in NUEVO_13:
+			c.deposito.guardar(Objeto.nuevo(n[0], n[1]))
 	return c
 
 

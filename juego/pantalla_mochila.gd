@@ -311,10 +311,20 @@ func _ubicar() -> void:
 				lista.erase(&"soltar")
 			else:
 				lista.append(&"guardar")
-	var hueco := 12.0
-	var ancho := minf(170.0, (_ancho_panel() - hueco * (lista.size() - 1)) / lista.size())
-	for i in lista.size():
-		_botones[StringName("hacer_" + lista[i])] = Rect2(_izquierda() + i * (ancho + hueco), size.y - 80, ancho, 62)
+	if elegido == null:
+		_botones[&"hacer_ordenar"] = Rect2(_izquierda(), size.y - 80, 170, 62)
+	else:
+		# De derecha a izquierda: cerrar, soltar, girar y mirar con icono; antes, lo que tiene palabra
+		var x_fin := size.x - _margen.x
+		for id: StringName in [&"nada", &"soltar", &"girar", &"mirar"]:
+			if id in [&"nada", &"mirar"] or lista.has(id):
+				_botones[StringName("hacer_" + id)] = Rect2(x_fin - 78, size.y - 80, 78, 62)
+				x_fin -= 90.0
+			lista.erase(id)
+		var libre := x_fin - (_izquierda() + 400.0)
+		var ancho := minf(176.0, (libre - 12.0 * (lista.size() - 1)) / maxi(lista.size(), 1))
+		for i in lista.size():
+			_botones[StringName("hacer_" + lista[lista.size() - 1 - i])] = Rect2(x_fin - (i + 1) * ancho - i * 12.0, size.y - 80, ancho, 62)
 	if cargando != null:
 		_ubicar_cargador()
 	elif ventana != null:
@@ -351,7 +361,8 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 			&"armas":
 				y = _fila(y, celda * 1.55, [[inv.arnes, 1.0, "En armas", &"rifle"]])
 				y = _fila(y, celda * 1.45, [[inv.colgada, 1.0, "Arma en la espalda", &"carabina"]])
-				y = _fila(y, celda * 1.32, [[inv.pistolera, 1.2, "Pistola", &"pistola"], [inv.filo, 1.2, "Cuchillo", &"cuchillo"], [inv.malla, 0.8, "Malla", &"malla_mira"]])
+				y = _fila(y, celda * 1.32, [[inv.pistolera, 1.2, "Pistola", &"pistola"], [inv.filo, 1.2, "Cuchillo", &"cuchillo"]])
+				y = _fila(y, celda * 1.32, [[inv.clip, 1.3, "Visor nocturno de mira", &"clip_verde"], [inv.laser, 1.0, "Láser", &"laser_rojo"], [inv.malla, 1.0, "Malla de la mira", &"malla_mira"]])
 			&"rapido":
 				var ancho := (caja.size.x - 24) / 4.0
 				for i in 4:
@@ -361,6 +372,7 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 				_letreros.append([Vector2(caja.position.x + celda * 4 + 16, y + celda * 0.5), "Recargas rápido", 20, APAGADO])
 				y = _cuadricula(inv.bolsillos, y, celda)
 			&"chaleco":
+				_letreros.append([Vector2(caja.position.x + 118, _puntos[&"chaleco"] + arriba + 21), "portacargadores, bolsa y bolsillos", 20, APAGADO])
 				y = _fila(y, celda * 1.55, [[inv.torso, 1.3, "Chaleco", &"chaleco"], [inv.frente, 1.0, "Placa del frente", &"placa_ceramica"], [inv.espalda, 1.0, "Placa de atrás", &"placa_ceramica"]])
 				if inv.chaleco.ancho * inv.chaleco.alto > 0:
 					_boton_de_lista(&"orden_chaleco", Rect2(caja.end.x - 128, _puntos[&"chaleco"] + arriba + 2, 128, 34))
@@ -692,6 +704,8 @@ func _soltar(p: Vector2) -> void:
 			return
 		_toque = Time.get_ticks_msec()
 		elegido = null if elegido == _agarrado else _agarrado
+		_agarrado.mirado = true
+		inspeccion = inspeccion and elegido != null
 		juego.sonar(&"clic", -14.0, 1.1)
 	elif elegido != null and not _girando:
 		var sitio := _celda_en(p)
@@ -780,7 +794,8 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 		vestir()
 	juego.sonar(&"clic", -10.0, 0.9 if bien else 0.6)
 	if not bien:
-		avisar(SIN_SITIO, LED)
+		var solo_cargadores := a.bolsa_en(celda) == &"cargador" and not Contenedor.va_en(o, &"cargador")
+		avisar("Ahí solo van cargadores, munición o granadas" if solo_cargadores else SIN_SITIO, LED)
 	_limpiar_bultos()
 	return bien
 
@@ -883,6 +898,11 @@ func hacer(accion: StringName) -> void:
 	var o := elegido
 	var c := inv.contenedor_de(o)
 	match accion:
+		&"mirar":
+			inspeccion = not inspeccion
+		&"nada":
+			elegido = null
+			inspeccion = false
 		&"abrir":
 			ventana = o.dentro
 			ventana_bulto = null
@@ -1051,7 +1071,9 @@ func _dibujar_mochila() -> void:
 	# Título y peso
 	var kilos := inv.kilos()
 	var pasa := kilos > juego.inventario.limite()
-	_texto_en("Lo que llevas", Vector2(x + 17, 108), 28, LETRA)
+	var botin := valor_del_botin()
+	_texto_en("Valor estimado del botín:", Vector2(x + 17, 108), 25, APAGADO)
+	_texto_en(miles(botin), Vector2(x + 27 + _ancho("Valor estimado del botín:", 25), 108), 27, DORADO if botin > 0 else LETRA)
 	var limite := " / %s kg" % decimal(juego.inventario.limite())
 	var fin := x + _ancho_panel() - 17
 	_texto_der(limite, Vector2(fin, 108), 28, LED if pasa else VERDE)
@@ -1060,23 +1082,62 @@ func _dibujar_mochila() -> void:
 	draw_rect(barra, Color(1, 1, 1, 0.14))
 	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(), 1.0), 6)), LED if pasa else (AMBAR if kilos > 34.0 else Color("b9bdb8")))
 	_texto_en("SOBRECARGA: no puedes correr" if pasa else "Desliza la lista. Para mover algo, sostenlo un momento", Vector2(x + 17, 152), 21, LED if pasa else APAGADO)
+	_barra_de_lo_elegido()
 	for id: StringName in _botones:
 		if String(id).begins_with("hacer_"):
 			var caja: Rect2 = _botones[id]
-			draw_style_box(_borde(Color(0.12, 0.14, 0.155, 0.96), LINEA, 2), caja)
+			draw_style_box(_borde(Color(0.12, 0.14, 0.155, 0.96), NARANJA if id == &"hacer_mirar" and inspeccion else LINEA, 2), caja)
+			if CON_ICONO.has(id):
+				Callable(Iconos, CON_ICONO[id]).call(self, caja.get_center(), 19.0, NARANJA)
+				continue
 			var texto: String = ACCIONES[StringName(String(id).trim_prefix("hacer_"))]
 			var tam := 26
 			while tam > 16 and _ancho(texto, tam) > caja.size.x - 14:
 				tam -= 1
 			_texto(texto, caja.get_center(), tam, LETRA)
 	_panel_vital()
-	_ficha()
+	if inspeccion and elegido != null and ventana == null and cargando == null:
+		_ficha()
 	if cargando != null:
 		_dibujar_cargador()
 	elif ventana != null:
 		_dibujar_ventana()
 	if _moviendo and _agarrado != null:
 		_dibujar_arrastre()
+
+
+const CON_ICONO := {&"hacer_mirar": "lupa", &"hacer_girar": "girar", &"hacer_soltar": "soltar", &"hacer_nada": "equis"}
+var inspeccion := false            ## la ficha grande de lo elegido
+
+## Lo que valdría en la tienda todo lo que recogiste en esta salida.
+func valor_del_botin() -> int:
+	var total := 0.0
+	for c in juego.inventario.sitios():
+		for o in c.todo():
+			if o.hallado:
+				total += Campana.valor(o)
+	return roundi(total)
+
+
+## Foto, nombre, tamaño, peso y lo que vale; a la derecha, lo que se puede hacer.
+func _barra_de_lo_elegido() -> void:
+	if elegido == null:
+		return
+	var o := elegido
+	var x := _izquierda()
+	draw_rect(Rect2(0, size.y - 90, size.x, 90), Color(0.055, 0.066, 0.076, 0.97))
+	draw_line(Vector2(0, size.y - 90), Vector2(size.x, size.y - 90), LINEA, 1)
+	var foto := Rect2(x, size.y - 84, 76, 76)
+	draw_style_box(_borde(Color(0.13, 0.15, 0.165, 1), LINEA), foto)
+	_foto_en(StringName(String(o.id) + ("_plegado" if o.plegado else "")), foto.grow(-5))
+	var filas := _partir(o.nombre(), 292, 23)
+	for i in mini(filas.size(), 2):
+		_texto_en(filas[i], Vector2(x + 90, size.y - 71 + i * 25), 23, LETRA)
+	_texto_en("%d×%d • %s kg • aprox. %s" % [o.medida().x, o.medida().y, _centesimas(o.kilos()), miles(roundi(Campana.valor(o)))], Vector2(x + 90, size.y - 19), 20, APAGADO)
+	if ventana == null and cargando == null and not _moviendo and not inspeccion:
+		var c := _centro_libre()
+		var aviso := "Arrastra o toca la ubicación de destino"
+		_texto_max(aviso, Vector2(c.get_center().x, size.y - 116), 25, NARANJA, c.size.x)
 
 
 func _dibujar_operador() -> void:
@@ -1101,6 +1162,8 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 			var caja := Rect2(esquina + Vector2(x, y) * _celda, Vector2.ONE * _celda)
 			draw_rect(caja, Color(0.075, 0.09, 0.10, 0.96))
 			draw_rect(caja, Color(LINEA, 0.17), false, 1)
+	if not c.bloques.is_empty():
+		_dibujar_bolsas(c, esquina)
 	for o in c.objetos:
 		if o == _agarrado and _moviendo:
 			continue
@@ -1109,6 +1172,27 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 			_dibujar_objeto(o, caja)
 		else:
 			_dibujar_oculto(c, o, caja)
+
+
+## Cada bolsa del chaleco por separado: portacargadores con su solapa, la bolsa grande y los bolsillos.
+func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
+	draw_rect(Rect2(esquina, Vector2(c.ancho, c.alto) * _celda), Color(0.045, 0.054, 0.062, 1))
+	for b: Array in c.bloques:
+		var sitio: Rect2i = b[0]
+		var caja := Rect2(esquina + Vector2(sitio.position) * _celda, Vector2(sitio.size) * _celda).grow(-3)
+		var tono: Color = {&"cargador": Color(0.145, 0.140, 0.105, 1), &"bolsa": Color(0.105, 0.125, 0.120, 1)}.get(b[1], Color(0.10, 0.118, 0.132, 1))
+		draw_style_box(_borde(tono, Color(0.52, 0.50, 0.40, 0.55) if b[1] == &"cargador" else Color(LINEA, 0.45), 1, 4), caja)
+		for x in range(1, sitio.size.x):
+			draw_line(caja.position + Vector2(x * _celda - 3, 4), Vector2(caja.position.x + x * _celda - 3, caja.end.y - 4), Color(LINEA, 0.14), 1)
+		for y in range(1, sitio.size.y):
+			draw_line(caja.position + Vector2(4, y * _celda - 3), Vector2(caja.end.x - 4, caja.position.y + y * _celda - 3), Color(LINEA, 0.14), 1)
+		# La solapa y su broche
+		draw_rect(Rect2(caja.position + Vector2(3, 3), Vector2(caja.size.x - 6, 9)), Color(1, 1, 1, 0.055))
+		draw_circle(caja.position + Vector2(caja.size.x * 0.5, 12), 2.6, Color(1, 1, 1, 0.20))
+		var sombra := Color(1, 1, 1, 0.10)
+		match b[1]:
+			&"cargador": Iconos.cargador(self, caja.get_center(), _celda * 0.30, sombra)
+			&"bolsa": Iconos.maletin(self, caja.get_center(), _celda * 0.34, sombra)
 
 
 func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
@@ -1145,6 +1229,16 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 		# Una raya por bala, del color de su punta: arriba, la próxima en salir
 		for i in o.balas:
 			draw_rect(Rect2(caja.position + Vector2(6, caja.size.y - 12 - i * 9), Vector2(16, 6)), Color(Objeto.BALAS[o.tiros[i]].punta, luz))
+	if o.hallado:
+		# Lo recogido en esta salida lleva su marca, y NUEVO hasta que lo tocas
+		var p := caja.position + Vector2(8, caja.size.y - 18)
+		draw_polyline(PackedVector2Array([p + Vector2(5, 0), p, p + Vector2(0, 11), p + Vector2(5, 11)]), Color(DORADO, luz), 2.0)
+		draw_line(p + Vector2(4, 5.5), p + Vector2(14, 5.5), Color(DORADO, luz), 2.0)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(18, 5.5), p + Vector2(12, 1.5), p + Vector2(12, 9.5)]), Color(DORADO, luz))
+		if not o.mirado and not atenuado:
+			var letrero := Rect2(caja.position + Vector2(caja.size.x - 58, 24 if lineas.size() < 2 else 40), Vector2(54, 19))
+			draw_style_box(_borde(Color(0.16, 0.08, 0.04, 0.95), NARANJA, 1, 2), letrero)
+			_texto("NUEVO", letrero.get_center(), 14, NARANJA)
 	if juego.inventario.rapido == o.id:
 		draw_colored_polygon(PackedVector2Array([caja.position + Vector2(5, caja.size.y - 7), caja.position + Vector2(19, caja.size.y - 7), caja.position + Vector2(12, caja.size.y - 19)]), Color(NARANJA, luz))
 
@@ -1176,9 +1270,10 @@ func _dibujar_oculto(c: Contenedor, o: Objeto, caja: Rect2) -> void:
 		var b := Vector2(maxf(0, k - caja.size.y), minf(k, caja.size.y))
 		draw_line(caja.position + a, caja.position + b, Color(0, 0, 0, 0.22), 3)
 	if c.objetos.find(o) == c.vistos and buscando:
-		draw_arc(caja.get_center(), 22, -PI * 0.5, -PI * 0.5 + TAU * c.segundos / Contenedor.SEGUNDOS_POR_COSA, 32, NARANJA, 5, true)
+		Iconos.lupa(self, caja.get_center(), 15, LETRA)
+		draw_arc(caja.get_center(), 30, -PI * 0.5, -PI * 0.5 + TAU * c.segundos / Contenedor.SEGUNDOS_POR_COSA, 32, NARANJA, 5, true)
 	else:
-		_texto("?", caja.get_center(), 34, APAGADO)
+		Iconos.lupa(self, caja.get_center(), 13, Color(APAGADO, 0.55))
 
 
 static func _corto(o: Objeto) -> String:
@@ -1247,7 +1342,8 @@ func _dibujar_ventana() -> void:
 			draw_style_box(_borde(Color(0.14, 0.16, 0.175, 1), LINEA, 2), _botones[id])
 	if _botones.has(&"ventana_buscar"):
 		_texto("PAUSA" if buscando else "BUSCAR", (_botones[&"ventana_buscar"] as Rect2).get_center(), 25, NARANJA)
-		_texto_der("%d de %d" % [ventana.vistos, ventana.objetos.size()], Vector2(x.position.x - 8, marco.position.y + 32), 24, APAGADO)
+		var falta := (ventana.objetos.size() - ventana.vistos) * Contenedor.SEGUNDOS_POR_COSA - ventana.segundos
+		_texto_der("Buscar %s s" % _centesimas(maxf(0.0, falta)), Vector2(x.position.x - 8, marco.position.y + 32), 24, NARANJA)
 	_texto("TOMAR TODO", (_botones[&"ventana_todo"] as Rect2).get_center(), 25, LETRA if ventana.buscado else Color(LETRA, 0.35))
 
 
@@ -1333,7 +1429,7 @@ func _panel_vital() -> void:
 			draw_line(e, e + Vector2(0, 14 if sy == 0 else -14), LINEA, 2)
 	_electro(Rect2(ecg.position + Vector2(8, 6), Vector2(ecg.size.x - 16, 78)), v.fase, v.color_pulso())
 	_texto_en("PULSO: %d lpm • %s" % [roundi(v.pulso), v.texto_pulso()], ecg.position + Vector2(18, 102), 24, v.color_pulso())
-	var caja := Rect2(d.position + Vector2(0, 136), Vector2(d.size.x, 452))
+	var caja := Rect2(d.position + Vector2(0, 136), Vector2(d.size.x, 487))
 	draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.94), LINEA), caja)
 	var x := caja.position.x + 56
 	var fin := caja.end.x - 18
@@ -1364,6 +1460,7 @@ func _panel_vital() -> void:
 	var rapidez := v.velocidad(carga)
 	for fila: Array in [["Resistencia:", "%d %%" % roundi(v.piernas), Supervivencia.color_barra(v.piernas, LETRA)],
 			["Vel. de movimiento:", "%d %%" % roundi(rapidez * 100.0), LETRA if rapidez > 0.7 else (AMBAR if rapidez > 0.5 else LED)],
+			["Capacidad auditiva:", "%d %%" % (135 if Inventario.en_ranura(juego.inventario.oidos) != &"" else 100), Color("6aa8e8") if Inventario.en_ranura(juego.inventario.oidos) != &"" else LETRA],
 			["Firma acústica:", {"BAJO": "BAJA", "MEDIO": "MEDIA", "ALTO": "ALTA"}[v.texto_ruido()], v.color_ruido()]]:
 		_texto_en(fila[0], Vector2(caja.position.x + 18, y), 21, APAGADO)
 		_texto_der(fila[1], Vector2(fin, y), 24, fila[2])
@@ -1385,7 +1482,6 @@ func _ficha() -> void:
 	if elegido == null:
 		return
 	var o := elegido
-	var d := _derecha()
 	var lineas: Array = [
 		[NOMBRES_CORTOS.get(o.id, "") if o.plegado else Objeto.NOMBRE_CATEGORIA[o.categoria()], APAGADO],
 		["%d×%d celdas • Peso: %s kg" % [o.medida().x, o.medida().y, _centesimas(o.kilos())], APAGADO]]
@@ -1405,16 +1501,20 @@ func _ficha() -> void:
 		lineas.append(["Las tablas de tiro están en la MIRA", APAGADO])
 	else:
 		lineas.append(["Estado: %d %%" % roundi(o.estado), APAGADO])
-	var alto := 52.0 + lineas.size() * 27.0
-	var y := minf(size.y - 30 - alto, size.y - 30 - alto)
-	var foto := Rect2(d.position.x - 122, y, 108, 108)
-	draw_style_box(_borde(Color(0.13, 0.15, 0.165, 0.96), LINEA), foto)
-	var region := _fotos.region(o)
-	var factor := minf(104.0 / region.size.x, 104.0 / region.size.y)
-	draw_texture_rect_region(_fotos.get_texture(), Rect2(foto.get_center() - region.size * factor * 0.5, region.size * factor), region)
-	_texto_en(o.nombre(), Vector2(d.position.x, y + 14), 27, LETRA)
-	for i in lineas.size():
-		_texto_en(lineas[i][0], Vector2(d.position.x, y + 44 + i * 27), 21, lineas[i][1])
+	var libre := _centro_libre()
+	var marco := Rect2(libre.get_center() - Vector2(260, 270), Vector2(520, 540))
+	draw_style_box(_borde(Color(0.085, 0.10, 0.115, 0.98), Color(NARANJA, 0.8), 2, 6), marco)
+	_texto_max_izq(o.nombre(), marco.position + Vector2(24, 36), 29, LETRA, 470)
+	draw_line(marco.position + Vector2(0, 66), marco.position + Vector2(marco.size.x, 66), LINEA, 1)
+	var foto := Rect2(marco.position + Vector2(24, 86), Vector2(472, 270))
+	draw_style_box(_borde(Color(0.055, 0.066, 0.076, 1), LINEA), foto)
+	_foto_en(StringName(String(o.id) + ("_plegado" if o.plegado else "")), foto.grow(-20))
+	var y := foto.end.y + 32
+	for l: Array in lineas:
+		for fila in _partir(l[0], 470, 23):
+			_texto_en(fila, Vector2(marco.position.x + 24, y), 23, l[1])
+			y += 30
+	_texto_en("Vale aprox. %s" % miles(roundi(Campana.valor(o))), Vector2(marco.position.x + 24, y), 23, DORADO)
 
 
 const NOMBRES_CORTOS := {&"mochila_simple": "Mochila plegada", &"mochila_verde": "Mochila plegada", &"abrigo": "Abrigo enrollado"}

@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform sampler2D pantalla : hint_screen_texture, repeat_disable, filter_linear;
 uniform vec3 fosforo = vec3(0.45, 1.0, 0.50);
 uniform float ganancia = 3.4;
+uniform float tubo = 1.0;         // más chico en el visor de mano, que tiene un solo tubo
 uniform float circulo = 1.0;      // 0 dentro del lente, que ya es redondo
 uniform float destello = 0.0;     // 0 a 1: una luz fuerte que quema la imagen
 uniform float bateria = 1.0;      // por debajo de 0.15 parpadea
@@ -29,6 +30,6 @@ void fragment() {
 	}
 	luz = mix(luz, 1.0, destello * (1.0 - 0.35 * smoothstep(0.0, 0.5, r)));
 	vec3 color = fosforo * luz + vec3(0.55) * smoothstep(0.82, 1.15, luz);
-	float borde = smoothstep(0.66, 0.60, r) * (1.0 - 0.35 * smoothstep(0.35, 0.62, r));
+	float borde = smoothstep(0.66 * tubo, 0.60 * tubo, r) * (1.0 - 0.35 * smoothstep(0.35 * tubo, 0.62 * tubo, r));
 	COLOR = vec4(color * mix(1.0, borde, circulo), 1.0);
 }

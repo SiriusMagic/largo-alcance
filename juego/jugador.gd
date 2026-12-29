@@ -54,6 +54,7 @@ signal piso
 signal cayo(rapidez: float)
 signal aterrizo                ## al terminar un salto
 
+var manos_ocupadas := false   ## con el visor de mano
 var en_mano := EnMano.new()    ## el arma y las manos que se ven en primera persona
 var saltando := false
 var _salta := false            ## lo pidió, y sale en el próximo paso de física
@@ -314,7 +315,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
-	en_mano.visible = desde_dentro
+	en_mano.visible = desde_dentro and not manos_ocupadas
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
 	_figura.position = Vector3.ZERO
 	if desde_dentro:

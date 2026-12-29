@@ -50,6 +50,7 @@ var balas: int:
 var estado := 100.0               ## 0 a 100
 var plegado := false
 var hallado := false              ## lo recogió en esta salida: se pierde si no vuelve
+var mirado := false               ## ya lo tocaste: deja de decir NUEVO
 var girado := false
 var dentro: Contenedor            ## solo si guarda cosas
 var celda := Vector2i.ZERO        ## dónde está en su contenedor
@@ -162,7 +163,7 @@ func seccion() -> StringName:
 		&"placa", &"chaleco": return &"chalecos"
 		&"telemetro": return &"telemetros"
 		&"mochila", &"capa", &"cara": return &"ropa"
-		&"panel", &"malla": return &"herramientas"
+		&"panel", &"malla", &"clip", &"laser", &"nocturnas": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
 	if tipo_de_caja() != &"" or id == &"granada":

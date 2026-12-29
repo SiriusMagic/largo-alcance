@@ -549,6 +549,34 @@ static func equis(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 		d.draw_line(c + Vector2(-t * 0.6 * lado, -t * 0.6), c + Vector2(t * 0.6 * lado, t * 0.6), color, t * 0.2, true)
 
 
+static func lupa(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c + Vector2(-0.18, -0.18) * t, t * 0.58, 0, TAU, 28, color, t * 0.20, true)
+	d.draw_line(c + Vector2(0.27, 0.27) * t, c + Vector2(0.86, 0.86) * t, color, t * 0.26, true)
+
+
+## Una caja que se acuesta.
+static func girar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-0.80, 0.10) * t, Vector2(1.6, 0.66) * t), color)
+	d.draw_rect(Rect2(c + Vector2(-0.74, -0.86) * t, Vector2(0.62, 0.86) * t), Color(color, 0.55), false, t * 0.10)
+	d.draw_arc(c + Vector2(0.05, 0.0) * t, t * 0.68, -PI * 0.42, -PI * 0.06, 12, color, t * 0.13, true)
+	_flecha(d, c + Vector2(0.72, -0.08) * t, Vector2(0.12, 1.0).normalized(), t * 0.20, color)
+
+
+static func soltar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(0, -0.86) * t, c + Vector2(0, 0.10) * t, color, t * 0.22, true)
+	_flecha(d, c + Vector2(0, 0.22) * t, Vector2.DOWN, t * 0.36, color)
+	d.draw_line(c + Vector2(-0.70, 0.84) * t, c + Vector2(0.70, 0.84) * t, color, t * 0.16, true)
+
+
+## Una cajita con su rayo y el punto donde cae.
+static func laser(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-t, -t * 0.32), Vector2(t * 0.80, t * 0.64)), color)
+	d.draw_line(c + Vector2(-t * 0.14, 0), c + Vector2(t * 0.52, 0), color, t * 0.13, true)
+	d.draw_circle(c + Vector2(t * 0.74, 0), t * 0.20, color, true, -1.0, true)
+	for a: float in [-0.9, 0.9]:
+		d.draw_line(c + Vector2(t * 0.74, 0) + Vector2.from_angle(a) * t * 0.32, c + Vector2(t * 0.74, 0) + Vector2.from_angle(a) * t * 0.50, color, t * 0.11, true)
+
+
 # --- Señas de mano ---------------------------------------------------------------
 
 const _TINTA := Color(0.07, 0.08, 0.09)

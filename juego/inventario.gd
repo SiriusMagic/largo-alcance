@@ -7,7 +7,7 @@ const LIMITE := 40.0
 const KILOS_PUESTO := 0.0
 
 var bolsillos := Contenedor.new("Bolsillos", 4, 1)
-var chaleco := Contenedor.new("Chaleco Táctico", 5, 2)
+var chaleco := Contenedor.new("Chaleco Táctico", 5, 3)
 var mochila := Contenedor.new("Mochila (35L)", 7, 4)
 var frente := Contenedor.new("Placa del frente", 2, 2)
 var espalda := Contenedor.new("Placa de la espalda", 2, 2)
@@ -21,6 +21,8 @@ var torso := Contenedor.new("Chaleco", 3, 3)
 var filo := Contenedor.new("Cuchillo", 4, 1)
 var visor := Contenedor.new("Telémetro", 2, 2)
 var nocturnas := Contenedor.new("Visión nocturna", 2, 1)
+var clip := Contenedor.new("Visor nocturno de la mira", 2, 1)
+var laser := Contenedor.new("Láser del arma", 1, 1)
 var espaldar := Contenedor.new("Mochila puesta", 3, 4)
 var panel := Contenedor.new("Panel solar", 2, 2)
 var capa := Contenedor.new("Capa", 3, 2)
@@ -64,7 +66,10 @@ func _init() -> void:
 	colgada.ranura = &"larga"
 	capa.ranura = &"capa"
 	malla.ranura = &"malla"
-	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"venda", 1, 2, 0], [&"torniquete", 1, 3, 0], [&"linterna", 1, 2, 1], [&"cargador_pistola", 1, 4, 0]]:
+	clip.ranura = &"clip"
+	laser.ranura = &"laser"
+	chaleco.bloques = Armeria.BOLSAS[&"chaleco"]
+	for d: Array in [[&"cargador", 1, 0, 0], [&"cargador", 1, 1, 0], [&"cargador_pistola", 1, 2, 0], [&"venda", 1, 0, 2], [&"torniquete", 1, 1, 2], [&"linterna", 1, 2, 2]]:
 		_estrenar(chaleco, d)
 	for d: Array in [[&"agua", 2, 0, 0], [&"racion", 3, 2, 0], [&"botiquin", 3, 3, 0], [&"kit_medico", 1, 5, 0], [&"caja_balas", 30, 0, 2],
 			[&"mochila_simple", 1, 2, 2], [&"manta", 1, 0, 3], [&"pila_aa", 2, 2, 3], [&"libreta", 1, 3, 3], [&"bateria_externa", 1, 6, 2]]:
@@ -84,15 +89,21 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas, espaldar, panel, capa, malla]   # las nuevas van al final: así se leen las partidas viejas
+	return _ranuras_de_antes() + ([clip, laser] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
+
+
+func _ranuras_de_antes() -> Array[Contenedor]:
+	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas, espaldar, panel, capa, malla]
 
 
 ## Todo lo que lleva encima, en el orden en que se guarda. Lo nuevo va siempre al final, para leer las partidas viejas.
 func sitios() -> Array[Contenedor]:
 	var lista := propios()
-	lista.append_array(ranuras())
+	lista.append_array(_ranuras_de_antes())
 	lista.append(fuerte)
 	lista.append(llavero)
+	lista.append(clip)
+	lista.append(laser)
 	return lista
 
 
@@ -353,14 +364,16 @@ func ajustar_chaleco() -> bool:
 
 
 func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
-	if bolsas == Vector2i(cual.ancho, cual.alto):
+	var reparto: Array = Armeria.BOLSAS.get(en_ranura(torso), []) if cual == chaleco else []
+	if bolsas == Vector2i(cual.ancho, cual.alto) and cual.bloques == reparto and cual.objetos.all(func(o: Objeto) -> bool: return cual.cabe(o, o.celda)):
 		return true
 	var antes := _foto([cual, otro, bolsillos, almacen])
 	cual.ancho = bolsas.x
 	cual.alto = bolsas.y
+	cual.bloques = reparto
 	var sobran: Array[Objeto] = []
 	for o: Objeto in cual.objetos.duplicate():
-		if not Rect2i(0, 0, bolsas.x, bolsas.y).encloses(Rect2i(o.celda, o.medida())):
+		if not cual.cabe(o, o.celda):
 			sobran.append(o)
 			cual.quitar(o)
 	sobran.sort_custom(func(p: Objeto, q: Objeto) -> bool: return p.medida().x * p.medida().y > q.medida().x * q.medida().y)
@@ -376,7 +389,7 @@ func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
 ## Cómo está cada contenedor, para poder dejarlo igual.
 func _foto(cuales: Array) -> Array:
 	return cuales.filter(func(c: Contenedor) -> bool: return c != null).map(func(c: Contenedor) -> Array:
-		return [c, c.ancho, c.alto, c.objetos.duplicate(), c.objetos.map(func(o: Objeto) -> Array: return [o.celda, o.girado, o.cantidad])])
+		return [c, c.ancho, c.alto, c.objetos.duplicate(), c.objetos.map(func(o: Objeto) -> Array: return [o.celda, o.girado, o.cantidad]), c.bloques])
 
 
 func _volver(foto: Array) -> void:
@@ -385,6 +398,7 @@ func _volver(foto: Array) -> void:
 		c.ancho = f[1]
 		c.alto = f[2]
 		c.objetos.assign(f[3])
+		c.bloques = f[5]
 		for k in c.objetos.size():
 			c.objetos[k].celda = f[4][k][0]
 			c.objetos[k].girado = f[4][k][1]

@@ -7,6 +7,7 @@ var ancho := 0
 var alto := 0
 var objetos: Array[Objeto] = []
 var ranura := &""                 ## si no está vacía, solo entra una cosa de esa ranura
+var bloques: Array = []           ## las bolsas de un chaleco: [dónde, para qué]. Vacío: una sola cuadrícula
 var solo := ""                    ## si no está vacío, solo entra lo que tenga ese dato: las llaves en el llavero
 var buscado := true               ## lo propio ya está ordenado; lo ajeno hay que registrarlo
 var segundos := 0.0               ## cuánto falta para ver la próxima cosa
@@ -43,10 +44,25 @@ func cabe(o: Objeto, celda: Vector2i) -> bool:
 	var sitio := Rect2i(celda, o.medida())
 	if not Rect2i(0, 0, ancho, alto).encloses(sitio) or _se_contiene(o):
 		return false
+	if not bloques.is_empty() and not bloques.any(func(b: Array) -> bool: return (b[0] as Rect2i).encloses(sitio) and va_en(o, b[1])):
+		return false
 	for otro in objetos:
 		if otro != o and sitio.intersects(Rect2i(otro.celda, otro.medida())):
 			return false
 	return true
+
+
+## Al portacargador solo van cargadores, balas y granadas; a lo demás, lo que quepa.
+static func va_en(o: Objeto, que: StringName) -> bool:
+	return que != &"cargador" or o.es_cargador() or o.tipo_de_caja() != &"" or o.id == &"granada"
+
+
+## Para qué es la bolsa de esa celda.
+func bolsa_en(celda: Vector2i) -> StringName:
+	for b: Array in bloques:
+		if (b[0] as Rect2i).has_point(celda):
+			return b[1]
+	return &""
 
 
 ## Una mochila no entra en sí misma, ni en algo que lleva dentro.

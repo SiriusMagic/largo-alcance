@@ -681,6 +681,15 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 	m.poner(Molde.tubo([[0.0, 0.014, 0.014], [0.038, 0.014, 0.014]]), negro, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.010, 0.200, 0.088)))
 	for y: float in [0.135, 0.265]:
 		m.poner(Molde.bloque(Vector3(0.036, 0.020, 0.062), 5.0), negro, Transform3D(Basis(), Vector3(0, y, 0.065)))
+	# Lo que le pongas: el visor nocturno delante de la mira y el láser a un costado
+	if con.get(&"clip", &"") != &"":
+		var tubo := Colores.polimero() if con[&"clip"] == &"clip_verde" else Colores.liso(Color("77694c"), 0.65)
+		m.poner(Molde.tubo([[-0.150, 0.030, 0.030, 0, 0.088], [-0.142, 0.034, 0.034, 0, 0.088], [-0.112, 0.034, 0.034, 0, 0.088], [-0.106, 0.029, 0.029, 0, 0.088], [-0.020, 0.029, 0.029, 0, 0.088], [-0.014, 0.033, 0.033, 0, 0.088], [-0.004, 0.033, 0.033, 0, 0.088]], 2.0, 16), tubo)
+		m.poner(Molde.tubo([[-0.152, 0.025, 0.025, 0, 0.088], [-0.1505, 0.025, 0.025, 0, 0.088]], 2.0, 16), Colores.liso(Color("2f6b45") if con[&"clip"] == &"clip_verde" else Color("8fa9b8"), 0.12, 0.4))
+		m.poner(Molde.bloque(Vector3(0.026, 0.080, 0.040), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.070, 0.050)))
+		m.poner(Molde.tubo([[0.0, 0.010, 0.010], [0.016, 0.010, 0.010]], 2.0, 12), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.060, 0.115)))
+	if con.get(&"laser", &"") != &"":
+		Armeria._laser_puesto(m, Vector3(0.034, -0.190, 0.004))
 	# Bípode plegado
 	for lado: float in [-1.0, 1.0]:
 		var pata := Molde.barra(Vector3(lado * 0.012, -0.22, -0.036), Vector3(lado * 0.024, -0.43, -0.040), 0.006, 0.005, 6)

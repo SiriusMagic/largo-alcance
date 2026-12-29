@@ -249,6 +249,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"acostarse": va = not Ajustes.sin_acostarse
 			&"granada": va = inventario.cuantos(&"granada") > 0
 			&"gafas": va = con_gafas()
+			&"laser": va = not inventario.laser.objetos.is_empty()
 			&"curar": va = curar or herido_cerca
 			&"trato": va = companero_cerca
 			&"senas": va = hay_escuadra()
@@ -340,7 +341,9 @@ const RUEDA := Vector2(122, 352)      ## radio de adentro y de afuera
 const EQUIPO: Array[StringName] = [&"ver_chaleco", &"ver_cargadores", &"ver_granadas"]
 
 func con_gafas() -> bool:
-	return not inventario.nocturnas.objetos.is_empty()
+	if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty():
+		return true
+	return not inventario.nocturnas.objetos.is_empty() and not (jugador.con_lente() and inventario.nocturnas.objetos[0].dato("de_mano"))
 
 
 func hay_escuadra() -> bool:
@@ -688,6 +691,7 @@ func _mandos() -> void:
 	_redondo(&"agacharse", "AGACHADO", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)
 	_redondo(&"acostarse", "ACOSTADO", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO, 0.50)
 	_redondo(&"mirar", "", Iconos.ojo, false, 0.52)
+	_redondo(&"laser", "LÁSER", Iconos.laser, juego.laser_puesto, 0.42, 0.46)
 	if _botones.has(&"gafas"):
 		_boton_gafas()
 	if _botones.has(&"trato"):
@@ -1273,7 +1277,7 @@ func _boton_gafas() -> void:
 	_panel(caja, juego.nocturna)
 	var y := caja.get_center().y
 	Iconos.binoculares(self, Vector2(caja.position.x + 34, y), 14, Colores.VERDE if juego.nocturna else LETRA)
-	_texto_en("NVG" if jugador.con_lente() else "NOCTURNA", Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
+	_texto_en("NVG" if jugador.con_lente() else ("DE MANO" if not inventario.nocturnas.objetos.is_empty() and inventario.nocturnas.objetos[0].dato("de_mano") else "NOCTURNA"), Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
 	Iconos.pila(self, Vector2(caja.end.x - (32 if jugador.con_lente() else 20), y), 16 if jugador.con_lente() else 11, LED if vida.pila_gafas <= 15.0 else LETRA, vida.pila_gafas / 100.0)
 
 

@@ -10,17 +10,18 @@ const RANURAS: Array = [
 	[&"primaria", "Arma primaria", [&"arnes"], "rifle", &"rifle", 0, 12, 2], [&"trasera", "Arma en la espalda", [&"colgada"], "cargador", &"carabina", 0, 12, 3],
 	[&"pistola", "Pistola", [&"pistolera"], "pistola", &"pistola", 0, 6, 4], [&"cuchillo", "Cuchillo", [&"filo"], "navaja", &"cuchillo", 6, 6, 4],
 	[&"pecho", "Equipo de pecho", [&"torso"], "chaleco", &"chaleco", 0, 6, 5], [&"mochila", "Mochila", [&"espaldar"], "mochila", &"mochila_media", 6, 6, 5],
-	[&"nocturna", "Nocturna", [&"nocturnas"], "ojo", &"gafas_verdes", 0, 3, 6], [&"telemetro", "Telémetro", [&"visor"], "binoculares", &"telemetro_3000", 3, 3, 6],
-	[&"ghillie", "Ghillie", [&"capa"], "hoja", &"ghillie_arido", 6, 3, 6], [&"panel", "Panel solar", [&"panel"], "sol", &"panel_solar", 9, 3, 6]]
+	[&"nocturna", "Nocturna", [&"nocturnas"], "ojo", &"gafas_verdes", 0, 2, 6], [&"clip", "Visor mira", [&"clip"], "reticula", &"clip_verde", 2, 2, 6],
+	[&"laser", "Láser", [&"laser"], "laser", &"laser_rojo", 4, 2, 6], [&"telemetro", "Telémetro", [&"visor"], "binoculares", &"telemetro_3000", 6, 2, 6],
+	[&"ghillie", "Ghillie", [&"capa"], "hoja", &"ghillie_arido", 8, 2, 6], [&"panel", "Panel", [&"panel"], "sol", &"panel_solar", 10, 2, 6]]
 ## Lo que conviene en cada mapa. Lo de la mochila incluye qué meter adentro.
 const CONVIENE := {
 	&"valle": {&"casco": [&"casco_pesado", &"casco"], &"armadura": [&"placa_compuesta", &"placa_ceramica"], &"auricular": [&"auricular"], &"mascara": [&"shemagh", &"buff"],
 		&"primaria": [&"rifle", &"rifle_300"], &"trasera": [&"carabina", &"fusil_762"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"bayoneta", &"cuchillo"],
-		&"pecho": [&"chaleco"], &"mochila": [&"mochila_media", &"agua", &"manta"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"telemetro": [&"telemetro_3000", &"telemetro_2000"],
+		&"pecho": [&"chaleco"], &"mochila": [&"mochila_media", &"agua", &"manta"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"clip": [&"clip_blanco", &"clip_verde"], &"laser": [&"laser_ir", &"laser_rojo"], &"telemetro": [&"telemetro_3000", &"telemetro_2000"],
 		&"ghillie": [&"ghillie_arido"], &"panel": [&"panel_solar"]},
 	&"selva": {&"casco": [&"casco_ligero", &"boonie"], &"armadura": [&"placa_ligera", &"placa_chica"], &"auricular": [&"auricular"], &"mascara": [&"buff"],
 		&"primaria": [&"rifle_308"], &"trasera": [&"escopeta", &"subfusil"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"machete"],
-		&"pecho": [&"chaleco_ligero", &"chaleco"], &"mochila": [&"mochila_media", &"pila_aa", &"purificador", &"torniquete"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"telemetro": [&"telemetro_500", &"telemetro_2000"],
+		&"pecho": [&"chaleco_ligero", &"chaleco"], &"mochila": [&"mochila_media", &"pila_aa", &"purificador", &"torniquete"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"clip": [&"clip_blanco", &"clip_verde"], &"laser": [&"laser_rojo", &"laser_ir"], &"telemetro": [&"telemetro_500", &"telemetro_2000"],
 		&"ghillie": [&"ghillie_selva"], &"panel": [&"panel_chico", &"panel_solar"]}}
 const ABRE := 0.22
 const CIERRA := 0.18
@@ -306,7 +307,7 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 			o = c.objetos[0]
 	draw_style_box(_borde(Color(0.115, 0.135, 0.15, 1), NARANJA if marcada else LINEA, 3 if marcada else 1, 4), caja)
 	var ancha: bool = r[6] == 12
-	var chica: bool = r[6] == 3
+	var chica: bool = r[6] <= 3
 	var foto := Rect2(caja.position + Vector2(8, 26), caja.size - Vector2(16, 34))
 	if ancha:
 		foto = Rect2(caja.position + Vector2(caja.size.x * 0.30, 6), Vector2(caja.size.x * 0.52, caja.size.y - 12))

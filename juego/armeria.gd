@@ -79,15 +79,21 @@ const EQUIPO := {
 	&"casco": {"nombre": "Casco balístico", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.15, "aguanta": 80.0, "material": "Aramida", "hace_ver": "Cada tiro duele 15 % menos. Con montura para gafas nocturnas", "precio": 820},
 	&"casco_ligero": {"nombre": "Casco ligero", "categoria": &"chaleco", "kilos": 0.95, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.08, "aguanta": 50.0, "material": "Fibra", "hace_ver": "Cada tiro duele 8 % menos. Con montura para gafas nocturnas", "precio": 520},
 	&"casco_pesado": {"nombre": "Casco reforzado", "categoria": &"chaleco", "kilos": 2.30, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.26, "aguanta": 140.0, "material": "Acero y aramida", "hace_ver": "Cada tiro duele 26 % menos. Sin montura para gafas nocturnas", "precio": 1650},
-	&"chaleco": {"nombre": "Portaplacas", "categoria": &"chaleco", "kilos": 2.10, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.15, "aguanta": 110.0, "bolsas": Vector2i(5, 2), "material": "Nailon", "hace_ver": "10 celdas. Para el 15 % en los costados", "precio": 900},
-	&"chaleco_ligero": {"nombre": "Chaleco ligero", "categoria": &"chaleco", "kilos": 1.20, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.0, "aguanta": 60.0, "bolsas": Vector2i(4, 2), "material": "Nailon fino", "hace_ver": "8 celdas. No protege los costados", "precio": 420},
-	&"chaleco_pesado": {"nombre": "Chaleco pesado", "categoria": &"chaleco", "kilos": 3.90, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.45, "aguanta": 180.0, "bolsas": Vector2i(6, 2), "material": "Aramida", "hace_ver": "12 celdas. Para el 45 % en los costados", "precio": 1900},
+	&"chaleco": {"nombre": "Portaplacas", "categoria": &"chaleco", "kilos": 2.10, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.15, "aguanta": 110.0, "bolsas": Vector2i(5, 3), "material": "Nailon", "hace_ver": "3 portacargadores, una bolsa y 4 bolsillos. Para el 15 % en los costados", "precio": 900},
+	&"chaleco_ligero": {"nombre": "Chaleco ligero", "categoria": &"chaleco", "kilos": 1.20, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.0, "aguanta": 60.0, "bolsas": Vector2i(4, 3), "material": "Nailon fino", "hace_ver": "2 portacargadores, una bolsa y 4 bolsillos. No protege los costados", "precio": 420},
+	&"chaleco_pesado": {"nombre": "Chaleco pesado", "categoria": &"chaleco", "kilos": 3.90, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.45, "aguanta": 180.0, "bolsas": Vector2i(6, 3), "material": "Aramida", "hace_ver": "4 portacargadores, una bolsa y 5 bolsillos. Para el 45 % en los costados", "precio": 1900},
 	&"telemetro_100": {"nombre": "Telémetro 100 m", "categoria": &"tactico", "kilos": 0.15, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 100.0, "gasta": 0.2, "zoom": 1, "hace_ver": "Mide hasta 100 m con 4 aumentos", "precio": 90},
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
 	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 3200},
 	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 6400},
+	&"visor_mano": {"nombre": "Visor nocturno de mano, fósforo verde", "categoria": &"tactico", "kilos": 0.33, "w": 1, "h": 1, "ranura": &"nocturnas", "de_mano": true, "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.0, "dura": 3000.0, "hace_ver": "Se sostiene con la mano: no pide casco, pero bajas el arma", "precio": 1150},
+	&"visor_mano_blanco": {"nombre": "Visor nocturno de mano, fósforo blanco", "categoria": &"tactico", "kilos": 0.30, "w": 1, "h": 1, "ranura": &"nocturnas", "de_mano": true, "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 3.7, "dura": 3600.0, "hace_ver": "Más nítido. No pide casco, pero bajas el arma", "precio": 2300},
+	&"clip_verde": {"nombre": "Visor nocturno de mira, fósforo verde", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.6, "dura": 3000.0, "hace_ver": "Va delante de la mira: ves de noche por el lente, sin casco", "precio": 3100},
+	&"clip_blanco": {"nombre": "Visor nocturno de mira, fósforo blanco", "categoria": &"tactico", "kilos": 0.38, "w": 2, "h": 1, "ranura": &"clip", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.4, "dura": 3900.0, "hace_ver": "Va delante de la mira. Más nítido y la batería dura más", "precio": 6100},
+	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
+	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
 	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(6, 3), "limite": 34.0, "soporte": false, "hace_ver": "18 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
 	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(7, 4), "limite": 40.0, "soporte": true, "hace_ver": "28 celdas, con soporte para el panel solar", "precio": 390},
 	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(7, 5), "limite": 46.0, "soporte": true, "hace_ver": "35 celdas y aguanta 6 kg más, con soporte para el panel", "precio": 760},
@@ -138,6 +144,17 @@ const FORMAS := {
 }
 
 
+## Cómo se reparten las celdas de cada chaleco: dónde y para qué. Nada pasa de una bolsa a otra.
+const BOLSAS := {
+	&"chaleco": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 2), &"bolsa"],
+		[Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(1, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(3, 2, 2, 1), &"bolsillo"]],
+	&"chaleco_ligero": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 2, 2), &"bolsa"],
+		[Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(1, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(3, 2, 1, 1), &"bolsillo"]],
+	&"chaleco_pesado": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 2, 2), &"bolsa"],
+		[Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(1, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(3, 2, 1, 1), &"bolsillo"], [Rect2i(4, 2, 2, 1), &"bolsillo"]],
+}
+
+
 static func catalogo() -> Dictionary:
 	var c := {}
 	for id: StringName in ARMAS:
@@ -173,6 +190,23 @@ static func catalogo() -> Dictionary:
 static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca := false) -> Node3D:
 	if FORMAS.has(id):
 		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode)
+	var nodo := _modelo(id, de_cerca)
+	if traje.get(&"laser", &"") != &"" and id in [&"carabina", &"fusil_762", &"fusil_viejo", &"subfusil"]:
+		var m := Molde.new()
+		_laser_puesto(m, Vector3(0.034, -0.10 if id != &"subfusil" else -0.02, 0.006))
+		m.en(nodo)
+	return nodo
+
+
+## La cajita del láser, a un costado del guardamanos.
+static func _laser_puesto(m: Molde, en: Vector3) -> void:
+	m.poner(Molde.bloque(Vector3(0.024, 0.074, 0.026), 6.0), Colores.liso(Color("7a6a4a"), 0.6), Transform3D(Basis(), en))
+	m.poner(Molde.tubo([[0.0, 0.0075, 0.0075], [0.010, 0.0075, 0.0075]], 2.0, 12), Colores.metal(), Transform3D(Basis(), en + Vector3(0.002, -0.046, 0.003)))
+	m.poner(Molde.bola(0.0055, 0.003, 0.0055), Colores.liso(Color("a02018"), 0.15, 0.3), Transform3D(Basis(), en + Vector3(0.002, -0.046, 0.003)))
+	m.poner(Molde.bloque(Vector3(0.010, 0.020, 0.030), 5.0), Colores.metal(), Transform3D(Basis(), en - Vector3(0.014, 0, 0)))
+
+
+static func _modelo(id: StringName, de_cerca: bool) -> Node3D:
 	match id:
 		&"carabina":
 			return _fusil(Color("3a3c33"), Color("3a3c33"), -0.44, true, de_cerca)
@@ -416,6 +450,34 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 			m.poner(Molde.bloque(Vector3(0.55, 0.26, 0.60), 6.0), negro, Transform3D(Basis(), Vector3(0, 0.22, -0.10)))
 			m.poner(Molde.bloque(Vector3(0.26, 0.50, 0.18), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, 0.55, -0.28)))
 			return Vector3(20, -34, 0)
+		&"visor_mano", &"visor_mano_blanco":
+			var cuerpo := Colores.polimero() if id == &"visor_mano" else Colores.liso(Color("77694c"), 0.65)
+			m.poner(Molde.tubo([[-0.80, 0.20, 0.20], [-0.72, 0.27, 0.27], [-0.42, 0.27, 0.27], [-0.34, 0.24, 0.24], [0.36, 0.26, 0.26], [0.42, 0.34, 0.34], [0.72, 0.35, 0.35], [0.80, 0.31, 0.31]], 2.0, 24), cuerpo, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+			m.poner(Molde.tubo([[0.80, 0.26, 0.26], [0.81, 0.25, 0.25]], 2.0, 24), Colores.liso(Color("2f6b45") if id == &"visor_mano" else Color("8fa9b8"), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+			m.poner(Molde.bloque(Vector3(0.24, 0.20, 0.44), 6.0), negro, Transform3D(Basis(), Vector3(0, 0.27, -0.05)))
+			m.poner(Molde.tubo([[0.0, 0.07, 0.07], [0.07, 0.07, 0.07]], 2.0, 14), Colores.liso(Color("8a2f22"), 0.5), Transform3D(Basis(), Vector3(0, 0.36, 0.05)))
+			# La correa de la mano
+			for k in 7:
+				var a := lerpf(-1.1, 1.1, k / 6.0)
+				m.poner(Molde.bloque(Vector3(0.05, 0.22, 0.20), 4.0), Colores.tela(Color("3a392c"), 1.4), Transform3D(Basis(Vector3.BACK, a), Vector3(-sin(a) * 0.36 , -cos(a) * 0.36 + 0.02, -0.02)))
+			return Vector3(20, -38, 0)
+		&"clip_verde", &"clip_blanco":
+			var cuerpo := Colores.polimero() if id == &"clip_verde" else Colores.liso(Color("77694c"), 0.65)
+			m.poner(Molde.tubo([[-0.92, 0.36, 0.36], [-0.84, 0.43, 0.43], [-0.55, 0.43, 0.43], [-0.47, 0.37, 0.37], [0.48, 0.37, 0.37], [0.56, 0.46, 0.46], [0.88, 0.47, 0.47], [0.95, 0.42, 0.42]], 2.0, 26), cuerpo, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.0), Vector3.ZERO))
+			m.poner(Molde.tubo([[0.95, 0.37, 0.37], [0.96, 0.36, 0.36]], 2.0, 26), Colores.liso(Color("2f6b45") if id == &"clip_verde" else Color("8fa9b8"), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+			m.poner(Molde.bloque(Vector3(0.30, 0.16, 0.86), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.46, 0)))
+			m.poner(Molde.bloque(Vector3(0.46, 0.12, 0.60), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.56, 0)))
+			m.poner(Molde.tubo([[0.0, 0.13, 0.13], [0.16, 0.13, 0.13]], 2.0, 16), negro, Transform3D(Basis(), Vector3(0, 0.35, -0.10)))
+			m.poner(Molde.tubo([[0.0, 0.11, 0.11], [0.26, 0.11, 0.11]], 2.0, 16), negro, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.34, 0.05, 0.10)))
+			return Vector3(16, -58, 0)
+		&"laser_rojo", &"laser_ir":
+			m.poner(Molde.bloque(Vector3(0.66, 0.52, 1.15), 7.0), Colores.liso(Color("2b2d2f") if id == &"laser_rojo" else Color("7a6a4a"), 0.6))
+			for x: float in ([0.0] if id == &"laser_rojo" else [-0.16, 0.16]):
+				m.poner(Molde.tubo([[0.0, 0.13, 0.13], [0.14, 0.13, 0.13]], 2.0, 18), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0.05, 0.55)))
+				m.poner(Molde.tubo([[0.14, 0.09, 0.09], [0.15, 0.085, 0.085]], 2.0, 18), Colores.liso(Color("a3261c") if id == &"laser_rojo" else Color("4a2f52"), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0.05, 0.55)))
+			m.poner(Molde.bloque(Vector3(0.78, 0.18, 0.60), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.32, -0.05)))
+			m.poner(Molde.tubo([[0.0, 0.12, 0.12], [0.06, 0.12, 0.12]], 2.0, 14), Colores.liso(Color("8a2f22"), 0.5), Transform3D(Basis(), Vector3(0, 0.26, -0.20)))
+			return Vector3(24, -36, 0)
 		&"botella", &"botella_vacia", &"botella_sucia":
 			for i in 2:
 				var x := (i - 0.5) * 1.02

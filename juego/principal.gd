@@ -47,6 +47,10 @@ var descubierto := false
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
+var _por_clip := false           ## la encendió desde la mira: se apaga al salir de ella
+var laser_puesto := false        ## el láser del arma, encendido
+var _punto := MeshInstance3D.new()
+var _rayo := MeshInstance3D.new()
 var nocturna := false            ## con las gafas nocturnas puestas
 var senal := 100.0               ## de la radio, de 0 a 100: el terreno la tapa
 var con_cuchillo := 0
@@ -525,25 +529,118 @@ func _exit_tree() -> void:
 
 
 func alternar_nocturna() -> void:
-	var puestas := Inventario.en_ranura(inventario.nocturnas)
+	var en_mira := jugador.vista == Jugador.Vista.MIRA
 	if nocturna:
 		nocturna = false
-	elif puestas == &"":
-		hud.avisar("No llevas gafas nocturnas: ponlas en la base", Hud.AMBAR)
-		return
-	elif not Inventario.en_ranura(inventario.cabeza) in Inventario.CON_MONTURA:
-		hud.avisar("Ese casco no tiene montura para las gafas", Hud.AMBAR)
+	elif fuente_nocturna() == null:
+		if inventario.nocturnas.objetos.is_empty():
+			hud.avisar("No llevas visión nocturna: ponla en la base", Hud.AMBAR)
+		elif inventario.nocturnas.objetos[0].dato("de_mano"):
+			hud.avisar("El visor de mano no sirve por la mira: pon uno de mira", Hud.AMBAR)
+		else:
+			hud.avisar("Ese casco no tiene montura para las gafas", Hud.AMBAR)
 		return
 	elif vida.pila_gafas <= 0.0:
 		hud.avisar("Gafas sin batería: usa Pilas AA de la MOCHILA", Hud.LED)
 		return
 	else:
 		nocturna = true
+		_por_clip = en_mira and not inventario.clip.objetos.is_empty()
+		jugador.apuntando = false
 		_destello = 0.5
 		if not campana.es_noche():
 			hud.avisar("Con luz de día las gafas se queman", Hud.AMBAR, 3.0)
 	sonar(&"clic", -8.0, 0.7)
 	poner_hora(campana.hora())
+
+
+## Con qué se ve de noche ahora mismo: el visor de la mira, el de mano o las gafas del casco.
+func fuente_nocturna() -> Objeto:
+	if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty():
+		return inventario.clip.objetos[0]
+	if inventario.nocturnas.objetos.is_empty():
+		return null
+	var o := inventario.nocturnas.objetos[0]
+	if o.dato("de_mano"):
+		return null if jugador.con_lente() else o
+	return o if Inventario.en_ranura(inventario.cabeza) in Inventario.CON_MONTURA else null
+
+
+## Con el visor en la mano no hay con qué sostener el arma.
+func con_visor_en_mano() -> bool:
+	if not nocturna or jugador.con_lente():
+		return false
+	var o := fuente_nocturna()
+	return o != null and o.dato("de_mano") == true
+
+
+## Antes de tirar o apuntar se guarda el visor de mano. Verdadero si lo tenía en la mano.
+func _bajar_visor() -> bool:
+	if not con_visor_en_mano():
+		return false
+	alternar_nocturna()
+	jugador.en_mano.esconder()
+	return true
+
+
+func _laser(delta: float) -> void:
+	var puesto := inventario.laser.objetos.is_empty() == false
+	if _punto.mesh == null:
+		var disco := SphereMesh.new()
+		disco.radius = 1.0
+		disco.height = 2.0
+		disco.radial_segments = 10
+		disco.rings = 5
+		_punto.mesh = disco
+		var hilo := CylinderMesh.new()
+		hilo.top_radius = 1.0
+		hilo.bottom_radius = 1.0
+		hilo.height = 1.0
+		hilo.radial_segments = 5
+		_rayo.mesh = hilo
+		for nodo: MeshInstance3D in [_punto, _rayo]:
+			var luz := StandardMaterial3D.new()
+			luz.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			luz.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			luz.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			luz.disable_fog = true
+			nodo.material_override = luz
+			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodo.top_level = true
+			add_child(nodo)
+	_punto.visible = laser_puesto and laser_se_ve() and jugador.vista != Jugador.Vista.TELEMETRO and not con_visor_en_mano() and not en_escena() and recargando <= 0.0
+	_rayo.visible = false
+	if not _punto.visible:
+		return
+	var datos: Color = inventario.laser.objetos[0].dato("punto")
+	var de := jugador.en_mano.boca() if jugador.en_primera() and not jugador.con_lente() else jugador.boca()
+	var ojo := jugador.camara_activa().global_position
+	var va := _hacia_la_cruz(jugador.ojos())
+	var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(jugador.ojos(), jugador.ojos() + va * 350.0, 1 | Guardia.CAPA))
+	var fin: Vector3 = toca.position if not toca.is_empty() else jugador.ojos() + va * 350.0
+	_punto.visible = not toca.is_empty()
+	var lejos := ojo.distance_to(fin) * jugador.campo() if jugador.con_lente() else ojo.distance_to(fin)
+	_punto.global_transform = Transform3D(Basis().scaled(Vector3.ONE * maxf(0.006, lejos * 0.0030)), fin + (ojo - fin).normalized() * 0.03)
+	(_punto.material_override as StandardMaterial3D).albedo_color = datos
+	# El rayo se ve de noche: rojo tenue, o claro con visión nocturna
+	if (nocturna or campana.es_noche()) and not jugador.con_lente() and de.distance_to(fin) > 0.6:
+		_rayo.visible = true
+		var largo := minf(de.distance_to(fin), 120.0)
+		var hacia := de.direction_to(fin)
+		_rayo.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, hacia)).scaled_local(Vector3(0.0022, largo, 0.0022)), de + hacia * largo * 0.5)
+		(_rayo.material_override as StandardMaterial3D).albedo_color = Color(datos, 0.55 if nocturna else 0.16)
+
+
+## El infrarrojo solo aparece con visión nocturna.
+func laser_se_ve() -> bool:
+	return not inventario.laser.objetos.is_empty() and (nocturna or not inventario.laser.objetos[0].dato("ir"))
+
+
+func alternar_laser() -> void:
+	laser_puesto = not laser_puesto
+	sonar(&"clic", -9.0, 1.25)
+	if laser_puesto and not laser_se_ve():
+		hud.avisar("Láser infrarrojo encendido: lo ves con visión nocturna", Hud.AMBAR, 3.0)
 
 
 func deslumbrar(cuanto: float) -> void:
@@ -552,14 +649,16 @@ func deslumbrar(cuanto: float) -> void:
 
 
 func _gafas(delta: float) -> void:
+	if nocturna and (fuente_nocturna() == null or (_por_clip and jugador.vista != Jugador.Vista.MIRA)):
+		# Salió de la mira, o se quitó lo que llevaba
+		nocturna = false
+		poner_hora(campana.hora())
+	jugador.manos_ocupadas = con_visor_en_mano()
 	gafas.visible = nocturna and not en_escena()
 	$Pantalla/Copia.visible = gafas.visible
 	if not nocturna:
 		return
-	var datos: Dictionary = Objeto.CATALOGO.get(Inventario.en_ranura(inventario.nocturnas), {})
-	if datos.is_empty() or not Inventario.en_ranura(inventario.cabeza) in Inventario.CON_MONTURA:
-		alternar_nocturna()
-		return
+	var datos: Dictionary = Objeto.CATALOGO[fuente_nocturna().id]
 	vida.pila_gafas = maxf(0.0, vida.pila_gafas - delta * 100.0 / (datos.dura as float))
 	if vida.pila_gafas <= 0.0:
 		alternar_nocturna()
@@ -584,6 +683,7 @@ func _gafas(delta: float) -> void:
 	var f: Color = datos.fosforo
 	tubo.set_shader_parameter("fosforo", Vector3(f.r, f.g, f.b))
 	tubo.set_shader_parameter("ganancia", datos.ganancia)
+	tubo.set_shader_parameter("tubo", 0.80 if datos.has("de_mano") else 1.0)
 	tubo.set_shader_parameter("circulo", 0.0 if jugador.con_lente() else 1.0)
 	tubo.set_shader_parameter("destello", _destello)
 	tubo.set_shader_parameter("bateria", vida.pila_gafas / 100.0)
@@ -625,7 +725,9 @@ func traje() -> Dictionary:
 	t[&"panel"] = Inventario.en_ranura(inventario.panel) if energia.modo == Energia.Modo.MOCHILA else &""
 	t[&"capa"] = Inventario.en_ranura(inventario.capa)
 	t[&"mochila"] = Inventario.en_ranura(inventario.espaldar)
-	t[&"gafas"] = &"arriba" if Inventario.en_ranura(inventario.nocturnas) != &"" else &""
+	t[&"gafas"] = &"arriba" if not inventario.nocturnas.objetos.is_empty() and not inventario.nocturnas.objetos[0].dato("de_mano") else &""
+	t[&"clip"] = Inventario.en_ranura(inventario.clip)
+	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
 
 
@@ -878,10 +980,13 @@ func _physics_process(delta: float) -> void:
 	jugador.delata = 1.6 if is_instance_valid(patrullas.bengala) and patrullas.bengala.alumbra(jugador.global_position) else 1.0
 	jugador.delata *= _hojarasca() * _brillo_del_lente()
 	jugador.delata *= clima.vista() * (1.3 if energia.destello > 0.6 else 1.0)
+	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
+		jugador.delata *= 1.30 if campana.es_noche() else 1.12
 	patrullas.avanzar(delta)
 	if is_instance_valid(escuadra) and not en_escena():
 		escuadra.avanzar(delta)
 	_gafas(delta)
+	_laser(delta)
 	_proxima_ubicacion = maxf(0.0, _proxima_ubicacion - delta)
 	_reloj_senal -= delta
 	if _reloj_senal <= 0.0:
@@ -1610,6 +1715,8 @@ func _al_tocar(id: StringName) -> void:
 			hud.canal = false
 		&"gafas":
 			alternar_nocturna()
+		&"laser":
+			alternar_laser()
 		&"energia":
 			hud.energia_abierta = not hud.energia_abierta
 		&"energia_cerrar":
@@ -1691,6 +1798,8 @@ func apuntar(si: bool) -> void:
 	if si == apunta_ya():
 		return
 	hud.carrera = false
+	if si and _bajar_visor() and inventario.clip.objetos.is_empty() and campana.es_noche():
+		hud.avisar("Guardaste el visor de mano. Un visor de mira te deja ver por el lente", Hud.AMBAR, 3.0)
 	if arma == &"rifle" or jugador.vista == Jugador.Vista.MIRA:
 		_cambiar_vista(Jugador.Vista.MIRA if si else Jugador.Vista.VALLE)
 	else:
@@ -1924,6 +2033,8 @@ func _rehacer_tarjeta() -> void:
 # --- Disparo --------------------------------------------------------------
 
 func disparar() -> void:
+	if _bajar_visor():
+		return
 	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0:
 		return
 	if cargador == 0:
@@ -2038,7 +2149,7 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().get("abre", 0.030) as float) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal())
+	return (datos_arma().get("abre", 0.030) as float) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
 
 
 ## Desde un punto, hacia lo que hay bajo la cruz.
@@ -2057,6 +2168,8 @@ func _fogonazo(rumbo: Vector3) -> void:
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
 func disparar_apoyo(con_toque: bool) -> void:
+	if arma != &"rifle" and _bajar_visor():
+		return
 	if arma == &"rifle" or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente():
 		return
 	var datos: Dictionary = datos_arma()
