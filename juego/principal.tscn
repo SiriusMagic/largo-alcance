@@ -89,6 +89,17 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
+[node name="Copia" type="BackBufferCopy" parent="Pantalla"]
+visible = false
+copy_mode = 2
+
+[node name="Gafas" type="ColorRect" parent="Pantalla"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
 [node name="Hud" type="Control" parent="Pantalla"]
 script = ExtResource("5")
 

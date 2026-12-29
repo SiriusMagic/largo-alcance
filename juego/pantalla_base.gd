@@ -307,7 +307,9 @@ func _ranuras(caja: Rect2) -> void:
 	ranura(inv.cabeza, Rect2(x, y, lado, tercio), "Casco", &"casco")
 	ranura(inv.cara, Rect2(x, y + tercio + h, lado, tercio), "Máscara", &"buff")
 	ranura(inv.oidos, Rect2(x, y + (tercio + h) * 2, lado, tercio), "Auricular", &"auricular")
-	ranura(inv.visor, Rect2(x + lado + medio + h * 2, y, lado, alto), "Telémetro", &"telemetro_3000")
+	var mitad := (alto - h) * 0.5
+	ranura(inv.visor, Rect2(x + lado + medio + h * 2, y, lado, mitad), "Telémetro", &"telemetro_3000")
+	ranura(inv.nocturnas, Rect2(x + lado + medio + h * 2, y + mitad + h, lado, mitad), "Nocturna", &"gafas_verdes")
 	# El chaleco con sus dos placas
 	var pecho := Rect2(x + lado + h, y, medio, alto * 2 + h)
 	ranura(inv.torso, pecho, "Chaleco", &"chaleco", 128.0)
@@ -580,7 +582,8 @@ func _contactos() -> void:
 	var ancho_det := 470.0
 	var hueco := 18.0
 	var w := (size.x - m * 2 - ancho_det - hueco * 3) / 3.0
-	var h := (size.y - 108 - 36 - hueco * 2) / 3.0
+	var filas := ceili(Retratos.CONTACTOS.size() / 3.0)
+	var h := (size.y - 108 - 36 - hueco * (filas - 1)) / filas
 	var hechas: int = _c.confianza.get(&"mando", 0)
 	for i in Retratos.CONTACTOS.size():
 		var d: Dictionary = Retratos.CONTACTOS[i]
@@ -599,7 +602,9 @@ func _contactos() -> void:
 		icono(d.icono, Vector2(caja.end.x - 40, caja.position.y + 42), 22)
 		_texto_max_der(d.nombre, caja.end - Vector2(18, 58), 31, LETRA if not cerrado else APAGADO, w * 0.62)
 		_texto_max_der(d.rol, caja.end - Vector2(18, 24), 23, APAGADO, w * 0.66)
-		if d.id in _c.favoritos:
+		if d.get("escuadra", false):
+			_texto_der("VA CONTIGO" if d.id in _c.escuadra else "SE QUEDA", Vector2(caja.end.x - 78, caja.position.y + 42), 22, VERDE if d.id in _c.escuadra else APAGADO, true)
+		elif d.id in _c.favoritos:
 			Iconos.estrella(self, caja.position + Vector2(28, 28), 13, DORADO)
 		if d.id == contacto:
 			draw_style_box(_borde(Color(0, 0, 0, 0), NARANJA, 3), caja)
@@ -651,7 +656,13 @@ func _ofrece(quien: StringName) -> Array:
 				[[&"alijo", "ENVIAR ALIJO • 900", true]] if not _c.alijo else []]
 		&"temporada":
 			return ["Ropa según el clima. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_uniforme", "ELEGIR ROPA", true]]]
-	var pide := 4 if quien == &"observador" else 6
+	if quien in Escuadra.ROLES:
+		var va: bool = quien in _c.escuadra
+		return [{&"observador": "Camina a tu lado. Marca a los talibanes que ve, te dice a cuántos metros están y te avisa si uno viene por detrás. Si los descubren, dispara.",
+			&"operador_radio": "Lleva la radio grande: cerca de él la señal sube 25 puntos y llegas a Charlie Bravo desde sitios más bajos. Si cae, la pierdes hasta que lo curen.",
+			&"medico_campo": "Cuida la espalda. Tiene cuatro curas por salida para ti o para el resto: +45 % de vida, limpia heridas y quita torceduras."}[quien],
+			[[&"en_escuadra", "VA CONTIGO: SÍ" if va else "VA CONTIGO: NO", va]]]
+	var pide := 6
 	return ["Se une cuando cumplas %d encargos con talibanes. Llevas %d. Lo que hará todavía no está en el juego." % [pide, _c.confianza.get(&"mando", 0)], []]
 
 
@@ -751,6 +762,11 @@ func _alertas() -> Array[String]:
 		a.append("Sin telémetro")
 	elif v.pila < 20.0 and inv.cuantos(&"pila") == 0:
 		a.append("Sin pilas para el telémetro")
+	if Operaciones.LISTA[_c.operacion].has("noche"):
+		if inv.nocturnas.objetos.is_empty():
+			a.append("Sin gafas nocturnas")
+		elif not Inventario.en_ranura(inv.cabeza) in Inventario.CON_MONTURA:
+			a.append("Tu casco no tiene montura para las gafas nocturnas")
 	if kilos > Inventario.LIMITE:
 		a.append("Sobrecarga: %s kg, no podrás correr" % decimal(kilos))
 	elif kilos > 35.0:
@@ -786,7 +802,7 @@ func _salida() -> void:
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
 	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(Inventario.LIMITE)]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
-			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
+			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú y %d más" % _c.escuadra.size()], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y), 27, LETRA)
 		y += 50
@@ -819,10 +835,10 @@ func _informe() -> void:
 		_texto_en(i.nombre, marco.position + Vector2(36, 128), 34, LETRA)
 		_texto_der("CUMPLIDA" if bien else ("DE VUELTA" if i.salvo else "ABANDONADA"), marco.position + Vector2(marco.size.x - 36, 128), 30, VERDE if bien else (AMBAR if i.salvo else LED))
 		var y := marco.position.y + 186
-		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % miles(i.pago)]]:
+		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), miles(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % miles(i.pago)]]:
 			_texto_en(f[0], Vector2(marco.position.x + 36, y), 27, APAGADO)
 			_texto_der(f[1], Vector2(marco.end.x - 36, y), 28, VERDE if f[0] == "Pago" and i.pago > 0 else LETRA)
-			y += 52
+			y += 48
 	boton(&"cerrar_modal", Rect2(marco.get_center().x - 180, marco.end.y - 112, 360, 82), "ENTENDIDO", true, 29)
 
 
@@ -1331,6 +1347,11 @@ func _tocar(id: StringName) -> void:
 		&"volver": _volver()
 		&"sonido": juego._al_tocar(&"sonido")
 		&"reportes": modal = &"informe"
+		&"en_escuadra":
+			if contacto in _c.escuadra:
+				_c.escuadra.erase(contacto)
+			else:
+				_c.escuadra.append(contacto)
 		&"cerrar_modal":
 			if modal == &"informe":
 				_c.guardar()

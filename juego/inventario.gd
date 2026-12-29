@@ -20,6 +20,9 @@ var arnes := Contenedor.new("En arnés", 7, 2)
 var torso := Contenedor.new("Chaleco", 3, 3)
 var filo := Contenedor.new("Cuchillo", 4, 1)
 var visor := Contenedor.new("Telémetro", 2, 2)
+var nocturnas := Contenedor.new("Visión nocturna", 2, 1)
+## Los cascos donde se pueden montar las gafas nocturnas.
+const CON_MONTURA: Array[StringName] = [&"casco", &"casco_ligero"]
 var ropa: Vestuario                         ## para sumar lo que pesa de más
 var almacen: Contenedor                     ## el depósito, solo en la base
 ## El rifle, que guarda las balas que tiene puestas. Siempre hay uno: se cambia, no se quita
@@ -39,7 +42,7 @@ class Bulto extends RefCounted:
 
 func _init() -> void:
 	for d: Array in [[frente, &"placa", &"placa_ceramica"], [espalda, &"placa", &"placa_ceramica"], [cabeza, &"cabeza", &"casco"], [oidos, &"oidos", &"auricular"], [cara, &"cara", &"buff"], [pistolera, &"pistola", &"pistola"],
-			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"]]:
+			[arnes, &"principal", &"rifle"], [torso, &"chaleco", &"chaleco"], [filo, &"filo", &"cuchillo"], [visor, &"telemetro", &"telemetro_3000"], [nocturnas, &"nocturnas", &"gafas_verdes"]]:
 		(d[0] as Contenedor).ranura = d[1]
 		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
@@ -65,7 +68,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor]
+	return [frente, espalda, cabeza, oidos, cara, pistolera, colgada, arnes, torso, filo, visor, nocturnas]   # las nuevas van al final: así se leen las partidas viejas
 
 
 ## Qué hay en una ranura, o nada.

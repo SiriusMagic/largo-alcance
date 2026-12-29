@@ -1,5 +1,5 @@
 class_name Guardia
-extends Node3D
+extends Caminante
 ## Un guardia que patrulla. Oye tus pasos y tus tiros, te ve según tu postura y la distancia, avisa a los suyos,
 ## te busca donde te oyó por última vez y dispara si te tiene a la vista.
 
@@ -16,15 +16,16 @@ const OJOS := 1.55
 
 var en_pie := true
 var marcado := false                     ## lo marcó el telémetro
+var visto := false                       ## lo señaló el observador o Charlie Bravo
+var escondido := false                   ## espera agachado tras una roca y se asoma cada tanto
 var estado := Estado.PATRULLA
 var sospecha := 0.0                      ## 0 a 100
 var ultimo := Vector3.ZERO               ## dónde cree que estás
 var ruta := PackedVector2Array()
-var mundo: Mundo
+var vigila := Vector2.ZERO               ## hacia dónde mira el que está escondido
 var jugador: Jugador
 var companeros: Array[Guardia] = []
 var te_ve := false
-var moviendose := false
 var resiste := 1.0
 var placa := false                       ## lleva placa: aguanta una bala común
 
@@ -48,11 +49,7 @@ var _reloj := 0.0                        ## cuánto lleva en este estado
 var _sin_verte := 0.0
 var _mirar := 0.0                        ## turno de la vista: no todos los cuadros
 var _gatillo := 0.0
-var _rodeo := 0.0
-var _lado := 1.0
 var _postura := 0
-var _paso := 0.0
-var _azar := RandomNumberGenerator.new()
 
 
 func preparar(camino: PackedVector2Array, semilla: int) -> void:
@@ -243,13 +240,22 @@ func _patrullar(delta: float) -> void:
 	_postura = 0
 	if _espera > 0.0:
 		_espera -= delta
+		if escondido:
+			# Tras la roca espera agachado; asomado, vigila hacia donde mira la roca
+			_postura = 1 if _tramo == 1 else 0
+			_quieto(delta, _rumbo(Vector3(vigila.x, 0, vigila.y)) + sin(_reloj * 0.7) * 0.5)
+			return
 		# Parado, mira a los lados
 		_quieto(delta, rotation.y + sin(_reloj * 0.9) * 0.010)
 		return
 	var meta := ruta[_tramo]
-	if _ir(Vector3(meta.x, 0, meta.y), 1.35, delta):
+	if _ir(Vector3(meta.x, 0, meta.y), 1.35, delta, 0.5 if escondido else 1.5):
 		_tramo = (_tramo + 1) % ruta.size()
-		_espera = _azar.randf_range(2.0, 6.0)
+		if escondido:
+			# 0 es el escondite, 2 el sitio desde donde se asoma; los otros son de paso
+			_espera = _azar.randf_range(9.0, 20.0) if _tramo == 1 else (_azar.randf_range(4.0, 8.0) if _tramo == 3 else 0.0)
+		else:
+			_espera = _azar.randf_range(2.0, 6.0)
 
 
 ## Primero se queda mirando hacia el ruido; después va a ver.
@@ -315,62 +321,7 @@ func _disparar(d: float) -> void:
 	tiro.emit(self, _azar.randf_range(12.0, 20.0) if _azar.randf() < punteria(d) else 0.0)
 
 
-# --- Moverse --------------------------------------------------------------------
-
-func _rumbo(p: Vector3) -> float:
-	return atan2(global_position.x - p.x, global_position.z - p.z)
-
-
-func _quieto(delta: float, rumbo: float) -> void:
-	rotation.y = lerp_angle(rotation.y, rumbo, 1.0 - exp(-6.0 * delta))
-	_mostrar(0.0, delta)
-
-
-## Camina hacia el punto y rodea lo que encuentre. Verdadero al llegar.
-func _ir(p: Vector3, rapidez: float, delta: float) -> bool:
-	var falta := Vector2(p.x - position.x, p.z - position.z)
-	if falta.length() < 1.5:
-		_mostrar(0.0, delta)
-		return true
-	_paso -= delta
-	if _paso <= 0.0:
-		_paso = 0.25
-		var hacia := Vector3(falta.x, 0, falta.y).normalized()
-		if _rodeo <= 0.0 and not _libre(hacia, minf(4.0, falta.length())):
-			_rodeo = _azar.randf_range(1.4, 2.6)
-			_elegir_lado(hacia)
-	_rodeo = maxf(0.0, _rodeo - delta)
-	var rumbo := _rumbo(p) + (_lado * 1.25 if _rodeo > 0.0 else 0.0)
-	rotation.y = lerp_angle(rotation.y, rumbo, 1.0 - exp(-7.0 * delta))
-	var frente := -global_basis.z
-	# Si aun así hay un muro pegado, gira más en vez de atravesarlo
-	if not _libre(frente, 0.9):
-		if _rodeo <= 0.0:
-			_elegir_lado(frente)
-		rotation.y += _lado * 3.0 * delta
-		_rodeo = maxf(_rodeo, 0.8)
-		_mostrar(0.4, delta)
-		return false
-	position.x += frente.x * rapidez * delta
-	position.z += frente.z * rapidez * delta
-	position.y = mundo.altura(position.x, position.z)
-	_mostrar(rapidez, delta)
-	return false
-
-
-## Nada sólido en esa dirección, a la altura del pecho y siguiendo la cuesta: una ladera no es un muro.
-func _libre(hacia: Vector3, lejos: float) -> bool:
-	var desde := global_position + Vector3(0, 0.95, 0)
-	var hasta := global_position + hacia * lejos
-	hasta.y = maxf(mundo.altura(hasta.x, hasta.z), global_position.y - lejos) + 1.05
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1)).is_empty()
-
-
-## Por qué lado rodear: el que esté despejado. Si los dos lo están, el de siempre.
-func _elegir_lado(hacia: Vector3) -> void:
-	if not _libre(hacia.rotated(Vector3.UP, _lado * 1.25), 3.0) and _libre(hacia.rotated(Vector3.UP, -_lado * 1.25), 3.0):
-		_lado = -_lado
-
+# --- Cómo se ve ---------------------------------------------------------------
 
 func _mostrar(rapidez: float, delta: float) -> void:
 	moviendose = rapidez > 0.3

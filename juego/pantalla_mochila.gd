@@ -1270,9 +1270,9 @@ func _dibujar_mapa() -> void:
 			draw_circle(p, 10, VERDE if not b.en_pie else LED)
 			_texto(str(i + 1), p, 17, NEGRO)
 	for g in juego.patrullas.guardias:
-		if g.en_pie and g.marcado:
+		if g.en_pie and (g.marcado or g.visto):
 			draw_circle(a_mapa.call(g.global_position), 10, NEGRO)
-			draw_circle(a_mapa.call(g.global_position), 8, AMBAR)
+			draw_circle(a_mapa.call(g.global_position), 8, AMBAR if g.marcado else HUESO)
 	for bulto in juego.inventario.bultos:
 		var p: Vector2 = a_mapa.call(bulto.lugar)
 		draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), DORADO)
@@ -1287,8 +1287,8 @@ func _dibujar_mapa() -> void:
 	var x := marco.end.x + 46
 	var y := 150.0
 	_texto_en("Valle", Vector2(x, y), 36, LETRA)
-	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Talibán marcado"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
-		y += 52
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, "Talibán marcado con el láser"], [HUESO, "Visto por el observador"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
+		y += 50
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
 		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)
 	y += 70

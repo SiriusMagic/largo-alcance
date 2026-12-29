@@ -7,6 +7,7 @@ signal rueda(id: StringName, pixeles: float)
 
 const TINTA_MIRA := Color(0.04, 0.04, 0.04, 0.95)
 
+var juego: Principal
 var jugador: Jugador
 var clima: Clima
 var vida: Supervivencia
@@ -67,6 +68,16 @@ var objetivo := -1.0              ## metros al objetivo de noche; -1 si no hay
 var filo_cerca := false          ## hay un guardia de espaldas al alcance del cuchillo
 var abertura := 0.0              ## radianes que se puede abrir el tiro de apoyo
 
+var canal := false                ## abierto el canal con Charlie Bravo
+var ordenes := false              ## abierta la rueda de órdenes
+var curar := false                ## el médico puede venir
+var herido_cerca := false         ## uno de los tuyos en el suelo, al lado
+var voz_quien := ""               ## lo último que dijeron por radio
+var voz_texto := ""
+var _voz_color := LETRA
+var _voz_tiempo := 0.0
+var _voz_urge := false
+
 var _dedos := {}                 ## índice del dedo -> qué está tocando
 var _palanca_centro := Vector2.ZERO
 var _botones := {}               ## id -> Rect2
@@ -81,6 +92,17 @@ func avisar(texto: String, color := LETRA, segundos := 4.0) -> void:
 	aviso = texto
 	aviso_color = color
 	_aviso_tiempo = segundos
+
+
+## Lo que dice alguien de la escuadra o la base. Lo urgente tapa a lo demás.
+func hablar(quien: String, texto: String, color: Color, urgente := false) -> void:
+	if _voz_tiempo > 0.8 and _voz_urge and not urgente:
+		return
+	voz_quien = quien
+	voz_texto = texto
+	_voz_color = color
+	_voz_urge = urgente
+	_voz_tiempo = 2.4 + texto.length() * 0.055
 
 
 func poner_tarjeta(filas: Array[Vector2]) -> void:
@@ -101,6 +123,9 @@ func _process(delta: float) -> void:
 	if _aviso_tiempo <= 0.0:
 		aviso = ""
 	_golpe = maxf(0.0, _golpe - delta * 0.9)
+	_voz_tiempo -= delta
+	if _voz_tiempo <= 0.0:
+		voz_texto = ""
 	_luz_arcos = move_toward(_luz_arcos, 1.0 if moviendose or tocando(&"aire") else 0.0, delta * 2.0)
 	jugador.desvio = (centro_mira().y - size.y * 0.5) / size.y
 	_ubicar_botones()
@@ -121,6 +146,8 @@ func _ubicar_botones() -> void:
 	_botones[&"salir"] = Rect2(m.x, m.y, 190, 92)
 	_botones[&"medir"] = Rect2(m.x, h - m.y - 210, 210, 210)
 	# Arriba: zoom a la izquierda, elevación al centro y deriva a la derecha
+	if con_gafas():
+		_botones[&"gafas"] = Rect2(w - m.x - 404, m.y + 150, 196, 62)
 	var c := w * 0.5
 	_botones[&"menos"] = Rect2(c - 640, m.y, 92, 92)
 	_botones[&"mas"] = Rect2(c - 400, m.y, 92, 92)
@@ -147,6 +174,26 @@ func _ubicar_valle() -> void:
 	var m := _margen
 	_botones[&"menu"] = Rect2(m.x - 6, m.y, 142, 72)
 	_botones[&"radio"] = Rect2(m.x + 146, m.y, 236, 72)
+	if canal:
+		var marco := _marco_canal()
+		_botones[&"radio_cerrar"] = Rect2(marco.end.x - 66, marco.position.y + 6, 60, 54)
+		for i in CANAL.size():
+			_botones[CANAL[i][0]] = Rect2(marco.position + Vector2(14, 66 + i * 74), Vector2(marco.size.x - 28, 66))
+	# Debajo del clima: gafas, órdenes y médico
+	var col := Rect2(w - m.x - 244, m.y + 190, 250, 62)
+	if con_gafas():
+		_botones[&"gafas"] = col
+		col.position.y += 72
+	if hay_escuadra():
+		_botones[&"ordenes"] = col
+		col.position.y += 72
+	if herido_cerca:
+		_botones[&"atender"] = col
+	elif curar:
+		_botones[&"curar"] = col
+	if ordenes and hay_escuadra():
+		for i in ORDENES.size():
+			_botones[ORDENES[i][0]] = Rect2(_centro_ordenes() + (ORDENES[i][2] as Vector2) * 172.0 - Vector2(82, 82), Vector2(164, 164))
 	# Derecha: las dos ruedas grandes en la esquina y lo demás alrededor
 	# Con un arma de apoyo, la rueda grande dispara y la chica apunta
 	var apoyo := arma != &"rifle"
@@ -183,6 +230,25 @@ func _ubicar_valle() -> void:
 			_botones[StringName("elegir_" + lista[i])] = Rect2(m.x + 440, h - m.y - 156 - (i + 1) * 78, 250, 72)
 
 
+const CANAL: Array = [[&"radio_reportar", "REPORTAR ABATIDOS"], [&"radio_coordenadas", "PEDIR COORDENADAS"], [&"radio_extraccion", "PEDIR EXTRACCIÓN"]]
+const ORDENES: Array = [[&"orden_seguir", "SEGUIR", Vector2.UP], [&"orden_fuego", "FUEGO", Vector2.RIGHT], [&"orden_curar", "CURARME", Vector2.DOWN], [&"orden_mantener", "MANTENER", Vector2.LEFT]]
+
+func con_gafas() -> bool:
+	return not inventario.nocturnas.objetos.is_empty()
+
+
+func hay_escuadra() -> bool:
+	return juego != null and is_instance_valid(juego.escuadra)
+
+
+func _marco_canal() -> Rect2:
+	return Rect2(_margen.x - 6, _margen.y + 84, 424, 296)
+
+
+func _centro_ordenes() -> Vector2:
+	return Vector2(size.x * 0.5, size.y * 0.47)
+
+
 func palanca_base() -> Vector2:
 	return Vector2(_margen.x + 173, size.y - _margen.y - 166)
 
@@ -196,10 +262,10 @@ func opciones_rapidas() -> Array[StringName]:
 	return lista
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"guardias", "TALIBANES"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
+const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"fps", "FLUIDEZ"], [&"escala", "RESOLUCIÓN"], [&"guardias", "TALIBANES"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
 
 func _marco_hoja() -> Rect2:
-	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(620, 884)
+	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(620, 940)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -211,7 +277,7 @@ func _ubicar_hoja() -> void:
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 508), Vector2(520, 100))
 		return
 	for i in MENU.size():
-		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 124 + i * 122), Vector2(marco.size.x - 100, 100))
+		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 112 + i * 101), Vector2(marco.size.x - 100, 88))
 
 
 func _input(evento: InputEvent) -> void:
@@ -235,6 +301,11 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 			boton.emit(id)
 			return
 	eligiendo = false
+	if ordenes:
+		# Un toque afuera cierra la rueda
+		ordenes = false
+		_dedos[dedo] = &"nada"
+		return
 	if hoja != &"":
 		_dedos[dedo] = &"nada"
 	elif jugador.vista == Jugador.Vista.VALLE and donde.x < size.x * 0.42 and not _dedos.values().has(&"palanca"):
@@ -313,7 +384,8 @@ func _draw() -> void:
 		_cartel(guia, Vector2(size.x * 0.5, centro_mira().y - radio_mira() + 78 if con_mira else _margen.y + 154.0), 30 if con_mira else 32, LETRA)
 	if aviso != "" and hoja != &"":
 		_cartel(aviso, Vector2(size.x * 0.5, _marco_hoja().end.y + 58), 34, aviso_color)
-	elif aviso != "":
+	_voz()
+	if aviso != "" and hoja == &"":
 		_cartel(aviso, Vector2(size.x * 0.5, centro_mira().y - radio_mira() * 0.55 if jugador.con_lente() else size.y * 0.27), 40, aviso_color)
 
 
@@ -341,7 +413,11 @@ func _dibujar_valle() -> void:
 	_dibujar_golpe()
 	_cruz_pequena(size * 0.5, abertura)
 	_barra_superior()
-	_panel_cuerpo()
+	if canal:
+		_canal()
+	else:
+		_panel_cuerpo()
+	_columna_escuadra()
 	_arcos()
 	_palanca()
 	_accion(&"agacharse", "AGACHARSE", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO)
@@ -366,6 +442,8 @@ func _dibujar_valle() -> void:
 		_circulo(&"fuego", "FUEGO", 34)
 		_foto(inventario.cargado(arma).id, Rect2(_centro(&"fuego") - Vector2(76, 70), Vector2(152, 92)))
 	_abajo()
+	if ordenes:
+		_rueda_ordenes()
 	if hoja == &"menu":
 		_hoja_menu()
 	elif hoja == &"abatido":
@@ -376,9 +454,97 @@ func _centro(id: StringName) -> Vector2:
 	return (_botones[id] as Rect2).get_center() if _botones.has(id) else Vector2(-900, -900)
 
 
-## Rayas de señal, de 1 a 5: cuanto más cerca del Mirador, mejor.
+## Rayas de señal, de 0 a 5. El terreno la tapa: en lo hondo se pierde.
 func senal() -> int:
-	return clampi(5 - int(Vector2(jugador.position.x, jugador.position.z - 1078.0).length() / 420.0), 1, 5)
+	return ceili(juego.senal / 20.0) if juego.senal >= 8.0 else 0
+
+
+# --- Escuadra, gafas y radio ---------------------------------------------------
+
+func _voz() -> void:
+	if voz_texto == "" or hoja != &"":
+		return
+	# En una línea si cabe entre los paneles; si no, en dos
+	var tam := 30
+	var sangria := _ancho(voz_quien + ":  ", tam)
+	var lineas: Array[String] = [""]
+	for palabra in voz_texto.split(" "):
+		if lineas.size() == 1 and sangria + _ancho(lineas[0] + " " + palabra, tam) > 860.0:
+			lineas.append(palabra)
+		else:
+			lineas[-1] = (lineas[-1] + " " + palabra).strip_edges()
+	var ancho := 0.0
+	for l in lineas:
+		ancho = maxf(ancho, sangria + _ancho(l, tam))
+	var alto := 50.0 + 36.0 * (lineas.size() - 1)
+	var y := _margen.y + 147 if jugador.vista == Jugador.Vista.VALLE else size.y - _margen.y - 1 - alto
+	draw_style_box(_caja_estilo(Color(0.04, 0.05, 0.06, 0.80), 10), Rect2(size.x * 0.5 - ancho * 0.5 - 22, y, ancho + 44, alto))
+	var x := size.x * 0.5 - ancho * 0.5
+	_texto_en(voz_quien + ":", Vector2(x, y + 25), tam, _voz_color)
+	for i in lineas.size():
+		_texto_en(lineas[i], Vector2(x + sangria, y + 25 + i * 36), tam, LETRA)
+
+
+func _canal() -> void:
+	var marco := _marco_canal()
+	_panel(marco)
+	_panel(marco)
+	_texto_en("CHARLIE BRAVO", marco.position + Vector2(18, 35), 28, Escuadra.VOZ[&"base"])
+	var s := juego.senal
+	_texto_der("%d %%" % roundi(s), marco.position + Vector2(marco.size.x - 76, 35), 28, LED if s < 30.0 else (AMBAR if s < 55.0 else VERDE))
+	if not _botones.has(&"radio_cerrar"):
+		return
+	_texto("×", _centro(&"radio_cerrar"), 42, HUESO)
+	var faltan := juego.caidos() - juego.reportados
+	for fila: Array in CANAL:
+		_panel(_botones[fila[0]], tocando(fila[0]))
+		_texto(fila[1] + (" (%d)" % faltan if fila[0] == &"radio_reportar" and faltan > 0 else ""), _centro(fila[0]), 27, LETRA if s >= 30.0 else APAGADO)
+
+
+func _columna_escuadra() -> void:
+	if _botones.has(&"gafas"):
+		_boton_gafas()
+	if _botones.has(&"ordenes"):
+		var caja: Rect2 = _botones[&"ordenes"]
+		_panel(caja, ordenes)
+		_texto_en("ÓRDENES", caja.position + Vector2(20, 31), 26, LETRA)
+		# Un punto por compañero: verde bien, ámbar golpeado, rojo en el suelo
+		for i in juego.escuadra.gente.size():
+			var c: Companero = juego.escuadra.gente[i]
+			Iconos.persona(self, Vector2(caja.end.x - 28 - (juego.escuadra.gente.size() - 1 - i) * 34, caja.position.y + 31), 13, LED if not c.en_forma() else (AMBAR if c.vida < 60.0 else VERDE))
+	for par: Array in [[&"atender", "ATENDER"], [&"curar", "MÉDICO (%d)" % (juego.escuadra.curas if hay_escuadra() else 0)]]:
+		if _botones.has(par[0]):
+			var caja: Rect2 = _botones[par[0]]
+			_panel(caja, true)
+			Iconos.maletin(self, caja.position + Vector2(36, 31), 15, LETRA)
+			_texto_en(par[1], caja.position + Vector2(66, 31), 26, LETRA)
+
+
+func _boton_gafas() -> void:
+	var caja: Rect2 = _botones[&"gafas"]
+	_panel(caja, juego.nocturna)
+	var y := caja.get_center().y
+	Iconos.binoculares(self, Vector2(caja.position.x + 34, y), 14, Colores.VERDE if juego.nocturna else LETRA)
+	_texto_en("NVG" if caja.size.x < 220.0 else "NOCTURNA", Vector2(caja.position.x + 60, y), 26, LETRA)
+	Iconos.pila(self, Vector2(caja.end.x - 32, y), 16, LED if vida.pila_gafas <= 15.0 else LETRA, vida.pila_gafas / 100.0)
+
+
+func _rueda_ordenes() -> void:
+	var c := _centro_ordenes()
+	draw_circle(c, 272, Color(0.03, 0.04, 0.05, 0.42))
+	for i in ORDENES.size():
+		var id: StringName = ORDENES[i][0]
+		if not _botones.has(id):
+			continue
+		var puesta := (id == &"orden_mantener" and juego.escuadra.espera) or (id == &"orden_seguir" and not juego.escuadra.espera)
+		var p := _centro(id)
+		draw_circle(p, 82, Color(0.17, 0.15, 0.10, 0.95) if puesta else Color(0.10, 0.095, 0.085, 0.93))
+		draw_arc(p, 80, 0, TAU, 64, DORADO if puesta else Color(HUESO, 0.5), 4 if puesta else 2.5, true)
+		_texto(ORDENES[i][1], p - Vector2(0, 10 if id == &"orden_fuego" or id == &"orden_curar" else 0), 25, LETRA)
+		if id == &"orden_fuego":
+			_texto("LIBRE" if juego.escuadra.fuego_libre else "SI NOS VEN", p + Vector2(0, 20), 21, AMBAR if juego.escuadra.fuego_libre else APAGADO)
+		elif id == &"orden_curar":
+			_texto("quedan %d" % juego.escuadra.curas, p + Vector2(0, 20), 21, APAGADO)
 
 
 ## La radio, con su señal y su batería. Late en verde cuando ya puede llamar al helicóptero.
@@ -395,7 +561,7 @@ func _boton_radio() -> void:
 	Iconos.radio(self, caja.position + Vector2(27, 39), 22, LETRA)
 	_texto_en("RADIO" if not lista else "LLAMAR", caja.position + Vector2(52, 36), 25, LETRA)
 	var poca := vida.pila_radio <= 15.0
-	Iconos.senal(self, caja.position + Vector2(164, 34), 16, LETRA, senal())
+	Iconos.senal(self, caja.position + Vector2(164, 34), 16, LETRA if juego.senal >= 30.0 else LED, senal())
 	Iconos.pila(self, caja.position + Vector2(208, 36), 17, LED if poca else LETRA, vida.pila_radio / 100.0)
 
 
@@ -426,6 +592,8 @@ func _barra_superior() -> void:
 	_panel(Rect2(derecha - 270, m.y + 4, 270, 106))
 	if objetivo >= 0.0:
 		_texto_der("OBJETIVO: %s km" % decimal(objetivo / 1000.0), Vector2(derecha - 20, m.y + 40), 28, NARANJA if objetivo < 2060.0 else LETRA)
+	elif juego.en_encargo():
+		_texto_der("ABATIDOS: %d" % juego.caidos(), Vector2(derecha - 20, m.y + 40), 32, LETRA)
 	else:
 		_texto_der("BLANCOS: %d / %d" % [derribados, blancos.size()], Vector2(derecha - 20, m.y + 40), 34, LETRA)
 	_texto_der("BALAS: %d / %d" % [cargador, reserva], Vector2(derecha - 20, m.y + 82), 28, HUESO)
@@ -725,6 +893,10 @@ func _hoja_menu() -> void:
 			texto += ": %s" % ("SÍ" if con_guardias else "NO")
 		elif fila[0] == &"sonido":
 			texto += ": %s" % ("SÍ" if con_sonido else "NO")
+		elif fila[0] == &"fps":
+			texto += ": %d FPS" % Principal.fps
+		elif fila[0] == &"escala":
+			texto += ": %d %%" % roundi(Principal.escala * 100.0)
 		elif fila[0] == &"a_la_base" and Operaciones.LISTA[Principal.campana.operacion].guardias:
 			texto = "ABANDONAR EL ENCARGO"
 		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
@@ -790,8 +962,14 @@ func _avisos_guardias() -> void:
 		if g.marcado:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(-10, -22), p + Vector2(10, -22)]), AMBAR)
 			_texto("%s m" % miles(roundi(de.length())), p - Vector2(0, 38), 22, LETRA, true)
+		elif g.visto:
+			# Lo que señala el observador o la base: hueca, y con los metros solo si está cerca
+			var claro := Color(HUESO, 0.9 if de.length() < 700.0 else 0.55)
+			draw_polyline(PackedVector2Array([p + Vector2(0, -6), p + Vector2(-9, -20), p + Vector2(9, -20), p + Vector2(0, -6)]), claro, 2.5, true)
+			if de.length() < 500.0:
+				_texto("%d m" % roundi(de.length()), p - Vector2(0, 36), 20, claro, true)
 		if de.length() < 320.0 and (alerta or g.estado == Guardia.Estado.SOSPECHA or g.estado == Guardia.Estado.BUSCA) and g.hay_linea(camara.global_position):
-			_texto("!" if alerta else "?", p - Vector2(0, 70 if g.marcado else 26), 44, LED if alerta else AMBAR, true)
+			_texto("!" if alerta else "?", p - Vector2(0, 70 if g.marcado or g.visto else 26), 44, LED if alerta else AMBAR, true)
 
 
 func _dibujar_mira() -> void:
@@ -840,6 +1018,8 @@ func _dibujar_telemetro() -> void:
 	if blanco_medido > 0 and distancia > 0.0 and not midiendo:
 		_cartel("Blanco %d" % blanco_medido, c + Vector2(0, radio_mira() * 0.70 - 72), 30, LED)
 	_boton_caja(&"salir", "SALIR", false)
+	if _botones.has(&"gafas"):
+		_boton_gafas()
 	_boton_caja(&"mira_caja", "MIRA", false)
 	_boton_redondo(&"medir", "MEDIR", Color("7a1f14"))
 	_selector_zoom()
@@ -922,6 +1102,8 @@ func _lectura(c: Vector2, r: float) -> void:
 
 func _panel_izquierdo() -> void:
 	_boton_caja(&"salir", "SALIR", false)
+	if _botones.has(&"gafas"):
+		_boton_gafas()
 	_boton_caja(&"telemetro", "TELÉMETRO", false)
 	_boton_caja(&"ayuda", "AYUDA", ayuda)
 	# Tarjeta de tiro: distancia y corrección

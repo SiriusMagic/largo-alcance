@@ -16,6 +16,7 @@ var _material_agua: ShaderMaterial
 var _polvos: Array[CPUParticles3D] = []
 var cesped: Cesped
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
+var guaridas: Array[Vector3] = []     ## rocas que tapan a una persona agachada: x, z, y en "z" el radio
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
 var largo_sombra := 1.7               ## metros de sombra por metro de alto
 
@@ -111,6 +112,8 @@ func _rocas() -> void:
 			forma.shape = esfera
 			forma.position = lugar.origin
 			_cuerpo.add_child(forma)
+			if tam > 1.55 and absf(x - camino(z)) < 460.0 and z > -1500.0:
+				guaridas.append(Vector3(x, z, tam))
 	var malla := SphereMesh.new()
 	malla.radius = 1.0
 	malla.height = 2.0

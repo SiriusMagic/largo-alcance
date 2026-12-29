@@ -14,6 +14,7 @@ var agua := 100.0
 var comida := 85.0
 var pila := 100.0                ## la del telémetro
 var pila_radio := 100.0          ## la de la radio: gasta un poco encendida y más al hablar
+var pila_gafas := 100.0          ## la de las gafas nocturnas: solo gasta encendida
 var temperatura := 36.4          ## °C
 var pulso := 64.0                ## latidos por minuto
 var piernas := 100.0             ## aguante para correr y subir
@@ -239,8 +240,12 @@ func usar(cual: StringName) -> Array:
 			pila = 100.0
 			return [true, "Telémetro al 100 %"]
 		&"pila_aa":
-			if pila_radio > 95.0:
-				return [false, "La radio ya tiene batería"]
+			# Van a lo que tenga menos: la radio o las gafas nocturnas
+			if minf(pila_radio, pila_gafas) > 95.0:
+				return [false, "La radio y las gafas ya tienen batería"]
+			if pila_gafas < pila_radio:
+				pila_gafas = 100.0
+				return [true, "Gafas nocturnas al 100 %"]
 			pila_radio = 100.0
 			return [true, "Radio al 100 %"]
 		&"venda":

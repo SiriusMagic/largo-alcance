@@ -72,9 +72,9 @@ const EQUIPO := {
 	&"placa_acero": {"nombre": "Placa de acero", "categoria": &"chaleco", "kilos": 4.20, "w": 2, "h": 2, "ranura": &"placa", "protege": 0.70, "aguanta": 230.0, "cubre": 1.0, "material": "Acero", "hace_ver": "Para el 70 % y dura mucho", "precio": 620, "tono": Color("5b5f63")},
 	&"placa_compuesta": {"nombre": "Placa compuesta", "categoria": &"chaleco", "kilos": 2.10, "w": 2, "h": 2, "ranura": &"placa", "protege": 0.86, "aguanta": 125.0, "cubre": 1.0, "material": "Cerámica y fibra", "hace_ver": "Para el 86 % y pesa menos", "precio": 1900, "tono": Color("33383a")},
 	&"placa_chica": {"nombre": "Placa chica", "categoria": &"chaleco", "kilos": 1.00, "w": 1, "h": 2, "ranura": &"placa", "protege": 0.76, "aguanta": 70.0, "cubre": 0.6, "material": "Cerámica", "hace_ver": "Para el 76 %, pero solo cubre el 60 % del pecho", "precio": 420, "tono": Color("57523c")},
-	&"casco": {"nombre": "Casco balístico", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.15, "aguanta": 80.0, "material": "Aramida", "hace_ver": "Cada tiro duele 15 % menos", "precio": 820},
-	&"casco_ligero": {"nombre": "Casco ligero", "categoria": &"chaleco", "kilos": 0.95, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.08, "aguanta": 50.0, "material": "Fibra", "hace_ver": "Cada tiro duele 8 % menos", "precio": 520},
-	&"casco_pesado": {"nombre": "Casco reforzado", "categoria": &"chaleco", "kilos": 2.30, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.26, "aguanta": 140.0, "material": "Acero y aramida", "hace_ver": "Cada tiro duele 26 % menos", "precio": 1650},
+	&"casco": {"nombre": "Casco balístico", "categoria": &"chaleco", "kilos": 1.40, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.15, "aguanta": 80.0, "material": "Aramida", "hace_ver": "Cada tiro duele 15 % menos. Con montura para gafas nocturnas", "precio": 820},
+	&"casco_ligero": {"nombre": "Casco ligero", "categoria": &"chaleco", "kilos": 0.95, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.08, "aguanta": 50.0, "material": "Fibra", "hace_ver": "Cada tiro duele 8 % menos. Con montura para gafas nocturnas", "precio": 520},
+	&"casco_pesado": {"nombre": "Casco reforzado", "categoria": &"chaleco", "kilos": 2.30, "w": 2, "h": 2, "ranura": &"cabeza", "protege": 0.26, "aguanta": 140.0, "material": "Acero y aramida", "hace_ver": "Cada tiro duele 26 % menos. Sin montura para gafas nocturnas", "precio": 1650},
 	&"chaleco": {"nombre": "Portaplacas", "categoria": &"chaleco", "kilos": 2.10, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.15, "aguanta": 110.0, "bolsas": Vector2i(5, 2), "material": "Nailon", "hace_ver": "10 celdas. Para el 15 % en los costados", "precio": 900},
 	&"chaleco_ligero": {"nombre": "Chaleco ligero", "categoria": &"chaleco", "kilos": 1.20, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.0, "aguanta": 60.0, "bolsas": Vector2i(4, 2), "material": "Nailon fino", "hace_ver": "8 celdas. No protege los costados", "precio": 420},
 	&"chaleco_pesado": {"nombre": "Chaleco pesado", "categoria": &"chaleco", "kilos": 3.90, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.45, "aguanta": 180.0, "bolsas": Vector2i(6, 2), "material": "Aramida", "hace_ver": "12 celdas. Para el 45 % en los costados", "precio": 1900},
@@ -82,6 +82,8 @@ const EQUIPO := {
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
+	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 3200},
+	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 6400},
 	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "precio": 14},
 	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "precio": 26},
 	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "+60 % de vida y limpia heridas", "precio": 320},
@@ -335,6 +337,14 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 					m.poner(Molde.bloque(Vector3(0.10, 0.70, 0.9), 5.0), Colores.tela(Color("4e4d39"), 1.4), Transform3D(Basis(), Vector3(x, 0, -0.05)))
 				m.poner(Molde.bloque(Vector3(0.8, 0.5, 0.7), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.52, -0.1)))
 			return Vector3(16, -26, 0)
+		&"gafas_verdes", &"gafas_blancas":
+			var cuerpo := Colores.polimero() if id == &"gafas_verdes" else Colores.liso(Color("77694c"), 0.65)
+			for x: float in [-0.46, 0.46]:
+				m.poner(Molde.tubo([[-0.75, 0.27, 0.27], [-0.68, 0.33, 0.33], [-0.30, 0.33, 0.33], [-0.24, 0.27, 0.27], [0.42, 0.27, 0.27], [0.48, 0.34, 0.34], [0.78, 0.35, 0.35], [0.84, 0.32, 0.32]], 2.0, 22), cuerpo, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0, 0)))
+				m.poner(Molde.tubo([[0.84, 0.26, 0.26], [0.85, 0.25, 0.25]], 2.0, 22), Colores.liso(Color("2f6b45") if id == &"gafas_verdes" else Color("8fa9b8"), 0.12, 0.4), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0, 0)))
+			m.poner(Molde.bloque(Vector3(0.55, 0.26, 0.60), 6.0), negro, Transform3D(Basis(), Vector3(0, 0.22, -0.10)))
+			m.poner(Molde.bloque(Vector3(0.26, 0.50, 0.18), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, 0.55, -0.28)))
+			return Vector3(20, -34, 0)
 		&"botella", &"botella_vacia", &"botella_sucia":
 			for i in 2:
 				var x := (i - 0.5) * 1.02

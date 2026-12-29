@@ -194,3 +194,10 @@ golpe = np.exp(-fase * 5) * (np.sin(2 * np.pi * 68 * s) + .6 * np.sin(2 * np.pi 
 aire = az.normal(size=len(s))
 aire = np.fft.irfft(np.fft.rfft(aire) * np.exp(-np.fft.rfftfreq(len(s), 1 / F) / 900), len(s)) * 3
 guardar("camioneta", np.tanh(golpe * 1.5 + aire * (.12 + .6 * np.exp(-fase * 9))), 0.8)
+
+# Estática de la radio: ruido de banda angosta que se corta
+s = t(1.1)
+ruido = az.normal(size=len(s))
+ruido = grave(ruido, 3200) - grave(ruido, 700)
+corte = (np.sin(2 * np.pi * 7 * s + 3 * np.sin(2 * np.pi * 2.3 * s)) > -0.35) * 1.0
+guardar("estatica", ruido * (0.25 + 0.75 * grave(corte, 90)) + .05 * np.sin(2 * np.pi * 1400 * s), 0.55)

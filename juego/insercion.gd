@@ -22,6 +22,9 @@ func _ready() -> void:
 	_camara.make_current()
 	juego.hud.visible = false
 	juego.jugador.visible = false
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.visible = false
+		juego.escuadra.bajar_de(lugar)
 	_poner(0.0)
 	_mirar()
 
@@ -57,6 +60,9 @@ func _process(delta: float) -> void:
 	if activa:
 		_mirar()
 		juego.jugador.visible = tiempo > BAJA + 0.7
+		if is_instance_valid(juego.escuadra):
+			juego.escuadra.visible = juego.jugador.visible
+			juego.escuadra.quietos(delta)
 		if tiempo >= SUELTA:
 			_entregar()
 	elif tiempo > FIN:
@@ -77,6 +83,9 @@ func _mirar() -> void:
 func _entregar() -> void:
 	activa = false
 	juego.jugador.visible = true
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.visible = true
+		juego.escuadra.presentarse()
 	juego.hud.visible = true
 	juego.hud.soltar_todo()
 	juego.jugador.camara_activa().make_current()

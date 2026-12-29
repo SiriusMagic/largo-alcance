@@ -21,6 +21,7 @@ var heli := Helicoptero.new()
 var _camara := Camera3D.new()
 var _humo := CPUParticles3D.new()
 var _choque := StaticBody3D.new()
+var _baliza := OmniLight3D.new()
 var _telon := ColorRect.new()
 var _avisado := false
 var _mandada := false
@@ -51,6 +52,19 @@ func _ready() -> void:
 	tinte.set_color(1, Color(0.42, 0.66, 0.45, 0.0))
 	_humo.color_ramp = tinte
 	add_child(_humo)
+	# Baliza infrarroja: solo se ve con las gafas nocturnas
+	_baliza.light_color = Color(0.9, 1.0, 0.9)
+	_baliza.omni_range = 16.0
+	_baliza.position = _humo.position + Vector3(0, 0.6, 0)
+	var foco := MeshInstance3D.new()
+	foco.mesh = Molde.bola(0.16, 0.16, 0.16)
+	var brillo := StandardMaterial3D.new()
+	brillo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brillo.albedo_color = Color(1, 1, 1)
+	brillo.disable_fog = true
+	foco.material_override = brillo
+	_baliza.add_child(foco)
+	add_child(_baliza)
 	# Posado, no se lo atraviesa, y sirve para cubrirse
 	var forma := CollisionShape3D.new()
 	var caja := BoxShape3D.new()
@@ -96,6 +110,8 @@ func subir() -> void:
 	juego.hud.soltar_todo()
 	juego.hud.visible = false
 	juego.jugador.visible = false
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.visible = false
 	juego.jugador.velocity = Vector3.ZERO
 	juego.sonar(&"recarga_corta", -12.0, 0.7)
 	_camara.make_current()
@@ -137,6 +153,8 @@ func _poner(delta: float) -> void:
 func _process(delta: float) -> void:
 	tiempo += delta
 	_poner(delta)
+	_baliza.visible = juego.nocturna and fase <= Fase.POSADO and fposmod(tiempo, 1.1) < 0.35
+	_baliza.light_energy = 6.0
 	var oye := _camara.global_position if en_escena() else juego.jugador.global_position
 	heli.oir(oye, delta if tiempo < SALIDA or not en_escena() else 0.0)
 	match fase:

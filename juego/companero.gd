@@ -1,0 +1,149 @@
+class_name Companero
+extends Caminante
+## Uno de tu escuadra: te sigue en su puesto, copia tu postura y se defiende si los descubren.
+## Si lo hieren queda en el suelo hasta que el médico, o tú, lo atienda.
+
+enum Estado { SIGUE, ATIENDE, HERIDO }
+
+const OJOS: Array[float] = [1.55, 1.02, 0.36]
+const ALCANCE := 260.0              ## del fusil
+const TARDA_EN_CURAR := 4.0
+
+var rol := &"observador"
+var escuadra: Escuadra
+var jugador: Jugador
+var estado := Estado.SIGUE
+var vida := 100.0
+var postura := 0
+var blanco: Guardia                 ## a quién le está tirando
+var paciente: Companero             ## solo el médico; nada = eres tú
+var figura := Operador.new()
+var _andando := false
+var _curando := 0.0
+var _gatillo := 0.0
+var _busca := 0.0                   ## turno para buscar blanco
+var _sombra := MeshInstance3D.new()
+
+
+func _ready() -> void:
+	_azar.seed = hash(rol)
+	_lado = 1.0 if _azar.randf() < 0.5 else -1.0
+	figura.traje = Escuadra.traje_de(rol, escuadra.de_noche)
+	add_child(figura)
+	figura.solo_apoyo = true
+	figura.empunar(&"larga")
+	_sombra.mesh = Mundo.malla_sombra()
+	_sombra.material_override = Mundo.material_sombra()
+	_sombra.top_level = true
+	add_child(_sombra)
+
+
+func ojos() -> Vector3:
+	return global_position + Vector3(0, OJOS[postura], 0)
+
+
+func en_forma() -> bool:
+	return estado != Estado.HERIDO
+
+
+func hay_linea(punto: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), punto, 1)).is_empty()
+
+
+## Aparece en un sitio, sin caminar hasta ahí.
+func poner(donde: Vector3) -> void:
+	global_position = Vector3(donde.x, mundo.altura(donde.x, donde.z), donde.z)
+	_rodeo = 0.0
+
+
+func avanzar(delta: float) -> void:
+	match estado:
+		Estado.HERIDO:
+			postura = 2
+			_quieto(delta, rotation.y)
+		Estado.ATIENDE:
+			_atender(delta)
+		_:
+			_seguir(delta)
+
+
+## Va a su puesto. Se detiene al llegar y no corrige por cada paso que das.
+func _seguir(delta: float) -> void:
+	_busca -= delta
+	if _busca <= 0.0:
+		_busca = 0.4
+		blanco = escuadra.a_quien_tira(self)
+	if blanco != null:
+		_pelear(delta)
+		return
+	var puesto := global_position if escuadra.espera else escuadra.puesto_de(rol)
+	var falta := Vector2(puesto.x - position.x, puesto.z - position.z).length()
+	if not escuadra.espera and global_position.distance_to(jugador.global_position) > Escuadra.SE_PIERDE:
+		poner(puesto)
+		falta = 0.0
+	if falta > (2.0 if not _andando else 0.8):
+		_andando = true
+		# Lejos corre de pie; cerca copia tu postura
+		postura = 0 if falta > 14.0 else mini(jugador.postura, 1)
+		# Va a tu paso y un poco más, para no quedarse atrás
+		var tuyo := Vector2(jugador.velocity.x, jugador.velocity.z).length()
+		_ir(puesto, clampf(tuyo * 0.9 + falta * 0.8, 1.5, [13.5, 4.2][postura]), delta, 0.7)
+		return
+	_andando = false
+	postura = maxi(jugador.postura, 1) if escuadra.espera else int(jugador.postura)
+	_quieto(delta, jugador.guinada + (Escuadra.MIRA_HACIA[rol] as float))
+
+
+func _pelear(delta: float) -> void:
+	postura = maxi(1, jugador.postura)
+	_andando = false
+	_quieto(delta, _rumbo(blanco.global_position))
+	_gatillo -= delta
+	if _gatillo <= 0.0:
+		_gatillo = _azar.randf_range(1.5, 2.8)
+		escuadra.tira(self, blanco)
+
+
+func _atender(delta: float) -> void:
+	var donde := jugador.global_position if paciente == null else paciente.global_position
+	if Vector2(donde.x - position.x, donde.z - position.z).length() > 1.7:
+		postura = 0
+		_curando = 0.0
+		_ir(donde, 6.5, delta, 1.6)
+		return
+	postura = 1
+	_quieto(delta, _rumbo(donde))
+	_curando += delta
+	if _curando >= TARDA_EN_CURAR:
+		_curando = 0.0
+		estado = Estado.SIGUE
+		escuadra.curo(paciente)
+
+
+## Un tiro que le toca. Verdadero si lo dejó en el suelo.
+func herir(dano: float) -> bool:
+	if not en_forma():
+		return false
+	vida = maxf(0.0, vida - dano)
+	if vida > 0.0:
+		return false
+	estado = Estado.HERIDO
+	blanco = null
+	return true
+
+
+func levantar() -> void:
+	vida = 70.0
+	estado = Estado.SIGUE
+
+
+func _mostrar(rapidez: float, delta: float) -> void:
+	moviendose = rapidez > 0.3
+	figura.alzada = blanco != null
+	if blanco != null:
+		var d := blanco.centro() - ojos()
+		figura.apunte = atan2(d.y, Vector2(d.x, d.z).length())
+	figura.animar(rapidez, delta, postura)
+	var echado := clampf((1.02 - OJOS[postura]) / 0.66, 0.0, 1.0)
+	_sombra.visible = visible
+	_sombra.global_transform = mundo.plano_sombra(global_position, 0.34 + 0.4 * echado, OJOS[postura] * 1.1)

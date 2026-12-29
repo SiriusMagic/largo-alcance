@@ -25,6 +25,7 @@ var _colgada: Node3D       ## el fusil de apoyo a la espalda
 var _culata: Node3D        ## la pistola en su funda
 var arma := &"rifle"       ## la que tiene lista
 var alzada := false        ## apuntando o recién disparada; si no, la lleva baja
+var solo_apoyo := false    ## los de tu escuadra: solo llevan el fusil, sin rifle largo ni telémetro en la mano
 var apunte := 0.0          ## cuánto sube o baja la vista, en radianes
 var _alza := 0.0
 var _posado := false       ## en un retrato: los brazos son los de `posar`
@@ -65,6 +66,7 @@ func _armar() -> void:
 	_cuerpo.position.y = CADERA
 	_torso()
 	_mochila()
+	_de_rol()
 	_cabeza()
 	_hacer_brazos()
 	for lado: float in [-1.0, 1.0]:
@@ -230,6 +232,45 @@ func _mochila() -> void:
 	_parche(Vector2(0.105, 0.062), Vector3(0, 0.472, 0.3895), Vector3(-0.10, 0, 0))
 
 
+## Lo que distingue a los de tu escuadra: la radio con su antena, la cruz del médico o el catalejo del observador.
+func _de_rol() -> void:
+	var rol: StringName = traje.get(&"rol", &"")
+	if rol == &"":
+		return
+	var m := Molde.new()
+	var negro := Colores.metal()
+	match rol:
+		&"operador_radio":
+			m.poner(Molde.bloque(Vector3(0.20, 0.26, 0.09), 6.0), Colores.liso(Color("3c4232"), 0.7), Transform3D(Basis(), Vector3(0.02, 0.50, 0.415)))
+			m.poner(Molde.bloque(Vector3(0.17, 0.04, 0.07), 6.0), negro, Transform3D(Basis(), Vector3(0.02, 0.645, 0.415)))
+			var antena := Molde.barra(Vector3(0.09, 0.62, 0.40), Vector3(0.13, 1.45, 0.52), 0.007, 0.003, 6)
+			m.poner(antena[0], negro, antena[1])
+			m.poner(Molde.tubo([[0.0, 0.014, 0.014], [0.09, 0.012, 0.012]], 2.0, 8), negro, Transform3D(Basis(), Vector3(0.09, 0.62, 0.40)))
+		&"medico_campo":
+			var tela := Colores.tela(Color("8d8a78"))
+			m.poner(Molde.bloque(Vector3(0.22, 0.22, 0.05), 5.0), tela, Transform3D(Basis(), Vector3(0, 0.45, 0.385)))
+			for medida: Vector3 in [Vector3(0.13, 0.042, 0.012), Vector3(0.042, 0.13, 0.012)]:
+				m.poner(Molde.bloque(medida, 8.0), Colores.liso(Color("9c2f28"), 0.8), Transform3D(Basis(), Vector3(0, 0.45, 0.413)))
+		&"observador":
+			m.poner(Molde.tubo([[0.0, 0.040, 0.040], [0.05, 0.036, 0.036], [0.30, 0.036, 0.036], [0.33, 0.046, 0.046], [0.42, 0.046, 0.046]], 2.0, 16), Colores.liso(Color("4a4a38"), 0.6), Transform3D(Basis(Vector3.BACK, 0.12), Vector3(-0.235, 0.16, 0.27)))
+	m.en(_cuerpo)
+
+
+## Las gafas nocturnas en el casco: levantadas, o sobre los ojos.
+func _gafas(m: Molde) -> void:
+	var como: StringName = traje.get(&"gafas", &"")
+	if como == &"" or not traje[&"cabeza"] in Inventario.CON_MONTURA:
+		return
+	var negro := Colores.polimero()
+	var giro := Basis(Vector3.RIGHT, 0.0 if como == &"puestas" else 1.15)
+	var eje := Vector3(0, 0.165, -0.150)
+	var base := Transform3D(giro, eje)
+	m.poner(Molde.bloque(Vector3(0.030, 0.085, 0.022), 5.0), negro, base * Transform3D(Basis(), Vector3(0, -0.040, -0.008)))
+	for x: float in [-0.031, 0.031]:
+		m.poner(Molde.tubo([[-0.028, 0.016, 0.016], [-0.022, 0.021, 0.021], [0.030, 0.020, 0.020], [0.036, 0.025, 0.025], [0.066, 0.025, 0.025]], 2.0, 14), negro, base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.100, 0.0)))
+		m.poner(Molde.tubo([[0.066, 0.019, 0.019], [0.067, 0.018, 0.018]], 2.0, 14), Colores.liso(Color("2f6b45"), 0.15, 0.4), base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.100, 0.0)))
+
+
 func _cabeza() -> void:
 	_cuello.position.y = 0.695
 	_cuerpo.add_child(_cuello)
@@ -268,6 +309,7 @@ func _cabeza() -> void:
 			m.poner(pata[0], aro, pata[1])
 		m.poner(Molde.bloque(Vector3(0.018, 0.004, 0.004), 4.0), aro, Transform3D(Basis(), Vector3(0, 0.062, -0.113)))
 	_sombrero(m)
+	_gafas(m)
 	if traje[&"oidos"] != &"":
 		_audifonos(m)
 	m.en(_cuello)
@@ -647,6 +689,8 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 		brazos.visible = cual == arma and not _posado
 		# Baja junto al cuerpo; al apuntar sube y sigue a la vista
 		brazos.rotation.x = inclinar + lerpf(-0.62 if cual == &"pistola" else -0.42, (0.0 if cual == &"pistola" else 0.16) + apunte, _alza) - (1.0 - smoothstep(0.0, 1.0, _saque)) * 0.9
+	if solo_apoyo:
+		_rifle_espalda.visible = false
 	if _colgada != null:
 		_colgada.visible = arma != &"larga"
 	if _culata != null:

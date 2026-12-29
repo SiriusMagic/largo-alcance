@@ -27,6 +27,7 @@ var grados := 18
 var canon := 76.0                   ## limpieza del cañón, 0 a 100
 var cerrojo := 84.0                 ## lubricación
 var supresor := 8.0                 ## desgaste
+var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
@@ -261,8 +262,8 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe"]
-const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "pila_radio", "temperatura", "torcedura", "humedad", "sucia"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "canon", "cerrojo", "supresor", "informe", "escuadra"]
+const CUERPO: Array[String] = ["salud", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
 	var d := {"version": 1, "ropa": vestuario.puesto, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
@@ -281,7 +282,7 @@ static func de_texto(texto: String) -> Campana:
 	if not d is Dictionary or d.get("version") != 1:
 		return c
 	for n in SUELTOS:
-		c.set(n, d[n])
+		c.set(n, d.get(n, c.get(n)))      # lo que una partida vieja no traía queda como nuevo
 	for n in CUERPO:
 		c.vida.set(n, d.cuerpo.get(n, c.vida.get(n)))
 	c.vestuario.puesto = d.ropa

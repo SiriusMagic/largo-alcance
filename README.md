@@ -1,10 +1,14 @@
 # Largo Alcance (nombre provisional)
 
-Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas las placas con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Unos 50 talibanes patrullan la aldea, el camino y el campamento del norte: te oyen y te ven según tu ruido, tu postura, tu ropa, la maleza y la lluvia.
+Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas el blanco con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Unos 50 talibanes patrullan la aldea, el camino y el campamento del norte: te oyen y te ven según tu ruido, tu postura, tu ropa, la maleza y la lluvia.
 
 En el encargo de noche, un helicóptero te deja a 5 km. Caminas por el cauce hasta el punto de tiro, a 2 km del objetivo, disparas y vuelves al Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla.
 
 Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llamas al helicóptero. Tarda 110 segundos y espera 45 en tierra. Mientras tanto, los que lo oyen corren hacia allá y una camioneta trae a cuatro más desde la aldea. Un tiro perforante al motor, o dos comunes, la detiene. Si no subes se va, y hay que llamarlo otra vez.
+
+En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás, el de la radio suma señal, y el médico te cura cuatro veces. Con ÓRDENES les dices que te sigan, que esperen o cuándo disparar.
+
+RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros.
 
 Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. Todo sin internet; la partida se guarda en el teléfono.
 
@@ -44,6 +48,10 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/patrullas.gd` | Cuántos talibanes hay (`TOTAL`), sus rutas, cuántos disparan a la vez y a qué distancia oyen un tiro |
 | `juego/guardia.gd` | Cómo ve, oye, sospecha, busca y dispara cada uno. La vista está en `VISTA` |
 | `juego/figura_guardia.gd` | Cómo se ven |
+| `juego/caminante.gd` | Andar por el valle y rodear obstáculos; lo usan los talibanes y tu escuadra |
+| `juego/escuadra.gd` | Tus tres compañeros: puestos, qué ve el observador, curas y órdenes |
+| `juego/companero.gd` | Cómo sigue, pelea, cae y cura cada uno |
+| `juego/nocturna.gdshader` | El filtro de las gafas nocturnas. Batería y color están en `armeria.gd` |
 | `juego/supervivencia.gd` | Temperatura, pulso, descanso, agua, comida, piernas, aire y ruido |
 | `juego/clima.gd` | Lluvia y viento. El viento es solo ambiente: no mueve la bala |
 | `juego/colores.gd` | Materiales PBR hechos con ruido (tela, metal, roca, madera) |
@@ -61,9 +69,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## APK
 

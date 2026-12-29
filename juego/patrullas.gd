@@ -3,6 +3,7 @@ extends Node3D
 ## Los talibanes del valle: dónde están, qué oyen y qué pasa cuando te descubren.
 
 const TOTAL := 46                ## con los cuatro de la camioneta son 50
+const ESCONDIDOS := 12           ## esperan tras las rocas
 const TIRAN := 4                 ## cuántos te disparan a la vez; los demás se cubren
 const OIDO_TIRO := 620.0         ## metros a los que se oye el rifle con silenciador, sin lluvia
 const OIDO_HELICOPTERO := 1100.0
@@ -54,6 +55,7 @@ func desplegar(juego: Principal) -> void:
 			jefe = g
 			g.es_jefe = true
 		add_child(g)
+	_esconder(con_jefe, 31 + rutas.size())
 	if juego.campana.operacion != &"" and Operaciones.LISTA[juego.campana.operacion].guardias:
 		camioneta = Camioneta.new()
 		camioneta.juego = juego
@@ -90,9 +92,57 @@ func _mas(de_noche: bool) -> Array[PackedVector2Array]:
 				tramo.append(tramo[0])
 				tramo.remove_at(0)
 			lista.append(tramo)
-	while lista.size() + (11 if de_noche else 6) > TOTAL:
+	while lista.size() + (11 if de_noche else 6) > TOTAL - ESCONDIDOS:
 		lista.pop_back()
 	return lista
+
+
+## Los que no patrullan: cada uno tras una roca grande, del lado que no se ve desde donde llegas.
+func _esconder(de_noche: bool, semilla: int) -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 5 if de_noche else 6
+	var desde := Operaciones.PUNTO_DE_TIRO if de_noche else Vector2(0, 1078)
+	var lejos_de: Array[Vector2] = [Vector2(0, 1078), Operaciones.PUNTO_DE_TIRO, Operaciones.ATERRIZAJE]
+	var elegidas: Array[Vector2] = []
+	var rocas := principal.mundo.guaridas.duplicate()
+	var faltan := ESCONDIDOS
+	while faltan > 0 and not rocas.is_empty():
+		var k := azar.randi_range(0, rocas.size() - 1)
+		var r: Vector3 = rocas[k]
+		rocas.remove_at(k)
+		var c := Vector2(r.x, r.y)
+		if (c.y > 860.0 if not de_noche else c.y > 420.0) or lejos_de.any(func(p: Vector2) -> bool: return p.distance_to(c) < 170.0) or elegidas.any(func(p: Vector2) -> bool: return p.distance_to(c) < 95.0):
+			continue
+		var fuera := (c - desde).normalized()
+		var radio := r.z * 1.35 + 0.35
+		var lado := 1.0 if faltan % 2 == 0 else -1.0
+		var ruta := PackedVector2Array()
+		for giro: float in [0.0, 0.95, 1.85, 0.95]:
+			ruta.append(c + fuera.rotated(giro * lado) * radio)
+		if not _cabe(ruta):
+			continue
+		elegidas.append(c)
+		var g := _nuevo(ruta, semilla + ESCONDIDOS - faltan)
+		g.escondido = true
+		g.vigila = desde
+		add_child(g)
+		faltan -= 1
+
+
+## Que no haya otra roca, un árbol o un barranco en el sitio.
+func _cabe(ruta: PackedVector2Array) -> bool:
+	var espacio := principal.get_world_3d().direct_space_state
+	var alto := principal.mundo.altura(ruta[0].x, ruta[0].y)
+	for p in ruta:
+		var y := principal.mundo.altura(p.x, p.y)
+		if absf(y - alto) > 1.3:
+			return false
+		var q := PhysicsPointQueryParameters3D.new()
+		q.position = Vector3(p.x, y + 1.0, p.y)
+		q.collision_mask = 1
+		if not espacio.intersect_point(q, 1).is_empty():
+			return false
+	return true
 
 
 func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
@@ -256,6 +306,10 @@ func _al_caer(caido: Guardia) -> void:
 
 func _al_disparar(g: Guardia, dano: float) -> void:
 	var d := g.global_position.distance_to(principal.jugador.global_position)
+	if dano <= 0.0 and is_instance_valid(principal.escuadra):
+		principal.escuadra.les_tiran(g)
+	if d < 120.0 and not principal.jugador.camara_activa().is_position_behind(g.centro()):
+		principal.deslumbrar(0.35 * (1.0 - d / 150.0))
 	# La bala llega antes que el estampido
 	get_tree().create_timer(d / 700.0, false).timeout.connect(func() -> void: principal.recibir_tiro(g, dano))
 	get_tree().create_timer(d / Principal.SONIDO, false).timeout.connect(func() -> void: principal.sonar(&"disparo", -10.0 - d / 22.0, 1.35))
