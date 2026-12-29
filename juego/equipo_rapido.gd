@@ -310,10 +310,12 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 	var foto := Rect2(caja.position + Vector2(8, 26), caja.size - Vector2(16, 34))
 	if ancha:
 		foto = Rect2(caja.position + Vector2(caja.size.x * 0.30, 6), Vector2(caja.size.x * 0.52, caja.size.y - 12))
+	elif r[0] == &"armadura":
+		foto = Rect2(caja.position + Vector2(caja.size.x * 0.44, 28), Vector2(caja.size.x * 0.18, caja.size.y - 34))
 	elif not chica:
 		foto = Rect2(caja.position + Vector2(caja.size.x * 0.42, 8), Vector2(caja.size.x * 0.34, caja.size.y - 16))
 	_foto_en(o.id if o != null else r[4], foto, 1.0 if o != null else 0.14)
-	_texto_max_izq(r[1], caja.position + Vector2(10, 18), 21, LETRA if o != null else APAGADO, caja.size.x * (0.94 if chica else 0.55))
+	_texto_max_izq(r[1], caja.position + Vector2(10, 18), 21, LETRA if o != null else APAGADO, caja.size.x * (0.94 if chica else (0.80 if r[0] == &"armadura" else 0.55)))
 	if o == null:
 		if not chica:
 			_texto_en("Vacía", caja.position + Vector2(10, caja.size.y - 18), 20, APAGADO)
@@ -323,7 +325,7 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 	if r[0] == &"armadura":
 		for k in 2:
 			var p: Objeto = null if suyos[k].objetos.is_empty() else suyos[k].objetos[0]
-			_texto_der("%s %s" % [["Frente", "Atrás"][k], "—" if p == null else "%d %%" % ceili(p.estado)], Vector2(caja.end.x - 10, caja.position.y + 24 + k * 30), 20, APAGADO if p == null else _color_estado(p), true)
+			_texto_der("%s %s" % [["Frente", "Atrás"][k], "—" if p == null else "%d %%" % ceili(p.estado)], Vector2(caja.end.x - 10, caja.position.y + 44 + k * 27), 19, APAGADO if p == null else _color_estado(p), true)
 	elif not chica:
 		var dice := _medida(o)
 		if dice != "":

@@ -184,7 +184,7 @@ func _draw() -> void:
 		_arrastre_base()
 	if _aviso_tiempo > 0.0:
 		var ancho := _ancho(_aviso, 30) + 56
-		var donde := Vector2(size.x * 0.5, size.y - 40)
+		var donde := Vector2(size.x * 0.5, size.y - 40) if ranura_abierta == &"" else Vector2(size.x * 0.68, size.y - 132)
 		draw_style_box(_caja_estilo(Color(0.03, 0.04, 0.05, 0.95), 14), Rect2(donde - Vector2(ancho * 0.5, 27), Vector2(ancho, 54)))
 		_texto(_aviso, donde, 30, _aviso_color)
 

@@ -105,7 +105,7 @@ func correr() -> void:
 			hud._ubicar_botones()
 			await esperar(0.7)
 			var desde := Mando.caja(&"saltar", hud.size, hud._margen).get_center()
-			var va := Vector2(-260, -170)
+			var va := Vector2(300, 175)
 			en_hud("baja", desde, Vector2.ZERO)
 			for i in 24:
 				en_hud("mueve", desde + va * smoothstep(0.0, 1.0, (i + 1) / 24.0), va / 24.0)
