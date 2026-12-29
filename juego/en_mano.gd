@@ -31,6 +31,9 @@ var _demora := Vector2.ZERO
 var _fase := 0.0
 var _anda := 0.0
 var _respira := 0.0
+var _sena := &""                  ## la que está haciendo la mano izquierda
+var _tiempo_sena := 9.0
+var _manos_sena := {}             ## forma de la mano -> nodo
 
 static var _de_cerca := {}
 
@@ -62,7 +65,106 @@ func rehacer(traje: Dictionary) -> void:
 		nodo.add_child(izquierda)
 		add_child(nodo)
 		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": _boca(id)}
+	_hacer_manos_sena(traje)
 	_ver()
+
+
+# --- Señas ----------------------------------------------------------------------
+
+const TARDA_LA_SENA := 1.35
+const FORMA_SENA := {&"orden_alto": &"abierta", &"orden_agrupar": &"abierta", &"orden_emboscada": &"puno", &"orden_cubrirse": &"abierta",
+	&"orden_retirada": &"abierta", &"orden_flanquear": &"filo", &"orden_sigilo": &"indice", &"orden_avanzar": &"filo"}
+
+func senalar(cual: StringName) -> void:
+	if FORMA_SENA.has(cual):
+		_sena = cual
+		_tiempo_sena = 0.0
+
+
+## La izquierda suelta, con el antebrazo: abierta, de canto, en puño y con el índice arriba. La muñeca es el origen y los dedos van hacia arriba.
+func _hacer_manos_sena(traje: Dictionary) -> void:
+	_manos_sena.clear()
+	var guante := Operador.tela_guante(traje)
+	var oscuro := Colores.tela(Color("26272a"))
+	var manga := Operador.tela_torso(traje)
+	for forma: StringName in [&"abierta", &"filo", &"puno", &"indice"]:
+		var m := Molde.new()
+		var anillos := []
+		for k in 13:
+			var t := k / 12.0
+			anillos.append([-0.050 - t * 0.34, lerpf(0.034, 0.056, t) + 0.0028 * sin(k * 2.4), lerpf(0.032, 0.052, t) + 0.0024 * sin(k * 2.1), 0.0018 * sin(k * 1.3), 0.0018 * cos(k * 1.9)])
+		anillos.reverse()
+		m.poner(Molde.tubo(anillos, 2.0, 18), manga)
+		m.poner(Molde.tubo([[-0.062, 0.035, 0.031], [-0.052, 0.0375, 0.034], [-0.022, 0.0365, 0.033], [-0.010, 0.033, 0.026]], 2.0, 18), guante)
+		m.poner(Molde.tubo([[-0.012, 0.0325, 0.0225], [0.012, 0.0335, 0.0185]], 2.6, 18), oscuro)
+		# Palma: ancha y delgada. La cara de la palma mira a -Z, lejos de ti
+		m.poner(Molde.tubo([[0.008, 0.031, 0.0165], [0.034, 0.039, 0.0175], [0.066, 0.042, 0.0165], [0.088, 0.040, 0.0135], [0.094, 0.034, 0.010]], 2.7, 20), guante)
+		for i in 4:
+			var x := 0.0315 - i * 0.021
+			var largo: float = [0.074, 0.083, 0.078, 0.060][i]
+			var abre := (1.5 - i) * (0.012 if forma == &"abierta" else 0.001)
+			var base := Vector3(x, 0.084, 0.0)
+			if forma == &"puno" or (forma == &"indice" and i > 0):
+				_dedo(m, guante, [base, base + Vector3(0, 0.026, -0.012), base + Vector3(0, 0.012, -0.040), base + Vector3(0, -0.018, -0.032)], 0.0112)
+			else:
+				_dedo(m, guante, [base, base + Vector3(abre * 0.5, largo * 0.45, 0.001), base + Vector3(abre * 0.85, largo * 0.76, -0.002), base + Vector3(abre, largo, -0.006)], 0.0108)
+			# Nudillo duro sobre el dorso
+			m.poner(Molde.bola(0.0098, 0.0125, 0.0062), oscuro, Transform3D(Basis(), base + Vector3(0, -0.004, 0.0125)))
+		if forma == &"abierta":
+			_dedo(m, guante, [Vector3(0.026, 0.026, -0.004), Vector3(0.056, 0.052, -0.010), Vector3(0.071, 0.080, -0.012)], 0.0125)
+		elif forma == &"filo":
+			_dedo(m, guante, [Vector3(0.028, 0.026, -0.006), Vector3(0.045, 0.054, -0.012), Vector3(0.042, 0.084, -0.014)], 0.0122)
+		else:
+			_dedo(m, guante, [Vector3(0.026, 0.030, -0.008), Vector3(0.036, 0.058, -0.034), Vector3(0.008, 0.070, -0.050)], 0.0125)
+		var nodo := Node3D.new()
+		m.en(nodo)
+		for hijo in nodo.get_children():
+			_acercar(hijo as MeshInstance3D)
+		nodo.visible = false
+		add_child(nodo)
+		_manos_sena[forma] = nodo
+
+
+## Sube, hace el gesto dos veces y vuelve al arma. Devuelve cuánto está arriba, de 0 a 1.
+func _mover_sena(delta: float) -> float:
+	_tiempo_sena += delta
+	var u := _tiempo_sena / TARDA_LA_SENA
+	var arriba := smoothstep(0.0, 0.20, u) * (1.0 - smoothstep(0.80, 1.0, u))
+	for forma: StringName in _manos_sena:
+		(_manos_sena[forma] as Node3D).visible = u < 1.0 and FORMA_SENA.get(_sena, &"") == forma
+	if u >= 1.0:
+		return 0.0
+	var g := clampf((u - 0.18) / 0.64, 0.0, 1.0)
+	var va := sin(g * TAU * 2.0)
+	var ida := 0.5 - 0.5 * cos(g * TAU * 2.0)
+	var lugar := Vector3(-0.155, -0.075, -0.44)
+	var giro := Vector3(0.10, 0.12, 0.10)
+	match _sena:
+		&"orden_alto":
+			lugar += Vector3(0, 0, -0.035 * smoothstep(0.0, 0.25, g))
+		&"orden_agrupar":
+			lugar += Vector3(cos(g * TAU * 2.0) * 0.050, 0.035 + sin(g * TAU * 2.0) * 0.030, 0.0)
+			giro += Vector3(-0.15, 0, -va * 0.25)
+		&"orden_emboscada":
+			lugar += Vector3(0.015, -0.02, 0)
+		&"orden_cubrirse":
+			lugar += Vector3(0.02, 0.030 - ida * 0.095, -0.03)
+			giro = Vector3(-1.22, 0.10, 0.12)
+		&"orden_retirada":
+			lugar += Vector3(-0.02, 0.0, -0.05 + ida * 0.13)
+			giro += Vector3(-0.55 + ida * 1.15, 0, 0.12)
+		&"orden_flanquear":
+			lugar += Vector3(-0.02 + sin(g * PI) * 0.03 + g * 0.09, 0.03 * sin(g * PI), -0.05)
+			giro = Vector3(-0.55, 0.9 - g * 1.6, -0.35)
+		&"orden_sigilo":
+			lugar = Vector3(-0.050, -0.165, -0.33)
+			giro = Vector3(0.05, 0.25, -0.10)
+		&"orden_avanzar":
+			lugar += Vector3(0.0, 0.0, 0.03 - ida * 0.10)
+			giro += Vector3(0.30 - ida * 1.45, 0, 0)
+	var nodo: Node3D = _manos_sena[FORMA_SENA[_sena]]
+	nodo.transform = Transform3D(Basis.from_euler(giro), lugar + Vector3(-0.10, -0.30, 0.12) * (1.0 - arriba))
+	return arriba
 
 
 static func _boca(id: StringName) -> float:
@@ -228,6 +330,10 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	var apunta := smoothstep(0.0, 1.0, j._apunta) * (1.0 - _pared)
 	var baja := 1.0 - smoothstep(0.0, 1.0, _saque)
 	var mete := sin(PI * clampf(recarga, 0.0, 1.0))
+	var hace_sena := _mover_sena(delta) if recarga <= 0.0 else 0.0
+	if recarga > 0.0:
+		_tiempo_sena = 9.0
+		_mover_sena(0.0)
 	var suelto := 1.0 - apunta * 0.88
 	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if arma == &"rifle" else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
@@ -236,6 +342,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	lugar += Vector3(-0.05, -0.07, 0.05) * _corre * (1.0 - apunta)
 	lugar += Vector3(-0.02, -0.055, 0.02) * mete
 	lugar += Vector3(0.0, -0.30, 0.06) * baja
+	lugar += Vector3(0.012, -0.022, 0.01) * hace_sena
 	lugar += Vector3(0.02, -0.04, 0.16) * _pared
 	if j.saltando:
 		lugar.y -= clampf(j.velocity.y * 0.006, -0.03, 0.03)
@@ -249,5 +356,6 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	giro += Vector3(0.85, 0.35, 0.0) * _pared
 	nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
 	# La izquierda va por el cargador y vuelve
-	(a.izquierda as Node3D).position = Vector3(-0.03, -0.20, 0.10) * smoothstep(0.15, 0.6, mete)
+	(a.izquierda as Node3D).position = Vector3(-0.03, -0.20, 0.10) * smoothstep(0.15, 0.6, mete) + Vector3(-0.08, -0.24, 0.12) * hace_sena
+	(a.izquierda as Node3D).visible = hace_sena < 0.55
 	(a.izquierda as Node3D).rotation = Vector3(-0.35, 0, 0.2) * smoothstep(0.15, 0.6, mete)

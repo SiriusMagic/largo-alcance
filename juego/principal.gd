@@ -1473,12 +1473,13 @@ func _al_tocar(id: StringName) -> void:
 	if String(id).begins_with("orden_"):
 		hud.ordenes = false
 		escuadra.ordenar(id)
+		jugador.en_mano.senalar(id)
 		return
 	if String(id).begins_with("cfg_") and id != &"cfg_volver":
 		cambiar_ajuste(id)
 		return
 	# Apuntar, acostarse o disparar corta la carrera
-	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"registrar"]:
+	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"menu_2", &"registrar"]:
 		hud.carrera = false
 	match id:
 		&"mochila":
@@ -1501,7 +1502,7 @@ func _al_tocar(id: StringName) -> void:
 			jugador.inclinar(-1.0)
 		&"inclinar_der":
 			jugador.inclinar(1.0)
-		&"recargar_valle":
+		&"recargar_valle", &"municion":
 			empezar_a_recargar()
 		&"arma_1", &"arma_2":
 			var otra: StringName = &"rifle" if id == &"arma_1" else hud._segunda()
@@ -1554,8 +1555,8 @@ func _al_tocar(id: StringName) -> void:
 				sonar(&"clic", -10.0)
 			else:
 				_cambiar_vista(Jugador.Vista.VALLE)
-		&"menu", &"config":
-			_abrir(id)
+		&"menu", &"menu_2", &"config":
+			_abrir(&"config" if id == &"config" else &"menu")
 		&"editor":
 			_abrir(id)
 			hud.abrir_editor()
@@ -1623,8 +1624,11 @@ func _al_tocar(id: StringName) -> void:
 			trato = escuadra.para_tratar() if trato == null else null
 		&"trato_cerrar":
 			trato = null
-		&"ordenes":
+		&"ordenes", &"senas":
 			hud.ordenes = not hud.ordenes
+		&"ver_chaleco", &"ver_cargadores", &"ver_granadas":
+			_abrir_mochila(null)
+			pantalla_mochila.saltar_a(&"chaleco")
 		&"curar":
 			escuadra.pedir_cura()
 		&"atender":
@@ -1957,6 +1961,8 @@ func disparar() -> void:
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(jugador.ojos(), va * Balistica.VELOCIDAD)
 	patrullas.se_oyo_un_tiro(jugador.global_position, tipo == &"trazadora", datos.fuerte)
+	if is_instance_valid(escuadra):
+		escuadra.dispaste()
 	if fauna != null:
 		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float))
 	deslumbrar(0.22 if tipo == &"trazadora" else 0.12)
@@ -2081,6 +2087,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
 	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
 	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte)
+	if is_instance_valid(escuadra):
+		escuadra.dispaste()
 	if fauna != null:
 		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float))
 	deslumbrar(0.40)

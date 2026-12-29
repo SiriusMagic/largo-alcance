@@ -547,3 +547,122 @@ static func visto(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 static func equis(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	for lado: float in [-1.0, 1.0]:
 		d.draw_line(c + Vector2(-t * 0.6 * lado, -t * 0.6), c + Vector2(t * 0.6 * lado, t * 0.6), color, t * 0.2, true)
+
+
+# --- Señas de mano ---------------------------------------------------------------
+
+const _TINTA := Color(0.07, 0.08, 0.09)
+
+## Trazo grueso de puntas redondas: un dedo, un antebrazo.
+static func _trazo(d: CanvasItem, puntos: Array, grueso: float, color: Color) -> void:
+	for i in puntos.size():
+		d.draw_circle(puntos[i], grueso * 0.5, color, true, -1.0, true)
+		if i > 0:
+			d.draw_line(puntos[i - 1], puntos[i], color, grueso, true)
+
+
+static func _flecha(d: CanvasItem, punta: Vector2, hacia: Vector2, t: float, color: Color) -> void:
+	var lado := hacia.orthogonal()
+	d.draw_colored_polygon(PackedVector2Array([punta + hacia * t, punta - hacia * t * 0.55 + lado * t * 0.85, punta - hacia * t * 0.55 - lado * t * 0.85]), color)
+
+
+## Mano abierta vista por la palma. `giro` la inclina.
+static func _palma(d: CanvasItem, c: Vector2, t: float, color: Color, giro := 0.0) -> void:
+	var en := func(x: float, y: float) -> Vector2: return c + Vector2(x, y).rotated(giro) * t
+	var palma := PackedVector2Array()
+	for q: Vector2 in [Vector2(-0.44, -0.02), Vector2(0.44, -0.04), Vector2(0.45, 0.42), Vector2(0.30, 0.74), Vector2(0.26, 1.0), Vector2(-0.24, 1.0), Vector2(-0.28, 0.72), Vector2(-0.45, 0.36)]:
+		palma.append(en.call(q.x, q.y))
+	d.draw_colored_polygon(palma, color)
+	var dedos: Array = [[-0.34, 0.02, -0.46, -0.58], [-0.115, -0.02, -0.15, -0.88], [0.115, -0.02, 0.14, -0.90], [0.34, 0.02, 0.42, -0.66]]
+	for q: Array in dedos:
+		_trazo(d, [en.call(q[0], q[1]), en.call(q[2], q[3])], t * 0.195, color)
+	_trazo(d, [en.call(-0.30, 0.52), en.call(-0.66, 0.24), en.call(-0.86, -0.08)], t * 0.21, color)
+
+
+## Palma arriba: alto.
+static func sena_alto(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c, t, color)
+
+
+## La mano en alto, con la vuelta que llama a juntarse.
+static func sena_agrupar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c + Vector2(0, t * 0.18), t * 0.66, color)
+	d.draw_arc(c, t * 1.02, -PI * 1.12, PI * 0.16, 40, color, t * 0.13, true)
+	var a := PI * 0.16
+	_flecha(d, c + Vector2.from_angle(a) * t * 1.02, Vector2.from_angle(a + PI * 0.5), t * 0.24, color)
+
+
+## Puño cerrado, de frente.
+static func sena_emboscada(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.66, -0.35) * t, c + Vector2(0.62, -0.35) * t, c + Vector2(0.66, 0.30) * t, c + Vector2(0.34, 0.62) * t, c + Vector2(0.32, 1.0) * t, c + Vector2(-0.32, 1.0) * t, c + Vector2(-0.36, 0.62) * t, c + Vector2(-0.68, 0.28) * t]), color)
+	for i in 4:
+		var x := -0.49 + i * 0.325
+		_trazo(d, [c + Vector2(x, -0.46) * t, c + Vector2(x, 0.02) * t], t * 0.33, color)
+		if i > 0:
+			d.draw_line(c + Vector2(x - 0.1625, -0.66) * t, c + Vector2(x - 0.1625, 0.16) * t, _TINTA, t * 0.055, true)
+	_trazo(d, [c + Vector2(-0.62, 0.16) * t, c + Vector2(-0.30, 0.34) * t, c + Vector2(0.22, 0.30) * t], t * 0.36, _TINTA)
+	_trazo(d, [c + Vector2(-0.66, 0.10) * t, c + Vector2(-0.30, 0.34) * t, c + Vector2(0.22, 0.30) * t], t * 0.25, color)
+
+
+## La mano plana que baja.
+static func sena_cubrirse(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_trazo(d, [c + Vector2(1.0, -0.88) * t, c + Vector2(0.42, -0.52) * t], t * 0.36, color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(0.50, -0.72) * t, c + Vector2(0.10, -0.66) * t, c + Vector2(-0.30, -0.54) * t, c + Vector2(-0.30, -0.26) * t, c + Vector2(0.26, -0.24) * t, c + Vector2(0.58, -0.38) * t]), color)
+	_trazo(d, [c + Vector2(-0.25, -0.41) * t, c + Vector2(-0.95, -0.28) * t], t * 0.22, color)
+	_trazo(d, [c + Vector2(0.16, -0.30) * t, c + Vector2(-0.18, -0.06) * t], t * 0.19, color)
+	for i in 2:
+		var y := 0.28 + i * 0.40
+		d.draw_polyline(PackedVector2Array([c + Vector2(-0.52, y) * t, c + Vector2(-0.06, y + 0.30) * t, c + Vector2(0.40, y) * t]), color, t * 0.15, true)
+
+
+## La mano barre hacia atrás.
+static func sena_retirada(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c + Vector2(-0.34, -0.10) * t, t * 0.72, color, PI * 0.90)
+	d.draw_arc(c + Vector2(0.44, -0.24) * t, t * 0.42, PI * 1.05, TAU, 24, color, t * 0.15, true)
+	d.draw_line(c + Vector2(0.86, -0.26) * t, c + Vector2(0.86, 0.50) * t, color, t * 0.15, true)
+	_flecha(d, c + Vector2(0.86, 0.62) * t, Vector2.DOWN, t * 0.30, color)
+
+
+## La mano que dibuja la curva por el costado.
+static func sena_flanquear(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c + Vector2(0.38, 0.14) * t, t * 0.72, color, 0.34)
+	var p := PackedVector2Array()
+	for i in 21:
+		var a := lerpf(PI * 0.62, PI * 1.36, i / 20.0)
+		p.append(c + Vector2(0.10, 0.04) * t + Vector2(cos(a) * 1.02, sin(a) * 0.98) * t)
+	d.draw_polyline(p, color, t * 0.15, true)
+	_flecha(d, p[20], (p[20] - p[18]).normalized(), t * 0.29, color)
+
+
+## El índice sobre los labios.
+static func sena_sigilo(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	# La cara: solo el contorno, la nariz y los labios
+	d.draw_arc(c + Vector2(0, -0.10) * t, t * 0.92, PI * 0.80, PI * 2.20, 40, color, t * 0.12, true)
+	for lado: float in [-1.0, 1.0]:
+		_trazo(d, [c + Vector2(lado * 0.52, -0.42) * t, c + Vector2(lado * 0.28, -0.40) * t], t * 0.12, color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.46, 0.16) * t, c + Vector2(-0.14, 0.02) * t, c + Vector2(0.14, 0.02) * t, c + Vector2(0.46, 0.16) * t, c + Vector2(0.14, 0.32) * t, c + Vector2(-0.14, 0.32) * t]), color)
+	_trazo(d, [c + Vector2(0, -0.24) * t, c + Vector2(0, 0.6) * t], t * 0.40, _TINTA)
+	_trazo(d, [c + Vector2(0, -0.24) * t, c + Vector2(0, 0.6) * t], t * 0.23, color)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.16, 0.52) * t, c + Vector2(0.42, 0.50) * t, c + Vector2(0.46, 0.86) * t, c + Vector2(0.26, 1.06) * t, c + Vector2(-0.22, 1.06) * t]), color)
+
+
+## La mano que manda ir adelante.
+static func sena_avanzar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c + Vector2(-0.30, 0.16) * t, t * 0.76, color, 0.30)
+	for i in 2:
+		var q := c + Vector2(0.46 + i * 0.26, -0.06 - i * 0.26) * t
+		d.draw_polyline(PackedVector2Array([q + Vector2(-0.30, -0.34) * t, q + Vector2(0.20, -0.20) * t, q + Vector2(0.34, 0.30) * t]), color, t * 0.15, true)
+
+
+## Guante táctico: nudillos duros y correa.
+static func guante_tactico(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c, t, color)
+	for i in 4:
+		d.draw_line(c + Vector2(-0.34 + i * 0.225 - 0.075, 0.08) * t, c + Vector2(-0.34 + i * 0.225 + 0.075, 0.08) * t, _TINTA, t * 0.13, true)
+	d.draw_line(c + Vector2(-0.24, 0.34) * t, c + Vector2(0.24, 0.34) * t, _TINTA, t * 0.08, true)
+	d.draw_line(c + Vector2(-0.40, 0.72) * t, c + Vector2(0.40, 0.72) * t, _TINTA, t * 0.09, true)
+	d.draw_rect(Rect2(c + Vector2(-0.10, 0.62) * t, Vector2(0.34, 0.20) * t), color)
+	for i in 4:
+		for y: float in [-0.30, -0.56]:
+			var x := -0.34 + i * 0.225
+			d.draw_line(c + Vector2(x * (1.0 - y * 0.35) - 0.08, y) * t, c + Vector2(x * (1.0 - y * 0.35) + 0.08, y) * t, _TINTA, t * 0.05, true)

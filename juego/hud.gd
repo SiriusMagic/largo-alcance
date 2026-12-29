@@ -85,6 +85,9 @@ var _voz_tiempo := 0.0
 var _voz_urge := false
 
 var _dedos := {}                 ## índice del dedo -> qué está tocando
+var _marcada := &""              ## la seña bajo el dedo
+var _desde := Vector2.ZERO
+var _abre := 0.0                 ## la rueda abriéndose, de 0 a 1
 var _palanca_centro := Vector2.ZERO
 var _botones := {}               ## id -> Rect2
 var _tarjeta: Array[Vector2] = []
@@ -135,6 +138,7 @@ func _process(delta: float) -> void:
 	if _voz_tiempo <= 0.0:
 		voz_texto = ""
 	_luz_arcos = move_toward(_luz_arcos, 1.0 if moviendose or tocando(&"aire") else 0.0, delta * 2.0)
+	_abre = move_toward(_abre, 1.0 if ordenes else 0.0, delta / 0.13)
 	jugador.desvio = (centro_mira().y - size.y * 0.5) / size.y
 	_ubicar_botones()
 	_poner_minimapa()
@@ -247,6 +251,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"gafas": va = con_gafas()
 			&"curar": va = curar or herido_cerca
 			&"trato": va = companero_cerca
+			&"senas": va = hay_escuadra()
 		if not va and not todo:
 			continue
 		var caja := Mando.caja(id, size, _margen)
@@ -256,6 +261,14 @@ func _ubicar_valle(todo := false) -> void:
 			_poner(&"atender" if herido_cerca and not todo else &"curar", caja)
 		elif id == &"escuadra":
 			_poner(&"ordenes", caja)
+		elif id == &"ajustes":
+			_poner(&"menu", caja)
+		elif id == &"reloj":
+			_poner(&"menu_2", Rect2(caja.end.x - caja.size.y - 8, caja.position.y, caja.size.y + 8, caja.size.y))
+		elif id == &"equipo":
+			var alto := (caja.size.y - 10.0) / 3.0
+			for i in EQUIPO.size():
+				_poner(EQUIPO[i], Rect2(caja.position + Vector2(0, i * (alto + 5.0)), Vector2(caja.size.x, alto)))
 		elif id == &"rapido":
 			var e := Mando.escala(id)
 			_poner(&"rapido_mas", Rect2(caja.position, Vector2(caja.size.x, 34 * e)))
@@ -282,8 +295,11 @@ func _ubicar_valle(todo := false) -> void:
 	if salida == &"abordar":
 		_botones[salida] = Rect2(w * 0.5 - 170, h * 0.775 - 112, 340, 72)
 	if ordenes and hay_escuadra():
-		for i in ORDENES.size():
-			_botones[ORDENES[i][0]] = Rect2(_centro_ordenes() + (ORDENES[i][2] as Vector2) * 172.0 - Vector2(82, 82), Vector2(164, 164))
+		var c := _centro_ordenes()
+		for i in SENAS.size():
+			_botones[SENAS[i][0]] = Rect2(c + Vector2.from_angle(TAU * i / 8.0 - PI * 0.5) * 236.0 - Vector2(60, 56), Vector2(120, 112))
+		_botones[&"orden_fuego"] = Rect2(c + Vector2(-172, RUEDA.y + 22), Vector2(166, 58))
+		_botones[&"orden_curar"] = Rect2(c + Vector2(6, RUEDA.y + 22), Vector2(166, 58))
 	if eligiendo:
 		var lista := opciones_rapidas()
 		var de: Rect2 = Mando.caja(&"rapido", size, _margen)
@@ -314,7 +330,14 @@ func _segunda() -> StringName:
 
 
 const CANAL: Array = [[&"radio_reportar", "REPORTAR ABATIDOS"], [&"radio_coordenadas", "PEDIR COORDENADAS"], [&"radio_extraccion", "PEDIR EXTRACCIÓN"], [&"radio_abortar", "ABORTAR MISIÓN"]]
-const ORDENES: Array = [[&"orden_seguir", "SEGUIR", Vector2.UP], [&"orden_fuego", "FUEGO", Vector2.RIGHT], [&"orden_curar", "CURARME", Vector2.DOWN], [&"orden_mantener", "MANTENER", Vector2.LEFT]]
+## Las ocho señas, desde arriba y en el sentido del reloj.
+static var SENAS: Array = [
+	[&"orden_alto", ["DETENERSE", "/ ALTO"], "ALTO", Iconos.sena_alto], [&"orden_agrupar", ["AGRUPARSE"], "JUNTOS", Iconos.sena_agrupar],
+	[&"orden_emboscada", ["EMBOSCADA"], "EMBOSC.", Iconos.sena_emboscada], [&"orden_cubrirse", ["CUBRIRSE"], "CUBRIRSE", Iconos.sena_cubrirse],
+	[&"orden_retirada", ["RETIRADA"], "RETIRADA", Iconos.sena_retirada], [&"orden_flanquear", ["FLANQUEAR"], "FLANCO", Iconos.sena_flanquear],
+	[&"orden_sigilo", ["SIGILO"], "SIGILO", Iconos.sena_sigilo], [&"orden_avanzar", ["AVANZAR"], "AVANZAR", Iconos.sena_avanzar]]
+const RUEDA := Vector2(122, 352)      ## radio de adentro y de afuera
+const EQUIPO: Array[StringName] = [&"ver_chaleco", &"ver_cargadores", &"ver_granadas"]
 
 func con_gafas() -> bool:
 	return not inventario.nocturnas.objetos.is_empty()
@@ -330,6 +353,21 @@ func _marco_canal() -> Rect2:
 
 func _centro_ordenes() -> Vector2:
 	return Vector2(size.x * 0.5, size.y * 0.47)
+
+
+## La seña de la rueda que queda bajo ese punto. En el centro, nada.
+func _sena_en(p: Vector2) -> StringName:
+	var va := p - _centro_ordenes()
+	return _sena_hacia(va) if va.length() > RUEDA.x and va.length() < RUEDA.y + 12.0 else &""
+
+
+func _sena_hacia(va: Vector2) -> StringName:
+	return SENAS[posmod(roundi((va.angle() + PI * 0.5) / (TAU / 8.0)), 8)][0]
+
+
+func _rueda_abierta() -> bool:
+	return ordenes and hay_escuadra() and hoja == &"" and jugador.vista == Jugador.Vista.VALLE
+
 
 
 func palanca_base() -> Vector2:
@@ -385,9 +423,23 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 	if hoja == &"editor":
 		_tocar_editor(dedo, donde)
 		return
+	if _rueda_abierta():
+		# La rueda manda sobre lo que tapa: se marca al tocar y se da la seña al soltar
+		if donde.distance_to(_centro_ordenes()) < RUEDA.y + 12.0:
+			_marcada = _sena_en(donde)
+			_dedos[dedo] = &"rueda"
+			return
+		for id: StringName in [&"orden_fuego", &"orden_curar"]:
+			if (_botones.get(id, Rect2()) as Rect2).has_point(donde):
+				_dedos[dedo] = id
+				boton.emit(id)
+				return
 	var id := _boton_en(donde)
 	if id != &"":
 		_dedos[dedo] = id
+		if id == &"senas":
+			_desde = donde
+			_marcada = &""
 		if id in FLECHAS:
 			mantenido = id
 		boton.emit(id)
@@ -395,12 +447,12 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 			_deslizar_sensibilidad(donde.x)
 		return
 	eligiendo = false
-	if ordenes:
-		# Un toque afuera cierra la rueda
+	var del_joystick := donde.x < size.x * 0.42 if palanca_base().x < size.x * 0.5 else donde.x > size.x * 0.58
+	if ordenes and not (del_joystick and donde.y > size.y * 0.55):
+		# Un toque afuera cierra la rueda; el joystick sigue vivo
 		ordenes = false
 		_dedos[dedo] = &"nada"
 		return
-	var del_joystick := donde.x < size.x * 0.42 if palanca_base().x < size.x * 0.5 else donde.x > size.x * 0.58
 	if hoja != &"":
 		_dedos[dedo] = &"nada"
 	elif jugador.vista == Jugador.Vista.VALLE and del_joystick and donde.y > size.y * 0.30 and not _dedos.values().has(&"palanca"):
@@ -459,6 +511,12 @@ func _levantar_dedo(dedo: int) -> void:
 		return
 	if que in SE_MANTIENEN:
 		soltado.emit(que)
+	if (que == &"rueda" or que == &"senas") and _rueda_abierta():
+		if _marcada != &"":
+			boton.emit(_marcada)
+		elif que == &"rueda":
+			ordenes = false
+		_marcada = &""
 
 
 func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
@@ -477,6 +535,12 @@ func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
 		&"vista", &"mira", &"fuego", &"fuego_izq":
 			# Con el dedo en FUEGO o en MIRA también se mueve la vista
 			giro += cuanto
+		&"rueda":
+			_marcada = _sena_en(donde)
+		&"senas":
+			# Sin levantar el dedo del botón: manda la dirección en la que lo corres
+			var va := donde - _desde
+			_marcada = _sena_hacia(va) if va.length() > 42.0 else &""
 		&"cfg_sens":
 			_deslizar_sensibilidad(donde.x)
 		&"ed_mover":
@@ -495,6 +559,7 @@ func soltar_todo(menos: Array[StringName] = []) -> void:
 	giro_libre = Vector2.ZERO
 	mantenido = &""
 	eligiendo = false
+	_marcada = &""
 
 
 # --- Dibujo ---------------------------------------------------------------
@@ -584,7 +649,11 @@ func _mandos() -> void:
 	_indicador_cuerpo()
 	_redondo(&"saltar", "SALTAR", Iconos.saltar)
 	_disparos()
-	_redondo(&"mira", "MIRA", Iconos.reticula, jugador.apuntando, 0.46, 0.26)
+	_redondo(&"mira", "MIRA", Iconos.reticula, jugador.apuntando, 0.42, 0.26)
+	if _botones.has(&"mira"):
+		var caja: Rect2 = _botones[&"mira"]
+		_texto("(MANTENER)" if Ajustes.apuntar == Ajustes.Apuntar.MANTEN else ("(MIXTA)" if Ajustes.apuntar == Ajustes.Apuntar.HIBRIDA else "(TOCAR)"), caja.get_center() + Vector2(0, caja.size.y * 0.40), int(caja.size.x * 0.082), APAGADO, true)
+	_boton_senas()
 	_redondo(&"aire", "AIRE", Iconos.aire)
 	if _botones.has(&"pistola"):
 		_redondo(&"pistola", "", Iconos.nada, arma == &"pistola")
@@ -613,10 +682,11 @@ func _mandos() -> void:
 		var caja: Rect2 = _botones[&"granada"]
 		_texto(str(inventario.cuantos(&"granada")), caja.position + caja.size * Vector2(0.80, 0.82), int(caja.size.x * 0.26), LETRA, true)
 	_redondo(&"recargar_valle", "", Iconos.recargar, cargador == 0 and recargando <= 0.0, 0.52, 0.44)
-	_redondo(&"menu", "", Iconos.engranaje, false, 0.56, 0.44)
+	_ajustes_y_reloj()
+	_arma_en_la_mano()
 	_redondo(&"telemetro", "TELÉMETRO", Iconos.binoculares, false, 0.42)
-	_redondo(&"agacharse", "AGACHARSE", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)
-	_redondo(&"acostarse", "ACOSTARSE", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO, 0.50)
+	_redondo(&"agacharse", "AGACHADO", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)
+	_redondo(&"acostarse", "ACOSTADO", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO, 0.50)
 	_redondo(&"mirar", "", Iconos.ojo, false, 0.52)
 	if _botones.has(&"gafas"):
 		_boton_gafas()
@@ -647,11 +717,13 @@ var _mapa_chico: Minimapa
 func _barra_superior() -> void:
 	_brujula()
 	if juego.energia.destello > 0.6:
-		draw_circle(Vector2(size.x * 0.5, _margen.y + 62), 6, AMBAR)
+		draw_circle(Vector2(size.x * 0.5 + 128, _margen.y + 62), 6, AMBAR)
+	if inventario.cuantos(&"brujula") > 0:
+		_texto("BRÚJULA EQUIPADA", Vector2(size.x * 0.5, _margen.y + 64), 18, Color(LETRA, 0.85))
 	var linea := guia
 	if not juego.en_encargo() and not blancos.is_empty():
 		linea = "Placas %d de %d%s" % [derribados, blancos.size(), " • " + guia if guia != "" else ""]
-	if linea != "":
+	if linea != "" and not ordenes:
 		var ancho := minf(_ancho(linea, 25) + 40, 800.0)
 		draw_style_box(_caja_estilo(Color(0.06, 0.08, 0.09, 0.55), 8), Rect2(size.x * 0.5 - ancho * 0.5, size.y * 0.276 - 21, ancho, 42))
 		_texto_max(linea, Vector2(size.x * 0.5, size.y * 0.276), 25, LETRA, 770.0)
@@ -815,14 +887,12 @@ func _pie_del_mapa() -> void:
 	draw_rect(cuadro.grow(2), Color(1, 1, 1, 0.55), false, 2)
 	var pie := Rect2(caja.position.x, cuadro.end.y + 3, caja.size.x, caja.size.y - caja.size.x - 3)
 	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.60), 4), pie)
-	var hora := juego.campana.hora()
-	_texto_en("%02d:%02d" % [int(hora), int(fposmod(hora * 60.0, 60.0))], pie.position + Vector2(9, 16) * e, int(23 * e), LETRA)
 	var lejos := "Cota %s m" % miles(cota())
 	if is_instance_valid(juego.recogida) and juego.recogida.fase <= Recogida.Fase.POSADO:
 		lejos = "Helicóptero %d m" % roundi(Vector2(juego.recogida.lugar.x - jugador.position.x, juego.recogida.lugar.z - jugador.position.z).length())
 	elif objetivo >= 0.0:
 		lejos = "Objetivo %s km" % decimal(objetivo / 1000.0)
-	_texto_der(lejos, Vector2(pie.end.x - 9 * e, pie.position.y + 16 * e), int(20 * e), NARANJA if objetivo >= 0.0 and objetivo < 2060.0 else APAGADO)
+	_texto(lejos, Vector2(pie.get_center().x, pie.position.y + 16 * e), int(21 * e), NARANJA if objetivo >= 0.0 and objetivo < 2060.0 else APAGADO)
 	Iconos.nube(self, pie.position + Vector2(18, 43) * e, 11 * e, LETRA, clima.lluvia != Clima.Lluvia.NADA)
 	_texto_max_izq("%s • %d °C" % [Clima.NOMBRE[clima.cielo], clima.grados], pie.position + Vector2(36, 43) * e, int(19 * e), APAGADO, caja.size.x - 44 * e)
 
@@ -875,7 +945,8 @@ func _inclinar(id: StringName, lado: float) -> void:
 
 ## Mochila, acceso rápido y lo que aparece según lo que tengas cerca.
 func _abajo() -> void:
-	_redondo(&"mochila", "MOCHILA", Iconos.mochila, false, 0.42)
+	_cuadro_mochila()
+	_cuadros_de_equipo()
 	if _botones.has(&"rapido") and _botones.has(&"rapido_mas"):
 		var arriba: Rect2 = _botones[&"rapido_mas"]
 		var caja: Rect2 = _botones[&"rapido"]
@@ -1081,7 +1152,7 @@ func _dibujar_editor() -> void:
 # --- Escuadra, gafas y radio ---------------------------------------------------
 
 func _voz() -> void:
-	if voz_texto == "" or hoja != &"":
+	if voz_texto == "" or hoja != &"" or ordenes:
 		return
 	# En una línea si cabe entre los paneles; si no, en dos
 	var tam := 30
@@ -1206,22 +1277,186 @@ func _boton_gafas() -> void:
 	Iconos.pila(self, Vector2(caja.end.x - (32 if jugador.con_lente() else 20), y), 16 if jugador.con_lente() else 11, LED if vida.pila_gafas <= 15.0 else LETRA, vida.pila_gafas / 100.0)
 
 
+func _gajo(c: Vector2, i: int, r0: float, r1: float, hueco := 0.012) -> PackedVector2Array:
+	var a := TAU * i / 8.0 - PI * 0.5
+	var p := PackedVector2Array()
+	for k in 11:
+		p.append(c + Vector2.from_angle(a + lerpf(-PI / 8.0 + hueco, PI / 8.0 - hueco, k / 10.0)) * r1)
+	for k in 11:
+		p.append(c + Vector2.from_angle(a + lerpf(PI / 8.0 - hueco, -PI / 8.0 + hueco, k / 10.0)) * r0)
+	return p
+
+
+## Las ocho señas alrededor del guante. La que está bajo el dedo se enciende en ámbar; la que cumplen lleva un filo dorado.
 func _rueda_ordenes() -> void:
 	var c := _centro_ordenes()
-	draw_circle(c, 272, Color(0.03, 0.04, 0.05, 0.42))
-	for i in ORDENES.size():
-		var id: StringName = ORDENES[i][0]
+	var abre := smoothstep(0.0, 1.0, _abre)
+	var r0 := RUEDA.x
+	var r1 := RUEDA.y * lerpf(0.86, 1.0, abre)
+	for i in SENAS.size():
+		var id: StringName = SENAS[i][0]
+		var marcada := _marcada == id
+		var puesta := juego.escuadra.sena == id
+		var a := TAU * i / 8.0 - PI * 0.5
+		var gajo := _gajo(c, i, r0, r1)
+		draw_colored_polygon(gajo, Color(0.035, 0.042, 0.048, 0.70 * abre))
+		if marcada:
+			# Resplandor que crece hacia el borde
+			var colores := PackedColorArray()
+			for k in 22:
+				colores.append(Color(1.0, 0.62, 0.12, 0.62) if k < 11 else Color(1.0, 0.55, 0.10, 0.10))
+			draw_polygon(gajo, colores)
+			for k in 5:
+				draw_arc(c, r1 + 3 + k * 5.0, a - PI / 8.0 + 0.012, a + PI / 8.0 - 0.012, 20, Color(1.0, 0.62, 0.14, 0.42 - k * 0.08), 6.0, true)
+			draw_arc(c, r1 - 1, a - PI / 8.0 + 0.012, a + PI / 8.0 - 0.012, 20, Color("ffc25a"), 4.0, true)
+		elif puesta:
+			draw_arc(c, r1 - 3, a - PI / 8.0 + 0.03, a + PI / 8.0 - 0.03, 20, DORADO, 5.0, true)
+		draw_line(c + Vector2.from_angle(a + PI / 8.0) * r0, c + Vector2.from_angle(a + PI / 8.0) * r1, Color(1, 1, 1, 0.20 * abre), 1.5, true)
+		var p := c + Vector2.from_angle(a) * lerpf(r0, r1, 0.50)
+		var lineas: Array = SENAS[i][1]
+		var tinta := Color("fff3da") if marcada else LETRA
+		(SENAS[i][3] as Callable).call(self, p - Vector2(0, 20 if lineas.size() == 1 else 30), 36.0 if marcada else 33.0, tinta)
+		for k in lineas.size():
+			_negrita(lineas[k], p + Vector2(0, (38 if lineas.size() == 1 else 27) + k * 23), 21, tinta)
+	draw_arc(c, r1, 0, TAU, 96, Color(1, 1, 1, 0.26 * abre), 2.0, true)
+	draw_circle(c, r0 - 6, Color(0.05, 0.058, 0.064, 0.88 * abre), true, -1.0, true)
+	draw_arc(c, r0 - 6, 0, TAU, 72, Color(1, 1, 1, 0.34 * abre), 2.0, true)
+	Iconos.guante_tactico(self, c - Vector2(0, 28), 44, LETRA)
+	_negrita("SEÑALES", c + Vector2(0, 47), 21, LETRA)
+	_negrita("DE COMBATE", c + Vector2(0, 70), 19, APAGADO)
+	for par: Array in [[&"orden_fuego", "FUEGO", "LIBRE" if juego.escuadra.fuego_libre else "SI NOS VEN", juego.escuadra.fuego_libre], [&"orden_curar", "CURARME", "quedan %d" % juego.escuadra.curas, false]]:
+		if _botones.has(par[0]):
+			var caja: Rect2 = _botones[par[0]]
+			draw_style_box(_caja_estilo(Color(0.05, 0.058, 0.064, 0.84), 8), caja)
+			draw_rect(caja, Color(1, 1, 1, 0.22), false, 1.5)
+			_negrita(par[1], caja.get_center() - Vector2(0, 12), 21, LETRA)
+			_texto(par[2], caja.get_center() + Vector2(0, 14), 19, AMBAR if par[3] else APAGADO)
+
+
+## Letra más gruesa: la misma, con un filo de su color.
+func _negrita(texto: String, c: Vector2, tam: int, color: Color) -> void:
+	var fuente := get_theme_default_font()
+	var base := c + Vector2(-_ancho(texto, tam) * 0.5, (fuente.get_ascent(tam) - fuente.get_descent(tam)) * 0.5)
+	draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 7, Color(0, 0, 0, 0.55 * color.a))
+	draw_string_outline(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 2, color)
+	draw_string(fuente, base, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)
+
+
+## Abre la rueda. Debajo dice la seña que están cumpliendo.
+func _boton_senas() -> void:
+	if not _botones.has(&"senas"):
+		return
+	var cual: Array = SENAS[1]
+	for s: Array in SENAS:
+		if hay_escuadra() and s[0] == juego.escuadra.sena:
+			cual = s
+	var suelta: bool = cual[0] == &"orden_agrupar"
+	_redondo(&"senas", "SEÑAS" if suelta else cual[2], Iconos.guante_tactico if suelta else cual[3], ordenes, 0.42, 0.46)
+
+
+## Arriba, a los dos lados: AJUSTES, y el reloj con la batería y la señal.
+func _ajustes_y_reloj() -> void:
+	if _botones.has(&"menu"):
+		var caja: Rect2 = _botones[&"menu"]
+		var e := caja.size.y / 46.0
+		draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.66 if tocando(&"menu") else 0.46), 8), caja)
+		Iconos.engranaje(self, Vector2(caja.position.x + 25 * e, caja.get_center().y), 13 * e, LETRA)
+		_texto_en("AJUSTES", Vector2(caja.position.x + 47 * e, caja.get_center().y), int(23 * e), LETRA)
+	if not _botones.has(&"menu_2"):
+		return
+	var marco := Mando.caja(&"reloj", size, _margen)
+	var e := marco.size.y / 46.0
+	var y := marco.get_center().y
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.60), 8), marco)
+	var hora := juego.campana.hora()
+	_texto_en("%02d:%02d" % [int(hora), int(fposmod(hora * 60.0, 60.0))], Vector2(marco.position.x + 14 * e, y), int(29 * e), LETRA)
+	var b := inventario.bateria()
+	var pila := b.estado if b != null else vida.pila_radio
+	Iconos.pila(self, Vector2(marco.position.x + 122 * e, y), 17 * e, LED if pila <= 15.0 else LETRA, pila / 100.0)
+	Iconos.senal(self, Vector2(marco.position.x + 172 * e, y - 2 * e), 15 * e, LETRA if juego.senal >= 30.0 else LED, senal())
+	var boton_: Rect2 = _botones[&"menu_2"]
+	draw_line(Vector2(boton_.position.x, marco.position.y + 9 * e), Vector2(boton_.position.x, marco.end.y - 9 * e), Color(1, 1, 1, 0.22), 1.5)
+	Iconos.engranaje(self, boton_.get_center(), 13 * e, AMBAR if tocando(&"menu_2") else LETRA)
+
+
+## Bala, y cuántas quedan de las que caben. Se toca para recargar.
+func _arma_en_la_mano() -> void:
+	if not _botones.has(&"municion"):
+		return
+	var puesta := inventario.cargado(arma)
+	if puesta == null:
+		return
+	var caja: Rect2 = _botones[&"municion"]
+	var e := caja.size.y / 62.0
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.70 if tocando(&"municion") else 0.50), 6), caja)
+	draw_rect(caja, Color(BORDE, 0.45), false, 1.5)
+	var tipo: StringName = puesta.tiros.back() if not puesta.tiros.is_empty() else puesta.acepta()[0]
+	var nombre := (Objeto.BALAS[tipo].nombre as String).to_upper()
+	if tipo in [&"match", &"trazadora", &"perforante"]:
+		nombre = ".338 " + nombre
+	Iconos.bala(self, Vector2(caja.position.x + 24 * e, caja.get_center().y), 15 * e, LED if cargador == 0 else LETRA)
+	var cuenta := "%d/%d" % [cargador, cargador_lleno]
+	_texto_der("RECARGANDO" if recargando > 0.0 else cuenta, Vector2(caja.end.x - 12 * e, caja.get_center().y), int((20 if recargando > 0.0 else 27) * e), LED if cargador == 0 else (AMBAR if recargando > 0.0 else LETRA))
+	if recargando <= 0.0:
+		_texto_max_izq(nombre + "  •", Vector2(caja.position.x + 44 * e, caja.get_center().y), int(23 * e), LETRA, caja.size.x - 62 * e - _ancho(cuenta, int(27 * e)))
+
+
+## La mochila en su propio cuadro, con lo que pesa todo lo que llevas y lo que aguantas.
+func _cuadro_mochila() -> void:
+	if not _botones.has(&"mochila"):
+		return
+	var caja: Rect2 = _botones[&"mochila"]
+	var e := caja.size.x / 136.0
+	var carga := inventario.carga()
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.74 if tocando(&"mochila") else 0.54), 6), caja)
+	draw_rect(caja, Color(LED if carga > 1.0 else HUESO, 0.70), false, 2.5)
+	Iconos.mochila(self, Vector2(caja.get_center().x, caja.position.y + 46 * e), 31 * e, LETRA)
+	_negrita("MOCHILA", Vector2(caja.get_center().x, caja.position.y + 95 * e), int(19 * e), LETRA)
+	_texto_max("%s / %s kg" % [decimal(inventario.kilos()), decimal(inventario.limite()).trim_suffix(",0")], Vector2(caja.get_center().x, caja.position.y + 118 * e), int(21 * e), LED if carga > 1.0 else (AMBAR if carga > 0.75 else Color("a9d08e")), caja.size.x - 10)
+
+
+## Las casillas chicas de al lado: chaleco, portacargadores y granadas.
+func _cuadros_de_equipo() -> void:
+	for id in EQUIPO:
 		if not _botones.has(id):
 			continue
-		var puesta := (id == &"orden_mantener" and juego.escuadra.espera) or (id == &"orden_seguir" and not juego.escuadra.espera)
-		var p := _centro(id)
-		draw_circle(p, 82, Color(0.17, 0.15, 0.10, 0.95) if puesta else Color(0.10, 0.095, 0.085, 0.93))
-		draw_arc(p, 80, 0, TAU, 64, DORADO if puesta else Color(HUESO, 0.5), 4 if puesta else 2.5, true)
-		_texto(ORDENES[i][1], p - Vector2(0, 10 if id == &"orden_fuego" or id == &"orden_curar" else 0), 25, LETRA)
-		if id == &"orden_fuego":
-			_texto("LIBRE" if juego.escuadra.fuego_libre else "SI NOS VEN", p + Vector2(0, 20), 21, AMBAR if juego.escuadra.fuego_libre else APAGADO)
-		elif id == &"orden_curar":
-			_texto("quedan %d" % juego.escuadra.curas, p + Vector2(0, 20), 21, APAGADO)
+		var caja: Rect2 = _botones[id]
+		var e := caja.size.y / 42.0
+		var titulo := ""
+		var dato := ""
+		var icono := Iconos.chaleco
+		var color := LETRA
+		match id:
+			&"ver_chaleco":
+				titulo = "CHALECO"
+				dato = "—"
+				if not inventario.torso.objetos.is_empty():
+					dato = "%d %%" % roundi(inventario.torso.objetos[0].estado)
+				else:
+					color = APAGADO
+			&"ver_cargadores":
+				titulo = "CARGAD."
+				icono = Iconos.cargador
+				var hay := cargadores_llenos()
+				dato = "×%d" % hay
+				color = LED if hay == 0 else LETRA
+			_:
+				titulo = "GRANADAS"
+				icono = Iconos.granada
+				var hay := inventario.cuantos(&"granada")
+				dato = "×%d" % hay
+				color = APAGADO if hay == 0 else LETRA
+		draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.74 if tocando(id) else 0.50), 5), caja)
+		draw_rect(caja, Color(HUESO, 0.42), false, 1.5)
+		icono.call(self, Vector2(caja.position.x + 20 * e, caja.get_center().y), 13 * e, color)
+		_texto_max_izq(titulo, Vector2(caja.position.x + 38 * e, caja.get_center().y), int(16 * e), APAGADO, caja.size.x - 50 * e - _ancho(dato, int(20 * e)))
+		_texto_der(dato, Vector2(caja.end.x - 8 * e, caja.get_center().y), int(20 * e), color)
+
+
+## Cargadores con balas para el arma que llevas en la mano.
+func cargadores_llenos() -> int:
+	var puesta := inventario.cargado(arma)
+	return 0 if puesta == null else inventario.todo().filter(func(o: Objeto) -> bool: return o.balas > 0 and o.entra_en(puesta.id)).size()
 
 
 ## La radio, con su señal y su batería. Late en verde cuando ya puede llamar al helicóptero.

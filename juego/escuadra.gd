@@ -8,6 +8,8 @@ const NOMBRE := {&"observador": "Observador", &"operador_radio": "Radio", &"medi
 const PUESTOS := {&"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8)}
 const MIRA_HACIA := {&"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI}
 const SE_PIERDE := 70.0             ## más lejos que esto, reaparece en su puesto
+const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vuelven contigo
+const EMBOSCA := 85.0               ## metros a los que salta la emboscada
 const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
@@ -26,11 +28,15 @@ const TARDA_EL_PASE := 2.0
 
 var juego: Principal
 var gente: Array[Companero] = []
-var espera := false                 ## se quedan donde están
+var sena := &"orden_agrupar"        ## la última seña que diste
+var metas := {}                     ## papel -> a dónde lo mandó la seña. Sin meta, va en su puesto
+var tapados := {}                   ## papel -> encontró una roca donde cubrirse
+var cara := 0.0                     ## hacia dónde miran al llegar
 var fuego_libre := false            ## si no, solo tiran cuando los descubren
 var curas := 4                      ## lo que le queda al médico
 var de_noche := false
 var _rumbo := 0.0                   ## hacia dónde avanza la escuadra
+var _suelta := 0.0                  ## segundos de fuego que quedan de una emboscada
 var _mira := 0.0
 var _vigila := 0.0
 var _turno := 0
@@ -67,6 +73,9 @@ func _ready() -> void:
 ## Todos a su puesto de una vez.
 func formar() -> void:
 	_rumbo = juego.jugador.guinada
+	sena = &"orden_agrupar"
+	metas.clear()
+	tapados.clear()
 	for c in gente:
 		c.poner(puesto_de(c.rol))
 		c.rotation.y = _rumbo
@@ -90,7 +99,7 @@ func heridos() -> Array[Companero]:
 
 
 func puesto_de(rol: StringName) -> Vector3:
-	var p: Vector3 = PUESTOS[rol]
+	var p: Vector3 = PUESTOS[rol] * (0.62 if sena == &"orden_sigilo" else 1.0)
 	# Apuntando o en el suelo se ponen a los lados, para no cruzarse en el tiro
 	if juego.jugador.apuntando or juego.jugador.postura != Jugador.Postura.DE_PIE or juego.jugador.con_lente():
 		p.z = maxf(p.z, 0.8)
@@ -110,6 +119,12 @@ func avanzar(delta: float) -> void:
 		c.avanzar(delta)
 		# Los que están pegados al lente o a la cámara no tapan la imagen
 		c.visible = not (con_lente and c.global_position.distance_to(j.global_position) < 16.0) and (c.global_position + Vector3(0, 1.2, 0)).distance_to(j.camara_activa().global_position) > 1.5
+	_suelta -= delta
+	if not metas.is_empty() and gente.all(func(c: Companero) -> bool: return not metas.has(c.rol) or c.global_position.distance_to(j.global_position) > SENAS_LEJOS):
+		_agruparse()
+		decir(_quien_habla(), "Te alejas mucho. Volvemos contigo", true)
+	if sena == &"orden_emboscada" and _suelta <= 0.0:
+		_ver_si_salta()
 	_callado -= delta
 	_mira -= delta
 	_vigila -= delta
@@ -122,7 +137,10 @@ func avanzar(delta: float) -> void:
 	_atender_heridos()
 
 
+## En sigilo solo se habla de lo urgente.
 func decir(rol: StringName, texto: String, urgente := false) -> void:
+	if sena == &"orden_sigilo" and not urgente:
+		return
 	juego.hud.hablar(NOMBRE.get(rol, "Charlie Bravo"), texto, VOZ[rol], urgente)
 
 
@@ -240,10 +258,14 @@ static func rumbo_de(de: Vector3) -> String:
 
 ## Solo tiran si ya los descubrieron, y nunca al jefe: ese es tuyo.
 func a_quien_tira(c: Companero) -> Guardia:
+	# En sigilo solo se defienden de cerca; replegándose, primero llegan
+	if sena == &"orden_retirada" and c.va_en_camino():
+		return null
 	var mejor: Guardia = null
-	var menor := Companero.ALCANCE
+	var menor := 80.0 if sena == &"orden_sigilo" else Companero.ALCANCE
+	var libre := fuego_libre or _suelta > 0.0
 	for g in juego.patrullas.guardias:
-		if g.en_pie and g.visible and not g.es_jefe and (g.estado == Guardia.Estado.ALERTA or (fuego_libre and g.visto)):
+		if g.en_pie and g.visible and not g.es_jefe and (g.estado == Guardia.Estado.ALERTA or (libre and g.visto)):
 			var d := g.global_position.distance_to(c.global_position)
 			if d < menor and c.hay_linea(g.centro()):
 				menor = d
@@ -254,11 +276,13 @@ func a_quien_tira(c: Companero) -> Guardia:
 func tira(c: Companero, g: Guardia) -> void:
 	var d := g.global_position.distance_to(c.global_position)
 	juego.deslumbrar(0.12)
-	if fuego_libre:
+	if fuego_libre or _suelta > 0.0:
 		juego.patrullas.se_oyo_un_tiro(c.global_position, false, 0.8)
 	juego.sonar(&"tiro_fusil", -11.0, randf_range(0.94, 1.06))
 	juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 0.9, 0.09, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
-	if randf() < clampf(0.48 * (1.0 - d / (Companero.ALCANCE * 1.2)), 0.05, 0.45):
+	# Desde una emboscada tiran apoyados y con el blanco elegido
+	var tino := 1.4 if sena == &"orden_emboscada" else 1.0
+	if randf() < clampf(0.48 * (1.0 - d / (Companero.ALCANCE * 1.2)), 0.05, 0.45) * tino:
 		if g.recibir_bala(false, 0.5):
 			decir(c.rol, "Cayó uno, al %s" % rumbo_a(g, juego.jugador))
 
@@ -271,8 +295,38 @@ func les_tiran(g: Guardia) -> void:
 	if posibles.is_empty():
 		return
 	var c: Companero = posibles.pick_random()
+	if randf() < protegido(c):
+		return
 	if c.herir(randf_range(14.0, 24.0)):
 		decir(c.rol, "¡Me dieron! No puedo caminar", true)
+
+
+## Qué parte de los tiros se salva por estar cubierto o pegado al suelo, solo si se lo mandaste.
+func protegido(c: Companero) -> float:
+	if not metas.has(c.rol) or c.va_en_camino():
+		return 0.0
+	if tapados.has(c.rol):
+		return 0.75
+	return 0.45 if c.postura == 2 else 0.0
+
+
+## Tu disparo: suelta a los que esperan en emboscada o por el flanco.
+func dispaste() -> void:
+	if sena in [&"orden_emboscada", &"orden_flanquear"]:
+		_suelta = 20.0
+
+
+## La emboscada salta sola cuando uno entra en la zona.
+func _ver_si_salta() -> void:
+	for g in juego.patrullas.guardias:
+		if not g.en_pie or not g.visible or g.es_jefe:
+			continue
+		for c in gente:
+			if c.en_forma() and g.global_position.distance_to(c.global_position) < EMBOSCA and c.hay_linea(g.centro()):
+				g.visto = true
+				_suelta = 20.0
+				decir(_quien_habla(), "¡Ahora!", true)
+				return
 
 
 # --- El médico -----------------------------------------------------------------------
@@ -346,27 +400,192 @@ func atender(c: Companero) -> bool:
 
 # --- Órdenes --------------------------------------------------------------------------
 
+func _quien_habla() -> StringName:
+	for c in gente:
+		if c.en_forma():
+			return c.rol
+	return &"observador"
+
+
 func ordenar(cual: StringName) -> void:
-	var habla: StringName = &"observador" if activo(&"observador") != null else (gente[0].rol if not gente.is_empty() else &"observador")
+	var habla := _quien_habla()
 	match cual:
-		&"orden_seguir":
-			espera = false
-			decir(habla, "Vamos contigo, en silencio")
-		&"orden_mantener":
-			espera = true
-			decir(habla, "Esperamos aquí")
 		&"orden_fuego":
 			fuego_libre = not fuego_libre
-			decir(habla, "Fuego libre: tiramos a los que tengamos cerca" if fuego_libre else "Solo tiramos si nos ven")
+			if fuego_libre and sena in [&"orden_sigilo", &"orden_emboscada"]:
+				_agruparse()
+			decir(habla, "Fuego libre: tiramos a los que tengamos cerca" if fuego_libre else "Solo tiramos si nos ven", true)
+			return
 		&"orden_curar":
 			if puede_curarte():
 				pedir_cura()
 			elif activo(&"medico_campo") == null:
 				juego.hud.avisar("No hay médico que pueda venir", Hud.AMBAR, 3.0)
 			elif curas <= 0:
-				decir(&"medico_campo", "Ya no me quedan curas")
+				decir(&"medico_campo", "Ya no me quedan curas", true)
 			else:
-				decir(&"medico_campo", "Estás bien, no hace falta")
+				decir(&"medico_campo", "Estás bien, no hace falta", true)
+			return
+	var otra_vez := sena == cual and not metas.is_empty()
+	var enemigo := amenaza()
+	var j := juego.jugador
+	sena = cual
+	_suelta = 0.0
+	tapados.clear()
+	cara = j.guinada + j.mirada.x
+	if enemigo != null:
+		cara = _hacia(enemigo.global_position - j.global_position)
+	for c in gente:
+		c.nueva_meta()
+	match cual:
+		&"orden_agrupar":
+			_agruparse()
+			decir(habla, "Vamos contigo", true)
+		&"orden_alto":
+			_quedarse()
+			decir(habla, "Alto. Esperamos aquí", true)
+		&"orden_emboscada":
+			fuego_libre = false
+			_quedarse()
+			decir(habla, "Emboscada. Tiramos cuando entren o cuando tú dispares", true)
+		&"orden_sigilo":
+			fuego_libre = false
+			metas.clear()
+			decir(habla, "En silencio, pegados a ti", true)
+		&"orden_avanzar":
+			cara = j.guinada + j.mirada.x
+			_avanzar_grupo(otra_vez, habla)
+		&"orden_retirada":
+			var de := j.global_position
+			var atras := Basis(Vector3.UP, cara) * Vector3(0, 0, 45.0)
+			_repartir(de + atras)
+			decir(habla, "¡Nos replegamos al %s!" % rumbo_de(atras), true)
+		&"orden_cubrirse":
+			_quedarse()
+			var rocas := 0
+			for c in gente:
+				rocas += 1 if _buscar_roca(c, enemigo) else 0
+			decir(habla, "¡A cubierto!" if rocas > 0 else "No hay dónde cubrirse. ¡Al suelo!", true)
+		&"orden_flanquear":
+			fuego_libre = false
+			_flanquear(enemigo, habla)
+
+
+func _agruparse() -> void:
+	sena = &"orden_agrupar"
+	metas.clear()
+	tapados.clear()
+	_suelta = 0.0
+
+
+func _quedarse() -> void:
+	metas.clear()
+	for c in gente:
+		metas[c.rol] = c.global_position
+
+
+## El que conocen y tienen más cerca. Nada si no han visto a nadie.
+func amenaza() -> Guardia:
+	var mejor: Guardia = null
+	var menor := 600.0
+	for g in juego.patrullas.guardias:
+		if g.en_pie and g.visible and (g.visto or g.marcado or g.estado == Guardia.Estado.ALERTA):
+			var d := g.global_position.distance_to(juego.jugador.global_position)
+			if d < menor:
+				menor = d
+				mejor = g
+	return mejor
+
+
+static func _hacia(v: Vector3) -> float:
+	return atan2(-v.x, -v.z)
+
+
+## Reparte al grupo alrededor de un punto, mirando hacia `cara`.
+func _repartir(centro: Vector3, quienes: Array[Companero] = gente) -> void:
+	const ABIERTOS := {&"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0)}
+	for c in quienes:
+		metas[c.rol] = _suelo_libre(c.global_position, centro + Basis(Vector3.UP, cara) * (ABIERTOS[c.rol] as Vector3))
+
+
+func _avanzar_grupo(otra_vez: bool, habla: StringName) -> void:
+	var j := juego.jugador
+	var desde := j.global_position
+	if otra_vez:
+		desde = Vector3.ZERO
+		for r: StringName in metas:
+			desde += (metas[r] as Vector3) / metas.size()
+	var frente := Basis(Vector3.UP, cara) * Vector3(0, 0, -1)
+	if (desde + frente * 45.0).distance_to(j.global_position) > SENAS_LEJOS - 25.0:
+		decir(habla, "Más lejos te perdemos. Acércate", true)
+		return
+	_repartir(desde + frente * 45.0)
+	decir(habla, "Avanzamos al %s" % rumbo_de(frente), true)
+
+
+## Dos abren por un costado y esperan tu disparo; el observador se queda contigo.
+func _flanquear(enemigo: Guardia, habla: StringName) -> void:
+	var j := juego.jugador
+	metas.clear()
+	var van: Array[Companero] = gente.filter(func(c: Companero) -> bool: return c.en_forma() and c.rol != &"observador")
+	if van.is_empty():
+		van = gente.filter(func(c: Companero) -> bool: return c.en_forma())
+	if van.is_empty():
+		return
+	var frente := Basis(Vector3.UP, cara) * Vector3(0, 0, -1)
+	var lejos := 120.0 if enemigo == null else enemigo.global_position.distance_to(j.global_position)
+	var lado := 1.0
+	if _peligro(j.global_position + frente * lejos * 0.6 + _al_lado(frente) * 70.0) > _peligro(j.global_position + frente * lejos * 0.6 - _al_lado(frente) * 70.0):
+		lado = -1.0
+	var punto := j.global_position + frente * minf(lejos * 0.45, 55.0) + _al_lado(frente) * lado * 65.0
+	var mira_a := j.global_position + frente * lejos
+	cara = _hacia(mira_a - punto)
+	_repartir(punto, van)
+	decir(habla, "Abrimos por el %s. Tiramos cuando tú dispares" % rumbo_de(_al_lado(frente) * lado), true)
+
+
+static func _al_lado(frente: Vector3) -> Vector3:
+	return Vector3(-frente.z, 0, frente.x)
+
+
+## Cuántos conocidos hay cerca de un punto.
+func _peligro(p: Vector3) -> int:
+	return juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and (g.visto or g.marcado) and Vector2(g.global_position.x - p.x, g.global_position.z - p.z).length() < 70.0).size()
+
+
+## La roca más cercana que tape a uno agachado, por el lado contrario del enemigo.
+func _buscar_roca(c: Companero, enemigo: Guardia) -> bool:
+	var yo := Vector2(c.global_position.x, c.global_position.z)
+	var mejor := Vector3.ZERO
+	var menor := 28.0
+	for r in juego.mundo.guaridas:
+		var d := yo.distance_to(Vector2(r.x, r.y))
+		if d < menor and not tapados.values().has(r):
+			menor = d
+			mejor = r
+	if menor >= 28.0:
+		return false
+	var roca := Vector3(mejor.x, 0, mejor.y)
+	var de := (enemigo.global_position if enemigo != null else c.global_position + Basis(Vector3.UP, cara) * Vector3(0, 0, -200)) - roca
+	de.y = 0.0
+	var p := roca - de.normalized() * (mejor.z * 0.85 + 0.9)
+	p.y = juego.mundo.altura(p.x, p.z)
+	metas[c.rol] = p
+	tapados[c.rol] = mejor
+	return true
+
+
+## El punto pedido, o uno más cerca si ahí hay una roca, una casa o una cuesta muy brava.
+func _suelo_libre(desde: Vector3, hasta: Vector3) -> Vector3:
+	var espacio := get_world_3d().direct_space_state
+	for k: float in [1.0, 0.9, 0.8, 0.65, 0.5, 0.35]:
+		var p := desde.lerp(hasta, k)
+		p.y = juego.mundo.altura(p.x, p.z)
+		var brava := absf(juego.mundo.altura(p.x + 1.5, p.z) - juego.mundo.altura(p.x - 1.5, p.z)) > 3.0 or absf(juego.mundo.altura(p.x, p.z + 1.5) - juego.mundo.altura(p.x, p.z - 1.5)) > 3.0
+		var toca := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 9, 0), p + Vector3(0, 0.6, 0), 1))
+		if not brava and toca.is_empty():
+			return p
+	return desde
 
 
 # --- Escenas ----------------------------------------------------------------------------

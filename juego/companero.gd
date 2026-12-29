@@ -21,6 +21,7 @@ var figura := Operador.new()
 var cosas := {}                     ## lo que lleva para compartir: qué -> cuánto
 var con_panel := false              ## el de la radio, si le diste el tuyo
 var _andando := false
+var _en_camino := 0.0               ## cuánto lleva yendo a donde lo mandaste
 var _curando := 0.0
 var _gatillo := 0.0
 var _busca := 0.0                   ## turno para buscar blanco
@@ -79,26 +80,64 @@ func _seguir(delta: float) -> void:
 	if blanco != null:
 		_pelear(delta)
 		return
-	var puesto := global_position if escuadra.espera else escuadra.puesto_de(rol)
+	var mandado := escuadra.metas.has(rol)
+	var puesto: Vector3 = escuadra.metas[rol] if mandado else escuadra.puesto_de(rol)
 	var falta := Vector2(puesto.x - position.x, puesto.z - position.z).length()
-	if not escuadra.espera and global_position.distance_to(jugador.global_position) > Escuadra.SE_PIERDE:
+	if not mandado and global_position.distance_to(jugador.global_position) > Escuadra.SE_PIERDE:
 		poner(puesto)
 		falta = 0.0
 	if falta > (2.0 if not _andando else 0.8):
 		_andando = true
+		if mandado:
+			_marchar(puesto, falta, delta)
+			return
 		# Lejos corre de pie; cerca copia tu postura
-		postura = 0 if falta > 14.0 else mini(jugador.postura, 1)
+		var callado := escuadra.sena == &"orden_sigilo"
+		postura = 1 if callado else (0 if falta > 14.0 else mini(jugador.postura, 1))
 		# Va a tu paso y un poco más, para no quedarse atrás
 		var tuyo := Vector2(jugador.velocity.x, jugador.velocity.z).length()
 		_ir(puesto, clampf(tuyo * 0.9 + falta * 0.8, 1.5, [13.5, 4.2][postura]), delta, 0.7)
 		return
 	_andando = false
-	postura = maxi(jugador.postura, 1) if escuadra.espera else int(jugador.postura)
+	if mandado:
+		_en_camino = 0.0
+		postura = _postura_mandada()
+		_quieto(delta, escuadra.cara + (Escuadra.MIRA_HACIA[rol] as float) * 0.35)
+		return
+	postura = maxi(jugador.postura, 1) if escuadra.sena == &"orden_sigilo" else int(jugador.postura)
 	_quieto(delta, jugador.guinada + (Escuadra.MIRA_HACIA[rol] as float))
 
 
+## Va a donde lo mandó la seña. Si algo no lo deja llegar, se queda en el mejor sitio que alcanzó.
+func _marchar(puesto: Vector3, falta: float, delta: float) -> void:
+	_en_camino += delta
+	if _en_camino > 40.0:
+		escuadra.metas[rol] = global_position
+		escuadra.tapados.erase(rol)
+	postura = 0
+	_ir(puesto, clampf(falta * 1.6, 2.0, 6.2), delta, 0.7)
+
+
+func _postura_mandada() -> int:
+	match escuadra.sena:
+		&"orden_emboscada":
+			return 2
+		&"orden_cubrirse":
+			return 1 if escuadra.tapados.has(rol) else 2
+	return maxi(int(jugador.postura), 1)
+
+
+func va_en_camino() -> bool:
+	return _andando and escuadra.metas.has(rol)
+
+
+func nueva_meta() -> void:
+	_en_camino = 0.0
+	_andando = false
+
+
 func _pelear(delta: float) -> void:
-	postura = maxi(1, jugador.postura)
+	postura = _postura_mandada() if escuadra.metas.has(rol) else maxi(1, jugador.postura)
 	_andando = false
 	_quieto(delta, _rumbo(blanco.global_position))
 	_gatillo -= delta
