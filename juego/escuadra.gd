@@ -1,12 +1,12 @@
 class_name Escuadra
 extends Node3D
-## Los tres que van contigo: el observador marca y avisa, el de la radio sostiene la señal y el médico cura.
+## Los que van contigo, hasta tres: el observador marca y avisa, el de la radio sostiene la señal, el médico cura y el mecánico ayuda a reparar.
 
-const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo"]
-const NOMBRE := {&"francotirador": "Tirador", &"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico"}
+const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo", &"mecanico"]
+const NOMBRE := {&"francotirador": "Tirador", &"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico", &"mecanico": "Mecánico"}
 ## Sitio de cada uno respecto a hacia dónde avanza la escuadra: x a la derecha, z hacia atrás.
-const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8)}
-const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI}
+const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8), &"mecanico": Vector3(2.4, 0, 3.0)}
+const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI, &"mecanico": 1.6}
 const SE_PIERDE := 70.0             ## más lejos que esto, reaparece en su puesto
 const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vuelven contigo
 const EMBOSCA := 85.0               ## metros a los que salta la emboscada
@@ -14,16 +14,17 @@ const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
 const PRECISION := 950.0            ## hasta dónde tiran con el rifle de precisión, de día y en el valle
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
-const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"base": Color("f0a35a")}
+const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"mecanico": Color("d8b0e0"), &"base": Color("f0a35a")}
 
 ## Lo que lleva cada uno al salir, y lo mínimo que se guarda para sí.
 const LLEVA := {
 	&"francotirador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 1, &"energia": 18.5},
 	&"observador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
 	&"operador_radio": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
-	&"medico_campo": {&"municion": 90, &"venda": 6, &"torniquete": 3, &"comida": 3, &"agua": 2, &"analgesico": 6, &"energia": 18.5}}
-const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5}
-const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera"}
+	&"medico_campo": {&"municion": 90, &"venda": 6, &"torniquete": 3, &"comida": 3, &"agua": 2, &"analgesico": 6, &"energia": 18.5},
+	&"mecanico": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0}}
+const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5, &"mecanico": 37.0}
+const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera", &"mecanico": &"ligera"}
 ## [qué, letrero, objeto, cuánto por vez]
 const RECURSOS: Array = [[&"municion", "Munición", &"", 10], [&"venda", "Vendas", &"venda", 1], [&"torniquete", "Torniquetes", &"torniquete", 1], [&"analgesico", "Analgésicos", &"analgesico", 1], [&"comida", "Raciones", &"racion", 1], [&"agua", "Agua", &"botella", 1], [&"energia", "Energía, Wh", &"", 5]]
 const TARDA_EL_PASE := 2.0
@@ -435,7 +436,7 @@ func _atender_heridos() -> void:
 		return
 	m.paciente = caidos[0]
 	m.estado = Companero.Estado.ATIENDE
-	decir(&"medico_campo", "Voy con %s" % ({&"observador": "el observador", &"francotirador": "el tirador"}.get(caidos[0].rol, "el de la radio")))
+	decir(&"medico_campo", "Voy con %s" % ({&"observador": "el observador", &"francotirador": "el tirador", &"mecanico": "el mecánico"}.get(caidos[0].rol, "el de la radio")))
 
 
 func curo(a: Companero) -> void:
@@ -604,7 +605,7 @@ static func _hacia(v: Vector3) -> float:
 
 ## Reparte al grupo alrededor de un punto, mirando hacia `cara`.
 func _repartir(centro: Vector3, quienes: Array[Companero] = gente) -> void:
-	const ABIERTOS := {&"francotirador": Vector3(-0.5, 0, -7.0), &"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0)}
+	const ABIERTOS := {&"francotirador": Vector3(-0.5, 0, -7.0), &"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0), &"mecanico": Vector3(4.0, 0, 5.0)}
 	for c in quienes:
 		metas[c.rol] = _suelo_libre(c.global_position, centro + Basis(Vector3.UP, cara) * (ABIERTOS[c.rol] as Vector3))
 

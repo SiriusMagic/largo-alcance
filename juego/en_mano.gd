@@ -75,9 +75,10 @@ func rehacer(traje: Dictionary) -> void:
 		modelo.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
 		nodo.add_child(modelo)
 		for pieza in modelo.get_children():
-			_acercar(pieza as MeshInstance3D)
+			if pieza is MeshInstance3D:
+				_acercar(pieza as MeshInstance3D)
 		add_child(nodo)
-		_armas[ranura] = {"nodo": nodo, "agarre": agarre, "boca": boca_de(id, traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "lente": Armeria.FORMAS.has(id)}
+		_armas[ranura] = {"nodo": nodo, "agarre": agarre, "boca": Apariencia.boca(id, traje.get(&"apariencia", {}).get(ranura, {}).get("largo", 0), traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "amuleto": modelo.get_node_or_null(^"amuleto"), "lente": Armeria.FORMAS.has(id)}
 	_hacer_manos_sena(traje)
 	_brazos = Brazos.new(traje)
 	add_child(_brazos)
@@ -278,6 +279,17 @@ func _sin_arma(j: Jugador, corriendo: bool, delta: float) -> void:
 	_brazos.listo(_tiempo_sena > TARDA_LA_SENA)
 
 
+var _pende := Vector2.ZERO            ## cómo se balancea el amuleto: a lo largo y a lo ancho, en radianes
+var _pende_va := Vector2.ZERO
+
+## Un péndulo: tira de él cada giro, cada paso y cada tiro.
+func _colgar(nodo: Node3D, delta: float) -> void:
+	var tira := Vector2(-arrastre.y * 0.010 - _patada * 5.0 + sin(_fase * 2.0) * _anda * 1.2, arrastre.x * 0.012 + cos(_fase) * _anda * 1.6)
+	_pende_va += (tira.limit_length(6.0) * 6.0 - _pende * 120.0 - _pende_va * 3.4) * minf(delta, 0.033)
+	_pende = (_pende + _pende_va * minf(delta, 0.033)).limit_length(1.1)
+	nodo.rotation = Vector3(_pende.x, clampf(_pende.y, -0.1, 0.9), 0)
+
+
 func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	gesto.visible = gesto.activo()
 	if not _armas.has(arma):
@@ -286,6 +298,8 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	var a: Dictionary = _armas[arma]
 	var nodo: Node3D = a.nodo
 	var agarre: Dictionary = a.agarre
+	if a.amuleto != null:
+		_colgar(a.amuleto, delta)
 	var corta := arma == &"pistola"
 	var rapidez := Vector2(j.velocity.x, j.velocity.z).length()
 	_saque = minf(1.0, _saque + delta / 0.45)

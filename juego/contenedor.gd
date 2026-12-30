@@ -93,7 +93,7 @@ func tope(o: Objeto) -> int:
 
 ## Al portacargador solo van cargadores, balas y granadas; a lo demás, lo que quepa.
 static func va_en(o: Objeto, que: StringName) -> bool:
-	return que != &"cargador" or o.es_cargador() or o.tipo_de_caja() != &"" or o.id == &"granada"
+	return que != &"cargador" or o.es_cargador() or o.tipo_de_caja() != &"" or Granada.CUALES.has(o.id)
 
 
 ## Para qué es la bolsa de esa celda.

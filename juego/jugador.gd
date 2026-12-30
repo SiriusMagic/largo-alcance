@@ -56,6 +56,8 @@ signal piso
 signal cayo(rapidez: float)
 signal aterrizo                ## al terminar un salto
 
+var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; con el corto, menos
+var a_bordo: Camioneta        ## la camioneta que manejas
 var manos_ocupadas := false   ## con el visor de mano
 var en_mano := EnMano.new()    ## el arma y las manos que se ven en primera persona
 var saltando := false
@@ -250,7 +252,50 @@ func inclinar(lado: float) -> void:
 	ladeo = 0.0 if ladeo == lado else lado
 
 
+func subir_a(c: Camioneta) -> void:
+	a_bordo = c
+	collision_layer = 0
+	guinada = c.global_rotation.y
+	cabeceo = -0.12
+	mirada = Vector2.ZERO
+
+
+func bajar_en(p: Vector3) -> void:
+	a_bordo = null
+	collision_layer = 2
+	global_position = p
+	velocity = Vector3.ZERO
+	_figura.visible = true
+	_sombra.visible = true
+
+
+## Al volante: tu sitio es el del chofer y la cámara va detrás de la camioneta.
+func _viajar(delta: float) -> void:
+	var antes := global_position
+	global_position = a_bordo.global_transform * Vector3(-0.42, 0.0, -0.1)
+	velocity = (global_position - antes) / maxf(delta, 0.001)
+	_figura.visible = false
+	_sombra.visible = false
+	en_mano.visible = false
+	_ojos = OJOS[0]
+	golpe_retroceso = 0.0
+	_apunta = 0.0
+	var base := Basis.from_euler(Vector3(clampf(cabeceo + mirada.y, -0.9, 0.5), guinada + mirada.x, 0))
+	var pivote := a_bordo.global_position + Vector3(0, 2.3, 0)
+	var lugar := pivote + base * Vector3(0, 0.5, 6.8)
+	var pared := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pivote, lugar, 1))
+	if not pared.is_empty():
+		lugar = pared.position + (pivote - pared.position).normalized() * 0.4
+	lugar.y = maxf(lugar.y, (suelo.call(lugar.x, lugar.z) as float) + 0.6)
+	_camara.near = 0.25
+	_camara.fov = 62.0
+	_camara.global_transform = Transform3D(base, lugar)
+
+
 func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
+	if a_bordo != null:
+		_viajar(delta)
+		return
 	var rumbo := Vector3.ZERO
 	if not con_lente():
 		rumbo = Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
@@ -263,7 +308,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope *= fuerza
 	tope *= aguante * (0.45 if apuntando else 1.0)
 	encarado = maxf(0.0, encarado - delta)
-	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * delta))
+	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * encara_a * delta))
 	if fuerza > 0.05:
 		ladeo = 0.0
 	_ladeo = lerpf(_ladeo, ladeo, 1.0 - exp(-9.0 * delta))

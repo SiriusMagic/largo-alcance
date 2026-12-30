@@ -120,6 +120,14 @@ func ojos() -> Vector3:
 func avanzar(delta: float, oido: float, tapa: float) -> void:
 	if not en_pie or a_bordo != null:
 		return
+	_lento = maxf(0.0, _lento - delta)
+	if _aturdido > 0.0:
+		# Encogido y sin saber hacia dónde mira
+		_aturdido -= delta
+		_postura = 1
+		_quieto(delta, rotation.y + sin(_reloj * 5.0 + _mirar) * 0.6)
+		_reloj += delta
+		return
 	_reloj += delta
 	_mirar -= delta
 	if _mirar <= 0.0:
@@ -138,6 +146,35 @@ func avanzar(delta: float, oido: float, tapa: float) -> void:
 			_cubrirse(delta)
 		Estado.HUYE:
 			_huir(delta)
+
+
+var _aturdido := 0.0                     ## segundos sin ver ni disparar
+var _lento := 0.0                        ## y después, un rato caminando a medias
+
+func aturdir(segundos: float, despues: float) -> void:
+	if not en_pie or a_bordo != null:
+		return
+	_aturdido = maxf(_aturdido, segundos)
+	_lento = maxf(_lento, segundos + despues) if despues > 0.0 else _lento
+	te_ve = false
+	turno = false
+	_gatillo = _azar.randf_range(0.8, 1.6)
+	sospecha = maxf(sospecha, 60.0)
+
+
+## El gas: tose, pierde el ánimo y sale corriendo de la nube.
+func ahogar(de: Vector3) -> void:
+	if not en_pie or a_bordo != null or (estado == Estado.HUYE and _aturdido <= 0.0):
+		return
+	moral = maxf(0.0, moral - 0.12)
+	te_ve = false
+	turno = false
+	_lento = 6.0
+	huir(de, 9.0)
+
+
+func _ir(p: Vector3, rapidez: float, delta: float, cerca := 1.5) -> bool:
+	return super(p, rapidez * (0.5 if _lento > 0.0 else 1.0), delta, cerca)
 
 
 # --- Oír y ver ---------------------------------------------------------------
@@ -184,7 +221,7 @@ func _lo_ve(d: float, tapa: float) -> bool:
 	var abierto := 1.9 if estado == Estado.ALERTA else 1.05      # radianes a cada lado
 	if d > 4.0 and absf(Vector2(hacia.x, hacia.z).angle_to(Vector2(frente.x, frente.z))) > abierto:
 		return false
-	return hay_linea(jugador.ojos())
+	return not Nube.tapa(ojos(), jugador.ojos()) and hay_linea(jugador.ojos())
 
 
 ## Nada del valle entre sus ojos y ese punto.

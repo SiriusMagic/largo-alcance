@@ -9,6 +9,7 @@ const TOMAS := {        ## cámara: lugar, hacia dónde mira y campo
 	&"operador": [Vector3(-0.60, 1.22, 4.1), Vector3(-0.60, 0.98, 0.0), 32.0],
 	&"espalda": [Vector3(0.20, 1.60, 2.1), Vector3(0.10, 1.36, 0.0), 30.0],
 	&"mesa": [Vector3(-2.74, 1.42, 2.80), Vector3(-2.70, 1.06, 0.4), 39.0],
+	&"cerca": [Vector3(-3.02, 1.50, 1.95), Vector3(-2.98, 1.02, 0.4), 36.0],
 	&"rifle": [Vector3(-3.30, 1.42, 2.62), Vector3(-3.26, 1.06, 0.4), 38.0],
 	&"vestir": [Vector3(0.0, 1.10, 4.4), Vector3(0.0, 0.94, 0.0), 30.0],
 	&"v_cabeza": [Vector3(0.0, 1.80, 1.9), Vector3(0.0, 1.71, 0.0), 24.0],
@@ -111,6 +112,8 @@ func vestir() -> void:
 	mostrar_arma(_en_mesa if _en_mesa != null else juego.inventario.puesto)
 
 
+var prueba_de := {}                  ## camuflaje, amuleto o calcomanías que se están probando sin poner
+
 ## Pone esa arma en la mesa, con su acabado y su cargador. `prueba`: un acabado que todavía no se compra.
 func mostrar_arma(o: Objeto, prueba := &"") -> void:
 	_en_mesa = o
@@ -129,6 +132,12 @@ func mostrar_arma(o: Objeto, prueba := &"") -> void:
 	for cual in Objeto.PIEZAS:
 		t[cual] = o.get(cual)
 	var r := Armeria.modelo(o.id, t, true)
+	Apariencia.vestir(r, o.id, Apariencia.de(o).merged(prueba_de, true))
+	# En la mesa se mira el lado del cerrojo: el amuleto pasa a este costado para que se vea
+	var dije := r.get_node_or_null(^"amuleto") as Node3D
+	if dije != null:
+		dije.position.x = -dije.position.x
+		dije.rotation.z = PI
 	# Acostada sobre el bípode o el cargador: la boca a la derecha y la mira arriba
 	var escala: float = 1.0 if ranura == &"principal" else (1.12 if ranura == &"larga" else 2.6)
 	var alto: float = 0.275 if ranura == &"principal" else (0.30 if ranura == &"larga" else 0.34)
@@ -225,7 +234,7 @@ func _mover_camara(t: float) -> void:
 	_hogar.visible = not _taller.visible
 	operador.visible = camara.position.x > -2.4
 	# Cuanto más cerca del soldado, más desenfocado queda el fondo
-	var quiere := 0.0 if _toma == &"entrada" else (3.4 if _toma in [&"mesa", &"rifle"] else clampf(4.6 - camara.position.z, 1.4, 4.2))
+	var quiere := 0.0 if _toma == &"entrada" else (3.4 if _toma in [&"mesa", &"rifle", &"cerca"] else clampf(4.6 - camara.position.z, 1.4, 4.2))
 	_borroso = lerpf(_borroso, quiere, t)
 	_fondo.set_shader_parameter("borroso", _borroso)
 

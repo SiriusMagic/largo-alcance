@@ -85,8 +85,13 @@ func _estrellas(id: StringName, p: Vector2, r: float, dentro: Rect2) -> void:
 
 
 ## Si marcaste algo de ahí para personalización, solo eso y lo puesto. Si no marcaste nada, todo lo tuyo.
+## Las armas son otra cosa: salen solo las que tienen estrella, aunque no hayas marcado ninguna.
 func marcados(ids: Array) -> bool:
-	return not ver_todo and ids.any(func(id: StringName) -> bool: return id in _c.vitrina)
+	return not ver_todo and ids.any(func(id: StringName) -> bool: return id in _c.vitrina or Armeria.ARMAS.has(id))
+
+
+func con_estrella(o: Objeto) -> bool:
+	return o.id in _c.vitrina or (o.id in _c.favoritos and o.es_arma())
 
 
 func a_la_vista(cual: StringName) -> Array[Objeto]:
@@ -94,7 +99,7 @@ func a_la_vista(cual: StringName) -> Array[Objeto]:
 	if not marcados(todos.map(func(o: Objeto) -> StringName: return o.id)):
 		return todos
 	var suyos := contenedores_de(cual)
-	return todos.filter(func(o: Objeto) -> bool: return o.id in _c.vitrina or suyos.any(func(c: Contenedor) -> bool: return o in c.objetos))
+	return todos.filter(func(o: Objeto) -> bool: return con_estrella(o) or suyos.any(func(c: Contenedor) -> bool: return o in c.objetos))
 
 
 ## Todo lo tuyo que va en esa ranura: primero lo puesto, luego lo favorito.
@@ -263,7 +268,8 @@ func equipar_lo_que_conviene(mapa := Operaciones.mapa(_c.operacion)) -> void:
 
 ## El paquete que ya viene hecho para la nieve: manta y ropa térmicas, telémetro, comida y agua, además de lo recomendado.
 func equipar_nieve() -> void:
-	var faltan := Dotacion.ROPA_NIEVE.values().filter(func(id: StringName) -> bool: return not _c.vestuario.es_mia(id))
+	# Los patrones se guardan en el ropero con otro nombre
+	var faltan := Dotacion.ROPA_NIEVE.keys().map(func(r: StringName) -> StringName: return StringName("patron_" + Dotacion.ROPA_NIEVE[r]) if r == &"patron" else Dotacion.ROPA_NIEVE[r]).filter(func(id: StringName) -> bool: return not _c.vestuario.es_mia(id))
 	var vale: int = faltan.reduce(func(n: int, id: StringName) -> int: return n + Vestuario.precio(id), 0)
 	if vale > 0 and _otra_vez != [&"ropa_nieve"]:
 		_otra_vez = [&"ropa_nieve"]

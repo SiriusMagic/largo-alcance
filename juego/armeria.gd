@@ -135,9 +135,9 @@ const EQUIPO := {
 	&"auricular_basico": {"nombre": "Auricular sencillo", "categoria": &"chaleco", "kilos": 0.22, "w": 2, "h": 2, "ranura": &"oidos", "oye": 25.0, "aisla": 0.15, "hace_ver": "Oyes pasos a 25 m", "precio": 180},
 	&"auricular_pro": {"nombre": "Auricular de reconocimiento", "categoria": &"chaleco", "kilos": 0.42, "w": 2, "h": 2, "ranura": &"oidos", "oye": 70.0, "aisla": 0.60, "hace_ver": "Oyes pasos a 70 m, aun con lluvia", "precio": 1250},
 	&"orejeras": {"nombre": "Orejeras de tiro", "categoria": &"chaleco", "kilos": 0.30, "w": 2, "h": 2, "ranura": &"oidos", "oye": 0.0, "aisla": 0.80, "hace_ver": "Casi no oyes tus tiros, pero tampoco los pasos", "precio": 95},
-	&"mascara_gas": {"nombre": "Máscara antigás de un filtro", "categoria": &"chaleco", "kilos": 0.70, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Solo aspecto. Abriga la cara como un buff", "precio": 210},
-	&"mascara_gas_doble": {"nombre": "Máscara antigás de dos filtros", "categoria": &"chaleco", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Solo aspecto. Abriga la cara como un buff", "precio": 290},
-	&"mascara_visor": {"nombre": "Máscara antigás panorámica", "categoria": &"chaleco", "kilos": 0.85, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Solo aspecto, con un visor ancho. Abriga la cara como un buff", "precio": 380},
+	&"mascara_gas": {"nombre": "Máscara antigás de un filtro", "categoria": &"chaleco", "kilos": 0.70, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Protege del gas. Abriga la cara como un buff", "precio": 210},
+	&"mascara_gas_doble": {"nombre": "Máscara antigás de dos filtros", "categoria": &"chaleco", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Protege del gas. Abriga la cara como un buff", "precio": 290},
+	&"mascara_visor": {"nombre": "Máscara antigás panorámica", "categoria": &"chaleco", "kilos": 0.85, "w": 2, "h": 2, "ranura": &"cara", "hace_ver": "Protege del gas, con un visor ancho. Abriga la cara como un buff", "precio": 380},
 	&"telemetro_100": {"nombre": "Telémetro 100 m", "categoria": &"tactico", "kilos": 0.15, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 100.0, "gasta": 0.2, "zoom": 1, "hace_ver": "Mide hasta 100 m con 4 aumentos", "precio": 90},
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
@@ -174,6 +174,10 @@ const EQUIPO := {
 	&"malla_mira": {"nombre": "Malla antirreflejo", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "ranura": &"malla", "hace_ver": "El sol no brilla en el lente: te ven menos al usar la mira", "precio": 95},
 	&"shemagh": {"nombre": "Pañuelo shemagh", "categoria": &"chaleco", "kilos": 0.16, "w": 1, "h": 1, "ranura": &"cara", "hace_ver": "Para la arena y el polvo, y abriga de noche", "precio": 40},
 	&"granada": {"nombre": "Granada", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 1, "max": 3, "hace_ver": "Estalla a los 4 segundos: 6 m a la redonda", "precio": 85},
+	&"granada_humo": {"nombre": "Granada de humo", "categoria": &"municion", "kilos": 0.45, "w": 1, "h": 1, "max": 3, "hace_ver": "Una nube de 7 m por 24 segundos: no te ven a través de ella", "precio": 60},
+	&"granada_gas": {"nombre": "Granada de gas", "categoria": &"municion", "kilos": 0.45, "w": 1, "h": 1, "max": 3, "hace_ver": "Los hace toser y salir de donde se cubren. A ti también, si no llevas máscara antigás", "precio": 110},
+	&"granada_conmocion": {"nombre": "Granada de conmoción", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 1, "max": 3, "hace_ver": "Aturde a 9 m a la redonda y los deja lentos un rato", "precio": 95},
+	&"granada_cegadora": {"nombre": "Granada cegadora", "categoria": &"municion", "kilos": 0.35, "w": 1, "h": 1, "max": 3, "hace_ver": "Hasta 16 m, no ven ni apuntan unos segundos. No la mires", "precio": 90},
 	&"notas": {"nombre": "Notas de campo", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 3, "hace": "Marca a los enemigos a menos de 900 m", "precio": 60},
 	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "grupo": &"medicinas", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "tarda": 3.2, "precio": 14},
 	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "tarda": 2.6, "precio": 26},
@@ -375,7 +379,9 @@ static func del_sitio(traje: Dictionary, sitio: StringName, de_cerca := false) -
 				t[que] = traje[StringName(que + "_larga")]
 	elif sitio == &"rifle" and not FORMAS.has(id):
 		t = traje.merged({&"acabado_larga": traje.get(&"arma", &"fabrica"), &"cargador_larga": traje.get(&"cargador_rifle", &"")}, true)
-	return modelo(id, t, false, de_cerca)
+	var nodo := modelo(id, t, false, de_cerca)
+	Apariencia.vestir(nodo, id, traje.get(&"apariencia", {}).get(sitio, {}))
+	return nodo
 
 
 ## Lo que se pinta y lo que es de metal, para cada acabado.
@@ -809,8 +815,8 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				var a := TAU * k / 9.0
 				m.poner(Molde.bola(0.07, 0.015, 0.07), Colores.liso(Color("8a5526"), 0.9), Transform3D(Basis(), Vector3(cos(a) * 0.48 + 0.08, 0.36, sin(a) * 0.48 - 0.1)))
 			return Vector3(38, -20, 0)
-		&"granada":
-			Granada.modelo(m, 22.0)
+		&"granada", &"granada_humo", &"granada_gas", &"granada_conmocion", &"granada_cegadora":
+			Granada.modelo(m, 22.0, id)
 			return Vector3(12, -30, 0)
 		&"notas":
 			m.poner(Molde.bloque(Vector3(1.15, 1.5, 0.12), 6.0), Colores.liso(Color("4b3a28"), 0.85))

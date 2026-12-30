@@ -68,6 +68,7 @@ var descubierto := false
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
+var volante := Volante.new()     ## reparar y manejar las camionetas
 var _por_clip := false           ## la encendió desde la mira: se apaga al salir de ella
 var laser_puesto := false        ## el láser del arma, encendido
 var _punto := MeshInstance3D.new()
@@ -196,6 +197,8 @@ func _ready() -> void:
 	hud.con_guardias = con_guardias
 	patrullas.principal = self
 	add_child(patrullas)
+	volante.juego = self
+	add_child(volante)
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
 	if en_encargo() and not campana.escuadra.is_empty():
@@ -389,7 +392,7 @@ func hay_canal() -> bool:
 
 ## Hablar gasta batería, y más con poca señal: la radio sube la potencia.
 func transmitir(cuanto := 1.0) -> void:
-	vida.pila_radio = maxf(0.0, vida.pila_radio - 2.7 * (2.0 - senal / 100.0) * cuanto)
+	vida.pila_radio = maxf(0.0, vida.pila_radio - 2.7 * (2.0 - senal / 100.0) * cuanto * (0.5 if campana.personaje == &"operador_radio" else 1.0))
 
 
 func caidos() -> int:
@@ -897,6 +900,7 @@ func traje() -> Dictionary:
 		var o: Objeto = null if par[1].objetos.is_empty() else par[1].objetos[0]
 		t[StringName("acabado_" + par[0])] = &"fabrica" if o == null or o.acabado == &"" else o.acabado
 		t[StringName("cargador_" + par[0])] = &"" if o == null else o.montado
+	t[&"apariencia"] = {&"rifle": Apariencia.de(primera), &"larga": Apariencia.de(inventario.cargado(&"larga")), &"pistola": Apariencia.de(inventario.cargado(&"pistola"))}
 	for que in Objeto.PIEZAS:
 		t[que] = &"" if primera == null else primera.get(que)
 		t[StringName(que + "_larga")] = &"" if inventario.colgada.objetos.is_empty() else inventario.colgada.objetos[0].get(que)
@@ -968,6 +972,8 @@ func volver_a_base(a_salvo: bool) -> void:
 	campana.informe = {"perdido": perdido, "nombre": datos.nombre, "cumplida": cumplio, "abortada": urgente and not cumplio, "salvo": a_salvo, "avance": "%d de %d %s" % a, "pago": pago, "disparos": disparos, "impactos": impactos,
 		"descubierto": descubierto, "minutos": int(clima.tiempo / 60.0), "reportados": reportados, "por_reportes": por_reportes}
 	Misiones.sumar_salida(self, cumplio, a_salvo)
+	if campana.operacion != &"practica":
+		Cuaderno.operacion(campana, campana.operacion, "Cumplida" if cumplio else ("Abortada" if urgente else ("De vuelta" if a_salvo else "Abandonada")), caidos() if datos.guardias else 0, pago + por_reportes, disparos, impactos, int(clima.tiempo / 60.0), campana.escuadra.is_empty())
 	vida.salud = maxf(vida.salud, 30.0)
 	vida.sangra.clear()
 	if cumplio and datos.guardias:
@@ -1241,8 +1247,9 @@ func _physics_process(delta: float) -> void:
 		_nevar(delta)
 	var carga := inventario.carga()
 	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
-	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length(), jugador.postura, carga, jugador.subida(), ambiente(), delta)
+	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length() if jugador.a_bordo == null else 0.0, jugador.postura, carga, jugador.subida() if jugador.a_bordo == null else 0.0, ambiente(), delta)
 	jugador.aguante = vida.velocidad(carga)
+	_pasar_el_aturdimiento(delta)
 	# El río frena, moja y suena
 	if mundo.selva != null and absf(jugador.position.x - Selva.rio(jugador.position.z)) < Selva.ANCHO:
 		jugador.aguante *= 0.55
@@ -1264,6 +1271,9 @@ func _physics_process(delta: float) -> void:
 	if hud.carrera:
 		palanca = Vector2(palanca.x * 0.6, -1.0)
 	hud.moviendose = palanca != Vector2.ZERO
+	volante.avanzar(palanca, delta)
+	hud.vehiculo = volante.ofrece()
+	hud.conduce = -1.0 if volante.lleva == null else absf(volante.lleva.rapidez) * 3.6
 	jugador.mover(palanca, delta, hud.carrera)
 	mundo.cesped.seguir(jugador.global_position)
 	mundo.pisar(jugador.global_position, [0.0, 1.0, 1.7][jugador.postura])
@@ -1278,7 +1288,7 @@ func _physics_process(delta: float) -> void:
 	if linterna_puesta:
 		jugador.delata *= 1.7 if campana.es_noche() else 1.05
 	patrullas.avanzar(delta)
-	if is_instance_valid(escuadra) and not en_escena():
+	if is_instance_valid(escuadra) and not en_escena() and jugador.a_bordo == null:
 		escuadra.avanzar(delta)
 	_gafas(delta)
 	_laser(delta)
@@ -1637,7 +1647,10 @@ func _hacer_gesto(id: StringName, hacer: Callable) -> bool:
 	var g := jugador.en_mano.gesto
 	g.sonar = sonar
 	g.empezar(id)
-	_uso = {"falta": Gesto.dura(id), "tarda": Gesto.dura(id), "texto": Gesto.DICE[g.forma], "hacer": hacer}
+	# El médico hace lo mismo en la mitad de tiempo
+	var dura := Gesto.dura(id) * (0.5 if campana.personaje == &"medico_campo" and g.forma in [&"venda", &"torniquete", &"ferula", &"rociador", &"kit", &"inyector", &"pastillas"] else 1.0)
+	g.tarda = dura
+	_uso = {"falta": dura, "tarda": dura, "texto": Gesto.DICE[g.forma], "hacer": hacer}
 	jugador.gesto_afuera(g.forma)
 	return true
 
@@ -1957,6 +1970,7 @@ func _abandonadas() -> void:
 		c.position = Vector3(x, mundo.altura(x, t[0]) - 0.12, t[0])
 		c.rotation.y = t[2]
 		add_child(c)
+		volante.carros.append(c)
 		var b := Inventario.Bulto.new()
 		b.lugar = c.to_global(Vector3(0, 0.4, 0))
 		b.mueble = &"camioneta"
@@ -2072,6 +2086,7 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 	for g in patrullas.guardias:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < radio and (con_fuego or g.hay_linea(p)):
 			g.caer()
+			_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
 	patrullas.se_oyo_un_tiro(p, false, 1.1)
 	if fauna != null:
 		fauna.ruido_fuerte(p, 500.0)
@@ -2379,6 +2394,8 @@ func _al_tocar(id: StringName) -> void:
 			_registrar()
 		&"puerta":
 			usar_puerta()
+		&"vehiculo":
+			volante.tocar()
 		&"acostarse_cama":
 			descansar_en_cama()
 		&"recoger_cama":
@@ -2847,7 +2864,8 @@ func curar_rapido() -> void:
 
 
 func lanzar_granada() -> void:
-	if jugador.con_lente() or _cambio > 0.0 or not inventario.gastar(&"granada"):
+	var cual := Ruedas.granada_lista(self)
+	if jugador.con_lente() or _cambio > 0.0 or cual == &"" or not inventario.gastar(cual):
 		return
 	_cambio = 0.7
 	jugador.apuntando = false
@@ -2856,11 +2874,85 @@ func lanzar_granada() -> void:
 	sonar(&"clic", -6.0, 1.3)
 	var g := Granada.new()
 	g.juego = self
+	g.clase = cual
 	add_child(g)
 	var hacia := -jugador.camara_activa().global_basis.z
 	g.global_position = jugador.ojos() + hacia * 0.35 + Vector3(0, -0.05, 0)
 	g.velocidad = (hacia + Vector3(0, 0.22, 0)).normalized() * (17.0 if jugador.postura != Jugador.Postura.ACOSTADO else 11.0) + jugador.velocity * 0.5
-	hud.avisar("Granada: 4 segundos", Hud.AMBAR, 1.6)
+	hud.avisar("%s: %s" % [(Granada.CUALES[cual][1] as String).capitalize(), Granada.CUALES[cual][2]], Hud.AMBAR, 1.6)
+
+
+## Conmoción o cegadora: a los de ellos los deja sin ver ni disparar un momento, y a ti también si te toca.
+func aturdir(p: Vector3, ciega: bool) -> void:
+	var yo := jugador.global_position
+	var d := p.distance_to(jugador.ojos())
+	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar(&"explosion", -7.0 - d / 60.0, 1.7 if ciega else 1.25))
+	_bola(p, 0.9 if ciega else 1.3, Color(1, 1, 1, 0.95) if ciega else Color(0.80, 0.78, 0.72, 0.8), 0.16 if ciega else 0.5, 0.4)
+	for i in 5:
+		_bola(p + Vector3(randf_range(-0.8, 0.8), randf_range(0, 0.8), randf_range(-0.8, 0.8)), randf_range(0.5, 0.9), Color(0.75, 0.75, 0.74, 0.5), randf_range(0.8, 1.6), randf_range(0.6, 1.6))
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(0.94, 0.97, 1.0)
+	luz.omni_range = 34.0 if ciega else 14.0
+	luz.light_energy = 26.0 if ciega else 6.0
+	luz.position = p + Vector3(0, 0.8, 0)
+	add_child(luz)
+	var t := luz.create_tween()
+	t.tween_property(luz, "light_energy", 0.0, 0.45)
+	t.tween_callback(luz.queue_free)
+	deslumbrar(1.0 if ciega else 0.3)
+	var cuantos := 0
+	for g in patrullas.guardias:
+		if not g.en_pie or g.a_bordo != null:
+			continue
+		var lejos := g.global_position.distance_to(p)
+		if lejos < (Granada.CIEGA if ciega else Granada.ATURDE) and g.hay_linea(p):
+			g.aturdir(lerpf(6.5, 3.0, lejos / Granada.CIEGA) if ciega else lerpf(5.0, 2.5, lejos / Granada.ATURDE), 0.0 if ciega else 9.0)
+			cuantos += 1
+	patrullas.se_oyo_un_tiro(p, false, 0.55)
+	if fauna != null:
+		fauna.ruido_fuerte(p, 300.0)
+	if cuantos > 0:
+		hud.avisar("%s a %d" % ["Cegaste" if ciega else "Aturdiste", cuantos], Colores.VERDE, 2.5)
+	# Lo tuyo: de frente ciega más que de espaldas; bajo techo o lejos, poco
+	if d < (Granada.CIEGA if ciega else Granada.ATURDE) + 2.0 and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(jugador.ojos(), p, 1)).is_empty():
+		var cerca := 1.0 - d / ((Granada.CIEGA if ciega else Granada.ATURDE) + 2.0)
+		var frente := (-jugador.camara_activa().global_basis.z).angle_to(p - jugador.ojos())
+		if ciega:
+			_ceguera = maxf(_ceguera, (3.2 if frente < 1.0 else 0.9) * (0.35 + 0.65 * cerca))
+		else:
+			_mareo = maxf(_mareo, 4.5 * (0.35 + 0.65 * cerca))
+			hud.recibir_golpe(p - yo)
+		_aturdido = maxf(_aturdido, 3.5 * (1.0 - aisla()))
+
+
+var _ceguera := 0.0               ## segundos sin ver, por tu propia cegadora
+var _mareo := 0.0                 ## segundos caminando mal, por la conmoción
+var _ahogo := 0.0
+
+## Dentro del gas: con máscara no pasa nada.
+func respirar_gas() -> void:
+	if Inventario.en_ranura(inventario.cara) in Prendas.MASCARAS:
+		return
+	vida.aire = maxf(0.0, vida.aire - 14.0)
+	_mareo = maxf(_mareo, 0.8)
+	_ahogo -= 0.5
+	if _ahogo <= 0.0:
+		_ahogo = 1.5
+		vida.ruido = minf(1.0, vida.ruido + 0.6)
+		hud.avisar("Gas: sal de ahí o ponte una máscara antigás", Hud.LED, 2.0)
+		if vida.herir(2.4, &"torax"):
+			_caer()
+
+
+func _pasar_el_aturdimiento(delta: float) -> void:
+	_ceguera = maxf(0.0, _ceguera - delta)
+	_mareo = maxf(0.0, _mareo - delta)
+	hud.ceguera = clampf(_ceguera / 1.1, 0.0, 1.0)
+	if _mareo > 0.0:
+		jugador.aguante *= 0.55
+		var t := clima.tiempo * 2.3
+		jugador.guinada += sin(t) * 0.0035 * minf(1.0, _mareo)
+		jugador.cabeceo += cos(t * 0.8) * 0.0022 * minf(1.0, _mareo)
 
 
 ## Tu bengala: sale hacia donde miras. Apuntando, hasta donde da la vista; si no, a unos 130 metros.
@@ -2948,7 +3040,7 @@ func medir() -> void:
 	if vida.pila <= 0.0:
 		hud.avisar("Sin pila: usa una de la MOCHILA")
 		return
-	vida.pila = maxf(0.0, vida.pila - (visor.dato("gasta") as float))
+	vida.pila = maxf(0.0, vida.pila - (visor.dato("gasta") as float) * (0.5 if campana.personaje == &"observador" else 1.0))
 	hud.midiendo = true
 	sonar(&"laser", -8.0)
 	# El rayo sale al tocar: si el pulso se mueve después, no cambia la lectura
@@ -3126,6 +3218,7 @@ func disparar(con_toque := true) -> void:
 	_aturdido = 2.4 * (1.0 - aisla())
 	var bala := Bala.new()
 	bala.tipo = tipo
+	bala.arma = inventario.puesto.id
 	add_child(bala)
 	bala.choco.connect(_al_chocar.bind(previsto))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
@@ -3160,11 +3253,18 @@ const SIN_ARMA := {"nombre": "Manos libres", "breve": "MANOS", "ranura": &"manos
 ## Los números del arma que tiene en las manos.
 func datos_arma() -> Dictionary:
 	var o := inventario.cargado(arma)
+	return _datos_de_serie() if o == null or o.largo == 0 else Apariencia.con_canon(_datos_de_serie(), o.largo)
+
+
+func _datos_de_serie() -> Dictionary:
+	var o := inventario.cargado(arma)
 	return SIN_ARMA if o == null else Armeria.ARMAS[o.id]
 
 
 ## Si lo que tenías en las manos ya no está, toma la primera que lleves. Con las manos libres se queda así.
 func _ver_que_tienes() -> void:
+	var o := inventario.cargado(arma)
+	jugador.encara_a = Apariencia.rapidez_al_apuntar(0 if o == null else o.largo)
 	if arma != &"manos" and inventario.cargado(arma) == null:
 		empunar(inventario.primera())
 
@@ -3240,6 +3340,7 @@ func usar_filo() -> void:
 	impactos += 1
 	con_cuchillo += 1
 	g.caer()
+	_a_mi_cuaderno(-1, inventario.filo.objetos[0].id, Cuaderno.En.FILO)
 	hud.avisar("Talibán abatido en silencio", Colores.VERDE, 3.0)
 
 
@@ -3268,7 +3369,7 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().get("abre", 0.030) as float) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
+	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
 
 
 ## Desde un punto, hacia lo que hay bajo la cruz.
@@ -3383,6 +3484,12 @@ func disparar_apoyo(con_toque: bool) -> void:
 		_polvo(golpe.position + (golpe.normal as Vector3) * 0.1, 40)
 
 
+## Cada baja tuya queda en el cuaderno. En la práctica no hay bajas que anotar.
+func _a_mi_cuaderno(metros: int, con: StringName, donde: Cuaderno.En) -> void:
+	if en_encargo():
+		Cuaderno.baja(campana, metros, con, Operaciones.mapa(campana.operacion), donde)
+
+
 ## Al motor la detiene: una bala perforante o dos comunes. En lo demás solo hace ruido.
 func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int) -> void:
 	impactos += 1
@@ -3400,6 +3507,7 @@ func _golpear_guardia(g: Guardia, fuerza: float, a_la_cabeza: bool, metros: int,
 	impactos += 1
 	var tenia_placa := g.placa
 	if g.recibir_bala(perfora, fuerza, a_la_cabeza):
+		_a_mi_cuaderno(metros, inventario.cargado(arma).id if inventario.cargado(arma) != null else &"", Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 		hud.avisar("Talibán abatido a %d m" % metros, Colores.VERDE, 3.0)
 		return
 	var paro := tenia_placa and not g.placa
@@ -3469,6 +3577,8 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 			hud.avisar("Su placa paró la bala a %s m" % Hud.miles(metros), Hud.AMBAR, 4.0)
 			g.alertar(bala.origen, true)
 			return
+		mejor_tiro = maxi(mejor_tiro, metros)
+		_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 		if g == patrullas.jefe:
 			metros_al_jefe = metros
 		hud.avisar("%s a %s m en %s s" % ["Objetivo abatido" if g == patrullas.jefe else "Talibán abatido", Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)

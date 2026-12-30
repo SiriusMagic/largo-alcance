@@ -346,6 +346,13 @@ func _de_rol() -> void:
 			m.poner(Molde.bloque(Vector3(0.22, 0.22, 0.05), 5.0), tela, Transform3D(Basis(), Vector3(0, 0.45, 0.385)))
 			for medida: Vector3 in [Vector3(0.13, 0.042, 0.012), Vector3(0.042, 0.13, 0.012)]:
 				m.poner(Molde.bloque(medida, 8.0), Colores.liso(Color("9c2f28"), 0.8), Transform3D(Basis(), Vector3(0, 0.45, 0.413)))
+		&"mecanico":
+			# Rollo de herramientas y una llave grande cruzada en la mochila
+			m.poner(Molde.tubo([[-0.15, 0.055, 0.055], [-0.14, 0.062, 0.062], [0.14, 0.062, 0.062], [0.15, 0.055, 0.055]], 2.0, 16), Colores.tela(Color("6b5438")), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.27, 0.40)))
+			var hierro := Colores.liso(Color("8a8d90"), 0.45, 0.6)
+			m.poner(Molde.bloque(Vector3(0.030, 0.36, 0.012), 6.0), hierro, Transform3D(Basis(Vector3.BACK, 0.7), Vector3(0.02, 0.48, 0.405)))
+			for lado: float in [-1.0, 1.0]:
+				m.poner(Molde.bloque(Vector3(0.062, 0.060, 0.014), 4.0), hierro, Transform3D(Basis(Vector3.BACK, 0.7), Vector3(0.02, 0.48, 0.405)) * Transform3D(Basis(), Vector3(0, lado * 0.18, 0)))
 		&"observador":
 			m.poner(Molde.tubo([[0.0, 0.040, 0.040], [0.05, 0.036, 0.036], [0.30, 0.036, 0.036], [0.33, 0.046, 0.046], [0.42, 0.046, 0.046]], 2.0, 16), Colores.liso(Color("4a4a38"), 0.6), Transform3D(Basis(Vector3.BACK, 0.12), Vector3(-0.235, 0.16, 0.27)))
 	m.en(_cuerpo)

@@ -371,7 +371,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"pistola": va = inventario.cargado(&"pistola") != null
 			&"arma_2": va = _segunda() != &""
 			&"acostarse": va = not Ajustes.sin_acostarse
-			&"granada": va = inventario.cuantos(&"granada") > 0
+			&"granada": va = Ruedas.cuantas_granadas(juego) > 0 or Mando.es_nueva()
 			&"bengala": va = inventario.cuantos(&"bengala") > 0
 			&"gafas": va = con_gafas()
 			&"selector": va = inventario.cargado(arma) != null and (tiene_selector() or (not apoyo and Armeria.de_cerrojo(inventario.cargado(arma).id))) and not ordenes
@@ -418,6 +418,8 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"registrar", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	elif puerta != &"":
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
+	if vehiculo != "":
+		_poner(&"vehiculo", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if conduce >= 0.0 or (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.cama_cerca():
@@ -450,6 +452,11 @@ func _ubicar_valle(todo := false) -> void:
 			_poner(StringName("elegir_" + lista[i]), Rect2(de.position.x - 8 if Mando.es_nueva() else de.end.x - 232, de.position.y - 6 - (i + 1) * 70, 194 if Mando.es_nueva() else 232, 64))
 
 
+## Lo que queda a la vista mientras manejas
+const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo"]
+var vehiculo := ""                 ## lo que se puede hacer con la camioneta de al lado: REPARAR, CONDUCIR o BAJAR
+var conduce := -1.0                ## a cuántos km/h vas, o -1
+
 ## Lo que solo se mira.
 const PASIVOS: Array[StringName] = [&"escuadra", &"vida", &"palanca"]
 var _pasivos := {}
@@ -457,6 +464,8 @@ var _tapado := Rect2()             ## el panel abierto: lo que queda debajo no s
 
 
 func _poner(id: StringName, caja: Rect2) -> void:
+	if conduce >= 0.0 and not id in AL_VOLANTE:
+		return
 	if not _tapado.has_area() or not _tapado.grow(4).intersects(caja):
 		_botones[id] = caja
 
@@ -893,12 +902,20 @@ func _dibujar_valle() -> void:
 		_texto("%d m" % ceili(metros), p + Vector2(0, 38), 21, LETRA, true)
 	_avisos_guardias()
 	_dibujar_golpe()
+	if ceguera > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, ceguera))
 	# Con el arma en la cara se apunta por sus miras
-	if not (jugador.en_primera() and jugador.apuntando):
+	if conduce >= 0.0:
+		pass
+	elif not (jugador.en_primera() and jugador.apuntando):
 		_cruz_pequena(size * 0.5, abertura)
 	elif juego.datos_arma().has("punto"):
-		draw_circle(size * 0.5, 5, Color(LED, 0.35), true, -1.0, true)
-		draw_circle(size * 0.5, 2.6, LED, true, -1.0, true)
+		var suya := Apariencia.de_reticula(inventario.cargado(arma))
+		if suya[0] == &"punto":
+			draw_circle(size * 0.5, 5, Color(suya[1], 0.35), true, -1.0, true)
+			draw_circle(size * 0.5, 2.6, suya[1], true, -1.0, true)
+		else:
+			Apariencia.reticula(self, size * 0.5, 17, suya[0], suya[1])
 	_arcos()
 	_barra_superior()
 	_palanca()
@@ -970,7 +987,11 @@ func _mandos() -> void:
 	if _botones.has(&"granada"):
 		_redondo(&"granada", "", Iconos.granada, false, 0.50, 0.46)
 		var caja: Rect2 = _botones[&"granada"]
-		_texto(str(inventario.cuantos(&"granada")), caja.position + caja.size * Vector2(0.80, 0.82), int(caja.size.x * 0.26), LETRA, true)
+		var lista := Ruedas.granada_lista(juego)
+		var hay := inventario.cuantos(lista) if lista != &"" else 0
+		_texto(str(hay), caja.position + caja.size * Vector2(0.80, 0.82), int(caja.size.x * 0.26), LETRA if hay > 0 else LED, true)
+		if lista != &"" and lista != &"granada":
+			_texto(Granada.CUALES[lista][1], caja.get_center() + Vector2(0, caja.size.y * 0.33), clampi(int(caja.size.x * 0.12), 13, 20), LETRA, true)
 	if _botones.has(&"bengala"):
 		_redondo(&"bengala", "", Iconos.bengala, false, 0.50, 0.46)
 		var caja: Rect2 = _botones[&"bengala"]
@@ -1424,6 +1445,11 @@ func _abajo() -> void:
 	if _botones.has(&"recoger_cama"):
 		_panel(_botones[&"recoger_cama"])
 		_texto("RECOGER", _centro(&"recoger_cama"), 25, LETRA)
+	if _botones.has(&"vehiculo"):
+		_panel(_botones[&"vehiculo"], true)
+		_texto_max(vehiculo, _centro(&"vehiculo"), 27, LETRA, (_botones[&"vehiculo"] as Rect2).size.x - 18)
+	if conduce >= 0.0:
+		_texto("%d km/h" % roundi(conduce), Vector2(size.x * 0.5, size.y * 0.775 - 70), 38, LETRA, true)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		var que := "REGISTRAR"
@@ -1966,7 +1992,7 @@ func _cuadros_de_equipo() -> void:
 			_:
 				titulo = "GRANADAS"
 				icono = Iconos.granada
-				var hay := inventario.cuantos(&"granada")
+				var hay := Ruedas.cuantas_granadas(juego)
 				dato = "×%d" % hay
 				color = APAGADO if hay == 0 else LETRA
 		draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.74 if tocando(id) else 0.50), 5), caja)
@@ -2120,7 +2146,11 @@ var _luz_arcos := 0.0
 var _acerca := 0.0                 ## 1 al llevarse la mira al ojo, 0 cuando ya está
 
 ## Dos arcos junto al operador: piernas a la izquierda, aire a la derecha. Se esconden si están llenos.
+var ceguera := 0.0                 ## lo blanco de una cegadora, de 0 a 1
+
 func _arcos() -> void:
+	if conduce >= 0.0:
+		return
 	var c := size * 0.5 + Vector2(0, 100)
 	var r := 411.0
 	for lado: float in [-1.0, 1.0]:
@@ -2411,7 +2441,12 @@ func _reticula(c: Vector2, r: float) -> void:
 	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		# Finas, como grabadas en el vidrio: no tapan a nadie a lo lejos
 		draw_line(c + eje * 12, c + eje * r * 0.97, TINTA_MIRA, 1.4, true)
-	draw_circle(c, 2.2, LED, true, -1.0, true)
+	# La forma y el color del centro son de la personalización; las reglas quedan como están
+	var suya := Apariencia.de_reticula(inventario.cargado(arma))
+	if suya[0] == &"punto":
+		draw_circle(c, 2.2, suya[1], true, -1.0, true)
+	else:
+		Apariencia.reticula(self, c, 13, suya[0], suya[1])
 	var ancho := PackedFloat32Array()
 	var caida := PackedFloat32Array()
 	for i in caidas.size():

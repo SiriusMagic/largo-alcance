@@ -9,6 +9,17 @@ const DEL_RIFLE := {&"mira": "Mira", &"montura": "Montura", &"bipode": "Bípode"
 var arma_vista: Objeto               ## la que está en la mesa
 var pieza := &""                     ## la pieza abierta
 var elegida := &""                   ## la opción que no tienes, a punto de comprarse
+var de_aspecto := false              ## la lengüeta: piezas o apariencia
+var aparte := &""                    ## de la apariencia, lo abierto: camo, amuleto, reticula o calco_0 … calco_3
+
+
+## Las llena Personalizar.
+func _lenguetas(_x: float) -> void:
+	pass
+
+
+func _apariencia(_medio: Rect2, _der: Rect2) -> void:
+	pass
 
 
 func _es_de_fuego(o: Objeto) -> bool:
@@ -74,7 +85,7 @@ func piezas_de(o: Objeto) -> Array:
 		lista_p.append([&"cargador", "Cargador", "%d balas" % o.caben(), Vector3(0, 0.17, -0.10) if principal else (Vector3(0, 0.080, -0.105) if corta else Vector3(0, 0.11, -0.13)), false, 100.0])
 	if mia and (principal or Armeria.lleva_laser(o.id)):
 		lista_p.append([&"laser", "Láser", _corto_de(inv.laser) if not inv.laser.objetos.is_empty() else "ninguno", Vector3(0.034, -0.190, 0.004) if principal else Vector3(0.034, -0.10, 0.006), false, 100.0])
-	lista_p.append([&"canon", "Cañón", "limpio %d %%" % roundi(o.canon), Vector3(0, boca * 0.72, 0) if principal else (Vector3(0, -0.10, 0.022) if corta else Vector3(0, minf(-0.10, EnMano.boca_de(o.id) * 0.7), 0)), false, o.canon])
+	lista_p.append([&"canon", "Cañón", "%s • limpio %d %%" % [["corto", "normal", "largo"][o.largo + 1], roundi(o.canon)], Vector3(0, boca * 0.72, 0) if principal else (Vector3(0, -0.10, 0.022) if corta else Vector3(0, minf(-0.10, EnMano.boca_de(o.id) * 0.7), 0)), false, o.canon])
 	return lista_p
 
 
@@ -96,12 +107,73 @@ func tengo_suelto(id: StringName) -> Objeto:
 	return mejor
 
 
+## Seis números de 0 a 100 para comparar. `cambio`: una pieza distinta de la que tiene, por probar.
+const NUMEROS: Array[String] = ["DAÑO", "CADENCIA", "PRECISIÓN", "MOVILIDAD", "ALCANCE", "CONTROL"]
+
+func numeros(o: Objeto, cambio := {}) -> Array[int]:
+	var largo: int = cambio.get(&"largo", o.largo)
+	var d := Apariencia.con_canon(Armeria.ARMAS[o.id], largo)
+	var principal: bool = d.ranura == &"principal"
+	var con := func(que: StringName) -> StringName: return cambio.get(que, o.get(que))
+	var kilos := o.kilos() + (Apariencia.KILOS[largo] as float) - (Apariencia.KILOS[o.largo] as float)
+	for que in Objeto.PIEZAS:
+		if cambio.has(que):
+			kilos += (Objeto.CATALOGO[cambio[que]].kilos if cambio[que] != &"" else 0.0) - (Objeto.CATALOGO[o.get(que)].kilos if o.get(que) != &"" else 0.0)
+	if cambio.has(&"cargador"):
+		kilos += Armeria.CARGADORES[cambio[&"cargador"]].kilos - Armeria.CARGADORES[o.con_cargador()].kilos
+	var precision := 0.0
+	var alcance := 0.0
+	var control := 0.0
+	if principal:
+		precision = 72.0 + (14.0 if con.call(&"mira") != &"" else 0.0) + (5.0 if con.call(&"bipode") != &"" else 0.0) + 4.0 * largo
+		alcance = 88.0 + ((d.get("fuerte", 1.0) as float) - 1.0) * 14.0 + 3.0 * largo
+		control = 92.0 - 27.0 * (d.salto as float) + (9.0 if con.call(&"bipode") != &"" else 0.0)
+	else:
+		precision = 92.0 - 2300.0 * (d.get("abre", 0.02) as float)
+		alcance = 12.0 + 0.16 * (d.get("alcance", 60.0) as float)
+		control = 96.0 - 1700.0 * (d.salto as float)
+	var lista_n: Array[int] = []
+	for v: float in [30.0 + 60.0 * minf(1.0, d.fuerza) + (8.0 if d.fuerte > 1.55 else 0.0), remap(log(d.cada as float), log(2.4), log(0.10), 12.0, 97.0), precision, 101.0 - kilos * 7.2, alcance, control]:
+		lista_n.append(clampi(roundi(v), 4, 99))
+	return lista_n
+
+
+## Las barras, de dos en dos. Con `nuevos`, lo que mejora en verde y lo que empeora en rojo.
+func _barras(p: Vector2, ancho: float, son: Array[int], nuevos: Array[int] = []) -> float:
+	var w := (ancho - 26) * 0.5
+	for i in NUMEROS.size():
+		var c := p + Vector2((i % 2) * (w + 26), (i / 2) * 54)
+		var va := nuevos[i] if not nuevos.is_empty() else son[i]
+		var color := LETRA if va == son[i] else (VERDE if va > son[i] else LED)
+		_texto_en(NUMEROS[i], c, 19, APAGADO)
+		_texto_der(str(va), c + Vector2(w, 0), 23, color)
+		var riel := Rect2(c + Vector2(0, 17), Vector2(w, 7))
+		draw_rect(riel, Color(1, 1, 1, 0.13))
+		draw_rect(Rect2(riel.position, Vector2(w * mini(va, son[i]) / 100.0, 7)), LETRA)
+		if va != son[i]:
+			draw_rect(Rect2(riel.position + Vector2(w * mini(va, son[i]) / 100.0, 0), Vector2(w * absi(va - son[i]) / 100.0, 7)), color)
+	return p.y + 3 * 54
+
+
+## Lo que cambiaría en los números si le pones esa opción.
+func _con_opcion(id: StringName) -> Dictionary:
+	match pieza:
+		&"canon": return {&"largo": Apariencia.LARGOS[id]}
+		&"cargador": return {&"cargador": id}
+		&"mira", &"montura", &"bipode", &"boca": return {pieza: &"" if id == &"nada" else (&"supresor" if id == &"supresor_nuevo" else id)}
+	return {}
+
+
 ## [id, nombre, dato, puesta, tuya, precio]
 func opciones_de(cual: StringName) -> Array:
 	var o := arma_vista
 	var inv := juego.inventario
 	var lista_o: Array = []
 	match cual:
+		&"canon":
+			for id: StringName in Apariencia.CANONES:
+				var k: Array = Apariencia.CANONES[id]
+				lista_o.append([id, k[0], ", ".join(k[1] + k[2]) if not (k[1] as Array).is_empty() else "El que trae", o.largo == Apariencia.LARGOS[id], true, 0])
 		&"cargador":
 			for id: StringName in Armeria.cargadores_de(o.id):
 				var k: Dictionary = Armeria.CARGADORES[id]
@@ -133,7 +205,7 @@ func opciones_de(cual: StringName) -> Array:
 
 func tocar_pieza(cual: StringName) -> void:
 	elegida = &""
-	if cual in [&"cerrojo", &"canon"]:
+	if cual == &"cerrojo":
 		pieza = &""
 		_limpiar()
 		return
@@ -162,6 +234,8 @@ func _montar(id: StringName) -> void:
 	var o := arma_vista
 	var inv := juego.inventario
 	match pieza:
+		&"canon":
+			o.largo = Apariencia.LARGOS[id]
 		&"cargador":
 			inv.montar(o, tengo_suelto(id))
 		&"acabado":
@@ -299,7 +373,15 @@ func _taller() -> void:
 		return
 	# Las piezas, arriba y abajo del arma
 	var o := arma_vista
-	var medio := Rect2(m + izq + 34, 104, size.x - m * 2 - izq - der - 62, size.y - 140)
+	_lenguetas(m + izq + 26)
+	var medio := Rect2(m + izq + 104, 104, size.x - m * 2 - izq - der - 132, size.y - 140)
+	if de_aspecto:
+		_apariencia(medio, Rect2(size.x - m - der, 104, der, size.y - 140))
+		if aparte == &"":
+			var quien := Rect2(size.x - m - der, 104, der, size.y - 140)
+			panel(quien, 0.95)
+			_panel_arma(quien, o)
+		return
 	var piezas := piezas_de(o)
 	for arriba: bool in [true, false]:
 		var fila := piezas.filter(func(p: Array) -> bool: return p[4] == arriba)
@@ -329,19 +411,17 @@ func _panel_arma(p: Rect2, o: Objeto) -> void:
 	var y := p.position.y + 40
 	var w := p.size.x - 52
 	_texto_max_izq(o.nombre(), Vector2(x, y), 31, LETRA, w)
-	draw_line(Vector2(x, y + 30), Vector2(x + w, y + 30), LINEA, 1)
-	y += 64
+	draw_line(Vector2(x, y + 28), Vector2(x + w, y + 28), LINEA, 1)
+	y = _barras(Vector2(x, y + 54), w, numeros(o)) + 6
 	var lento := 1.0 + 0.8 * maxf(0.0, (50.0 - o.cerrojo) / 50.0)
 	var hay := {}
 	for k in juego.inventario.a_mano():
 		hay[k.id] = hay.get(k.id, 0) + k.cantidad
-	for f: Array in [["Dispara", Armeria.modos(o.id), LETRA], ["Calibre", Objeto.BALAS[o.acepta()[0]].nombre, LETRA], ["Balas", "%d de %d" % [o.balas, o.caben()], LETRA if o.balas > 0 else LED], ["Cada tiro", "%s s" % _centesimas((d.cada as float) * lento), LETRA if lento < 1.05 else AMBAR],
-			["Pesa", "%s kg" % decimal(o.kilos()), LETRA], ["Se traba", "sí, límpiala" if o.canon < 30.0 else "no", AMBAR if o.canon < 30.0 else LETRA], ["Kits de limpieza", "×%d" % hay.get(&"kit_limpieza", 0), LETRA if hay.get(&"kit_limpieza", 0) > 0 else LED]]:
+	for f: Array in [["Calibre", Objeto.BALAS[o.acepta()[0]].nombre, LETRA], ["Balas", "%d de %d" % [o.balas, o.caben()], LETRA if o.balas > 0 else LED], ["Pesa", "%s kg" % decimal(o.kilos()), LETRA],
+			["Se traba" if lento < 1.05 else "Va lenta", "sí, límpiala" if o.canon < 30.0 or lento > 1.05 else "no", AMBAR if o.canon < 30.0 or lento > 1.05 else LETRA], ["Kits de limpieza", "×%d" % hay.get(&"kit_limpieza", 0), LETRA if hay.get(&"kit_limpieza", 0) > 0 else LED]]:
 		_texto_en(f[0], Vector2(x, y), 24, APAGADO)
 		_texto_der(f[1], Vector2(x + w, y), 25, f[2])
-		y += 41
-	y += 4
-	_texto_max_izq("Toca una pieza para cambiarla o comprarla", Vector2(x, y), 20, DORADO, w)
+		y += 36
 	var b := p.end.y - 26 - 4 * 78 + 8
 	var mia := puesta_en_mi(o)
 	if d.has("selector"):
@@ -359,7 +439,10 @@ func _panel_opciones(p: Rect2) -> void:
 	for q: Array in piezas_de(arma_vista):
 		if q[0] == pieza:
 			titulo = q[1]
-	var dentro := Rect2(x, p.position.y + 84, w, p.size.y - 84 - (112 if elegida != &"" else 18))
+	var hoy := numeros(arma_vista)
+	var con_barras := pieza in [&"canon", &"cargador", &"mira", &"montura", &"bipode", &"boca"]
+	var baja := 252.0 if con_barras else 84.0
+	var dentro := Rect2(x, p.position.y + baja, w, p.size.y - baja - (112 if elegida != &"" else 18))
 	var ids := opciones_de(pieza)
 	var h := 122.0
 	var sube := lista(&"opciones", dentro, ids.size() * (h + 10))
@@ -376,15 +459,40 @@ func _panel_opciones(p: Rect2) -> void:
 			_muestra_de_acabado(d[0], foto)
 		elif Objeto.CATALOGO.has(d[0]):
 			_foto_en(d[0], foto)
+		elif pieza == &"canon":
+			var medio_c: float = 24.0 + 12.0 * (Apariencia.LARGOS[d[0]] + 1)
+			draw_rect(Rect2(foto.get_center() - Vector2(medio_c, 4), Vector2(medio_c * 2 - 12, 8)), HUESO)
+			draw_rect(Rect2(foto.get_center() + Vector2(medio_c - 14, -7), Vector2(14, 14)), HUESO)
 		else:
 			icono("equis" if d[0] == &"nada" else "reticula", foto.get_center(), 22)
 		_texto_max_izq(d[1], caja.position + Vector2(124, 28), 23, LETRA, w - 144)
-		var filas := _partir(d[2], w - 150, 18)
-		for k in mini(2, filas.size()):
-			_texto_en(filas[k], caja.position + Vector2(124, 54 + k * 21), 18, APAGADO)
+		if con_barras and not d[3]:
+			# Qué ganas y qué pierdes con esta, en los mismos números de arriba
+			var otros := numeros(arma_vista, _con_opcion(d[0]))
+			var px := caja.position.x + 124
+			var fila := 0
+			for k in otros.size():
+				if otros[k] == hoy[k]:
+					continue
+				var dif := "%s%d %s" % ["+" if otros[k] > hoy[k] else "−", absi(otros[k] - hoy[k]), NUMEROS[k].to_lower()]
+				var largo_d := _ancho(dif, 18) + 14
+				if px + largo_d > caja.end.x - 8:
+					px = caja.position.x + 124
+					fila += 1
+				if fila < 2:
+					_texto_en(dif, Vector2(px, caja.position.y + 54 + fila * 21), 18, VERDE if otros[k] > hoy[k] else LED)
+				px += largo_d
+			if px == caja.position.x + 124 and fila == 0:
+				_texto_max_izq(d[2], caja.position + Vector2(124, 54), 18, APAGADO, w - 144)
+		else:
+			var filas := _partir(d[2], w - 150, 18)
+			for k in mini(2, filas.size()):
+				_texto_en(filas[k], caja.position + Vector2(124, 54 + k * 21), 18, APAGADO)
 		var dice := "PUESTO" if d[3] else ("TUYO" if d[4] else "Comprar • %s" % dolares(d[5]))
 		_texto_en(dice, caja.position + Vector2(124, h - 17), 20, NARANJA if d[3] else (VERDE if d[4] else (AMBAR if _c.presupuesto >= d[5] else LED)))
-	draw_rect(Rect2(p.position + Vector2(2, 2), Vector2(p.size.x - 4, 80)), LISO)
+	draw_rect(Rect2(p.position + Vector2(2, 2), Vector2(p.size.x - 4, baja - 4)), LISO)
+	if con_barras:
+		_barras(Vector2(x + 6, p.position.y + 100), w - 14, hoy, numeros(arma_vista, _con_opcion(elegida)) if elegida != &"" else ([] as Array[int]))
 	draw_rect(Rect2(p.position.x + 2, dentro.end.y + 2, p.size.x - 4, p.end.y - dentro.end.y - 4), LISO)
 	_texto_max_izq(titulo, p.position + Vector2(24, 42), 31, LETRA, w - 90)
 	var cierre := Rect2(p.end.x - 78, p.position.y + 12, 62, 58)

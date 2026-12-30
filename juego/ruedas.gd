@@ -5,9 +5,9 @@ extends RefCounted
 ## Cada opción: {id, texto, dato, icono | foto, viva}. Las apagadas se ven, pero no se pueden elegir.
 
 ## Botón -> rueda que abre al mantenerlo
-const DE := {&"telemetro": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa"}
-const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"]}
-const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa"}
+const DE := {&"telemetro": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
+const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
+const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
 const INYECTORES: Array[StringName] = [&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante"]
 const HERRAMIENTAS: Array[StringName] = [&"telemetro", &"nocturna", &"termica", &"brujula", &"linterna", &"laser", &"energia"]
 
@@ -19,12 +19,36 @@ static func opciones(j: Principal, cual: StringName) -> Array[Dictionary]:
 		&"recarga": return _recarga(j)
 		&"armas": return _armas(j)
 		&"jeringa": return _jeringa(j)
+		&"granadas": return _granadas(j)
 	return []
+
+
+static func _granadas(j: Principal) -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for id: StringName in Granada.CUALES:
+		var hay := j.inventario.cuantos(id)
+		lista.append({"id": id, "texto": Granada.CUALES[id][1], "dato": "×%d" % hay if hay > 0 else "—", "foto": id, "viva": hay > 0})
+	return lista
+
+
+## La que sale con el toque corto: la elegida o, si se acabó, otra que lleves. Vacío si no hay ninguna.
+static func granada_lista(j: Principal) -> StringName:
+	var cual := elegida(j, &"granadas")
+	if j.inventario.cuantos(cual) > 0:
+		return cual
+	for id: StringName in Granada.CUALES:
+		if j.inventario.cuantos(id) > 0:
+			return id
+	return &""
+
+
+static func cuantas_granadas(j: Principal) -> int:
+	return Granada.CUALES.keys().reduce(func(n: int, id: StringName) -> int: return n + j.inventario.cuantos(id), 0)
 
 
 ## Lo que hace el toque corto: lo último elegido, si todavía se puede.
 static func elegida(j: Principal, cual: StringName) -> StringName:
-	return j.campana.elegidos.get(cual, {&"herramientas": &"telemetro", &"recarga": &"auto", &"jeringa": &"inyector_fuerza"}.get(cual, &""))
+	return j.campana.elegidos.get(cual, {&"herramientas": &"telemetro", &"recarga": &"auto", &"jeringa": &"inyector_fuerza", &"granadas": &"granada"}.get(cual, &""))
 
 
 static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
@@ -49,6 +73,9 @@ static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 		&"jeringa":
 			j.campana.elegidos[cual] = id
 			inyectar(j, id)
+		&"granadas":
+			j.campana.elegidos[cual] = id
+			j.hud.avisar("%s lista: toca para lanzarla" % (Granada.CUALES[id][1] as String).capitalize(), Hud.LETRA, 2.0)
 
 
 # --- Herramientas -------------------------------------------------------------------------

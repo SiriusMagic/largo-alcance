@@ -47,6 +47,7 @@ var supresor: float:
 	get: return inventario.puesto.supresor
 	set(v): inventario.puesto.supresor = v
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
+var escuadra_antes: Array[StringName] = []      ## los que iban antes de marcar Lobo solitario
 var personaje := &"francotirador"   ## con quién juegas; los otros van contigo
 var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
 var misiones := {}                  ## por categoría: turno, desde dónde se cuenta y cuáles se cobraron
@@ -281,9 +282,10 @@ static func valor(o: Objeto) -> float:
 func elegir_personaje(cual: StringName) -> void:
 	if cual == personaje:
 		return
-	var iba_alguien := not escuadra.is_empty()
+	var iba := cual in escuadra
 	escuadra.erase(cual)
-	if iba_alguien and not personaje in escuadra:
+	# Solo cambian de sitio: si el nuevo iba contigo, el de antes ocupa su lugar
+	if iba and not personaje in escuadra:
 		escuadra.append(personaje)
 	personaje = cual
 
@@ -377,6 +379,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 
 static func _a_datos(o: Objeto) -> Dictionary:
 	return {"id": o.id, "n": o.cantidad, "e": o.estado, "p": o.plegado, "g": o.girado, "c": o.celda, "t": o.tiros.duplicate(), "m": o.montado, "a": o.auto, "k": o.acabado, "s": [o.canon, o.cerrojo, o.supresor], "x": [o.mira, o.montura, o.bipode, o.boca],
+		"v": [o.camo, o.amuleto, o.reticula, o.calcos.duplicate(), o.largo] if o.es_arma() else [],
 		"d": o.dentro.objetos.map(_a_datos) if o.dentro != null else []}
 
 
@@ -390,6 +393,13 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	o.montado = d.get("m", o.montado)
 	o.auto = d.get("a", false)
 	o.acabado = d.get("k", &"")
+	var v: Array = d.get("v", [])
+	if v.size() == 5:
+		o.camo = v[0]
+		o.amuleto = v[1]
+		o.reticula = v[2]
+		o.calcos.assign(v[3])
+		o.largo = v[4]
 	if d.has("s"):
 		o.canon = d.s[0]
 		o.cerrojo = d.s[1]
@@ -409,7 +419,7 @@ var elegidos := {}                ## rueda -> lo que hace su toque corto
 var dificultad := 1               ## 0 fácil, 1 media, 2 difícil, 3 Ranger: ver Dificultad
 var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
 var estreno := 19                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "estreno"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:

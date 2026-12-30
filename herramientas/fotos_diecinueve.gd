@@ -228,3 +228,151 @@ func toma_manta() -> void:
 	await guardar("nieve-mira")
 	juego._cambiar_vista(Jugador.Vista.VALLE)
 	juego._al_tocar(&"operaciones")
+
+
+func _en_la_base() -> PantallaBase:
+	juego = load("res://juego/principal.tscn").instantiate()
+	Principal.en_base = true
+	root.add_child(juego)
+	await create_timer(2.5).timeout
+	return juego.base
+
+
+func _arma_de(id: StringName) -> Objeto:
+	for o in juego.base.mis_armas():
+		if o.id == id:
+			return o
+	return null
+
+
+## La armería: piezas, cañón, y cada cosa de la personalización.
+func toma_taller() -> void:
+	var b := await _en_la_base()
+	var c := Principal.campana
+	c.vitrina = [&"rifle", &"carabina", &"pistola"]
+	b.ir(&"armero", &"mantenimiento")
+	await create_timer(2.0).timeout
+	await guardar("taller-piezas")
+	b._tocar(&"pieza_canon")
+	await create_timer(0.8).timeout
+	await guardar("taller-canon")
+	b._tocar(&"opcion_canon_largo")
+	b._tocar(&"cerrar_pieza")
+	b._tocar(&"lengueta_aspecto")
+	await create_timer(0.8).timeout
+	await guardar("taller-aspecto")
+	b._tocar(&"aspecto_camo")
+	b._tocar(&"pinta_curvas")
+	await create_timer(0.8).timeout
+	await guardar("taller-camo")
+	b._tocar(&"equipar_aspecto")
+	b._tocar(&"aspecto_amuleto")
+	b._tocar(&"pinta_estrella")
+	await create_timer(0.8).timeout
+	await guardar("taller-amuleto")
+	b._tocar(&"equipar_aspecto")
+	for i in 4:
+		b._tocar(StringName("aspecto_calco_%d" % i))
+		b._tocar(StringName("pinta_" + [&"alas_rojas", &"craneo", &"diana", &"rayo"][i]))
+		b._tocar(&"equipar_aspecto")
+	b._tocar(&"aspecto_reticula")
+	b._tocar(&"pinta_galon")
+	b._tocar(&"tinta_verde")
+	await create_timer(0.8).timeout
+	await guardar("taller-reticula")
+	b._tocar(&"equipar_aspecto")
+	await create_timer(0.8).timeout
+	await guardar("taller-listo")
+	for id: StringName in [&"carabina", &"pistola"]:
+		var o := _arma_de(id)
+		if o == null:
+			continue
+		b.ver_arma(o)
+		o.camo = &"tigre" if id == &"carabina" else &"escamas"
+		o.amuleto = &"bala"
+		o.calcos.assign([&"estrella", &"huella", &"galones", &"cumbre"])
+		o.largo = 1
+		b.vestir()
+		juego.campamento.mostrar_arma(o)
+		await create_timer(0.8).timeout
+		await guardar("taller-" + id)
+
+
+func toma_gente() -> void:
+	var b := await _en_la_base()
+	await guardar("base-entrada")
+	b.ir(&"contactos")
+	await create_timer(3.0).timeout
+	await guardar("base-gente")
+	b._tocar(&"contacto_mecanico")
+	b._tocar(&"lobo_solitario")
+	await create_timer(0.5).timeout
+	await guardar("base-lobo")
+	var c := Principal.campana
+	for i in 23:
+		c.minutos += 37
+		Cuaderno.baja(c, [812, 440, -1, 96, 1240, 233][i % 6], [&"rifle", &"rifle_308", &"cuchillo", &"carabina", &"rifle_50", &"granada"][i % 6], [&"valle", &"selva", &"nieve"][i % 3], i % 4)
+	Cuaderno.operacion(c, &"despejar", "Cumplida", 11, 9200, 31, 20, 48, false)
+	Cuaderno.operacion(c, &"nieve_puesto", "Cumplida", 12, 16000, 25, 18, 62, true)
+	Cuaderno.operacion(c, &"selva_rio", "Abandonada", 3, 0, 40, 5, 20, false)
+	for s: Array in Gente.PESTANAS_CUADERNO:
+		b.ir(&"cuaderno", s[0])
+		await create_timer(0.5).timeout
+		await guardar("base-cuaderno-" + String(s[0]))
+
+
+## La camioneta: repararla, manejarla y bajarse.
+func toma_camioneta() -> void:
+	await _salir(&"despejar")
+	var v := juego.volante
+	var c := v.carros[0]
+	var p := c.to_global(Vector3(2.0, 0, 0))
+	poner(Vector2(p.x, p.z), Vector2(c.global_position.x, c.global_position.z), -0.12)
+	await esperar(0.6)
+	await guardar("camioneta-1")
+	print("ofrece ", v.ofrece())
+	v.tocar()
+	await esperar(2.0)
+	await guardar("camioneta-2")
+	juego._uso.falta = 0.05
+	await esperar(0.6)
+	print("ofrece ", v.ofrece())
+	v.tocar()
+	for i in 90:
+		juego.hud.palanca = Vector2(0.15 if i < 40 else -0.1, -1.0)
+		await process_frame
+	print("va a ", c.rapidez * 3.6, " km/h, ", juego.hud.conduce)
+	await guardar("camioneta-3")
+	juego.hud.palanca = Vector2.ZERO
+	v.tocar()
+	await esperar(1.0)
+	await guardar("camioneta-4")
+
+
+func toma_granadas() -> void:
+	await _salir(&"despejar")
+	var inv := Principal.campana.inventario
+	for id: StringName in Granada.CUALES:
+		inv.guardar(Objeto.nuevo(id, 2))
+	poner(Vector2(0, 1080), Vector2(-60, 700), -0.10)
+	var g := juego.patrullas.guardias.slice(0, 3)
+	for i in 3:
+		var p := juego.jugador.global_position + juego.jugador.direccion() * Vector3(1, 0, 1) * 15.0 + Vector3(i * 1.6 - 1.6, 0, 0)
+		g[i].global_position = Vector3(p.x, juego.mundo.altura(p.x, p.z), p.z)
+	await esperar(0.6)
+	juego.hud.abrir_rueda(&"granadas")
+	juego.hud._op = &"granada_humo"
+	await esperar(0.5)
+	await guardar("granada-rueda")
+	juego.hud.cerrar_rueda()
+	for id: StringName in [&"granada_humo", &"granada_gas"] if OS.get_environment("ARMAS") == "nubes" else [&"granada_humo", &"granada_gas", &"granada_conmocion", &"granada_cegadora"]:
+		juego.jugador.cabeceo = -0.05
+		Ruedas.elegir(juego, &"granadas", id)
+		juego._cambio = 0.0
+		juego.lanzar_granada()
+		await esperar((Granada.CUALES[id][0] as float) + (0.25 if id in [&"granada_conmocion", &"granada_cegadora"] else 4.0))
+		await guardar(String(id))
+		print(id, " ", g.map(func(x: Guardia) -> Array: return [x.en_pie, x._aturdido, x._lento, Guardia.Estado.keys()[x.estado]]), " tapa ", Nube.tapa(g[0].ojos(), juego.jugador.ojos()))
+		for n in Nube.vivas.duplicate():
+			n.queue_free()
+		await esperar(3.0)

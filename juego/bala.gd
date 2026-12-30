@@ -7,6 +7,7 @@ signal se_perdio(bala: Bala)
 
 var velocidad := Vector3.ZERO
 var tiempo := 0.0
+var arma := &""                  ## con cuál se tiró, para el cuaderno
 var tipo := &"match"
 var origen := Vector3.ZERO
 var _sobrante := 0.0

@@ -61,6 +61,12 @@ var girado := false
 var montado := &""                ## solo armas: el cargador que tiene puesto, si no es el de fábrica
 var auto := false                 ## solo armas con selector: en ráfaga
 var acabado := &""                ## solo armas: cómo está pintada
+## Solo armas favoritas, ver Apariencia: camuflaje, dije, "forma:color" de la retícula, cuatro calcomanías y largo del cañón (-1, 0, 1)
+var camo := &""
+var amuleto := &""
+var reticula := &""
+var calcos: Array[StringName] = [&"", &"", &"", &""]
+var largo := 0
 var canon := 100.0                ## solo armas: limpieza del cañón, 0 a 100
 var cerrojo := 100.0              ## solo armas: lubricación
 var supresor := 0.0               ## solo armas: desgaste del silenciador
@@ -232,6 +238,7 @@ func kilos() -> float:
 		total += peso_bala(t)
 	for que in piezas():
 		total += CATALOGO[que].kilos
+	total += Apariencia.KILOS[largo]
 	if montado != &"":
 		total += Armeria.CARGADORES[montado].kilos - Armeria.CARGADORES[Armeria.cargador_de(id)].kilos
 	if tipo_de_caja() != &"":
@@ -259,7 +266,7 @@ func seccion() -> StringName:
 		return &"cargadores"
 	if dato("pieza") != null:
 		return &"piezas"
-	if tipo_de_caja() != &"" or id == &"granada":
+	if tipo_de_caja() != &"" or Granada.CUALES.has(id):
 		return &"municion"
 	if dato("reposo") != null or id == &"manta":
 		return &"descanso"

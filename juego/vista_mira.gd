@@ -172,7 +172,7 @@ func _mover_sombra(mira: Vector2, delta: float) -> void:
 	var meta := Vector2(rapidez.x, rapidez.y) * 0.55
 	meta.y += juego.jugador.golpe_retroceso / campo * 5.0
 	var t := juego.clima.tiempo
-	meta += Vector2(sin(t * 0.9), sin(t * 1.3 + 1.0)) * (0.02 if juego.vida.aguantando else 0.07)
+	meta += Vector2(sin(t * 0.9), sin(t * 1.3 + 1.0)) * (0.02 if juego.vida.aguantando else 0.07) * (0.5 if juego.campana.personaje == &"francotirador" else 1.0)
 	ojo = ojo.lerp(meta.limit_length(1.0), 1.0 - exp(-(11.0 if meta.length() > ojo.length() else 4.5) * delta))
 
 

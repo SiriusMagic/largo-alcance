@@ -13,9 +13,12 @@ const LARGO := 1.5                       ## del centro a cada eje
 ## Dónde va cada uno: dos en la cabina y dos en la caja, mirando hacia afuera
 const ASIENTOS: Array[Vector3] = [Vector3(-0.42, 0.55, -0.1), Vector3(0.42, 0.55, -0.1), Vector3(-0.40, 0.80, 1.05), Vector3(0.40, 0.80, 1.75)]
 enum Marcha { QUIETA, ANDA, PARADA }
+const MANEJA := 17.0                     ## metros por segundo cuando la llevas tú
+const TARDA_REPARAR := 36.0              ## segundos; con un mecánico, la mitad
 
 var juego: Principal
-var tirada := false                      ## abandonada junto al camino: no anda, solo se revisa
+var tirada := false                      ## abandonada junto al camino: no anda hasta que la reparen
+var contigo := false                     ## la estás manejando
 var marcha := Marcha.QUIETA
 var motor := 1.0                         ## 0 es roto
 var rapidez := 0.0
@@ -46,7 +49,7 @@ func _ready() -> void:
 	_cuerpo.set_meta(&"camioneta", self)
 	add_child(_cuerpo)
 	if tirada:
-		_cuerpo.remove_meta(&"camioneta")
+		motor = 0.0
 		_ruedas[0].rotation.z += 0.35
 		rotation.z = 0.05
 		_faros.visible = false
@@ -54,6 +57,14 @@ func _ready() -> void:
 			nodo.free()
 		set_process(false)
 		return
+	_nubes_y_voz()
+	if juego.mundo.nevado:
+		_z = EN_LA_NIEVE
+	_posar()
+
+
+## El polvo de las ruedas, el humo del motor roto y cómo suena.
+func _nubes_y_voz() -> void:
 	_nube(_polvo, 60, 2.6, Color(0.62, 0.55, 0.45, 0.42))
 	_polvo.position = Vector3(0, 0.3, 2.2)
 	_nube(_humo, 34, 4.0, Color(0.16, 0.16, 0.17, 0.6))
@@ -67,9 +78,86 @@ func _ready() -> void:
 	_voz.bus = &"Ambiente"
 	add_child(_voz)
 	_faros.visible = false
-	if juego.mundo.nevado:
-		_z = EN_LA_NIEVE
-	_posar()
+
+
+# --- Cuando la llevas tú ---------------------------------------------------------------
+
+## Vacía y quieta: se puede arreglar o manejar.
+func libre() -> bool:
+	return tirada or (marcha == Marcha.PARADA and _bajan >= tropa.size() and rapidez == 0.0)
+
+
+func arreglar() -> void:
+	if tirada:
+		tirada = false
+		_ruedas[0].rotation.z = 0.0
+		_polvo = CPUParticles3D.new()
+		_humo = CPUParticles3D.new()
+		_voz = AudioStreamPlayer.new()
+		_nubes_y_voz()
+	motor = 1.0
+	_humo.emitting = false
+	marcha = Marcha.PARADA
+	_bajan = tropa.size()
+	_apoyar(global_position, -global_basis.z)
+	set_process(true)
+
+
+func tomar(si: bool) -> void:
+	contigo = si
+	rapidez = 0.0
+	_cuerpo.collision_layer = 0 if si else 1
+	_faros.visible = si and juego.de_noche()
+	_polvo.emitting = false
+	if si and not _voz.playing:
+		_voz.play()
+
+
+## La palanca: arriba acelera, abajo frena y da marcha atrás. Devuelve cuánto giró, en radianes.
+func manejar(palanca: Vector2, delta: float, freno: float) -> float:
+	var va := -global_basis.z
+	var plano := Vector3(va.x, 0, va.z).normalized()
+	# Cuesta arriba pierde fuerza; muy empinado no sube
+	var cuesta := clampf(va.y * signf(rapidez if absf(rapidez) > 0.2 else -palanca.y), -1.0, 1.0)
+	var tope := MANEJA * clampf(1.15 - maxf(0.0, cuesta) * 1.9, 0.0, 1.0) * (0.72 if juego.mundo.nevado else 1.0)
+	var meta := -palanca.y * tope if palanca.y < 0.0 else -palanca.y * 5.0
+	if absf(palanca.y) < 0.12:
+		meta = 0.0
+	var fuerza := FRENA * 1.6 * freno if meta * rapidez < -0.01 or (meta == 0.0 and absf(rapidez) > 0.0) else ACELERA * 1.7
+	rapidez = move_toward(rapidez, meta, (fuerza if meta != 0.0 else FRENA * 0.55) * delta)
+	var gira := 0.0
+	if absf(rapidez) > 0.15:
+		gira = -palanca.x * clampf(absf(rapidez) / 4.0, 0.0, 1.0) * lerpf(0.95, 0.52, clampf(absf(rapidez) / MANEJA, 0.0, 1.0)) * signf(rapidez) * (1.1 if freno > 1.0 else 1.0) * delta
+	plano = plano.rotated(Vector3.UP, gira)
+	var paso := plano * rapidez * delta
+	if _choca(plano * signf(rapidez), absf(rapidez) * delta + 0.35):
+		if absf(rapidez) > 6.0:
+			juego.sonar(&"golpe", -4.0, 0.6)
+		rapidez = 0.0
+		paso = Vector3.ZERO
+	var p := global_position + paso
+	var lejos: float = juego.mundo.limite - 6.0
+	p.x = clampf(p.x, -lejos, lejos)
+	p.z = clampf(p.z, -Jugador.LIMITE + 6.0, TerrenoDatos.SUR - 96.0)
+	_apoyar(p, plano)
+	for i in _ruedas.size():
+		_ruedas[i].rotate_object_local(Vector3.RIGHT, -rapidez * delta / 0.36)
+	_polvo.emitting = absf(rapidez) > 5.0
+	return gira
+
+
+## Rocas, casas y troncos por delante, a tres alturas del ancho. El suelo que sube no cuenta.
+func _choca(hacia: Vector3, mas: float) -> bool:
+	var espacio := get_world_3d().direct_space_state
+	var lado := Vector3(-hacia.z, 0, hacia.x)
+	for x: float in [-0.85, 0.0, 0.85]:
+		var de := global_position + Vector3(0, 0.95, 0) + lado * x
+		var a := global_position + hacia * (2.45 + mas) + lado * x
+		a.y = juego.mundo.altura(a.x, a.z) + 0.95
+		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, a, 1))
+		if not golpe.is_empty() and (golpe.normal as Vector3).y < 0.62:
+			return true
+	return false
 
 
 ## Salen todos: cuatro guardias suben y la camioneta va hacia el Mirador. Falso si no puede.
@@ -90,7 +178,7 @@ func arrancar(hacia: Vector3) -> bool:
 
 ## Un tiro que le dio. Verdadero si el motor se acaba de romper.
 func recibir_bala(punto: Vector3, fuerza: float) -> bool:
-	if motor <= 0.0 or to_local(punto).z > -0.95:
+	if motor <= 0.0 or tirada or to_local(punto).z > -0.95:
 		return false
 	motor -= fuerza
 	if motor > 0.001:
@@ -102,6 +190,9 @@ func recibir_bala(punto: Vector3, fuerza: float) -> bool:
 
 func _process(delta: float) -> void:
 	if marcha == Marcha.QUIETA:
+		return
+	if contigo:
+		_oir(delta)
 		return
 	_reloj += delta
 	if marcha == Marcha.ANDA:
@@ -140,10 +231,14 @@ func _andar(delta: float) -> void:
 ## Sobre el camino, inclinada como el terreno.
 func _posar() -> void:
 	var x := juego.mundo.via(_z)
-	var va := Vector3(juego.mundo.via(_z + 1.0) - juego.mundo.via(_z - 1.0), 0, 2.0).normalized()
+	_apoyar(Vector3(x, 0, _z), Vector3(juego.mundo.via(_z + 1.0) - juego.mundo.via(_z - 1.0), 0, 2.0))
+
+
+## Con las cuatro ruedas en el suelo, mirando hacia `rumbo`.
+func _apoyar(c: Vector3, rumbo: Vector3) -> void:
+	var va := Vector3(rumbo.x, 0, rumbo.z).normalized()
 	var lado := Vector3(-va.z, 0, va.x)
 	var alto := func(p: Vector3) -> float: return juego.mundo.altura(p.x, p.z)
-	var c := Vector3(x, 0, _z)
 	var frente: float = alto.call(c + va * LARGO)
 	var atras: float = alto.call(c - va * LARGO)
 	var der: float = alto.call(c + lado * 0.75)
@@ -175,8 +270,10 @@ func _bajar(i: int) -> void:
 func _oir(delta: float) -> void:
 	var d := global_position.distance_to(juego.jugador.global_position)
 	var meta := clampf(-9.0 - 20.0 * maxf(0.0, log(maxf(d, 10.0) / 10.0) / log(10.0)) + 4.0 * rapidez / RAPIDEZ - d / 160.0, -60.0, -8.0) if motor > 0.0 else -60.0
+	if marcha == Marcha.PARADA and not contigo:
+		meta = -60.0                      # se apaga al dejarla
 	_voz.volume_db = lerpf(_voz.volume_db, meta, 1.0 - exp(-3.0 * delta))
-	_voz.pitch_scale = lerpf(_voz.pitch_scale, 0.62 + 0.55 * rapidez / RAPIDEZ, 1.0 - exp(-2.0 * delta))
+	_voz.pitch_scale = lerpf(_voz.pitch_scale, 0.62 + 0.55 * absf(rapidez) / RAPIDEZ, 1.0 - exp(-2.0 * delta))
 
 
 func _nube(p: CPUParticles3D, cuantas: int, dura: float, color: Color) -> void:

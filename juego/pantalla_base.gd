@@ -1,5 +1,5 @@
 class_name PantallaBase
-extends Taller
+extends Gente
 ## La Base de Operaciones: entrada, personaje y su ropa, contactos, operaciones, armería y suministros.
 ## Todo sin internet y sin nada de pago: el presupuesto se gana cumpliendo encargos.
 
@@ -32,10 +32,8 @@ static func grupo_de(cual: StringName) -> StringName:
 
 var condicion := &"nuevo"             ## nuevo, seminuevo o gastado: cómo se compra lo que protege
 var seccion := &"entrada"
-var sub := &""
 var para_devolver: Array = []
 var categoria := &"todo"
-var contacto := &"mando"
 var _busca := LineEdit.new()
 var _pila := -1.0                     ## lo que le queda al teléfono, de 0 a 1
 var _pila_leida := 0
@@ -93,6 +91,7 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	modal = &""
 	pieza = &""
 	elegida = &""
+	_cerrar_aparte()
 	ranura_abierta = &""
 	_abierto = 0.0
 	_cerrando = false
@@ -106,7 +105,9 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
 			filtro = &"todo"
 			camp.encuadrar(&"equipar")
-			retratos.pedir(Escuadra.ROLES, {})
+			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id) if sub == &"elegir" else Escuadra.ROLES, {})
+			if sub == &"elegir":
+				contacto = _c.personaje
 			retratos.pedir(CUADROS.map(func(d: Array) -> StringName: return StringName("ropa_" + _que_lleva(d[0]))).filter(func(id: StringName) -> bool: return Vestuario.PIEZAS.has(StringName(String(id).trim_prefix("ropa_")))), juego.traje())
 		&"armero":
 			sub = pestana_nueva if pestana_nueva != &"" else &"mantenimiento"
@@ -118,6 +119,8 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 			sub = pestana_nueva if pestana_nueva != &"" else &"comprar"
 			filtro = &"todo"
 			para_devolver.clear()
+		&"cuaderno":
+			sub = pestana_nueva if pestana_nueva != &"" else &"bajas"
 		&"contactos":
 			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id), {})
 		_:
@@ -154,6 +157,7 @@ func _draw() -> void:
 				&"equipamiento": _equipamiento()
 				_: _pantalla_rapida()
 		&"contactos": _contactos()
+		&"cuaderno": _cuaderno()
 		&"operaciones":
 			if sub == &"misiones":
 				_misiones()
@@ -284,7 +288,7 @@ func _entrada() -> void:
 		_texto_en(t[2], Vector2(m + 102 * u, caja.get_center().y + 20 * u), int(22 * u), APAGADO)
 		y += alto + 19 * u
 	x = m
-	for t: Array in [[&"ir_campo", "ENTRENAMIENTO", &"reticula"], [&"ir_contactos", "CONTACTOS", &"radio"], [&"reportes", "HISTORIAL", &"tablero"]]:
+	for t: Array in [[&"ir_campo", "ENTRENAMIENTO", &"reticula"], [&"ir_contactos", "ESCUADRA Y CONTACTOS", &"personas"], [&"ir_cuaderno", "HISTORIAL", &"cuaderno"]]:
 		var largo := letra(true).get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * u)).x + 76 * u
 		caja = Rect2(x, y + 6 * u, largo, 54 * u)
 		_cuadro(caja, t[0])
@@ -329,7 +333,7 @@ func _entrada() -> void:
 
 ## Tú y los que van contigo.
 func _en_escuadra() -> int:
-	return 1 + Escuadra.ROLES.filter(func(r: StringName) -> bool: return r != _c.personaje).size()
+	return 1 + _c.escuadra.size()
 
 
 ## Lo que le queda al teléfono de verdad.
@@ -362,48 +366,6 @@ const PESTANAS_PERSONAJE: Array = [[&"elegir", "Elegir personaje"], [&"rapido", 
 func _pantalla_rapida() -> void:
 	_rapido()
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"rapido")
-
-
-## [lo que hace, lo que cambia si juegas con él]
-const PERSONAJES := {
-	&"francotirador": ["Tira de lejos", "Acciona el cerrojo 10 % más rápido", "Van contigo el observador, el de la radio y el médico"],
-	&"observador": ["Encuentra a los enemigos", "Los que tengas de frente se marcan solos en el mapa", "El tirador te cubre con su fusil hasta 420 m"],
-	&"operador_radio": ["Sostiene la señal", "Llevas la radio grande: 25 puntos más de señal", "Llegas a la base desde sitios más bajos"],
-	&"medico_campo": ["Mantiene a todos de pie", "Cuatro curas para ti o para el que caiga", "Levantas a un herido sin gastar botiquín"]}
-
-## Los cuatro de la escuadra: juegas con uno y los otros van contigo.
-func _elegir() -> void:
-	velo(0.72)
-	var m := _margen.x
-	var hueco := 20.0
-	var arriba := 108.0
-	var w := (size.x - m * 2 - hueco * 3) / 4.0
-	var h := size.y - arriba - 40.0
-	for i in Escuadra.ROLES.size():
-		var id: StringName = Escuadra.ROLES[i]
-		var d: Dictionary = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return c.id == id)[0]
-		var caja := Rect2(m + i * (w + hueco), arriba, w, h)
-		var suyo := id == _c.personaje
-		draw_style_box(_borde(Color(d.fondo as Color).darkened(0.62), NARANJA if suyo else LINEA, 4 if suyo else 1, 6), caja)
-		for k in 8:
-			draw_rect(Rect2(caja.position.x + 4, caja.position.y + 4 + k * h * 0.055, w - 8, h * 0.055), Color(d.fondo, 0.46 * (1.0 - k / 8.0)))
-		var lado := minf(w - 16, h * 0.50)
-		if retratos.fotos.has(id):
-			draw_texture_rect(retratos.fotos[id], Rect2(caja.get_center().x - lado * 0.5, caja.position.y + 14, lado, lado), false)
-		icono(d.icono, caja.position + Vector2(34, 36), 20)
-		var y := caja.position.y + lado + 14.0
-		for k in 4:
-			draw_rect(Rect2(caja.position.x + 4, y - 18 * (4 - k), w - 8, 18), Color(0.03, 0.035, 0.04, 0.17 * (k + 1)))
-		draw_rect(Rect2(caja.position.x + 4, y, w - 8, caja.end.y - y - 4), Color(0.045, 0.054, 0.062, 0.94))
-		var x := caja.position.x + 22
-		_texto_max_izq((Escuadra.NOMBRE[id] as String).to_upper() if id != &"francotirador" else "FRANCOTIRADOR", Vector2(x, y + 32), 34, NARANJA if suyo else LETRA, w - 40)
-		_texto_max_izq("%s • %s" % [d.nombre, PERSONAJES[id][0].to_lower()], Vector2(x, y + 68), 23, APAGADO, w - 40)
-		var fila := y + 112.0
-		for texto: String in PERSONAJES[id].slice(1):
-			draw_circle(Vector2(x + 5, fila), 4, NARANJA)
-			fila = parrafo(texto, Vector2(x + 22, fila), w - 62, 23, LETRA) + 10
-		boton(StringName("elige_" + id), Rect2(caja.position.x + 18, caja.end.y - 92, w - 36, 72), "JUEGAS CON ESTE" if suyo else "ELEGIR", suyo, 28)
-	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"elegir")
 
 
 ## La misma lista que en el valle, junto al depósito.
@@ -755,61 +717,6 @@ func _equipar(i: int) -> void:
 
 # --- Contactos ---------------------------------------------------------------------------------------------
 
-func _contactos() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), LISO)
-	var m := _margen.x
-	var ancho_det := 470.0
-	var hueco := 18.0
-	var w := (size.x - m * 2 - ancho_det - hueco * 3) / 3.0
-	var filas := ceili(Retratos.CONTACTOS.size() / 3.0)
-	var h := (size.y - 108 - 36 - hueco * (filas - 1)) / filas
-	var hechas: int = _c.confianza.get(&"mando", 0)
-	for i in Retratos.CONTACTOS.size():
-		var d: Dictionary = Retratos.CONTACTOS[i]
-		var caja := Rect2(m + (i % 3) * (w + hueco), 108 + (i / 3) * (h + hueco), w, h)
-		var cerrado: bool = hechas < d.get("pide", 0)
-		_botones[StringName("contacto_" + d.id)] = caja
-		draw_style_box(_borde(Color(d.fondo as Color).darkened(0.45), LINEA, 1), caja)
-		for k in 6:
-			draw_rect(Rect2(caja.position.x + 1, caja.position.y + 1 + k * h * 0.09, w - 2, h * 0.09), Color(d.fondo, 0.42 * (1.0 - k / 6.0)))
-		if retratos.fotos.has(d.id):
-			var foto: Texture2D = retratos.fotos[d.id]
-			var lado := minf(h - 2, w * 0.62)
-			draw_texture_rect(foto, Rect2(caja.position.x + 4, caja.end.y - lado - 1, lado, lado), false, Color(0.35, 0.37, 0.40) if cerrado else Color.WHITE)
-		for k in 5:
-			draw_rect(Rect2(caja.position.x + 1, caja.end.y - 20 * (5 - k) - 1, w - 2, 20), Color(0.03, 0.035, 0.04, 0.16 * (k + 1)))
-		icono(d.icono, Vector2(caja.end.x - 40, caja.position.y + 42), 22)
-		_texto_max_der(d.nombre, caja.end - Vector2(18, 58), 31, LETRA if not cerrado else APAGADO, w * 0.62)
-		_texto_max_der(d.rol, caja.end - Vector2(18, 24), 23, APAGADO, w * 0.66)
-		if d.get("escuadra", false):
-			_texto_der("ERES TÚ" if d.id == _c.personaje else ("VA CONTIGO" if d.id in _c.escuadra else "SE QUEDA"), Vector2(caja.end.x - 78, caja.position.y + 42), 22, NARANJA if d.id == _c.personaje else (VERDE if d.id in _c.escuadra else APAGADO), true)
-		elif d.id in _c.favoritos:
-			Iconos.estrella(self, caja.position + Vector2(28, 28), 13, DORADO)
-		if d.id == contacto:
-			draw_style_box(_borde(Color(0, 0, 0, 0), NARANJA, 3), caja)
-	# A la derecha, qué ofrece
-	var det := Rect2(size.x - m - ancho_det, 108, ancho_det, size.y - 108 - 36)
-	panel(det, 1.0)
-	var quien: Dictionary = Retratos.CONTACTOS.filter(func(d: Dictionary) -> bool: return d.id == contacto)[0]
-	var x := det.position.x + 28
-	var y := det.position.y + 44
-	_texto_en(quien.nombre, Vector2(x, y), 36, LETRA)
-	boton(&"contacto_favorito", Rect2(det.end.x - 76, det.position.y + 14, 62, 60))
-	Iconos.estrella(self, Vector2(det.end.x - 45, det.position.y + 44), 17, DORADO if contacto in _c.favoritos else HUESO, contacto in _c.favoritos)
-	_texto_en(quien.rol, Vector2(x, y + 40), 25, APAGADO)
-	y += 92
-	_texto_en("Confianza", Vector2(x, y), 24, APAGADO)
-	for k in 5:
-		draw_rect(Rect2(x + 140 + k * 44, y - 6, 36, 12), AMBAR if k < _c.confianza.get(contacto, 0) else Color(1, 1, 1, 0.12))
-	y += 54
-	var ofrece := _ofrece(contacto)
-	y = parrafo(ofrece[0], Vector2(x, y), ancho_det - 56, 26, LETRA) + 20
-	for b: Array in ofrece[1]:
-		boton(b[0], Rect2(x, y, ancho_det - 56, 78), b[1], b[2], 27)
-		y += 92
-	cabecera("CONTACTOS")
-
-
 func _texto_max_der(texto: String, p: Vector2, tam: int, color: Color, ancho: float) -> void:
 	while tam > 14 and _ancho(texto, tam) > ancho:
 		tam -= 1
@@ -835,15 +742,7 @@ func _ofrece(quien: StringName) -> Array:
 				[[&"alijo", "ENVIAR ALIJO • $900", true]] if not _c.alijo else []]
 		&"temporada":
 			return ["Ropa según el clima. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_uniforme", "ELEGIR ROPA", true]]]
-	if quien == _c.personaje:
-		return ["Juegas con este personaje. Para cambiarlo, ve a PERSONAJE.", [[&"ir_elegir", "ELEGIR PERSONAJE", true]]]
-	if quien in Escuadra.ROLES:
-		var va: bool = quien in _c.escuadra
-		return [{&"francotirador": "Lleva un fusil de largo alcance: si los descubren, tira hasta 420 m y falla menos.",
-			&"observador": "Camina a tu lado. Marca a los talibanes que ve, te dice a cuántos metros están y te avisa si uno viene por detrás. Si los descubren, dispara.",
-			&"operador_radio": "Lleva la radio grande: cerca de él la señal sube 25 puntos y llegas a Charlie Bravo desde sitios más bajos. Si cae, la pierdes hasta que lo curen.",
-			&"medico_campo": "Cuida la espalda. Tiene cuatro curas por salida para ti o para el resto: +45 % de vida, limpia heridas y quita torceduras."}[quien],
-			[[&"en_escuadra", "VA CONTIGO: SÍ" if va else "VA CONTIGO: NO", va]]]
+
 	var pide := 6
 	return ["Se une cuando cumplas %d encargos con talibanes. Llevas %d. Lo que hará todavía no está en el juego." % [pide, _c.confianza.get(&"mando", 0)], []]
 
@@ -1752,6 +1651,8 @@ func atras() -> bool:
 		_tocar(&"ojo")
 	elif cuadro != &"":
 		cerrar_cuadro()
+	elif aparte != &"":
+		_tocar(&"cerrar_aspecto")
 	elif pieza != &"":
 		_tocar(&"cerrar_pieza")
 	elif seccion != &"entrada":
@@ -1774,6 +1675,8 @@ func _tocar(id: StringName) -> void:
 	var corte := t.find("_")
 	var tipo := t.left(corte) if corte > 0 else t
 	var cual := StringName(t.substr(corte + 1))
+	if tocar_aspecto(id):
+		return
 	match id:
 		&"volver": _volver()
 		&"sonido":
@@ -1786,11 +1689,9 @@ func _tocar(id: StringName) -> void:
 		&"fogata": juego.campamento.posar(true, not juego.campamento.sentado)
 		&"ir_deposito", &"ir_deposito_peso": ir(&"personaje", &"equipamiento")
 		&"reportes": modal = &"informe"
-		&"en_escuadra":
-			if contacto in _c.escuadra:
-				_c.escuadra.erase(contacto)
-			else:
-				_c.escuadra.append(contacto)
+		&"ir_cuaderno": ir(&"cuaderno")
+		&"en_escuadra": alternar_va(contacto)
+		&"lobo_solitario": alternar_lobo()
 		&"cerrar_modal":
 			if modal == &"informe":
 				_c.guardar()
@@ -2036,6 +1937,8 @@ func _tocar(id: StringName) -> void:
 					_c.kits.remove_at(int(String(cual)))
 				"contacto":
 					contacto = cual
+				"va":
+					alternar_va(cual)
 				"elige":
 					_c.elegir_personaje(cual)
 					vestir()

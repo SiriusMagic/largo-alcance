@@ -25,6 +25,8 @@ const CONTACTOS: Array = [
 		"cara": {&"cabeza": &"casco", &"oidos": &"auricular", &"patron": &"arido", &"piel": Color("6b4a36"), &"pelo": Color("1b1512"), &"barba": false}},
 	{"id": &"medico_campo", "nombre": "Bruno Salas", "rol": "Líder y médico de tu escuadra", "icono": "maletin", "fondo": Color("46583f"), "escuadra": true,
 		"cara": {&"cabeza": &"casco", &"oidos": &"auricular", &"patron": &"arido", &"piel": Color("94694f"), &"pelo": Color("55504a"), &"barba": true}},
+	{"id": &"mecanico", "nombre": "Andrés Cobo", "rol": "Mecánico de tu escuadra", "icono": "herramientas", "fondo": Color("55483a"), "escuadra": true,
+		"cara": {&"cabeza": &"gorra", &"oidos": &"auricular", &"patron": &"monte", &"piel": Color("8a6147"), &"pelo": Color("2a201a"), &"barba": true}},
 	{"id": &"meteorologo", "nombre": "Meteorólogo", "rol": "Bloqueado: 6 misiones", "icono": "candado", "fondo": Color("15181b"), "pide": 6,
 		"cara": {&"cabeza": &"boonie", &"oidos": &"", &"patron": &"noche", &"piel": Color("17181a"), &"pelo": Color("101112")}},
 ]

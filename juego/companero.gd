@@ -73,7 +73,7 @@ func en_forma() -> bool:
 
 
 func hay_linea(punto: Vector3) -> bool:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), punto, 1)).is_empty()
+	return not Nube.tapa(ojos(), punto) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), punto, 1)).is_empty()
 
 
 ## Aparece en un sitio, sin caminar hasta ahí.
