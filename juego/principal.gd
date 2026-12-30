@@ -61,6 +61,7 @@ var _llueve := 0.0               ## cuánto se oyen
 var _lluvia_fuera: AudioStreamPlayer
 var _lluvia_dentro: AudioStreamPlayer
 var patrullas := Patrullas.new()
+var rotura := Rotura.new()       ## huecos, grietas y escombros de las paredes
 var base: PantallaBase
 var campamento: Campamento
 var placas_caidas := 0          ## en esta salida
@@ -199,6 +200,8 @@ func _ready() -> void:
 	hud.con_guardias = con_guardias
 	patrullas.principal = self
 	add_child(patrullas)
+	rotura.juego = self
+	add_child(rotura)
 	volante.juego = self
 	add_child(volante)
 	encargo = Encargo.de(self)
@@ -2096,6 +2099,8 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < radio and (con_fuego or g.hay_linea(p)):
 			g.caer()
 			_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
+	# Las paredes se vienen abajo después de repartir el golpe: hasta entonces cubrían
+	Muralla.estallar(p, radio * 0.62, 420.0 if con_fuego else 330.0)
 	patrullas.se_oyo_un_tiro(p, false, 1.1)
 	if fauna != null:
 		fauna.ruido_fuerte(p, 500.0)
@@ -3441,6 +3446,9 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var visto := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * 600.0, 1 | Guardia.CAPA))
 	var meta: Vector3 = visto.position if not visto.is_empty() else desde + hacia * 600.0
 	var boca := jugador.boca()
+	# Pegado a una pared, la punta del arma queda del otro lado: el tiro sale de este
+	if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(jugador.ojos(), boca + jugador.ojos().direction_to(boca) * 0.06, 1)).is_empty():
+		boca = jugador.ojos()
 	var rumbo := boca.direction_to(meta)
 	_fogonazo(rumbo)
 	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
@@ -3456,18 +3464,22 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var unica := tipo == &"posta"
 	var alcance: float = 90.0 if unica else datos.alcance
 	var golpes := {}              # guardia -> [cuántos, a la cabeza, metros]
+	var cruzo := 0
 	var suelo: Array = []
 	for i in perdigones:
 		var abre := (abertura() + (0.030 if perdigones > 1 else 0.0)) * sqrt(randf())
 		var va := rumbo.rotated(rumbo.cross(Vector3.UP).normalized(), abre).rotated(rumbo, randf() * TAU)
-		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(boca, boca + va * alcance, 1 | Guardia.CAPA))
+		var tiro := Muralla.seguir(espacio, boca, va, alcance, tipo, 1 | Guardia.CAPA)
+		var golpe: Dictionary = tiro.golpe
+		cruzo = maxi(cruzo, tiro.cruzo)
 		if golpe.is_empty():
 			continue
+		golpe.muro = tiro.muro
 		if golpe.collider.has_meta(&"guardia"):
 			var g := golpe.collider.get_meta(&"guardia") as Guardia
 			var alto: float = golpe.position.y - g.global_position.y
-			var suyo: Array = golpes.get(g, [0, false, 0])
-			golpes[g] = [suyo[0] + 1, suyo[1] or (perdigones == 1 and alto > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)), roundi(golpe.position.distance_to(boca))]
+			var suyo: Array = golpes.get(g, [0.0, false, 0])
+			golpes[g] = [suyo[0] + tiro.parte, suyo[1] or (perdigones == 1 and alto > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)), roundi(golpe.position.distance_to(boca))]
 		else:
 			suelo.append(golpe)
 	for g: Guardia in golpes:
@@ -3493,6 +3505,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 		_golpear_camioneta(suelo[0].collider.get_meta(&"camioneta"), suelo[0].position, (datos.fuerza as float) * 0.25, roundi(suelo[0].position.distance_to(boca)))
 		return
 	for golpe: Dictionary in suelo.slice(0, 3):
+		if golpe.muro != &"":
+			continue                       # la pared ya soltó su polvo
 		if mundo.es_roca(golpe.position, golpe.normal, golpe.collider):
 			_destello_en_roca(golpe.position, golpe.normal, roundi((golpe.position as Vector3).distance_to(boca)))
 			return
@@ -3587,16 +3601,16 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 	if contra.has_meta(&"guardia"):
 		var g := contra.get_meta(&"guardia") as Guardia
 		impactos += 1
-		if not g.recibir_bala(Objeto.BALAS[bala.tipo].get("perfora", false), 1.0, punto.y - g.global_position.y > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)):
+		if not g.recibir_bala(Objeto.BALAS[bala.tipo].get("perfora", false), 1.0 if bala.cruzo == 0 else bala.parte, punto.y - g.global_position.y > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)):
 			sonar(&"roce", -10.0)
-			hud.avisar("Su placa paró la bala a %s m" % Hud.miles(metros), Hud.AMBAR, 4.0)
+			hud.avisar(("Su placa paró la bala a %s m" if bala.cruzo == 0 else "Le diste a través de la pared, a %s m: sigue en pie") % Hud.miles(metros), Hud.AMBAR, 4.0)
 			g.alertar(bala.origen, true)
 			return
 		mejor_tiro = maxi(mejor_tiro, metros)
 		_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 		if g == patrullas.jefe:
 			metros_al_jefe = metros
-		hud.avisar("%s a %s m en %s s" % ["Objetivo abatido" if g == patrullas.jefe else "Talibán abatido", Hud.miles(metros), Hud.decimal(bala.tiempo)], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)
+		hud.avisar("%s a %s m%s" % ["Objetivo abatido" if g == patrullas.jefe else "Talibán abatido", Hud.miles(metros), " en %s s" % Hud.decimal(bala.tiempo) if bala.cruzo == 0 else ", a través de la pared"], Colores.VERDE, 5.0 if g == patrullas.jefe else 4.0)
 		if patrullas.en_pie() == 0:
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan talibanes", Colores.VERDE, 5.0))
 		return
@@ -3608,6 +3622,10 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 	if contra.has_meta(&"camioneta"):
 		_golpear_camioneta(contra.get_meta(&"camioneta"), punto, 1.0 if Objeto.BALAS[bala.tipo].get("perfora", false) or datos_arma().get("fuerte", 1.0) > 1.5 else 0.5, metros)
 		return
+	if bala.muro != &"":
+		hud.avisar(previsto if previsto != "" else "%s paró la bala a %s m" % [Escuadra._mayuscula(Muralla.TIPOS[bala.muro].nombre), Hud.miles(metros)] if bala.muro != &"saco" else "Dio en los sacos a %s m" % Hud.miles(metros))
+		get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"polvo", -8.0 - metros / 150.0, 0.8))
+		return
 	var en_roca := mundo.es_roca(punto, normal, contra)
 	hud.avisar(previsto if previsto != "" else "Dio en %s a %s m" % ["la roca" if en_roca else "el suelo", Hud.miles(metros)])
 	if en_roca:
@@ -3618,17 +3636,43 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		func() -> void: sonar(&"polvo", -8.0 - metros / 150.0))
 
 
-## Un tiro de un guardia que ya llegó: te da, o levanta tierra cerca.
-func recibir_tiro(g: Guardia, dano: float) -> void:
-	if hud.hoja == &"abatido" or en_escena():
+## Un tiro de un guardia que ya llegó. Sigue su línea de verdad: si hay una pared en medio la para, o la cruza con menos fuerza y deja
+## su hueco. Con `dano` 0 iba desviado y pega donde toque. `hacia`: a dónde apuntó, si no fue a ti.
+func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
+	if hud.hoja == &"abatido" or en_escena() or not is_instance_valid(g):
 		return
 	var de := g.global_position - jugador.global_position
+	var sale := g.ojos() - Vector3(0, 0.12, 0)
+	# Tira a lo que ve de ti: los ojos. Por eso agacharte detrás de un muro bajo te salva
+	var yo := jugador.ojos() - Vector3(0, 0.10, 0)
+	var blanco := yo if hacia == Vector3.INF else hacia
+	var lejos := sale.distance_to(blanco)
 	if dano <= 0.0:
-		sonar(&"roce", -8.0, randf_range(0.9, 1.15))
-		var lugar := jugador.global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
-		lugar.y = mundo.altura(lugar.x, lugar.z) + 0.1
-		_polvo(lugar, 60)
+		var abre := g.desvio(lejos)
+		var lado := (blanco - sale).normalized().cross(Vector3.UP).normalized()
+		blanco += lado * abre.x + Vector3(0, abre.y, 0)
+	var va := sale.direction_to(blanco)
+	var tiro := Muralla.seguir(get_world_3d().direct_space_state, sale, va, lejos + 0.05 if dano > 0.0 else lejos + 90.0, g.bala(), 1)
+	if dano <= 0.0:
+		# Tirando a bulto también puede darte, si la bala pasa justo por donde estás
+		var fin: Vector3 = tiro.golpe.position if not tiro.golpe.is_empty() else tiro.fin
+		var cerca := Geometry3D.get_closest_point_to_segment(yo - Vector3(0, 0.25, 0), sale, fin).distance_to(yo - Vector3(0, 0.25, 0))
+		if cerca < 7.0:
+			sonar(&"roce", -8.0 - cerca, randf_range(0.9, 1.15))
+		if hacia != Vector3.INF and cerca < 0.42:
+			dano = randf_range(10.0, 17.0) * (Dificultad.de("dano") as float)
+		else:
+			if not tiro.golpe.is_empty() and tiro.muro == &"" and (fin.distance_to(jugador.global_position) < 90.0):
+				if mundo.es_roca(fin, tiro.golpe.normal, tiro.golpe.collider):
+					_destello_en_roca(fin, tiro.golpe.normal, roundi(fin.distance_to(jugador.global_position)))
+				else:
+					_polvo(fin + Vector3(0, 0.1, 0), 40)
+			return
+	elif not tiro.golpe.is_empty():
+		# La paró lo que tienes delante
+		sonar(&"roce", -7.0, randf_range(0.8, 1.0))
 		return
+	dano *= tiro.parte
 	sonar(&"golpe", -3.0)
 	hud.recibir_golpe(de)
 	revisando = null

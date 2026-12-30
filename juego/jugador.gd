@@ -50,6 +50,7 @@ var _ojos := OJOS[0]
 var mundo: Mundo
 var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
 var delata := 1.0                 ## una bengala encima o el reflejo del panel: te ven desde más lejos
+var luz := 1.0                 ## cuánta te da encima: 0 a oscuras, 1 a pleno día. A oscuras fallan más
 var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
 signal piso

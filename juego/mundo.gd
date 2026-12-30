@@ -901,6 +901,7 @@ func _casa(p: Vector2, medida: Vector3, giro: float, azar: RandomNumberGenerator
 	caja.size = medida + Vector3(0, 3.4, 0)
 	forma.shape = caja
 	forma.transform = casa.transform
+	forma.set_meta(&"tipo", &"adobe")         # maciza: la bala deja su hueco, pero no la cruza
 	_cuerpo.add_child(forma)
 
 

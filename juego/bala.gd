@@ -10,6 +10,10 @@ var tiempo := 0.0
 var arma := &""                  ## con cuál se tiró, para el cuaderno
 var tipo := &"match"
 var origen := Vector3.ZERO
+var parte := 1.0                 ## lo que le queda de golpe después de cruzar paredes
+var cruzo := 0                   ## cuántas cruzó
+var muro := &""                  ## de qué era la que la paró
+var _fuerza := -1.0
 var _sobrante := 0.0
 var _consulta := PhysicsRayQueryParameters3D.new()
 
@@ -42,6 +46,21 @@ func _physics_process(delta: float) -> void:
 		_consulta.from = pos
 		_consulta.to = sig[0]
 		var golpe := espacio.intersect_ray(_consulta)
+		if not golpe.is_empty() and not golpe.collider.has_meta(&"guardia"):
+			var datos: Array = Muralla.BALAS.get(tipo, Muralla.BALAS[&"match"])
+			if _fuerza < 0.0:
+				_fuerza = datos[0]
+			var r := Muralla.recibir(golpe, velocidad.normalized(), _fuerza, datos[1])
+			muro = r.tipo
+			if r.pasa and cruzo < 6:
+				# Sale por el otro lado, con menos golpe, y sigue
+				cruzo += 1
+				_fuerza = r.queda
+				parte = Muralla.parte(_fuerza, datos[0])
+				tiempo += Balistica.PASO * pos.distance_to(r.sale) / maxf(pos.distance_to(sig[0]), 0.01)
+				pos = r.sale
+				velocidad = sig[1]
+				continue
 		if not golpe.is_empty():
 			tiempo += Balistica.PASO * pos.distance_to(golpe.position) / pos.distance_to(sig[0])
 			set_physics_process(false)

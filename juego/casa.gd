@@ -16,6 +16,7 @@ const MUEBLES := {
 	&"cajon_municion": [Vector3(-2.9, 0, 1.75), 0.35, Vector3(0.95, 0.45, 0.55)]}
 
 var de_madera := false                  ## cabaña de la selva
+var hecha_de := &""                     ## de qué son los muros, si no son de adobe ni de madera
 var nevada := false                     ## con un palmo de nieve en el techo
 var semilla := 1
 var lleva: Array[StringName] = [&"cajones", &"cama", &"despensa"]
@@ -25,7 +26,7 @@ var abierta := false
 var mundo: Mundo
 var _hoja := Node3D.new()
 var _choque_puerta := CollisionShape3D.new()
-var _muros := StaticBody3D.new()
+var _muros := Muralla.new()
 var _molde := Molde.new()
 
 
@@ -56,7 +57,7 @@ func _ready() -> void:
 	if de_madera:
 		_techo_de_palma(w, f, h)
 	else:
-		_muro(Vector3(-w - 0.1, h, -f - 0.1), Vector3(w + 0.1, h + 0.28, f + 0.1), muro)
+		_muro(Vector3(-w - 0.1, h, -f - 0.1), Vector3(w + 0.1, h + 0.28, f + 0.1), muro, &"adobe", true)
 		for lado: float in [-1.0, 1.0]:
 			_bloque(Vector3(MEDIDA.x + 0.3, 0.42, 0.34), Vector3(0, h + 0.44, lado * (f - 0.05)), muro)
 			_bloque(Vector3(0.34, 0.42, MEDIDA.z), Vector3(lado * (w - 0.05), h + 0.44, 0), muro)
@@ -76,6 +77,7 @@ func _ready() -> void:
 	if con_gas:
 		_gas(Vector3(1.55, 0, -2.3))
 	_molde.en(self)
+	_muros.dibujar()
 	_puerta(p0, f - g * 0.5)
 
 
@@ -90,18 +92,14 @@ func _bloque(medida: Vector3, lugar: Vector3, material: Material) -> void:
 	_molde.poner(caja, material, Transform3D(Basis(), lugar))
 
 
-func _muro(a: Vector3, b: Vector3, material: Material) -> void:
-	_bloque(b - a, (a + b) * 0.5, material)
-	_chocar(b - a, Transform3D(Basis(), (a + b) * 0.5))
+## Un muro de verdad: deja huecos y se rompe. `firme`: se agujerea, pero no se cae.
+func _muro(a: Vector3, b: Vector3, material: Material, tipo := &"", firme := false, relleno: Material = null) -> void:
+	var de: StringName = tipo if tipo != &"" else (hecha_de if hecha_de != &"" else (&"madera" if de_madera else &"adobe"))
+	_muros.muro(a, b, material, de, firme, relleno if relleno != null else (Colores.liso(Color("6e4f35"), 0.95) if de == &"madera" else Colores.adobe(1.0)))
 
 
-func _chocar(medida: Vector3, lugar: Transform3D) -> void:
-	var forma := CollisionShape3D.new()
-	var caja := BoxShape3D.new()
-	caja.size = medida
-	forma.shape = caja
-	forma.transform = lugar
-	_muros.add_child(forma)
+func _chocar(medida: Vector3, lugar: Transform3D, tipo := &"madera") -> void:
+	_muros.bulto(medida, lugar, tipo)
 
 
 ## Dos aguas de palma seca.
@@ -123,7 +121,7 @@ func _techo_de_palma(w: float, f: float, h: float) -> void:
 			tira.size = Vector3(MEDIDA.x + 1.4, 0.07, 0.30)
 			_molde.poner(tira, Colores.tela(Color("6f6139"), 2.0), lugar * Transform3D(Basis(), Vector3(0, 0.12, lerpf(-1.6, 1.6, k / 4.0))))
 	for x: float in [-w + 0.15, w - 0.15]:
-		_muro(Vector3(x - 0.10, h, -1.6), Vector3(x + 0.10, h + 0.75, 1.6), Colores.madera())
+		_muro(Vector3(x - 0.10, h, -1.6), Vector3(x + 0.10, h + 0.75, 1.6), Colores.madera(), &"madera", true)
 
 
 func _puerta(x: float, z: float) -> void:
@@ -145,6 +143,8 @@ func _puerta(x: float, z: float) -> void:
 	caja.size = Vector3(PUERTA.y, ALTO_PUERTA + 1.0, 0.14)
 	_choque_puerta.shape = caja
 	_choque_puerta.position = Vector3(PUERTA.x, ALTO_PUERTA * 0.5, z)
+	_choque_puerta.set_meta(&"tipo", &"madera")
+	_muros.puertas_de = _choque_puerta
 	_muros.add_child(_choque_puerta)
 
 
@@ -155,6 +155,8 @@ func puerta() -> Vector3:
 func mover_puerta(abrir: bool, rapido: bool) -> void:
 	abierta = abrir
 	_choque_puerta.set_deferred(&"disabled", abrir)
+	if Rotura.viva != null:
+		Rotura.viva.borrar(_muros, -2)         # los huecos de la hoja no se quedan en el aire
 	create_tween().tween_property(_hoja, "rotation:y", 1.75 if abrir else 0.0, 0.25 if rapido else 1.1).set_trans(Tween.TRANS_QUAD)
 
 

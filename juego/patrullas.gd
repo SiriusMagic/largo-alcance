@@ -378,6 +378,12 @@ func avanzar(delta: float) -> void:
 
 
 func _repartir_turnos(yo: Vector3) -> void:
+	# Los que ya no te ven pero saben dónde estabas: unos pocos tiran ahí, para que no asomes
+	var cubren := 0
+	for g in guardias:
+		var puede := g.en_pie and not g.te_ve and g.estado == Guardia.Estado.ALERTA and g.puede_suprimir() and cubren < (Dificultad.de("suprimen") as int)
+		g.suprime = puede
+		cubren += 1 if puede else 0
 	var tiran := guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.te_ve and g.estado == Guardia.Estado.ALERTA)
 	tiran.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(yo) < b.global_position.distance_squared_to(yo))
 	for i in tiran.size():
@@ -704,12 +710,12 @@ func tiran_al_helicoptero(blanco: Vector3) -> Array[Guardia]:
 	return lista
 
 
-func _al_disparar(g: Guardia, dano: float) -> void:
+func _al_disparar(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 	var d := g.global_position.distance_to(principal.jugador.global_position)
 	if dano <= 0.0 and is_instance_valid(principal.escuadra):
 		principal.escuadra.les_tiran(g)
 	if d < 120.0 and not principal.jugador.camara_activa().is_position_behind(g.centro()):
 		principal.deslumbrar(0.35 * (1.0 - d / 150.0))
 	# La bala llega antes que el estampido
-	get_tree().create_timer(d / 700.0, false).timeout.connect(func() -> void: principal.recibir_tiro(g, dano))
+	get_tree().create_timer(d / 700.0, false).timeout.connect(func() -> void: principal.recibir_tiro(g, dano, hacia))
 	get_tree().create_timer(d / Principal.SONIDO, false).timeout.connect(func() -> void: principal.sonar(&"disparo", -10.0 - d / 22.0, 1.35))

@@ -27,6 +27,7 @@ func asentar(m: Mundo) -> void:
 
 
 func _ready() -> void:
+	hecha_de = &"ladrillo"
 	add_child(_muros)
 	var w := TAMANO.x * 0.5
 	var f := TAMANO.z * 0.5
@@ -38,7 +39,7 @@ func _ready() -> void:
 	var gris := Colores.liso(Color("8f918c"), 0.9)
 	var vidrio := Colores.liso(Color("27333a"), 0.15, 0.3)
 	# Losa con zócalo hasta el terreno
-	_muro(Vector3(-w, -3.0, -f), Vector3(w, 0.0, f), gris)
+	_muro(Vector3(-w, -3.0, -f), Vector3(w, 0.0, f), gris, &"hormigon", true)
 	# Frente: puerta doble al centro y ventanas a los lados
 	_pared_con_huecos(Vector3(-w, 0, f - g), w * 2.0, g, p, [[w - 1.3, 2.6, 0.0, 2.5], [2.2, 2.4, 1.1, 1.2], [6.2, 2.4, 1.1, 1.2], [15.4, 2.4, 1.1, 1.2], [19.4, 2.4, 1.1, 1.2]], claro)
 	# Atrás: puerta de servicio y ventanas
@@ -49,14 +50,14 @@ func _ready() -> void:
 		for tramo: Array in [[-f + g, -4.4, 0.0, p], [-4.4, -2.4, 0.0, 1.1], [-4.4, -2.4, 2.3, p], [-2.4, 2.0, 0.0, p], [2.0, 4.0, 0.0, 1.1], [2.0, 4.0, 2.3, p], [4.0, f - g, 0.0, p]]:
 			_muro(Vector3(x0, tramo[2], tramo[0]), Vector3(x0 + g, tramo[3], tramo[1]), claro)
 	# El piso de arriba, macizo: no se entra, solo da altura. Ventanas pintadas
-	_muro(Vector3(-w, p, -f), Vector3(w, h - 0.10, f), claro)
+	_muro(Vector3(-w, p, -f), Vector3(w, h - 0.10, f), claro, &"hormigon", true)
 	for lado: float in [-1.0, 1.0]:
 		for k in 6:
 			_bloque(Vector3(1.8, 1.3, 0.06), Vector3(-w + 2.6 + k * 3.76, p + 1.75, lado * (f + 0.01)), vidrio)
 			_bloque(Vector3(2.0, 0.12, 0.16), Vector3(-w + 2.6 + k * 3.76, p + 1.05, lado * (f + 0.03)), gris)
 		_bloque(Vector3(w * 2.0 + 0.16, 0.26, 0.12), Vector3(0, p, lado * (f + 0.03)), muro)
 	# Azotea con parapeto; el hueco de la escalera queda en el costado izquierdo
-	_muro(Vector3(-w - 0.10, h - 0.10, -f - 0.10), Vector3(w + 0.10, h, f + 0.10), gris)
+	_muro(Vector3(-w - 0.10, h - 0.10, -f - 0.10), Vector3(w + 0.10, h, f + 0.10), gris, &"hormigon", true)
 	var alto := 1.05
 	for lado: float in [-1.0, 1.0]:
 		_muro(Vector3(-w - 0.10, h, lado * f - 0.15), Vector3(w + 0.10, h + alto, lado * f + 0.15), claro)
@@ -68,12 +69,12 @@ func _ready() -> void:
 		for z: float in [-f + 0.75, f - 0.75]:
 			if x < -w + 2.0 and z > 0.0:
 				continue
-			_chocar(Vector3(2.2, 1.35, 0.5), Transform3D(Basis(), Vector3(x, h + 0.67, z)))
+			_chocar(Vector3(2.2, 1.35, 0.5), Transform3D(Basis(), Vector3(x, h + 0.67, z)), &"saco")
 			for fila in 4:
 				for k in 4 - fila % 2:
 					_molde.poner(Molde.bloque(Vector3(0.52, 0.30, 0.40), 3.4), saco, Transform3D(Basis(Vector3.UP, 0.06 * (k - 1)), Vector3(x - 0.80 + (k + (fila % 2) * 0.5) * 0.54, h + 0.17 + fila * 0.30, z)))
 	_molde.poner(Molde.tubo([[0.0, 0.9, 0.9], [1.5, 0.9, 0.9], [1.7, 0.4, 0.4]], 2.0, 20), Colores.liso(Color("4d6d80"), 0.6), Transform3D(Basis(), Vector3(w - 4.6, h, -1.0)))
-	_chocar(Vector3(1.6, 1.7, 1.6), Transform3D(Basis(), Vector3(w - 4.6, h + 0.85, -1.0)))
+	_chocar(Vector3(1.6, 1.7, 1.6), Transform3D(Basis(), Vector3(w - 4.6, h + 0.85, -1.0)), &"metal")
 	_escalera_de_afuera(w, f, h, gris)
 	_sala(w, f)
 	_letrero(f, p)
@@ -81,7 +82,7 @@ func _ready() -> void:
 	for lado: float in [-1.0, 1.0]:
 		var c := Vector3(lado * 5.2, 0, f + 5.0)
 		c.y = _piso(c.x, c.z)
-		_chocar(Vector3(3.4, 1.2, 0.6), Transform3D(Basis(), c + Vector3(0, 0.55, 0)))
+		_chocar(Vector3(3.4, 1.2, 0.6), Transform3D(Basis(), c + Vector3(0, 0.55, 0)), &"saco")
 		for fila in 4:
 			for k in 6:
 				_molde.poner(Molde.bloque(Vector3(0.56, 0.30, 0.46), 3.4), saco, Transform3D(Basis(Vector3.UP, 0.05 * (k % 3 - 1)), c + Vector3(-1.45 + (k + (fila % 2) * 0.5) * 0.56, 0.13 + fila * 0.29, 0)))
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_rampa(Vector3(0, 0, f), Vector3(0, 0, 1), 2.6, gris)
 	_rampa(Vector3(-w + 3.7, 0, -f), Vector3(0, 0, -1), 1.6, gris)
 	_molde.en(self)
+	_muros.dibujar()
 
 
 ## Una pared a lo largo de X desde `esquina`. Cada hueco: [dónde empieza, ancho, alto del alféizar, alto del hueco].
@@ -115,7 +117,7 @@ func _rampa(de: Vector3, hacia: Vector3, ancho: float, material: Material) -> vo
 	var lugar := Transform3D(giro, de + hacia * largo * 0.5 + Vector3(0, -baja * 0.5, 0) - giro.y * 0.15)
 	var medida := Vector3(ancho, 0.30, Vector2(largo, baja).length() + 0.3)
 	_molde.poner(Molde.bloque(medida, 12.0), material, lugar)
-	_chocar(medida, lugar)
+	_chocar(medida, lugar, &"hormigon")
 
 
 ## Un tramo recto pegado al costado izquierdo, de atrás hacia adelante. Se choca con una rampa: se sube sin tropezar.
@@ -128,7 +130,7 @@ func _escalera_de_afuera(w: float, f: float, h: float, material: Material) -> vo
 	var sube := h - suelo
 	var giro := Basis(Vector3.RIGHT, -atan2(sube, largo))
 	var medio := Vector3(x, (h + suelo) * 0.5, (z0 + z1) * 0.5)
-	_chocar(Vector3(ESCALERA, 0.30, Vector2(largo, sube).length() + 0.3), Transform3D(giro, medio - giro.y * 0.15))
+	_chocar(Vector3(ESCALERA, 0.30, Vector2(largo, sube).length() + 0.3), Transform3D(giro, medio - giro.y * 0.15), &"hormigon")
 	var n := 30
 	for k in n:
 		var t := (k + 0.5) / n
@@ -139,7 +141,7 @@ func _escalera_de_afuera(w: float, f: float, h: float, material: Material) -> vo
 		var y := lerpf(suelo, h, t)
 		_bloque(Vector3(ESCALERA * 0.9, y - suelo + 0.6, 0.24), Vector3(x, (y + suelo - 0.6) * 0.5 - 0.15, lerpf(z0, z1, t)), Colores.liso(_color, 0.9))
 	# Descanso y baranda
-	_muro(Vector3(x - ESCALERA * 0.5, h - 0.20, z1), Vector3(-w, h, f + 0.10), material)
+	_muro(Vector3(x - ESCALERA * 0.5, h - 0.20, z1), Vector3(-w, h, f + 0.10), material, &"hormigon", true)
 	_muro(Vector3(x - ESCALERA * 0.5 - 0.08, h, z1), Vector3(x - ESCALERA * 0.5 + 0.08, h + 1.05, f + 0.10), Colores.liso(_color, 0.9))
 	_muro(Vector3(x - ESCALERA * 0.5, h, f - 0.10), Vector3(-w, h + 1.05, f + 0.10), Colores.liso(_color, 0.9))
 	var barra := Molde.barra(Vector3(x - ESCALERA * 0.5, suelo + 0.95, z0), Vector3(x - ESCALERA * 0.5, h + 0.95, z1), 0.035, 0.035, 6)
@@ -172,7 +174,7 @@ func _sala(w: float, f: float) -> void:
 		_molde.poner(Molde.bloque(Vector3(0.60, 0.12, 0.34), 3.4), sabana, Transform3D(Basis(), Vector3(x, 0.60, z + cabecera)))
 		_bloque(Vector3(0.92, 0.55, 0.05), Vector3(x, 0.72, z + cabecera * 1.36), metal)
 	for x: float in [-3.0, 4.2]:
-		_muro(Vector3(x - 0.03, 0.15, -1.0), Vector3(x + 0.03, 1.85, 1.0), Colores.tela(Color("8fb3ad")))
+		_muro(Vector3(x - 0.03, 0.15, -1.0), Vector3(x + 0.03, 1.85, 1.0), Colores.tela(Color("8fb3ad")), &"tela", true)
 	# Zócalo pintado y techo más oscuro, para que las paredes no se fundan con el piso
 	var verde := Colores.liso(Color("7f9a8c"), 0.8)
 	var rodapie := Colores.liso(Color("565b57"), 0.8)
@@ -189,7 +191,7 @@ func _sala(w: float, f: float) -> void:
 	_bloque(Vector3(w * 2.0 - 0.6, 0.02, f * 2.0 - 0.6), Vector3(0, 0.011, 0), Colores.liso(Color("8a8d86"), 0.7))
 	# Columnas y luces
 	for x: float in [-6.0, 0.0, 6.0]:
-		_muro(Vector3(x - 0.2, 0, -0.2), Vector3(x + 0.2, PLANTA, 0.2), Colores.liso(_color, 0.9))
+		_muro(Vector3(x - 0.2, 0, -0.2), Vector3(x + 0.2, PLANTA, 0.2), Colores.liso(_color, 0.9), &"hormigon", true)
 	var blanca := StandardMaterial3D.new()
 	blanca.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	blanca.albedo_color = Color("fff3d6")

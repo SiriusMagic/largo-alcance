@@ -6,12 +6,17 @@ extends Caminante
 enum Estado { PATRULLA, SOSPECHA, ALERTA, BUSCA, CAIDO, CUBRE, HUYE }
 
 signal vio(guardia: Guardia)            ## pasó a alerta
-signal tiro(guardia: Guardia, dano: float)   ## disparó; daño 0 si falló
+signal tiro(guardia: Guardia, dano: float, hacia: Vector3)   ## disparó; daño 0 si falló. INF: iba a ti
 signal cayo(guardia: Guardia)
 
 const CAPA := 4                          ## capa de física: el láser y la bala la ven; caminar no
 const VISTA: Array[float] = [260.0, 150.0, 65.0]     ## metros a los que te ve de pie, agachado y acostado
-const ALCANCE := 240.0                   ## del fusil
+const ALCANCE := 260.0                   ## del fusil
+const LEJOS := 180.0                     ## desde aquí solo tira ráfagas para que no asomes
+const MEDIO := 90.0                      ## de aquí a LEJOS, tiros espaciados y rodeo
+const CERCA := 35.0                      ## más cerca que esto, dispara rápido y sin parar
+## Con qué probabilidad te da a esa distancia, de pie y a la luz: [metros, probabilidad]. Números de juego.
+const TINO: Array = [[0.0, 0.68], [35.0, 0.58], [60.0, 0.44], [90.0, 0.29], [130.0, 0.13], [180.0, 0.045], [260.0, 0.012]]
 const OJOS := 1.55
 
 var en_pie := true
@@ -52,6 +57,7 @@ var a_bordo: Camioneta
 var variante := 0
 var debe := 0.0                          ## tiempo que le falta vivir, si se saltó cuadros
 var turno := false                       ## le toca disparar: no tiran todos a la vez
+var suprime := false                     ## le toca tirar a donde te vio por última vez
 var _pose := Node3D.new()                ## lo que cae al abatirlo
 var _figura: FiguraGuardia               ## la de cerca; se hace cuando hace falta
 var _fina: FiguraEnemigo                 ## la mejor, con huesos: solo para los pocos que se ven grandes
@@ -409,13 +415,30 @@ func _combatir(delta: float) -> void:
 		if _gatillo <= 0.0:
 			_disparar(d)
 			_seguidos += 1
-			if _seguidos < (k.rafaga as int):
-				_gatillo = _azar.randf_range(0.28, 0.45)
+			if _seguidos < _de_corrido(d, k.rafaga):
+				_gatillo = _azar.randf_range(0.14, 0.26) if d < CERCA else _azar.randf_range(0.28, 0.45)
 				return
 			_seguidos = 0
-			_gatillo = _azar.randf_range(1.5, 2.7) * (k.espera as float)
-			if _azar.randf() < (k.mueve as float):
+			_gatillo = _espera_entre_tiros(d) * (k.espera as float)
+			if d > MEDIO and d < LEJOS and _azar.randf() < 0.30 + 0.4 * (k.mueve as float):
+				_rodear_en_combate(d)
+			elif _azar.randf() < (k.mueve as float):
 				_cambiar_de_puesto(d)
+		return
+	# No te ve, pero sabe dónde estabas: ráfagas cortas ahí, contra la pared o la roca que te tapa
+	if suprime:
+		_postura = 1
+		_quieto(delta, _rumbo(ultimo))
+		_gatillo -= delta
+		if _gatillo <= 0.0:
+			gastadas += 1
+			tiro.emit(self, 0.0, ultimo + Vector3(0, [1.35, 0.9, 0.35][jugador.postura], 0))
+			_seguidos += 1
+			if _seguidos < 2 + (k.rafaga as int) / 2:
+				_gatillo = _azar.randf_range(0.18, 0.32)
+			else:
+				_seguidos = 0
+				_gatillo = _azar.randf_range(2.6, 4.6) * (k.espera as float)
 		return
 	# Por tramos: corre unos segundos y se agacha un momento, para no venir de frente a pecho descubierto
 	_corre -= delta
@@ -436,6 +459,52 @@ var _puesto := Vector3.INF               ## la cubierta a la que corre en pleno 
 var _corre := 5.0
 var _agazapado := 0.0
 var _seguidos := 0
+
+## Cuántos tiros seguidos: de lejos una ráfaga corta para asustar, a media distancia de a uno y de cerca todos los que puede.
+func _de_corrido(d: float, rafaga: int) -> int:
+	if d > LEJOS:
+		return 2 + rafaga / 2
+	if d > MEDIO:
+		return 1
+	return rafaga + (2 if d < CERCA else 0)
+
+
+func _espera_entre_tiros(d: float) -> float:
+	if d > LEJOS:
+		return _azar.randf_range(3.4, 5.6)
+	if d > MEDIO:
+		return _azar.randf_range(2.2, 3.8)
+	return _azar.randf_range(0.8, 1.5) if d < CERCA else _azar.randf_range(1.4, 2.5)
+
+
+## Puede tirar a donde te vio si hace poco que te perdió y, hasta ahí, lo que hay en medio es una pared y no un cerro.
+func puede_suprimir() -> bool:
+	var d := global_position.distance_to(ultimo)
+	if _sin_verte < 0.4 or _sin_verte > 14.0 or d < 25.0 or d > ALCANCE or _puesto != Vector3.INF or a_bordo != null:
+		return false
+	var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos(), ultimo + Vector3(0, 1.0, 0), 1))
+	return toca.is_empty() or toca.position.distance_to(ultimo) < 9.0 or toca.collider is Muralla
+
+
+## Se abre a un costado sin dejar de acercarse.
+func _rodear_en_combate(d: float) -> void:
+	var hacia := (jugador.global_position - global_position).normalized()
+	_puesto = global_position + hacia.cross(Vector3.UP) * _lado * _azar.randf_range(12.0, 22.0) + hacia * minf(20.0, d * 0.14)
+	_corre = 6.5
+
+
+## Qué bala tira: el que hace de tirador lleva un fusil más fuerte.
+func bala() -> StringName:
+	return &"c308" if rol == &"tirador" else &"c39"
+
+
+## Cuántos metros se va un tiro que falla, a los lados y a lo alto. De lejos se abre mucho más.
+func desvio(d: float) -> Vector2:
+	var radio := maxf(0.7, d * (0.012 + 0.035 * smoothstep(CERCA, LEJOS, d))) * (1.3 if jugador.luz < 0.35 else 1.0)
+	var a := _azar.randf() * TAU
+	var r := radio * _azar.randf_range(0.45, 1.0)
+	return Vector2(cos(a) * r, sin(a) * r * 0.55)
+
 
 ## Otra roca más cerca de ti; si no hay, un paso largo a un lado.
 func _cambiar_de_puesto(d: float) -> void:
@@ -526,19 +595,28 @@ func rodear(lugar: Vector3, lado: float) -> void:
 	_plazo = maxf(_plazo, hacia.length() / 3.0 + 45.0)
 
 
+## Con qué probabilidad te da: cae mucho con la distancia, y también a oscuras, acostado, camuflado, corriendo, o si él viene de correr.
 func punteria(d: float) -> float:
-	var p := 0.60 * (1.0 - d / (ALCANCE * 1.15))
-	p *= [1.0, 0.60, 0.35][jugador.postura]
+	var p: float = TINO[-1][1]
+	for i in range(1, TINO.size()):
+		if d < (TINO[i][0] as float):
+			p = lerpf(TINO[i - 1][1], TINO[i][1], (d - (TINO[i - 1][0] as float)) / ((TINO[i][0] as float) - (TINO[i - 1][0] as float)))
+			break
+	p *= [1.0, 0.62, 0.40][jugador.postura]
+	p *= lerpf(0.55, 1.0, clampf(jugador.luz, 0.0, 1.0))
+	p *= clampf(0.55 + 0.45 * jugador.se_nota / (0.55 if jugador.luz < 0.35 else 1.0), 0.6, 1.05)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		p *= 0.5
 	if jugador.ladeo != 0.0:
 		p *= 0.7
-	return clampf(p * (Dificultad.de("punteria") as float), 0.03, 0.75)
+	if moviendose:
+		p *= 0.7
+	return clampf(p * (Dificultad.de("punteria") as float), 0.004, 0.80)
 
 
 func _disparar(d: float) -> void:
 	gastadas += 1
-	tiro.emit(self, _azar.randf_range(12.0, 20.0) * (Dificultad.de("dano") as float) if _azar.randf() < punteria(d) else 0.0)
+	tiro.emit(self, _azar.randf_range(12.0, 20.0) * (Dificultad.de("dano") as float) if _azar.randf() < punteria(d) else 0.0, Vector3.INF)
 
 
 # --- Cómo se ve ---------------------------------------------------------------

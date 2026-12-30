@@ -214,7 +214,7 @@ func _cabanas() -> void:
 				for i in 5 - fila % 2:
 					m.poner(Molde.tubo([[-0.33, 0.06, 0.06], [-0.24, 0.13, 0.20], [0.24, 0.13, 0.20], [0.33, 0.06, 0.06]], 2.6, 10), Colores.tela(Color("8b8674")), suelo * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((i - 2.0) * 0.62 + 0.3 * (fila % 2), 0.14 + fila * 0.25, 0)))
 			m.poner(Molde.bloque(Vector3(3.0, 0.07, 0.40), 2.6), blanco, suelo * Transform3D(Basis(), Vector3(0, 0.80, 0)))
-			_chocar(Vector3(3.2, 0.9, 0.5), suelo * Transform3D(Basis(), Vector3(0, 0.42, 0)))
+			_chocar(Vector3(3.2, 0.9, 0.5), suelo * Transform3D(Basis(), Vector3(0, 0.42, 0)), &"saco")
 			mundo.guaridas.append(Vector3(c.x, c.y, 1.0))
 		else:
 			for i in 3:
@@ -232,8 +232,9 @@ func _cabanas() -> void:
 		mundo.fuegos.append(Vector3(p.x, mundo.altura(p.x, p.y), p.y))
 
 
-func _chocar(medida: Vector3, lugar: Transform3D) -> void:
+func _chocar(medida: Vector3, lugar: Transform3D, tipo := &"madera") -> void:
 	var forma := CollisionShape3D.new()
+	forma.set_meta(&"tipo", tipo)
 	var caja := BoxShape3D.new()
 	caja.size = medida
 	forma.shape = caja

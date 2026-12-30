@@ -330,6 +330,8 @@ func _blanco_de_precision(c: Companero) -> Guardia:
 
 func tira(c: Companero, g: Guardia) -> void:
 	var d := g.global_position.distance_to(c.global_position)
+	if not c.hay_linea(g.centro()):
+		return                             # se metió detrás de algo justo ahora
 	if sena == &"orden_francotirar":
 		juego.sonar(&"tiro_308", -9.0, randf_range(0.95, 1.05))
 		juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 1.1, 0.12, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
