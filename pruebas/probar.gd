@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -66,7 +66,7 @@ func correr() -> void:
 			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca": await Diecisiete.new(self).call(parte)
 			"panel", "sentir", "lluvia", "pausa", "bajada", "soldado": await Dieciocho.new(self).call(parte)
 			"ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector": await Diecinueve.new(self).call(parte)
-			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo": await Veinte.new(self).call(parte)
+			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa": await Veinte.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1488,6 +1488,7 @@ func camioneta() -> void:
 	for g in p.guardias:
 		g.en_pie = false
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	await esperar(Recogida.CAMIONETA + 1.0)
 	revisar(cam.marcha == Camioneta.Marcha.ANDA and p.guardias.size() == 50 and cam.tropa.size() == 4, "sale la camioneta con cuatro: ya son %d" % p.guardias.size())
 	revisar(Operaciones.cumplida(&"despejar", juego), "los que trae no deshacen el encargo")
@@ -1608,9 +1609,11 @@ func escuadra() -> void:
 			quietos += 1
 	revisar(peor < 30.0 and quietos == 3, "te siguen sin quedarse (el más lejos, %.0f m) y vuelven a su puesto" % peor)
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	await esperar(4.0)
 	revisar(e.gente.all(func(c: Companero) -> bool: return c.postura == 2), "si te acuestas, se acuestan")
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	# Órdenes
 	juego._al_tocar(&"ordenes")
 	juego.hud._ubicar_botones()
@@ -1843,6 +1846,7 @@ func completa() -> void:
 	revisar(not juego.descubierto, "sin que nadie lo vea")
 	juego.hud.palanca = Vector2.ZERO
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	await esperar(1.5)
 	# Mide, pone la torreta de la tarjeta y tira cuando el jefe se detiene
 	var g := juego.patrullas.jefe
@@ -1863,15 +1867,18 @@ func completa() -> void:
 	revisar(not g.en_pie and juego.metros_al_jefe > 1900, "abate al jefe a %d m con %d tiros" % [juego.metros_al_jefe, tiros])
 	juego._al_tocar(&"salir")
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	bien = await _caminar([Vector2(-60, 760), Vector2(-20, 1000), Vector2(0, 1070)] as Array[Vector2], reloj, 900.0)
 	revisar(bien and juego.hud.salida == &"llamar", "vuelve al Mirador")
 	juego._al_tocar(&"radio")
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	for i in ceili(Recogida.LLEGA + 1.0):
 		await esperar(1.0)
 	var cerca := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie and x.global_position.distance_to(j.position) < 330.0).size()
 	print("        al aterrizar: vida %d %%, guardias a menos de 330 m: %d, visto: %s" % [roundi(juego.vida.salud), cerca, juego.descubierto])
 	juego._al_tocar(&"acostarse")
+	juego._al_soltar(&"acostarse")
 	var puerta := Recogida.LUGAR + Vector2(3.0, -0.5)
 	bien = await _caminar([puerta + Vector2(2, -9), puerta] as Array[Vector2], reloj, 40.0)
 	revisar(juego.hud.salida == &"abordar", "llega a la puerta a tiempo")

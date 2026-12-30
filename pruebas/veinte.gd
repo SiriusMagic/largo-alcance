@@ -580,3 +580,35 @@ func ultimo() -> void:
 	# La siguiente misión: patrullan nerviosos
 	await _abrir(&"despejar", false, func(k: Campana) -> void: k.temor = true)
 	t.revisar(juego.patrullas.guardias.all(func(x: Guardia) -> bool: return x.nervioso > 1.2), "en la próxima misión patrullan más nerviosos")
+
+
+## La noche entera sin tocar las fases: cae un enemigo cada tres segundos y todo tiene que llegar solo al final.
+func noche_completa() -> void:
+	var e := await _asedio(func(c: Campana) -> void: c.escuadra = [&"observador", &"medico_campo", &"operador_radio"])
+	var j := juego.jugador
+	j.global_position = e.hospital.to_global(Vector3(0, 7.0, 0))
+	var fases := {}
+	var tope := 0
+	var s := 0
+	j.postura = Jugador.Postura.ACOSTADO
+	while e.fase != Asedio.Fase.FIN and s < 900 and juego.hud.hoja != &"abatido":
+		for k in 5:
+			await t.esperar(0.2)
+			juego.vida.salud = 100.0
+		s += 1
+		juego.vida.sangra.clear()
+		juego.vida.agua = 100.0
+		if juego.hud.hoja == &"pastores":
+			await _tocar_hoja(&"escolta_radio")
+		fases[e.fase] = s
+		tope = maxi(tope, e.vivos())
+		if s % 3 == 0:
+			for g: Guardia in juego.patrullas.guardias:
+				if g.en_pie and g.global_position.distance_to(e.hospital.global_position) < 170.0:
+					g.caer()
+					break
+	print("        segundos al terminar cada fase: ", fases, " hoja ", juego.hud.hoja)
+	t.revisar(e.fase == Asedio.Fase.FIN and fases.size() == 5, "la noche llega sola al final en %d min" % (s / 60))
+	t.revisar(e.a_salvo >= 8, "salen %d de 12" % e.a_salvo)
+	t.revisar(tope <= 12, "y nunca hay más de 12 a la vez (%d)" % tope)
+	t.revisar(Operaciones.cumplida(&"hospital_noche", juego), "queda cumplida")
