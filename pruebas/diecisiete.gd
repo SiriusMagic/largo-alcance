@@ -603,7 +603,7 @@ func _cuenta_cruda(datos: Array, hay: Dictionary) -> void:
 
 func equipo() -> void:
 	# Las partidas viejas entran con las medidas nuevas y no falta nada
-	for cual: String in ["0.11.0", "0.11.0_sin_chaleco", "0.12.0", "0.14.0", "0.16.0"]:
+	for cual: String in ["0.11.0", "0.11.0_sin_chaleco", "0.12.0", "0.14.0", "0.16.0", "0.18.0"]:
 		var texto := FileAccess.get_file_as_string("res://pruebas/partidas/%s.txt" % cual)
 		var crudo: Dictionary = str_to_var(texto)
 		var habia := {}
