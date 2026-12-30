@@ -65,6 +65,7 @@ var base: PantallaBase
 var campamento: Campamento
 var placas_caidas := 0          ## en esta salida
 var descubierto := false
+var encargo: Encargo            ## los encargos con su propia historia: Cacería y Protector
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
@@ -172,6 +173,7 @@ func _ready() -> void:
 		# La placa se pone de frente al Mirador
 		var d := jugador.position - b.position
 		b.rotation.y = atan2(d.x, d.z)
+	mundo.encargo = Operaciones.clase(campana.operacion) if en_encargo() else &""
 	mundo.construir(jugador.position, lugares)
 	mundo.calidad(Ajustes.graficos)
 	_cielo()
@@ -199,6 +201,12 @@ func _ready() -> void:
 	add_child(patrullas)
 	volante.juego = self
 	add_child(volante)
+	encargo = Encargo.de(self)
+	if encargo != null:
+		encargo.juego = self
+		add_child(encargo)
+		if encargo is Caceria:
+			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
 	if en_encargo() and not campana.escuadra.is_empty():
@@ -1032,7 +1040,8 @@ func _notification(que: int) -> void:
 
 
 func en_salida() -> bool:
-	return Vector2(jugador.position.x - _inicio.x, jugador.position.z - _inicio.z).length() < Operaciones.RADIO_SALIDA
+	var ahi := Vector2(_inicio.x, _inicio.z) if encargo == null else Operaciones.recogida(campana.operacion)
+	return Vector2(jugador.position.x, jugador.position.z).distance_to(ahi) < Operaciones.RADIO_SALIDA
 
 
 ## Luz según la hora: amanecer y tarde cálidos, noche azul. [hora, luz ambiente, color, sol, color del sol, niebla, claro, oscuro, horizonte]
@@ -1400,7 +1409,7 @@ func _pasar_el_tiempo(delta: float) -> void:
 		poner_lluvia(clima.lluvia)
 		hud.avisar({Clima.Cielo.DESPEJADO: "El cielo se despeja", Clima.Cielo.NUBLADO: "Se nubla", Clima.Cielo.LLUVIA: "Empieza a llover: tapa tus pasos", Clima.Cielo.TORMENTA: "Viene una tormenta: verán menos, pero enfría", Clima.Cielo.NIEBLA: "Baja la niebla: verán la mitad de lejos", Clima.Cielo.ARENA: "Tormenta de arena: cúbrete la cara",
 			Clima.Cielo.NEVADA: "Empieza a nevar: verán menos y tus huellas se borran antes", Clima.Cielo.VENTISCA: "Viene una ventisca: ponte a cubierto o extiende la manta"}[clima.cielo], Hud.LETRA, 5.0)
-	_minutos += delta * Energia.K_TIEMPO / 60.0
+	_minutos += delta * (Energia.K_TIEMPO / 60.0 + (encargo.apura() if encargo != null else 0.0))
 	if _minutos >= 1.0:
 		campana.minutos += int(_minutos)
 		_minutos = fposmod(_minutos, 1.0)
@@ -2504,6 +2513,9 @@ func _al_tocar(id: StringName) -> void:
 		&"armamento":
 			_abrir(&"")
 			_abrir_mochila(null)
+		&"soltar", &"atar", &"abatir":
+			if hud.hoja == &"pastores" and encargo != null:
+				encargo.responder(id)
 		&"dejar":
 			# En el campo de tiro no hay nada que perder
 			if Operaciones.LISTA[campana.operacion].guardias:
@@ -3767,6 +3779,8 @@ func _guia() -> String:
 			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.POSADO:
 				return "Sube al helicóptero: se va en %d s" % recogida.falta()
 			return "Objetivo cumplido: llama con la RADIO" if en_salida() else "Objetivo cumplido: vuelve al %s" % Operaciones.salida(campana.operacion)
+		if encargo != null and encargo.guia() != "":
+			return encargo.guia()
 		if de_noche():
 			var hasta := Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
 			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva turbante blanco"

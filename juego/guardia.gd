@@ -44,6 +44,8 @@ var _flanco := Vector3.INF               ## da un rodeo antes de ir a buscarte
 var _plazo := 32.0                       ## cuánto busca antes de rendirse
 var refuerzo := false                    ## llegó en la camioneta: no cuenta para el encargo
 var oleada := false                      ## vino por la orden de francotirar: avanza hacia ti y te busca con más ganas
+var lleva: Civil                         ## se lleva a alguien del hospital
+var asedia := 0.0                        ## segundos junto a la pared
 var corriendo := false
 var relevo := 0.0                        ## segundos hasta cubrirse o volver a correr
 var a_bordo: Camioneta

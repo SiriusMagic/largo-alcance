@@ -558,6 +558,11 @@ func _ubicar_hoja() -> void:
 		_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 508), Vector2(520, 100))
 		return
+	if hoja == &"pastores":
+		var u := minf(1.0, size.y / 1080.0)
+		for i in 3:
+			_botones[juego.encargo.hoja_texto[2][i][0]] = Rect2(size.x * 0.5 + (i - 1.5) * 560 * u + 10 * u, size.y - _margen.y - 210 * u, 540 * u, 170 * u)
+		return
 	if hoja == &"dejar":
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(40, 290), Vector2(330, 100))
 		_botones[&"menu"] = Rect2(marco.position + Vector2(390, 290), Vector2(330, 100))
@@ -868,7 +873,40 @@ func _sobre_la_voz() -> float:
 	return size.y - 104.0 if voz_texto == "" else size.y - _margen.y - _alto_voz - 34.0
 
 
+## Las tres salidas, abajo: arriba se los ve a ellos.
+func _hoja_pastores() -> void:
+	var u := minf(1.0, size.y / 1080.0)
+	var t: Array = juego.encargo.hoja_texto
+	draw_rect(Rect2(0, size.y - _margen.y - 380 * u, size.x, 380 * u + _margen.y), Color(0.03, 0.04, 0.05, 0.72))
+	_texto(t[0], Vector2(size.x * 0.5, size.y - _margen.y - 326 * u), int(46 * u), AMBAR, true)
+	_texto(t[1], Vector2(size.x * 0.5, size.y - _margen.y - 268 * u), int(30 * u), LETRA, true)
+	for k: Array in t[2]:
+		if not _botones.has(k[0]):
+			continue
+		var caja: Rect2 = _botones[k[0]]
+		_panel(caja, k[0] == &"soltar")
+		_texto(k[1], caja.position + Vector2(caja.size.x * 0.5, 46 * u), int(34 * u), LETRA, true)
+		var y := caja.position.y + 98 * u
+		for fila: String in _en_dos(k[2], caja.size.x - 40 * u, int(24 * u)):
+			_texto(fila, Vector2(caja.get_center().x, y), int(24 * u), HUESO)
+			y += 32 * u
+
+
+## Parte una frase en las filas que hagan falta.
+func _en_dos(texto: String, ancho: float, tam: int) -> PackedStringArray:
+	var filas := PackedStringArray([""])
+	for p in texto.split(" "):
+		if _ancho((filas[-1] + " " + p).strip_edges(), tam) > ancho:
+			filas.append(p)
+		else:
+			filas[-1] = (filas[-1] + " " + p).strip_edges()
+	return filas
+
+
 func _dibujar_valle() -> void:
+	if hoja == &"pastores":
+		_hoja_pastores()
+		return
 	if hoja in [&"menu", &"dejar"]:
 		if juego.panel_ajustes != null and juego.panel_ajustes.visible:
 			return

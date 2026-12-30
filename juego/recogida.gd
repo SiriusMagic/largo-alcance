@@ -40,7 +40,8 @@ var _le_tiran := false
 
 func _ready() -> void:
 	if not urgente:
-		lugar = Vector3(LUGAR.x, juego.mundo.altura(LUGAR.x, LUGAR.y), LUGAR.y)
+		var l := Operaciones.recogida(juego.campana.operacion) if juego.en_encargo() else LUGAR
+		lugar = Vector3(l.x, juego.mundo.altura(l.x, l.y), l.y)
 	add_child(heli)
 	_camara.far = 6000.0
 	_camara.fov = 52.0

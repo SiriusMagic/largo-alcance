@@ -28,6 +28,7 @@ var fuegos: Array[Vector3] = []       ## fogatas donde se entra en calor
 var huellas: Huellas                  ## las que quedan en la nieve
 var casas: Array[Casa] = []           ## en las que se entra
 var aire_espeso := 1.0                ## la selva tiene más bruma
+var encargo := &""                    ## la clase de encargo, si pone algo en el valle
 var limite := 1960.0                  ## hasta dónde se camina, de este a oeste
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
 var guaridas: Array[Vector3] = []     ## rocas que tapan a una persona agachada: x, z, y en "z" el radio
@@ -88,7 +89,7 @@ func altura(x: float, z: float) -> float:
 ## 1 a cielo abierto, 0 bajo un techo y 0,25 bajo los árboles de la selva.
 func cielo_abierto(p: Vector3) -> float:
 	for c in casas:
-		if absf(c.position.x - p.x) < 6.0 and c.adentro(p):
+		if absf(c.position.x - p.x) < 13.0 and c.adentro(p):
 			return 0.0
 	return 1.0 if selva == null else selva.cielo_abierto(p)
 
@@ -105,6 +106,15 @@ const CASAS: Array = [
 func _casas_abiertas() -> void:
 	for i in CASAS.size():
 		abrir_casa(_sitio_llano(CASAS[i][0], 64.0 if i == 0 else 26.0), CASAS[i][1], CASAS[i][2], CASAS[i][3], i + 1)
+	if encargo == &"protector":
+		var h := Hospital.new()
+		h.asentar(self)
+		add_child(h)
+		casas.append(h)
+	elif encargo == &"caceria":
+		# El campamento del jefe: dos casas junto a la fogata
+		abrir_casa(_sitio_llano(Caceria.CAMPAMENTO + Vector2(20, -16), 9.0), 0.5, [&"cajon_municion", &"cama", &"cajones"], true, 7)
+		abrir_casa(_sitio_llano(Caceria.CAMPAMENTO + Vector2(-24, -20), 9.0), -0.6, [&"armario", &"despensa", &"cama"], false, 9)
 
 
 func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int, madera := false) -> Casa:
@@ -159,7 +169,8 @@ var _cajas: Array[Vector2] = []       ## dónde hay casas
 
 func _hay_casa(x: float, z: float, tam: float) -> bool:
 	for c in casas:
-		if Vector2(c.position.x - x, c.position.z - z).length() < 6.5 + tam:
+		var lejos := Vector2(c.position.x - x, c.position.z - z).length()
+		if lejos < 6.5 + tam or (c is Hospital and lejos < 24.0 + tam):
 			return true
 	return false
 
@@ -465,7 +476,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam):
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo == &"protector" and p.distance_to(Hospital.LUGAR) < 62.0):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []

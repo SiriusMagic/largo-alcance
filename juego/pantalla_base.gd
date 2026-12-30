@@ -786,7 +786,7 @@ func _operaciones() -> void:
 		_texto_en(d.nombre, caja.position + Vector2(24, 28), 30, LETRA)
 		_texto_en(d.tipo, caja.position + Vector2(34 + _ancho(d.nombre, 30), 29), 22, NARANJA if id == _c.operacion else APAGADO)
 		_texto_der("%s%s" % [dolares(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 30), 28, VERDE)
-		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else "Unos 50 talibanes" + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
+		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else d.get("gente", "Unos 50 talibanes") + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
 		parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
 	if aqui != &"valle":
 		_conviene_llevar(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
@@ -879,7 +879,7 @@ func _mapa_mision(caja: Rect2) -> void:
 		_otros_mapas[cual] = Mundo.hacer_mapa(Selva.datos() if cual == &"selva" else Nieve.datos(), cual)
 	var dibujo: Texture2D = _otros_mapas[cual] if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
-	var noche: bool = _c.operacion == &"infiltrar"
+	var noche: bool = _c.operacion in [&"infiltrar", &"caceria"]
 	var medio := 2750.0 if noche else (1240.0 if selva else (1700.0 if Operaciones.LISTA[_c.operacion].guardias else 1250.0))
 	var medio_z := 1060.0 if noche else (1360.0 if selva else (820.0 if Operaciones.LISTA[_c.operacion].guardias else 0.0))
 	var por_pixel := TerrenoDatos.MITAD * 2.0 / _mapa.get_width()
@@ -903,14 +903,18 @@ func _mapa_mision(caja: Rect2) -> void:
 		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
 	elif hay:
 		marcas.append([Vector2(-190, 120), "Aldea", LED])
-		if noche:
+		if _c.operacion == &"caceria":
+			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje y salida", LETRA], [Caceria.CAMPAMENTO, "Jefe", LED]])
+		elif _c.operacion == &"protector":
+			marcas.append([Hospital.LUGAR, "Hospital", VERDE])
+		elif noche:
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro, 2 km", NARANJA], [Operaciones.JEFE, "Objetivo", LED]])
 		else:
 			marcas.append([Vector2(Mundo.camino(480.0) + 12, 480), "Camino", LED])
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
-	if hay and not noche:
+	if hay and not noche and not _c.operacion in [&"caceria", &"protector"]:
 		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])

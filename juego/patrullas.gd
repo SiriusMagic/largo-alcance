@@ -22,6 +22,9 @@ var jefe: Guardia                ## el objetivo de la salida de noche
 
 
 func desplegar(juego: Principal) -> void:
+	if juego.encargo != null:
+		juego.encargo.desplegar(self)
+		return
 	if juego.mundo.nevado:
 		_en_la_nieve()
 		return
@@ -277,7 +280,7 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	guardias.append(g)
 	g.vio.connect(func(quien: Guardia) -> void:
 		_desde_que_vieron = 0.0
-		if quien.oleada and principal.descubierto:
+		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
 		principal.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
@@ -446,6 +449,7 @@ func pego_una_bala(punto: Vector3, desde: Vector3) -> void:
 const TOPE_ACTIVOS := 12          ## los que pueden estar viniendo a la vez, por el teléfono
 const TOPE_CAIDOS := 8            ## cuerpos de las oleadas que se dejan en el suelo
 var oleada := false
+var meta_oleada := Vector3.INF    ## a dónde van si no es hacia ti: el hospital
 var caidos_oleada := 0
 var _deben := 0.0                 ## cuántos faltan por salir
 var _reloj_oleada := 0.0
@@ -455,6 +459,8 @@ var _frente := 0.0                ## hacia dónde miraba la escuadra al empezar
 
 ## Empieza: salen los primeros cuatro y, por cada uno que caiga, vienen uno o dos más.
 func empezar_oleada(frente: float) -> void:
+	if principal.encargo != null:
+		return                          # ese encargo ya manda sus propias oleadas
 	oleada = true
 	caidos_oleada = 0
 	_deben = 5.0
@@ -464,6 +470,8 @@ func empezar_oleada(frente: float) -> void:
 
 ## Termina: los que quedaban dejan de venir, y los que no te ven se van.
 func terminar_oleada() -> void:
+	if principal.encargo != null:
+		return
 	oleada = false
 	_deben = 0.0
 	for g in guardias:
@@ -535,7 +543,7 @@ func _por_donde_vienen() -> Vector3:
 
 ## Avanzan por tramos: corren, se cubren unos segundos tras lo que haya cerca y siguen. También recoge a los que ya no hacen falta.
 func _empujar() -> void:
-	var yo := principal.jugador.global_position
+	var yo := principal.jugador.global_position if meta_oleada == Vector3.INF else meta_oleada
 	var tirados: Array[Guardia] = []
 	for g: Guardia in guardias.duplicate():
 		if not g.oleada:
@@ -559,7 +567,7 @@ func _empujar() -> void:
 		else:
 			g.corriendo = true
 			g.relevo = randf_range(5.0, 9.0)
-			g.acudir(yo)
+			g.acudir(yo if meta_oleada == Vector3.INF else principal.encargo.meta())
 	for k in tirados.size() - TOPE_CAIDOS:
 		if tirados[k].global_position.distance_to(yo) > 60.0:
 			_borrar(tirados[k])
@@ -574,7 +582,7 @@ func _borrar(g: Guardia) -> void:
 
 
 func _al_caer(caido: Guardia) -> void:
-	if oleada and caido.a_bordo == null:
+	if oleada and caido.a_bordo == null and principal.encargo == null:
 		caidos_oleada += 1
 		_deben = minf(_deben + (1.5 if caidos_oleada > 6 else 1.0), TOPE_ACTIVOS)
 	for g in guardias:

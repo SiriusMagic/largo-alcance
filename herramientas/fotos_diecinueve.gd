@@ -408,3 +408,122 @@ func toma_estante() -> void:
 	b.ir(&"entrada")
 	await esperar(1.5)
 	await guardar("tienda-operador")
+
+
+func _al_suelo(p: Vector2, alto := 0.1) -> void:
+	juego.jugador.position = Vector3(p.x, juego.mundo.altura(p.x, p.y) + alto, p.y)
+	juego.jugador.velocity = Vector3.ZERO
+
+
+func toma_caceria() -> void:
+	await _salir(&"caceria")
+	await esperar(0.5)
+	await guardar("caza-salida")
+	_al_suelo(Vector2(20, 100))
+	juego.jugador.guinada = 0.0
+	juego.jugador.cabeceo = -0.03
+	await esperar(1.0)
+	var e := juego.encargo as Caceria
+	print("paso ", e.paso, " guardias ", juego.patrullas.guardias.size(), " d ", juego.falta_al_objetivo())
+	var va := e.pastor.global_position - juego.jugador.global_position
+	juego.jugador.guinada = atan2(-va.x, -va.z)
+	await esperar(6.0)
+	await guardar("caza-pastores")
+	e.pastor.position = juego.jugador.global_position + va.normalized() * 11.0
+	e.nino.position = e.pastor.position + Vector3(1.6, 0, 1.0)
+	for b in e._cabras:
+		b.p = e.pastor.position + va.normalized() * 6.0 + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+	for k in 80:
+		await esperar(0.1)
+		if juego.hud.hoja == &"pastores":
+			break
+	await esperar(0.4)
+	await guardar("caza-decision")
+	e.responder(StringName(OS.get_environment("ARMAS")) if OS.get_environment("ARMAS") != "" else &"soltar")
+	await esperar(5.0)
+	await guardar("caza-despues")
+	print("alarma en ", e._alarma, " atando ", e._atando)
+	e._alarma = 0.5
+	e._atando = 0.0
+	var tope := 0
+	for k in 14:
+		await esperar(1.0)
+		tope = maxi(tope, e.vivos())
+	print("en marcha ", e.en_marcha, " vivos ", e.vivos(), " tope ", tope, " salieron ", e.salieron)
+	for ronda in 3:
+		for g in juego.patrullas.guardias.duplicate():
+			if g.en_pie and not g.es_jefe:
+				g.caer()
+		for k in 16:
+			await esperar(1.0)
+			tope = maxi(tope, e.vivos())
+		print("oleada ", e.oleada, " vivos ", e.vivos(), " tope ", tope, " salieron ", e.salieron, " total nodos ", juego.patrullas.guardias.size(), " guia ", e.guia())
+	await guardar("caza-oleada")
+	juego.patrullas.jefe.caer()
+	await esperar(0.5)
+	print("cumplida ", Operaciones.cumplida(&"caceria", juego), " pago ", Operaciones.pago(&"caceria", juego), " guia ", juego._guia())
+	_al_suelo(Operaciones.recogida(&"caceria") + Vector2(12, 6))
+	await esperar(0.3)
+	print("paso de salida ", juego.paso_de_salida(), " ", juego._guia())
+
+
+func toma_protector() -> void:
+	await _salir(&"protector")
+	await esperar(0.5)
+	await guardar("hospital-llegada")
+	var e := juego.encargo as Protector
+	var h := e.hospital
+	juego.jugador.global_position = h.to_global(Vector3(0, 0.1, 16.0))
+	juego.jugador.position.y = juego.mundo.altura(juego.jugador.position.x, juego.jugador.position.z) + 0.1
+	juego.jugador.guinada = 0.0
+	juego.jugador.cabeceo = 0.10
+	await esperar(0.5)
+	await guardar("hospital-frente")
+	juego.jugador.global_position = h.to_global(Vector3(-10.5, 0.2, 0.2))
+	juego.jugador.guinada = -PI * 0.5
+	juego.jugador.cabeceo = -0.10
+	await esperar(0.6)
+	await guardar("hospital-sala")
+	print("bulto cerca ", juego.inventario.bulto_cerca(h.suministros, 1.0) != null)
+	# Subir la escalera caminando
+	juego.jugador.global_position = h.to_global(Vector3(-12.95, 0.4, -7.9))
+	juego.jugador.position.y = juego.mundo.altura(juego.jugador.position.x, juego.jugador.position.z) + 0.2
+	juego.jugador.guinada = PI
+	juego.jugador.cabeceo = 0.2
+	await esperar(0.4)
+	for k in 420:
+		juego.hud.palanca = Vector2(0, -1)
+		await process_frame
+		if juego.jugador.global_position.y > h.global_position.y + 6.85:
+			break
+	print("sube a ", juego.jugador.global_position.y - h.global_position.y, " local ", h.to_local(juego.jugador.global_position))
+	juego.hud.palanca = Vector2.ZERO
+	juego.jugador.global_position = h.to_global(Vector3(2.5, 7.0, 4.6))
+	juego.jugador.guinada = PI
+	juego.jugador.cabeceo = -0.12
+	e._espera = 0.5
+	var tope := 0
+	for k in 18:
+		await esperar(1.0)
+		tope = maxi(tope, e.vivos())
+	await guardar("hospital-azotea")
+	print("vivos ", e.vivos(), " tope ", tope, " hora ", Principal.campana.texto_hora(), " guia ", e.guia())
+	juego.vida.salud = 100.0
+	# Uno llega a la pared
+	var g := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie)[0] as Guardia
+	var p := h.to_global(Vector3(3, 0, 8.4))
+	g.position = Vector3(p.x, juego.mundo.altura(p.x, p.z), p.z)
+	g.asedia = 6.9
+	await esperar(1.0)
+	print("lleva ", g.lleva != null, " a salvo ", e.a_salvo())
+	g.caer()
+	await esperar(0.4)
+	print("vuelve ", e.a_salvo())
+	e.paso_ya = Protector.DURA * 0.55
+	Principal.campana.minutos += 780
+	juego.poner_hora(Principal.campana.hora())
+	await esperar(2.0)
+	await guardar("hospital-noche")
+	e.paso_ya = Protector.DURA - 0.5
+	await esperar(1.5)
+	print("termino ", e.termino, " cumplida ", Operaciones.cumplida(&"protector", juego), " pago ", Operaciones.pago(&"protector", juego), " ", juego._guia(), " salida ", juego.paso_de_salida())

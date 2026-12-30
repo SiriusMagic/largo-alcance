@@ -3,7 +3,7 @@ extends RefCounted
 ## Qué lleva encima cada enemigo y qué guarda cada mueble. Se arma una sola vez, cuando hace falta.
 
 const NOMBRES := {&"fusilero": "Fusilero caído", &"tirador": "Tirador caído", &"lider": "Líder caído",
-	&"cajones": "Cajones", &"armario": "Armario", &"cama": "Colchón", &"despensa": "Despensa", &"cajon_municion": "Caja de munición", &"camioneta": "Camioneta vieja"}
+	&"cajones": "Cajones", &"armario": "Armario", &"cama": "Colchón", &"despensa": "Despensa", &"cajon_municion": "Caja de munición", &"camioneta": "Camioneta vieja", &"suministros": "Suministros del hospital"}
 
 
 ## `quien`: dónde le pegó el último tiro decide qué quedó entero.

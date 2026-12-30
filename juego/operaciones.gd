@@ -21,6 +21,10 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. La radio de un equipo perdido está en el puesto, al otro lado del lago helado. Tráela al claro. Cuidado: dejas huellas."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
+	&"caceria": {"nombre": "Cacería", "tipo": "Buscar a una persona", "guardias": true, "pago": 50000, "por_uno": false, "gente": "200 hombres, de 20 en 20",
+		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
+	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 100000, "por_uno": false, "gente": "500 hombres, de 20 en 20",
+		"texto": "Doce civiles en un hospital rodeado. Aguanta un día entero: el reloj corre rápido. Cobras según cuántos queden a salvo. Adentro hay suministros."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
 const ATERRIZAJE := Vector2(-48, 572)
@@ -33,6 +37,8 @@ const BAJADAS := {
 	&"despejar": [Vector2(-190, 120), Vector2(-40, 2114.4), 1130.0],
 	&"recuperar": [Vector2(-118, 262), Vector2(-38, 2260.4), 990.0],
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
+	&"caceria": [Caceria.CAMPAMENTO, ATERRIZAJE, 1580.0],
+	&"protector": [Hospital.LUGAR, Hospital.LUGAR + Vector2(26, 46), 99999.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
@@ -94,8 +100,17 @@ static func donde_esta_el_alijo(cual: StringName) -> Vector3:
 	return {&"valle": Vector3(Mundo.camino(700.0) - 14.0, 0, 700.0), &"selva": Vector3(182.0, 0, 768.0), &"nieve": Vector3(88.0, 0, 1690.0)}[mapa(cual)]
 
 
+## Dónde baja a recogerte: en el Mirador, salvo en los encargos que tienen su propio sitio.
+static func recogida(cual: StringName) -> Vector2:
+	return bajada(cual) if clase(cual) in [&"caceria", &"protector"] else Recogida.LUGAR
+
+
 ## Cómo se llama a donde te recogen.
 static func salida(cual: StringName) -> String:
+	if clase(cual) == &"caceria":
+		return "sitio donde bajaste"
+	if clase(cual) == &"protector":
+		return "frente del hospital"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
 
 
@@ -108,6 +123,8 @@ static func nombrar(texto: String) -> String:
 
 ## [cuántos van, cuántos son, qué se cuenta]
 static func avance(cual: StringName, juego: Principal) -> Array:
+	if juego.encargo != null:
+		return juego.encargo.avance()
 	var gente := juego.patrullas.del_encargo()
 	var meta: int = mini(LISTA[cual].get("meta", 0), gente.size())
 	match clase(cual):
@@ -147,6 +164,8 @@ static func _pago(cual: StringName, juego: Principal) -> int:
 		return datos.pago * mini(avance(cual, juego)[0], 10)
 	if not cumplida(cual, juego):
 		return 0
+	if juego.encargo != null:
+		return roundi(datos.pago * juego.encargo.parte_del_pago())
 	if cual == &"infiltrar":
 		return datos.pago if juego.metros_al_jefe >= LEJOS else datos.pago / 2
 	return datos.pago / 2 if cual == &"reconocer" and juego.descubierto else datos.pago
