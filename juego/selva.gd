@@ -282,6 +282,7 @@ func _rocas() -> void:
 		suelo = lerpf(mundo.altura(x, z), suelo, 0.7)
 		var lugar := Transform3D(base, Vector3(x, suelo + estira.y * (1.0 - 2.0 * azar.randf_range(HUNDIDA[0], HUNDIDA[1])), z))
 		(lugares[cual] as Array[Transform3D]).append(lugar)
+		mundo.anotar_piedra(lugar.origin, maxf(estira.x, maxf(estira.y, estira.z)))
 		if tam < 0.62:
 			return
 		var cuadro := Vector2i(floori(x / 128.0), floori(z / 128.0))

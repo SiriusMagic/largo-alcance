@@ -32,6 +32,8 @@ Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ni
 
 Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
 
+Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
+
 ## Abrirlo
 
 1. Instala [Godot 4.7.2](https://godotengine.org/download) (la versión normal, sin .NET).
@@ -66,6 +68,7 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |
 | `juego/armas_nuevas.gd`, `juego/prendas.gd` | Los modelos de las armas, chalecos, auriculares y máscaras que llegaron en la 0.17.0 |
+| `juego/destello.gd` | El chispazo de la bala en la roca |
 | `juego/gesto.gd`, `juego/tendido.gd` | Las manos al comer, beber y curarse, y la cama en el suelo |
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |

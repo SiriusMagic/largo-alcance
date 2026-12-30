@@ -224,7 +224,7 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -1128,7 +1128,7 @@ func oye_pasos() -> float:
 
 
 func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
-	if cual == &"disparo" or String(cual).begins_with("tiro_") or cual == &"explosion":
+	if String(cual).begins_with("disparo") or String(cual).begins_with("tiro_") or cual == &"explosion":
 		volumen -= 10.0 * aisla()
 	var voz: AudioStreamPlayer = _voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]]
 	voz.volume_db = volumen
@@ -2683,7 +2683,7 @@ func disparar() -> void:
 		_ciclo *= LENTO_CON_VAINA
 	recarga = _ciclo
 	# Sin supresor se oye más fuerte. El .338 siempre sonó con él puesto
-	sonar(datos.sonido, (0.0 if con_supresor else 3.0) if datos.sonido == &"disparo" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
+	sonar(datos.sonido, (3.0 if con_supresor else 5.0) if datos.sonido == &"disparo_338" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
 	if de_cerrojo:
 		get_tree().create_timer(0.75).timeout.connect(func() -> void:
 			sonar(&"cerrojo", -8.0 if not retiene else -15.0, 1.0 if not retiene else 0.86)
@@ -2923,6 +2923,9 @@ func disparar_apoyo(con_toque: bool) -> void:
 		_golpear_camioneta(suelo[0].collider.get_meta(&"camioneta"), suelo[0].position, (datos.fuerza as float) * 0.25, roundi(suelo[0].position.distance_to(boca)))
 		return
 	for golpe: Dictionary in suelo.slice(0, 3):
+		if mundo.es_roca(golpe.position, golpe.normal, golpe.collider):
+			_destello_en_roca(golpe.position, golpe.normal, roundi((golpe.position as Vector3).distance_to(boca)))
+			return
 		_polvo(golpe.position + (golpe.normal as Vector3) * 0.1, 40)
 
 
@@ -3026,8 +3029,12 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 	if contra.has_meta(&"camioneta"):
 		_golpear_camioneta(contra.get_meta(&"camioneta"), punto, 1.0 if Objeto.BALAS[bala.tipo].get("perfora", false) or datos_arma().get("fuerte", 1.0) > 1.5 else 0.5, metros)
 		return
+	var en_roca := mundo.es_roca(punto, normal, contra)
+	hud.avisar(previsto if previsto != "" else "Dio en %s a %s m" % ["la roca" if en_roca else "el suelo", Hud.miles(metros)])
+	if en_roca:
+		_destello_en_roca(punto, normal, metros)
+		return
 	_polvo(punto + normal * 0.2, metros)
-	hud.avisar(previsto if previsto != "" else "Dio en el suelo a %s m" % Hud.miles(metros))
 	get_tree().create_timer(metros / SONIDO).timeout.connect(
 		func() -> void: sonar(&"polvo", -8.0 - metros / 150.0))
 
@@ -3101,6 +3108,28 @@ func _polvo(punto: Vector3, metros: int) -> void:
 	for i in 5:
 		var corrido := Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 1.0), randf_range(-0.6, 0.6)) * tam
 		_bola(punto + corrido, tam * randf_range(0.5, 0.9), Color(0.93, 0.84, 0.68, 0.75), 1.6, tam * 1.6)
+
+
+var _destellos: Array[Destello] = []
+
+## Bala contra roca: el chispazo al llegar y, cuando alcanza a oírse, su golpe, más bajo cuanto más lejos.
+func _destello_en_roca(punto: Vector3, normal: Vector3, metros: int) -> void:
+	var libre: Destello = null
+	for d in _destellos:
+		if not d.visible or (_destellos.size() >= Destello.TOPE and (libre == null or (libre.visible and d.va > libre.va))):
+			libre = d
+			if not d.visible:
+				break
+	if libre == null:
+		libre = Destello.new()
+		add_child(libre)
+		_destellos.append(libre)
+	libre.saltar(punto + normal * 0.15, 1.1 + metros * 0.0022)
+	get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"impacto_roca", volumen_de_roca(metros), randf_range(0.95, 1.05)))
+
+
+static func volumen_de_roca(metros: float) -> float:
+	return 1.0 - metros / 55.0 if metros < 550.0 else -9.0 - (metros - 550.0) / 95.0
 
 
 func _chispas(punto: Vector3, metros: int) -> void:

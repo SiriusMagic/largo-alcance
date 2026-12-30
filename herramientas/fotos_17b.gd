@@ -132,3 +132,17 @@ func cama() -> void:
 	await foto("cama_3")
 	await espera(50)
 	await foto("cama_4")
+
+
+func destello() -> void:
+	juego.jugador.cabeceo = -0.10
+	var p := juego.jugador.ojos() + Basis.from_euler(Vector3(-0.10, juego.jugador.guinada, 0)) * Vector3(0.9, -0.2, -5)
+	juego._destello_en_roca(p, Vector3.UP, 200)
+	for k in 8:
+		juego._destellos[0].visible = true
+		juego._destellos[0].va = k * Destello.CADA + 0.01
+		juego._destellos[0]._poner(k)
+		juego._destellos[0].set_process(false)
+		if k in [0, 3, 5]:
+			await foto("destello_%d" % k)
+	juego._destellos[0].set_process(true)

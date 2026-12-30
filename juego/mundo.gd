@@ -182,6 +182,28 @@ func _tapa_un_tiro(p: Vector2, margen: float) -> bool:
 	return false
 
 
+var _piedras := {}                       ## celda de 8 m -> [centro y tamaño] de cada piedra
+
+func anotar_piedra(p: Vector3, tam: float) -> void:
+	var celda := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+	if not _piedras.has(celda):
+		_piedras[celda] = []
+	(_piedras[celda] as Array).append(Vector4(p.x, p.y, p.z, tam))
+
+
+## Si ahí la bala da en piedra: una roca suelta, o la pared empinada de la montaña.
+func es_roca(p: Vector3, normal: Vector3, contra: Object) -> bool:
+	if contra == _cuerpo and normal.y < 0.80 and absf(p.y - altura(p.x, p.z)) < 0.6:
+		return true
+	var c := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for r: Vector4 in _piedras.get(c + Vector2i(dx, dz), []):
+				if Vector3(r.x, r.y, r.z).distance_to(p) < r.w * 1.05 + 0.12:
+					return true
+	return false
+
+
 func _rocas() -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = SEMILLA
@@ -201,6 +223,7 @@ func _rocas() -> void:
 		base = base.scaled(Vector3(tam * azar.randf_range(0.8, 1.5), tam * azar.randf_range(0.6, 1.0), tam))
 		var lugar := Transform3D(base, Vector3(x, altura(x, z) + tam * 0.15, z))
 		(lugares if tam > 0.7 else chicas).append(lugar)
+		anotar_piedra(lugar.origin, tam)
 		_sombra(x, z, tam * 1.15, tam * 0.9)
 		if tam > 0.9:
 			var forma := CollisionShape3D.new()
@@ -580,6 +603,7 @@ func _sur() -> void:
 		var giro := Basis.from_euler(Vector3(azar.randf() * 0.4, azar.randf() * TAU, azar.randf() * 0.4))
 		var lugar := Transform3D(giro.scaled(Vector3(tam * azar.randf_range(0.8, 1.5), tam * azar.randf_range(0.6, 1.0), tam)), Vector3(x, altura(x, z) + tam * 0.15, z))
 		rocas.append(lugar)
+		anotar_piedra(lugar.origin, tam)
 		_sombra(x, z, tam * 1.15, tam * 0.9)
 		if tam > 0.9:
 			var forma := CollisionShape3D.new()

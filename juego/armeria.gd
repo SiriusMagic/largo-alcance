@@ -7,7 +7,7 @@ extends RefCounted
 ## cada: segundos entre tiros. fuerza: 1 abate; menos, varios tiros. fuerte: cuánto se oye frente al .338. abre: cuánto se desvía.
 const ARMAS := {
 	&"rifle": {"nombre": "Rifle .338", "breve": ".338", "ranura": &"principal", "kilos": 6.90, "w": 6, "caben": 5, "tipos": [&"match", &"trazadora", &"perforante"],
-		"cada": 1.6, "recarga": 2.2, "fuerza": 1.0, "fuerte": 1.45, "salto": 1.0, "sonido": &"disparo", "precio": 6200, "hace": "Equilibrado, con tres tipos de bala. Solo el rifle y un cargador"},
+		"cada": 1.6, "recarga": 2.2, "fuerza": 1.0, "fuerte": 1.45, "salto": 1.0, "sonido": &"disparo_338", "precio": 6200, "hace": "Equilibrado, con tres tipos de bala. Solo el rifle y un cargador"},
 	&"rifle_308": {"nombre": "Rifle .308", "breve": ".308", "ranura": &"principal", "kilos": 5.10, "w": 6, "caben": 10, "tipos": [&"c308", &"c308p"],
 		"cada": 1.2, "recarga": 2.0, "fuerza": 1.0, "fuerte": 0.85, "salto": 0.75, "sonido": &"tiro_308", "precio": 900, "hace": "El primer rifle: barato, liviano y con 10 balas. Solo el rifle y un cargador"},
 	&"rifle_300": {"nombre": "Rifle .300", "breve": ".300", "ranura": &"principal", "kilos": 6.20, "w": 6, "caben": 5, "tipos": [&"c300"],

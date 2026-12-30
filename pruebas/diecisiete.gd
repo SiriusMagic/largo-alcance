@@ -841,3 +841,49 @@ func cama() -> void:
 	j.position += Vector3(20, 6, 0)
 	await t.esperar(0.2)
 	t.revisar(juego.tendido == null and inv.cuantos(&"saco") == 1, "y si te alejas, viene contigo")
+
+
+# --- L: la bala contra la roca ----------------------------------------------------------------------
+
+func roca() -> void:
+	await _campo()
+	var m := juego.mundo
+	t.revisar(Armeria.ARMAS[&"rifle"].sonido == &"disparo_338" and Armeria.ARMAS[&"rifle_308"].sonido == &"tiro_308" and juego._voces.has(&"disparo_338"), "el .338 estrena sonido y el .308 sigue con el suyo")
+	# Una roca suelta con cuerpo, y el camino, que es tierra
+	var piedra := Vector4.ZERO
+	for c: Vector2i in m._piedras:
+		for r: Vector4 in m._piedras[c]:
+			if r.w > 1.3 and absf(r.z - 900.0) < 500.0:
+				piedra = r
+	var centro := Vector3(piedra.x, piedra.y, piedra.z)
+	var de := centro + Vector3(0, 12.0, 6.0)
+	var golpe := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, centro, 1))
+	t.revisar(not golpe.is_empty() and m.es_roca(golpe.position, golpe.normal, golpe.collider), "una bala en la roca se reconoce")
+	var camino := Vector3(Mundo.camino(900.0), 0, 900.0)
+	camino.y = m.altura(camino.x, camino.z)
+	t.revisar(not m.es_roca(camino, Vector3.UP, m._cuerpo), "y el camino es tierra")
+	# Chispa: ocho cuadros en medio segundo, y nunca más de cuatro a la vez
+	var vida_antes := juego.vida.salud
+	for k in 9:
+		juego._destello_en_roca(centro + Vector3(k, 2, 0), Vector3.UP, 300)
+	t.revisar(juego._destellos.size() == Destello.TOPE and juego._destellos.all(func(d: Destello) -> bool: return d.visible), "nueve tiros seguidos: cuatro destellos y ni uno más")
+	await t.esperar(0.3)
+	t.revisar(juego._destellos[0].visible and juego._destellos[0]._material.uv1_offset != Vector3.ZERO, "avanza de cuadro")
+	await t.esperar(0.3)
+	t.revisar(juego._destellos.all(func(d: Destello) -> bool: return not d.visible) and juego.vida.salud == vida_antes, "a medio segundo se apaga, sin tocar nada más")
+	var suena := [50.0, 200.0, 500.0, 1000.0, 1800.0].map(func(d: float) -> float: return Principal.volumen_de_roca(d))
+	t.revisar(range(4).all(func(k: int) -> bool: return suena[k] > suena[k + 1]), "suena más bajo cuanto más lejos %s" % [suena])
+	# Con un tiro de verdad
+	var j := juego.jugador
+	j.position = centro + Vector3(0, 0, 60.0)
+	j.position.y = m.altura(j.position.x, j.position.z) + 0.2
+	await t.esperar(0.4)
+	juego._al_chocar(_bala_de(j.ojos()), golpe.position, golpe.normal, golpe.collider, "")
+	t.revisar(juego._destellos.any(func(d: Destello) -> bool: return d.visible) and "roca" in juego.hud.aviso, "«%s»" % juego.hud.aviso)
+
+
+func _bala_de(origen: Vector3) -> Bala:
+	var b := Bala.new()
+	b.origen = origen
+	b.tipo = &"match"
+	return b
