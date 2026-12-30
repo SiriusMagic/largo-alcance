@@ -1009,6 +1009,12 @@ func calidad(cual: int) -> void:
 			nodo.visibility_range_end = matas_lejos + (nodo.get_meta(&"margen") as float)
 		elif bruma > 0.0:
 			nodo.visibility_range_end = bruma + (nodo.get_meta(&"margen") as float)
+	if selva != null:
+		# Las chozas y los muelles que la bruma tapa del todo tampoco se dibujan
+		for n in get_children():
+			if n is Node3D and not n is VisualInstance3D:
+				for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+					g.visibility_range_end = maxf(400.0, bruma)
 	if cesped != null:
 		cesped.visible = c.cesped > 0.0
 		cesped.detalle = c.detalle
