@@ -20,6 +20,8 @@ var _rifle_modelo: Node3D         ## el rifle largo, uno solo: va de las manos a
 var _hombro_atras := false
 var _come: Array = []             ## muñecas mientras come o se cura
 var _musleras: Array[Node3D] = [] ## protección de las piernas, si el chaleco la trae
+var _esfera: Node3D                ## la del reloj: se esconde con el brazo
+var _pegados: Array = []          ## [nodo, hueso]: lo que sigue a un hueso, como el cuchillo del muslo o los crampones
 var _g: Array[Transform3D] = []
 
 
@@ -100,8 +102,6 @@ func _lo_que_lleva() -> Array[StringName]:
 			va.append(&"gafas")
 	if traje.get(&"mochila", &"mochila_media") != &"":
 		va.append(&"mochila")
-	if not traje.get(&"filo", &"cuchillo") in [&"", &"navaja"]:
-		va.append(&"cuchillo")
 	if traje.get(&"pistola", &"") != &"":
 		va.append(&"pistola_funda")
 	if traje.get(&"reloj", &"tactico") != &"sin_reloj":
@@ -146,6 +146,22 @@ func _accesorios() -> void:
 			p.en(eje)
 			_musleras.append(eje)
 	t.en(_encima)
+	_pegados.clear()
+	_esfera = null
+	if not traje.get(&"filo", &"cuchillo") in [&"", &"navaja"]:
+		_pegar(Muneco.envainado(traje), Soldado.MUSLO_I, Transform3D(Basis(Vector3.UP, PI), Vector3(-0.252, 0.915, -0.070)))
+	var bota: StringName = traje.get(&"botas", &"montana")
+	for i in 2:
+		var en_pie := Complementos.pie(bota, LADOS[i])
+		if en_pie != null:
+			_pegar(en_pie, Soldado.PIE_I + i * 3, en_pie.transform)
+		var en_cana := Complementos.cana(bota, LADOS[i])
+		if en_cana != null:
+			_pegar(en_cana, Soldado.PIERNA_I + i * 3, en_cana.transform)
+	var esfera := Complementos.reloj(traje.get(&"reloj", &"tactico"))
+	if esfera != null:
+		_pegar(esfera, Soldado.ANTEBRAZO_I)
+		_esfera = _pegados[-1][0]
 	_de_rol()
 	_panel_en_la_tapa()
 	var cuello := _cuello
@@ -153,6 +169,15 @@ func _accesorios() -> void:
 	_hojarasca()
 	_cuello = cuello
 	_cuerpo = de_antes
+
+
+## `en`: dónde va con el cuerpo en reposo, de pie y con los pies en el suelo.
+func _pegar(nodo: Node3D, hueso: int, en := Transform3D.IDENTITY) -> void:
+	var eje := Node3D.new()
+	nodo.transform = en
+	eje.add_child(nodo)
+	add_child(eje)
+	_pegados.append([eje, hueso])
 
 
 func _aros(m: Molde) -> void:
@@ -257,11 +282,15 @@ func _seguir() -> void:
 	_encima.transform = c * Transform3D(Basis(), Vector3(0, CADERA, 0))
 	_las_armas(c, r)
 	soldado.poner(_g)
+	for p: Array in _pegados:
+		(p[0] as Node3D).transform = _g[p[1]]
 	var se_ve := not sin_cabeza
 	for cual: StringName in [&"cabeza", &"boonie", &"casco", &"gorra", &"pelo", &"gafas", &"auricular", &"bufanda", &"manos", &"guantes", &"reloj"]:
 		if soldado.piezas.has(cual):
 			(soldado.piezas[cual] as Node3D).visible = se_ve
 	_tocado.visible = se_ve
+	if _esfera != null:
+		_esfera.visible = se_ve
 
 
 func _piernas(c: Transform3D, r: Array[Transform3D], de_pie: float) -> void:

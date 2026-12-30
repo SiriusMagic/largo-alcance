@@ -227,6 +227,8 @@ static func tela_reloj(cual: StringName) -> Array:
 			return [Colores.liso(Color("20262b"), 0.7), Colores.liso(Color("c46a2a"), 0.4, 0.3)]
 		&"acero_r":
 			return [Colores.liso(Color("aeb4b8"), 0.3, 0.7), Colores.liso(Color("d5dadd"), 0.2, 0.8)]
+	if Complementos.RELOJES.has(cual) and cual != &"tactico":
+		return [Colores.tela(Complementos.RELOJES[cual][0]), Colores.liso(Complementos.RELOJES[cual][1], 0.35, 0.5)]
 	return [Colores.tela(Color("26272a")), Colores.metal()]
 
 
@@ -710,7 +712,7 @@ func _pierna(lado: float) -> void:
 			muslo.add_child(_culata)
 	else:
 		m.poner(Molde.tubo([[-0.175, 0.094, 0.101], [-0.150, 0.095, 0.103]]), correa)
-		_cuchillo(m)
+		_cuchillo(muslo)
 	m.en(muslo)
 	var rodilla := Node3D.new()
 	rodilla.position.y = -MUSLO
@@ -726,7 +728,7 @@ func _pierna(lado: float) -> void:
 		c.poner(Molde.tubo([[-0.055, 0.050, 0.030, 0, -0.050], [0.0, 0.058, 0.036, 0, -0.050], [0.055, 0.046, 0.026, 0, -0.046]], 3.0), Colores.tela(Color("4e4d39")))
 		c.poner(Molde.tubo([[-0.045, 0.069, 0.073], [-0.030, 0.069, 0.073]]), correa)
 	# Bota
-	var bota := Colores.tela({&"montana": Color("5a4936"), &"suaves": Color("6f654d"), &"nieve": Color("2e2f2e"), &"selva_b": Color("4a5038")}[traje[&"botas"]])
+	var bota := Colores.tela(Vestuario.TONO_BOTA.get(traje[&"botas"], Color("6a563f")))
 	if traje[&"botas"] == &"nieve":
 		c.poner(Molde.tubo([[-0.30, 0.066, 0.074, 0, 0.006], [-0.21, 0.074, 0.082, 0, 0.010], [-0.20, 0.068, 0.076, 0, 0.010]]), bota)
 	c.poner(Molde.tubo([[-CANILLA - 0.02, 0.046, 0.062, 0, -0.005], [-0.37, 0.050, 0.060], [-0.27, 0.056, 0.064, 0, 0.004]]), bota)
@@ -737,15 +739,23 @@ func _pierna(lado: float) -> void:
 	_rodillas.append(rodilla)
 
 
-## Cuchillo en su funda, en el muslo izquierdo.
-func _cuchillo(m: Molde) -> void:
+## El cuchillo que lleves, en su funda, en el muslo izquierdo.
+func _cuchillo(en: Node3D) -> void:
 	if traje.get(&"filo", &"cuchillo") in [&"", &"navaja"]:
 		return
-	var funda := Colores.liso(Color("23262a"), 0.6)
-	var hoja: Color = {&"pavonado": Color("2a2c2f"), &"arena": Color("8d7a55"), &"satinado": Color("c4c8cb")}[traje[&"cuchillo"]]
-	m.poner(Molde.tubo([[-0.33, 0.012, 0.022, -0.108, 0.0], [-0.30, 0.016, 0.030, -0.108, 0.0], [-0.17, 0.017, 0.033, -0.108, 0.0]], 4.0), funda)
-	m.poner(Molde.bloque(Vector3(0.030, 0.010, 0.070), 4.0), Colores.liso(hoja, 0.35, 0.5), Transform3D(Basis(), Vector3(-0.108, -0.163, 0)))
-	m.poner(Molde.tubo([[-0.158, 0.012, 0.016, -0.108, 0.0], [-0.10, 0.014, 0.019, -0.108, 0.0], [-0.05, 0.012, 0.017, -0.108, 0.0]], 2.6), Colores.liso(Color("8d7a55") if traje[&"cuchillo"] == &"arena" else Color("3b3a30"), 0.8))
+	var nodo := envainado(traje)
+	nodo.position = Vector3(-0.112, -0.170, 0.0)
+	en.add_child(nodo)
+
+
+## La navaja va en el bolsillo; los demás, con el mango hacia arriba y el filo hacia atrás.
+static func envainado(con: Dictionary) -> Node3D:
+	var id: StringName = con.get(&"filo", &"cuchillo")
+	var nodo := Node3D.new()
+	nodo.add_child(Filos.funda(id))
+	nodo.add_child(Forja.filo(id, con.get(&"cuchillo", &"pavonado")))
+	nodo.basis = Basis(Vector3.UP, PI)
+	return nodo
 
 
 ## Rifle a lo largo de Y, con la boca hacia abajo. El origen queda en el cajón de mecanismos.

@@ -152,7 +152,7 @@ static func _pintar(pieza: MeshInstance3D, camo: StringName) -> void:
 		return
 	var suelto := pieza.material_override as StandardMaterial3D
 	if suelto != null:
-		if suelto.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and suelto != Colores.metal() and suelto != Colores.laton() and not suelto.emission_enabled:
+		if suelto.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not Colores.es_metal(suelto) and suelto != Colores.laton() and not suelto.emission_enabled:
 			pieza.material_override = material(camo, false)
 		return
 	for k in pieza.mesh.get_surface_count():

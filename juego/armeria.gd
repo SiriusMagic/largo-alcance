@@ -60,8 +60,14 @@ const ARMAS := {
 		"cada": 0.32, "recarga": 1.5, "fuerza": 0.35, "fuerte": 0.09, "salto": 0.016, "abre": 0.014, "alcance": 60.0, "seguido": false, "sonido": &"tiro_sil", "precio": 1480, "hace": "Solo se oye a unos 55 m"},
 	&"cuchillo": {"nombre": "Cuchillo de campo", "breve": "CUCHILLO", "ranura": &"filo", "kilos": 0.32, "w": 3, "alcance": 2.0, "cada": 0.9, "precio": 160, "hace": "Abate en silencio por la espalda"},
 	&"navaja": {"nombre": "Navaja plegable", "breve": "NAVAJA", "ranura": &"filo", "kilos": 0.12, "w": 1, "alcance": 1.7, "cada": 1.5, "precio": 60, "hace": "Casi no pesa, pero tarda más"},
-	&"bayoneta": {"nombre": "Bayoneta de servicio", "breve": "BAYONETA", "ranura": &"filo", "kilos": 0.42, "w": 3, "alcance": 2.2, "cada": 0.7, "precio": 260, "hace": "La más rápida"},
+	&"bayoneta": {"nombre": "Bayoneta de servicio", "breve": "BAYONETA", "ranura": &"filo", "kilos": 0.42, "w": 3, "alcance": 2.2, "cada": 0.7, "precio": 260, "hace": "Rápida y con sierra en el lomo"},
 	&"machete": {"nombre": "Machete", "breve": "MACHETE", "ranura": &"filo", "kilos": 0.62, "w": 4, "alcance": 2.6, "cada": 1.1, "precio": 190, "hace": "Llega más lejos y pesa el doble"},
+	&"tanto": {"nombre": "Tanto de asalto", "breve": "TANTO", "ranura": &"filo", "kilos": 0.34, "w": 3, "alcance": 2.1, "cada": 0.8, "precio": 290, "hace": "Punta reforzada, pavonado mate"},
+	&"daga": {"nombre": "Daga de doble filo", "breve": "DAGA", "ranura": &"filo", "kilos": 0.24, "w": 3, "alcance": 2.0, "cada": 0.6, "precio": 330, "hace": "Corta por los dos lados y es muy rápida"},
+	&"garra": {"nombre": "Garra curva", "breve": "GARRA", "ranura": &"filo", "kilos": 0.18, "w": 2, "alcance": 1.6, "cada": 0.5, "precio": 280, "hace": "La más rápida, pero hay que estar encima"},
+	&"kukri": {"nombre": "Kukri de monte", "breve": "KUKRI", "ranura": &"filo", "kilos": 0.52, "w": 4, "alcance": 2.4, "cada": 1.0, "precio": 310, "hace": "Hoja pesada hacia la punta, buen alcance"},
+	&"supervivencia": {"nombre": "Cuchillo de supervivencia", "breve": "SUPERVIVENCIA", "ranura": &"filo", "kilos": 0.45, "w": 3, "alcance": 2.1, "cada": 0.9, "precio": 240, "hace": "Sierra en el lomo y mango con cordón"},
+	&"filo_bota": {"nombre": "Cuchillo de bota", "breve": "DE BOTA", "ranura": &"filo", "kilos": 0.13, "w": 2, "alcance": 1.7, "cada": 0.8, "precio": 140, "hace": "Chico y ligero, con doble filo"},
 }
 
 ## Tipos de bala: su caja, su color de punta y para qué sirven. `perfora`: atraviesa placas.
@@ -370,10 +376,9 @@ static func catalogo() -> Dictionary:
 static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca := false) -> Node3D:
 	if FORMAS.has(id):
 		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode, bipode or de_cerca)
-	var nodo := _modelo(id, de_cerca)
 	var que := "pistola" if ARMAS[id].ranura == &"pistola" else "larga"
+	var nodo := Forja.modelo(id, de_cerca, traje.get(StringName("cargador_" + que), &""))
 	_pintar(nodo, traje.get(StringName("acabado_" + que), &"fabrica"), traje.get(&"patron", &"arido"))
-	_cargador_grande(nodo, id, traje.get(StringName("cargador_" + que), &""))
 	if traje.get(&"laser", &"") != &"" and lleva_laser(id):
 		var m := Molde.new()
 		_laser_puesto(m, Vector3(0.034, -0.10 if clase(id) != &"subfusil" else -0.02, 0.006))
@@ -427,26 +432,8 @@ static func _pintar(nodo: Node3D, acabado: StringName, patron: StringName) -> vo
 		var malla := pieza as MeshInstance3D
 		if malla == null or not malla.material_override is StandardMaterial3D or (malla.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			continue
-		malla.material_override = par[1] if malla.material_override == Colores.metal() else par[0]
-
-
-## Los cargadores largos y los tambores se ven más grandes.
-static func _cargador_grande(nodo: Node3D, id: StringName, puesto: StringName) -> void:
-	if puesto == &"":
-		return
-	var m := Molde.new()
-	var negro := Colores.metal()
-	var antes := nodo.get_child_count()
-	if String(puesto).begins_with("tambor"):
-		for lado: float in [-1.0, 1.0]:
-			m.poner(Molde.tubo([[-0.034, 0.048, 0.048], [-0.028, 0.054, 0.054], [0.028, 0.054, 0.054], [0.034, 0.048, 0.048]], 2.0, 18), negro, Transform3D(Basis(), Vector3(lado * 0.046, 0.115, -0.115)))
-	elif ARMAS[id].ranura == &"pistola":
-		m.poner(Molde.bloque(Vector3(0.022, 0.040, 0.085), 6.0), negro, Transform3D(Basis(Vector3.RIGHT, -0.24), Vector3(0, 0.076, -0.130)))
-	else:
-		m.poner(Molde.bloque(Vector3(0.026, 0.062, 0.115), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(0, 0.075, -0.235)))
-	m.en(nodo)
-	for k in range(antes, nodo.get_child_count()):
-		(nodo.get_child(k) as Node3D).position += ArmasNuevas.CORRE.get(id, Vector3.ZERO)
+		var suyo: StandardMaterial3D = par[1] if Colores.es_metal(malla.material_override) else par[0]
+		malla.material_override = Colores.con_cantos(suyo) if (malla.material_override as StandardMaterial3D).vertex_color_use_as_albedo else suyo
 
 
 ## La cajita del láser, a un costado del guardamanos.
@@ -455,161 +442,6 @@ static func _laser_puesto(m: Molde, en: Vector3) -> void:
 	m.poner(Molde.tubo([[0.0, 0.0075, 0.0075], [0.010, 0.0075, 0.0075]], 2.0, 12), Colores.metal(), Transform3D(Basis(), en + Vector3(0.002, -0.046, 0.003)))
 	m.poner(Molde.bola(0.0055, 0.003, 0.0055), Colores.liso(Color("a02018"), 0.15, 0.3), Transform3D(Basis(), en + Vector3(0.002, -0.046, 0.003)))
 	m.poner(Molde.bloque(Vector3(0.010, 0.020, 0.030), 5.0), Colores.metal(), Transform3D(Basis(), en - Vector3(0.014, 0, 0)))
-
-
-static func _modelo(id: StringName, de_cerca: bool) -> Node3D:
-	if ArmasNuevas.tiene(id):
-		return ArmasNuevas.modelo(id, de_cerca)
-	match id:
-		&"carabina":
-			return _fusil(Color("3a3c33"), Color("3a3c33"), -0.44, true, de_cerca)
-		&"fusil_viejo":
-			return _fusil(Color("7a4a26"), Color("7a4a26"), -0.44, false, de_cerca)
-		&"fusil_762":
-			return _fusil(Color("6b4a2e"), Color("6b4a2e"), -0.54, false, de_cerca)
-		&"subfusil":
-			return _subfusil(de_cerca)
-		&"escopeta", &"escopeta_auto":
-			return _escopeta(id == &"escopeta_auto", de_cerca)
-	return _pistola(id, de_cerca)
-
-
-static func _fusil(guarda: Color, culata: Color, boca: float, moderno: bool, de_cerca := false) -> Node3D:
-	var nodo := Node3D.new()
-	var m := Molde.new()
-	var negro := Colores.metal()
-	var g := Colores.liso(guarda, 0.75)
-	var c := Colores.liso(culata, 0.75)
-	m.poner(Molde.tubo([[0.05, 0.020, 0.034], [0.34, 0.021, 0.036]], 4.5), negro)
-	m.poner(Molde.tubo([[-0.20, 0.021, 0.027], [0.05, 0.023, 0.032]], 4.0), g)
-	m.poner(Molde.tubo([[boca, 0.010, 0.010], [-0.19, 0.012, 0.012]]), negro)
-	m.poner(Molde.tubo([[boca - 0.045, 0.014, 0.014], [boca, 0.014, 0.014]]), negro)
-	if moderno:
-		m.poner(Molde.tubo([[0.34, 0.012, 0.014, 0, 0.006], [0.46, 0.012, 0.014, 0, 0.006]]), negro)
-		m.poner(Molde.tubo([[0.44, 0.018, 0.036, 0, -0.006], [0.60, 0.019, 0.058, 0, -0.022]], 4.5), c)
-		# Visor de punto rojo
-		if de_cerca:
-			_ventana(m, negro, 0.068, 0.10, 0.17, 0.0215)
-		else:
-			m.poner(Molde.tubo([[0.10, 0.021, 0.021, 0, 0.066], [0.18, 0.021, 0.021, 0, 0.066]], 2.0, 14), negro)
-		m.poner(Molde.bloque(Vector3(0.022, 0.050, 0.014 if de_cerca else 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.14, 0.040 if de_cerca else 0.044)))
-	else:
-		m.poner(Molde.tubo([[0.34, 0.017, 0.030, 0, -0.004], [0.62, 0.021, 0.060, 0, -0.026]], 4.5), c)
-		if de_cerca:
-			_alza(m, negro, 0.060, 0.16)
-		else:
-			m.poner(Molde.bloque(Vector3(0.018, 0.030, 0.028), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.30, 0.044)))
-	# Cargador curvo
-	for k in 4:
-		m.poner(Molde.bloque(Vector3(0.026, 0.066, 0.050), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, 0.14 + 0.13 * k), Vector3(0, 0.125 - 0.004 * k * k, -0.055 - 0.042 * k)))
-	m.poner(Molde.bloque(Vector3(0.030, 0.045, 0.090), 5.0), c, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.30, -0.072)))
-	if de_cerca and not moderno:
-		_guion(m, negro, 0.060, boca + 0.05)
-	elif not de_cerca:
-		m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.045), 5.0), negro, Transform3D(Basis(), Vector3(0, boca + 0.05, 0.030)))
-	m.en(nodo)
-	return nodo
-
-
-## Aro abierto de un visor: se ve a través. Dentro, un vidrio apenas azulado.
-static func _ventana(m: Molde, negro: Material, alto: float, desde: float, hasta: float, r: float) -> void:
-	for k in 16:
-		var a := TAU * k / 16.0
-		var p := Vector3(cos(a) * r, 0, sin(a) * r + alto)
-		m.poner(Molde.bloque(Vector3(0.0045, hasta - desde, r * 0.42), 4.0), negro, Transform3D(Basis(Vector3.UP, -a), p + Vector3(0, (desde + hasta) * 0.5, 0)))
-	m.poner(Molde.tubo([[0.0, 0.008, 0.008], [0.014, 0.008, 0.008]]), negro, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-r - 0.002, (desde + hasta) * 0.5, alto)))
-
-
-## Alza con muesca: la línea de mira pasa por `alto`.
-static func _alza(m: Molde, negro: Material, alto: float, y: float) -> void:
-	m.poner(Molde.bloque(Vector3(0.026, 0.012, alto - 0.036), 5.0), negro, Transform3D(Basis(), Vector3(0, y, (alto + 0.028) * 0.5 - 0.004)))
-	for x: float in [-0.0085, 0.0085]:
-		m.poner(Molde.bloque(Vector3(0.0085, 0.008, 0.012), 5.0), negro, Transform3D(Basis(), Vector3(x, y, alto - 0.004)))
-
-
-## Punto de mira adelante, con dos orejas que lo protegen.
-static func _guion(m: Molde, negro: Material, alto: float, y: float) -> void:
-	m.poner(Molde.bloque(Vector3(0.012, 0.016, alto - 0.022), 5.0), negro, Transform3D(Basis(), Vector3(0, y, (alto - 0.016) * 0.5 + 0.004)))
-	m.poner(Molde.bloque(Vector3(0.0036, 0.004, 0.018), 4.0), negro, Transform3D(Basis(), Vector3(0, y, alto - 0.009)))
-	for x: float in [-1.0, 1.0]:
-		m.poner(Molde.bloque(Vector3(0.0035, 0.012, 0.026), 4.0), negro, Transform3D(Basis(Vector3.UP, x * 0.28), Vector3(x * 0.0125, y, alto - 0.006)))
-
-
-static func _subfusil(de_cerca := false) -> Node3D:
-	var nodo := Node3D.new()
-	var m := Molde.new()
-	var negro := Colores.metal()
-	var p := Colores.polimero()
-	m.poner(Molde.tubo([[-0.10, 0.021, 0.030], [0.24, 0.022, 0.034]], 4.5), p)
-	m.poner(Molde.tubo([[-0.24, 0.011, 0.011], [-0.10, 0.012, 0.012]]), negro)
-	m.poner(Molde.bloque(Vector3(0.022, 0.034, 0.200), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, 0.10), Vector3(0, 0.06, -0.120)))
-	m.poner(Molde.bloque(Vector3(0.030, 0.045, 0.090), 5.0), p, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.20, -0.070)))
-	for x: float in [-0.014, 0.014]:
-		m.poner(Molde.bloque(Vector3(0.007, 0.200, 0.010), 5.0), negro, Transform3D(Basis(), Vector3(x, 0.33, 0.004)))
-	m.poner(Molde.bloque(Vector3(0.036, 0.018, 0.100), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.43, -0.020)))
-	if de_cerca:
-		_alza(m, negro, 0.058, 0.17)
-		_guion(m, negro, 0.058, -0.15)
-	else:
-		m.poner(Molde.bloque(Vector3(0.012, 0.020, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, 0.20, 0.044)))
-		m.poner(Molde.bloque(Vector3(0.010, 0.012, 0.030), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.16, 0.022)))
-	m.en(nodo)
-	return nodo
-
-
-static func _escopeta(automatica: bool, de_cerca := false) -> Node3D:
-	var nodo := Node3D.new()
-	var m := Molde.new()
-	var negro := Colores.metal()
-	var c := Colores.liso(Color("2b2d2f") if automatica else Color("5e3f27"), 0.7)
-	m.poner(Molde.tubo([[0.06, 0.020, 0.036], [0.32, 0.021, 0.036]], 4.5), negro)
-	m.poner(Molde.tubo([[-0.58, 0.0125, 0.0125, 0, 0.016], [0.06, 0.0135, 0.0135, 0, 0.016]]), negro)
-	m.poner(Molde.tubo([[-0.46 if automatica else -0.40, 0.012, 0.012, 0, -0.014], [0.06, 0.012, 0.012, 0, -0.014]]), negro)
-	m.poner(Molde.tubo([[-0.26, 0.019, 0.022, 0, -0.012], [-0.06, 0.021, 0.024, 0, -0.012]], 3.0), c)
-	if not automatica:
-		for k in 5:
-			m.poner(Molde.tubo([[-0.235 + k * 0.038, 0.022, 0.025, 0, -0.012], [-0.222 + k * 0.038, 0.022, 0.025, 0, -0.012]], 3.0), c)
-	m.poner(Molde.tubo([[0.32, 0.017, 0.028, 0, -0.008], [0.42, 0.018, 0.032, 0, -0.024], [0.66, 0.021, 0.060, 0, -0.040]], 4.0), c)
-	if automatica:
-		m.poner(Molde.bloque(Vector3(0.030, 0.045, 0.090), 5.0), c, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.33, -0.066)))
-	m.poner(Molde.bloque(Vector3(0.026, 0.020, 0.075), 5.0), Colores.tela(Color("26282a")), Transform3D(Basis(), Vector3(0, 0.670, -0.040)))
-	if de_cerca:
-		_alza(m, negro, 0.047, 0.10)
-		m.poner(Molde.bloque(Vector3(0.006, 0.020, 0.012), 4.0), negro, Transform3D(Basis(), Vector3(0, -0.565, 0.035)))
-		m.poner(Molde.bola(0.0035, 0.0035, 0.0040), Colores.laton(), Transform3D(Basis(), Vector3(0, -0.565, 0.043)))
-	else:
-		m.poner(Molde.bola(0.004, 0.004, 0.005), Colores.laton(), Transform3D(Basis(), Vector3(0, -0.570, 0.032)))
-	m.en(nodo)
-	return nodo
-
-
-static func _pistola(id: StringName, de_cerca := false) -> Node3D:
-	var nodo := Node3D.new()
-	var m := Molde.new()
-	var grande := 1.12 if id == &"pistola_45" else 1.0
-	var negro: Material = Colores.liso(Color("8f9396"), 0.35, 0.6) if id == &"pistola_45" else Colores.metal()
-	var p: Material = Colores.liso(Color("5b3f2a"), 0.7) if id == &"pistola_45" else Colores.polimero()
-	var g := Transform3D(Basis().scaled(Vector3.ONE * grande), Vector3.ZERO)
-	m.poner(Molde.bloque(Vector3(0.027, 0.185, 0.032), 6.0), negro, g * Transform3D(Basis(), Vector3(0, -0.010, 0.022)))
-	m.poner(Molde.bloque(Vector3(0.025, 0.150, 0.020), 6.0), negro if id == &"pistola_45" else p, g * Transform3D(Basis(), Vector3(0, -0.002, 0.000)))
-	m.poner(Molde.bloque(Vector3(0.027, 0.046, 0.110), 6.0), p, g * Transform3D(Basis(Vector3.RIGHT, -0.24), Vector3(0, 0.060, -0.052)))
-	m.poner(Molde.tubo([[-0.112, 0.007, 0.007, 0, 0.022], [-0.095, 0.007, 0.007, 0, 0.022]]), negro, g)
-	if id == &"pistola_sil":
-		m.poner(Molde.tubo([[-0.270, 0.012, 0.012, 0, 0.022], [-0.264, 0.016, 0.016, 0, 0.022], [-0.106, 0.016, 0.016, 0, 0.022], [-0.100, 0.012, 0.012, 0, 0.022]], 2.0, 14), negro)
-	for t: Array in [[Vector3(0, -0.030, -0.010), Vector3(0, -0.022, -0.034)], [Vector3(0, -0.022, -0.034), Vector3(0, 0.040, -0.036)]]:
-		var aro := Molde.barra(g * (t[0] as Vector3), g * (t[1] as Vector3), 0.003, 0.003, 6)
-		m.poner(aro[0], p, aro[1])
-	if de_cerca:
-		m.poner(Molde.bloque(Vector3(0.0036, 0.006, 0.014), 4.0), negro, g * Transform3D(Basis(), Vector3(0, -0.090, 0.041)))
-		m.poner(Molde.bola(0.0014, 0.0014, 0.0014), Colores.liso(Color("f0ead8"), 0.5), g * Transform3D(Basis(), Vector3(0, -0.086, 0.0455)))
-		for x: float in [-0.0062, 0.0062]:
-			m.poner(Molde.bloque(Vector3(0.0075, 0.008, 0.014), 4.0), negro, g * Transform3D(Basis(), Vector3(x, 0.074, 0.041)))
-			m.poner(Molde.bola(0.0013, 0.0013, 0.0013), Colores.liso(Color("f0ead8"), 0.5), g * Transform3D(Basis(), Vector3(x, 0.078, 0.0445)))
-	else:
-		m.poner(Molde.bloque(Vector3(0.005, 0.006, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, -0.090, 0.041)))
-		m.poner(Molde.bloque(Vector3(0.016, 0.008, 0.008), 4.0), negro, g * Transform3D(Basis(), Vector3(0, 0.074, 0.041)))
-	m.en(nodo)
-	return nodo
 
 
 ## Las fotos de la tienda que no son armas de fuego. Devuelve falso si esa cosa no es de aquí.
@@ -1022,19 +854,4 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				m.poner(Molde.tubo([[x - 0.05, r + 0.015, r + 0.015], [x + 0.05, r + 0.015, r + 0.015]], 2.0, 28), Colores.tela(Color("23251f"), 1.4), acostado)
 				m.poner(Molde.bloque(Vector3(0.14, 0.14, 0.06), 5.0), negro, Transform3D(Basis(), Vector3(-x, 0.05, r + 0.03)))
 			return Vector3(18, -24, 0)
-		&"navaja":
-			m.poner(Molde.tubo([[-0.75, 0.10, 0.05], [-0.65, 0.17, 0.09], [0.05, 0.15, 0.09], [0.12, 0.10, 0.06]], 3.0, 18), Colores.liso(Color("6a3a2a"), 0.6), Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO))
-			m.poner(Molde.tubo([[0.08, 0.11, 0.02], [0.55, 0.11, 0.02], [0.86, 0.01, 0.006, -0.06]], 1.6, 16), Colores.liso(Color("aeb3b7"), 0.3, 0.6), Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO))
-			return Vector3(12, -14, 0)
-		&"bayoneta", &"machete":
-			var machete := id == &"machete"
-			var lado := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.05, 0, 0))
-			if machete:
-				m.poner(Molde.tubo([[0.0, 0.14, 0.03], [1.5, 0.22, 0.03], [2.15, 0.24, 0.03], [2.45, 0.05, 0.02, 0.12]], 1.6, 18), Colores.liso(Color("6d7175"), 0.4, 0.6), lado)
-			else:
-				m.poner(Molde.tubo([[0.0, 0.13, 0.035], [1.35, 0.13, 0.035], [1.78, 0.01, 0.01, -0.04]], 1.6, 16), Colores.liso(Color("9da2a6"), 0.3, 0.7), lado)
-				m.poner(Molde.tubo([[0.0, 0.12, 0.12], [0.06, 0.12, 0.12]], 2.0, 16), negro, Transform3D(Basis(Vector3.RIGHT, 0), Vector3(0.0, 0.20, 0)))
-			m.poner(Molde.bloque(Vector3(0.09, 0.42, 0.13), 5.0), negro)
-			m.poner(Molde.tubo([[0.0, 0.13, 0.10], [0.5, 0.15, 0.12], [0.95, 0.12, 0.10], [1.02, 0.16, 0.12]], 2.6, 16), Colores.liso(Color("7a5230") if machete else Color("2c2e28"), 0.8), Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.05, 0, 0)))
-			return Vector3(10, -10, -5)
 	return null

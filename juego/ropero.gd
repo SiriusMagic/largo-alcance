@@ -155,6 +155,8 @@ static func datos_ropa(id: StringName) -> String:
 	if not Vestuario.PIEZAS.has(id):
 		return Objeto.CATALOGO[id].hace_ver
 	var d: Dictionary = Vestuario.PIEZAS[id]
+	if d.ranura == &"botas":
+		return "Nieve: %s • hielo: %s • %d a %d °C" % [Vestuario.texto_agarre(d.agarre), Vestuario.texto_agarre(d.hielo), d.temp[0], d.temp[1]]
 	if not (d.temp as Array).is_empty():
 		return "%d a %d °C • ruido %d%s" % [d.temp[0], d.temp[1], d.ruido, " • tapa la lluvia" if d.seco >= 60 else ""]
 	return "Brilla: te ven más" if d.brillo >= 20 else ("%s kg" % _centesimas(d.kilos) if d.kilos > 0.0 else "")
@@ -299,6 +301,9 @@ func _panel_ropa() -> void:
 	var cam := _ropa().texto_camuflaje(terreno)
 	var filas: Array = [["Abrigo", "%d a %d °C" % r, LETRA if _c.grados >= r[0] and _c.grados <= r[1] else AMBAR], ["Lluvia", "tapa %d %%" % _ropa().impermeable(), LETRA], ["Ruido", _ropa().texto_ruido().to_lower(), LETRA if _ropa().ruido() < 1.1 else AMBAR],
 		["Camuflaje", cam.to_lower(), {"ALTO": VERDE, "MEDIO": AMBAR, "BAJO": LED}[cam]], ["Te ven a", "%d m de pie" % roundi(Guardia.VISTA[0] * _ropa().se_ve(&"arido")), LETRA], ["Peso", "%s kg" % decimal(_ropa().kilos()), LETRA]]
+	if cuadro == &"botas":
+		filas[4] = ["Nieve", Vestuario.texto_agarre(_ropa().agarre()), LETRA if _ropa().agarre() >= 0.65 else AMBAR]
+		filas[3] = ["Hielo", Vestuario.texto_agarre(_ropa().agarre(true)), LETRA if _ropa().agarre(true) >= 0.65 else AMBAR]
 	for i in filas.size():
 		var en := Vector2(x + (i % 2) * w * 0.5, ry + 24 + (i / 2) * 42)
 		_texto_en(filas[i][0], en, 22, APAGADO)

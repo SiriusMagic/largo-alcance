@@ -12,7 +12,7 @@ const LLEVA := {
 const GRANADAS: Array = [[&"granada_humo", 2], [&"granada", 1], [&"granada_cegadora", 1]]
 const CARGADORES := {&"rifle": 3, &"larga": 4, &"pistola": 2}
 ## La ropa del paquete Nieve.
-const ROPA_NIEVE := {&"torso": &"parka", &"pantalon": &"termico", &"guantes": &"nieve_g", &"botas": &"nieve", &"bajo_casco": &"pasamontanas_n", &"patron": &"nieve"}
+const ROPA_NIEVE := {&"torso": &"parka", &"pantalon": &"termico", &"guantes": &"nieve_g", &"botas": &"clavos", &"bajo_casco": &"pasamontanas_n", &"patron": &"nieve"}
 
 
 ## Mete lo que falta. {puestas, faltan: [[id, cuántos]]}: lo que no hay en el depósito.

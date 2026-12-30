@@ -23,11 +23,19 @@ const PIEZAS := {
 	&"ligero": {"ranura": &"pantalon", "nombre": "Pantalón ligero", "temp": [8, 28], "seco": 10, "ruido": 10, "brillo": 0, "kilos": 0.55, "precio": 60, "para": &"calor"},
 	&"reforzado": {"ranura": &"pantalon", "nombre": "Pantalón con rodilleras", "temp": [4, 24], "seco": 20, "ruido": 15, "brillo": 0, "kilos": 0.80, "precio": 130},
 	&"lluvia": {"ranura": &"pantalon", "nombre": "Pantalón impermeable", "temp": [2, 20], "seco": 85, "ruido": 40, "brillo": 5, "kilos": 0.70, "precio": 150, "para": &"lluvia"},
-	&"suaves": {"ranura": &"botas", "nombre": "Botas de suela blanda", "temp": [6, 28], "seco": 15, "ruido": 5, "brillo": 0, "kilos": 1.10, "precio": 120, "para": &"calor"},
-	&"montana": {"ranura": &"botas", "nombre": "Botas de montaña", "temp": [0, 24], "seco": 45, "ruido": 25, "brillo": 0, "kilos": 1.50, "precio": 190, "para": &"lluvia"},
-	&"nieve": {"ranura": &"botas", "nombre": "Botas térmicas", "temp": [-14, 12], "seco": 80, "ruido": 35, "brillo": 0, "kilos": 1.90, "precio": 260, "para": &"nieve"},
+	&"suaves": {"ranura": &"botas", "nombre": "Botas de suela blanda", "temp": [6, 28], "seco": 15, "ruido": 5, "brillo": 0, "kilos": 1.10, "precio": 120, "agarre": 0.30, "hielo": 0.10, "para": &"calor"},
+	&"montana": {"ranura": &"botas", "nombre": "Botas de montaña", "temp": [0, 24], "seco": 45, "ruido": 25, "brillo": 0, "kilos": 1.50, "precio": 190, "agarre": 0.60, "hielo": 0.25, "para": &"lluvia"},
+	&"nieve": {"ranura": &"botas", "nombre": "Botas térmicas", "temp": [-14, 12], "seco": 80, "ruido": 35, "brillo": 0, "kilos": 1.90, "precio": 260, "agarre": 0.72, "hielo": 0.35, "para": &"nieve"},
+	# 0.21.0: para que la nieve no te haga resbalar
+	&"clavos": {"ranura": &"botas", "nombre": "Botas de nieve con clavos", "temp": [-18, 10], "seco": 85, "ruido": 38, "brillo": 0, "kilos": 2.00, "precio": 320, "para": &"nieve", "agarre": 0.88, "hielo": 0.80},
+	&"crampones": {"ranura": &"botas", "nombre": "Botas con crampones", "temp": [-14, 12], "seco": 75, "ruido": 55, "brillo": 5, "kilos": 2.40, "precio": 390, "para": &"nieve", "agarre": 0.95, "hielo": 1.0},
+	&"raquetas": {"ranura": &"botas", "nombre": "Raquetas de nieve", "temp": [-12, 14], "seco": 70, "ruido": 42, "brillo": 0, "kilos": 2.80, "precio": 360, "para": &"nieve", "agarre": 1.0, "hielo": 0.45, "flota": true},
+	&"polainas": {"ranura": &"botas", "nombre": "Botas altas con polainas", "temp": [-20, 8], "seco": 96, "ruido": 34, "brillo": 0, "kilos": 2.20, "precio": 300, "para": &"nieve", "agarre": 0.78, "hielo": 0.45},
 	&"pavonado": {"ranura": &"cuchillo", "nombre": "Pavonado mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.32, "precio": 30},
 	&"arena": {"ranura": &"cuchillo", "nombre": "Arena mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.32, "precio": 30},
+	&"azulado": {"ranura": &"cuchillo", "nombre": "Pavonado azul", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.32, "precio": 45},
+	&"humo": {"ranura": &"cuchillo", "nombre": "Gris piedra mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.32, "precio": 35},
+	&"bosque": {"ranura": &"cuchillo", "nombre": "Verde mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.32, "precio": 35},
 	&"satinado": {"ranura": &"cuchillo", "nombre": "Acero satinado", "temp": [], "seco": 0, "ruido": 0, "brillo": 40, "kilos": 0.30, "precio": 45},
 	&"fabrica": {"ranura": &"arma", "nombre": "Verde de fábrica", "temp": [], "seco": 0, "ruido": 0, "brillo": 20, "kilos": 0.0, "precio": 0},
 	&"pintura": {"ranura": &"arma", "nombre": "Pintura gastada", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.05, "precio": 120},
@@ -50,12 +58,17 @@ const PIEZAS := {
 	&"corto": {"ranura": &"pantalon", "nombre": "Pantalón corto", "temp": [18, 38], "seco": 0, "ruido": 5, "brillo": 0, "kilos": 0.32, "precio": 45, "para": &"calor"},
 	&"termico": {"ranura": &"pantalon", "nombre": "Pantalón térmico", "temp": [-16, 12], "seco": 45, "ruido": 20, "brillo": 0, "kilos": 1.05, "precio": 240, "para": &"frio"},
 	&"negro_p": {"ranura": &"pantalon", "nombre": "Pantalón negro de noche", "temp": [4, 24], "seco": 15, "ruido": 8, "brillo": 0, "kilos": 0.60, "precio": 140, "para": &"noche"},
-	&"selva_b": {"ranura": &"botas", "nombre": "Botas de selva", "temp": [10, 36], "seco": 35, "ruido": 12, "brillo": 0, "kilos": 1.25, "precio": 170, "para": &"calor"},
+	&"selva_b": {"ranura": &"botas", "nombre": "Botas de selva", "temp": [10, 36], "seco": 35, "ruido": 12, "brillo": 0, "kilos": 1.25, "precio": 170, "agarre": 0.40, "hielo": 0.12, "para": &"calor"},
 	&"sin_reloj": {"ranura": &"reloj", "nombre": "Sin reloj", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
 	&"tactico": {"ranura": &"reloj", "nombre": "Reloj táctico negro", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.06, "precio": 0},
 	&"digital": {"ranura": &"reloj", "nombre": "Reloj digital arena", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.05, "precio": 85},
 	&"altimetro": {"ranura": &"reloj", "nombre": "Reloj con altímetro", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.09, "precio": 340},
 	&"acero_r": {"ranura": &"reloj", "nombre": "Reloj de acero", "temp": [], "seco": 0, "ruido": 0, "brillo": 25, "kilos": 0.14, "precio": 260},
+	&"cronografo": {"ranura": &"reloj", "nombre": "Cronógrafo negro", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 290},
+	&"campo": {"ranura": &"reloj", "nombre": "Reloj de campo, correa de lona", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.06, "precio": 120},
+	&"buceo": {"ranura": &"reloj", "nombre": "Reloj de buceo", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.13, "precio": 310},
+	&"inteligente": {"ranura": &"reloj", "nombre": "Reloj inteligente", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.05, "precio": 380},
+	&"antiguo": {"ranura": &"reloj", "nombre": "Reloj antiguo de latón", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.08, "precio": 220},
 	&"negro_mate": {"ranura": &"arma", "nombre": "Negro mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 90},
 	&"arena_lisa": {"ranura": &"arma", "nombre": "Arena lisa", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 90},
 	&"verde_monte": {"ranura": &"arma", "nombre": "Verde monte", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 90},
@@ -72,14 +85,30 @@ const PIEZAS := {
 	&"gafas_sol": {"ranura": &"accesorio", "nombre": "Gafas de sol", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 65},
 	&"gafas_tiro": {"ranura": &"accesorio", "nombre": "Gafas de tiro ámbar", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 80},
 	&"gafas_viento": {"ranura": &"accesorio", "nombre": "Gafas para el viento", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 110},
+	&"gafas_aviador": {"ranura": &"accesorio", "nombre": "Gafas de aviador", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 120},
+	&"gafas_envolventes": {"ranura": &"accesorio", "nombre": "Gafas envolventes", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 95},
+	&"gafas_espejo": {"ranura": &"accesorio", "nombre": "Gafas espejadas rojas", "temp": [], "seco": 0, "ruido": 0, "brillo": 10, "kilos": 0.03, "precio": 110},
+	&"gafas_redondas": {"ranura": &"accesorio", "nombre": "Gafas redondas", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 70},
+	&"gafas_lectura": {"ranura": &"accesorio", "nombre": "Lentes de ver", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 40},
+	&"gafas_nieve": {"ranura": &"accesorio", "nombre": "Gafas para la nieve", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.14, "precio": 160},
+	&"parche_ojo": {"ranura": &"accesorio", "nombre": "Parche en el ojo", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.01, "precio": 15},
 	&"sin_collar": {"ranura": &"collar", "nombre": "Sin collar", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
 	&"collar_cuero": {"ranura": &"collar", "nombre": "Cordón de cuero", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.02, "precio": 20},
 	&"collar_cadena": {"ranura": &"collar", "nombre": "Cadena de acero", "temp": [], "seco": 0, "ruido": 2, "brillo": 10, "kilos": 0.05, "precio": 90},
 	&"collar_cuentas": {"ranura": &"collar", "nombre": "Collar de cuentas", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 25},
+	&"collar_trenzado": {"ranura": &"collar", "nombre": "Cordón trenzado", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 25},
+	&"collar_bolitas": {"ranura": &"collar", "nombre": "Cadena de bolitas", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 40},
 	&"sin_medallon": {"ranura": &"medallon", "nombre": "Sin medallón", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
 	&"placa_acero_id": {"ranura": &"medallon", "nombre": "Placas de identidad", "temp": [], "seco": 0, "ruido": 2, "brillo": 5, "kilos": 0.03, "precio": 0},
 	&"placa_negra_id": {"ranura": &"medallon", "nombre": "Placas de identidad mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 30},
 	&"medalla_id": {"ranura": &"medallon", "nombre": "Medalla de bronce", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 75},
+	&"alas_m": {"ranura": &"medallon", "nombre": "Alas rojas", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 90},
+	&"colmillo": {"ranura": &"medallon", "nombre": "Colmillo", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.02, "precio": 45},
+	&"bala_m": {"ranura": &"medallon", "nombre": "Bala colgada", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.02, "precio": 35},
+	&"moneda_m": {"ranura": &"medallon", "nombre": "Moneda antigua", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 60},
+	&"brujula_m": {"ranura": &"medallon", "nombre": "Brújula chica", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.04, "precio": 80},
+	&"cruz_m": {"ranura": &"medallon", "nombre": "Cruz de acero", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.02, "precio": 40},
+	&"cumbre_m": {"ranura": &"medallon", "nombre": "Escudo de la cumbre", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 65},
 	&"sin_bufanda": {"ranura": &"bufanda", "nombre": "Sin bufanda", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
 	&"bufanda_arena": {"ranura": &"bufanda", "nombre": "Bufanda arena", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 30},
 	&"bufanda_verde": {"ranura": &"bufanda", "nombre": "Bufanda verde", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 30},
@@ -87,6 +116,8 @@ const PIEZAS := {
 	&"bufanda_roja": {"ranura": &"bufanda", "nombre": "Bufanda roja", "temp": [], "seco": 0, "ruido": 0, "brillo": 10, "kilos": 0.15, "precio": 30},
 	&"funda": {"ranura": &"chaleco", "nombre": "Funda del patrón", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 90},
 }
+## Color de cada bota
+const TONO_BOTA := {&"montana": Color("6a563f"), &"suaves": Color("7a6d52"), &"nieve": Color("2e2f2e"), &"selva_b": Color("4a5038"), &"clavos": Color("5b4632"), &"crampones": Color("35383b"), &"raquetas": Color("4c4a3c"), &"polainas": Color("33352f")}
 const DE_SERIE := {&"patron": &"arido", &"torso": &"combate", &"guantes": &"finos", &"pantalon": &"reforzado", &"botas": &"montana",
 	&"cuchillo": &"pavonado", &"arma": &"fabrica", &"parche": &"bandera", &"chaleco": &"oliva", &"rejilla": false, &"reloj": &"tactico",
 	&"bajo_casco": &"nada_bajo", &"accesorio": &"gafas_claras", &"collar": &"sin_collar", &"medallon": &"placa_acero_id", &"bufanda": &"bufanda_verde"}
@@ -216,6 +247,20 @@ static func _seco(de: Dictionary) -> float:
 
 func ruido() -> float:
 	return clampf(1.0 + (_suma("ruido", puesto) - _suma("ruido", DE_SERIE)) / 160.0, 0.7, 1.4)
+
+
+## De 0 a 1: cuánto se agarran las botas a la nieve, y al lago helado.
+func agarre(en_hielo := false) -> float:
+	return PIEZAS[puesto[&"botas"]].get("hielo" if en_hielo else "agarre", 0.5)
+
+
+## Fuera de la nieve, lo que es para la nieve frena.
+func estorbo() -> float:
+	return {&"raquetas": 0.80, &"crampones": 0.93}.get(puesto[&"botas"], 1.0)
+
+
+static func texto_agarre(a: float) -> String:
+	return "muy bueno" if a >= 0.85 else ("bueno" if a >= 0.65 else ("regular" if a >= 0.5 else "resbala"))
 
 
 func texto_ruido() -> String:

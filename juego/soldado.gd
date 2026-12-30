@@ -196,7 +196,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 		&"guante":
 			return tela({&"gruesos": Color("33342f"), &"nieve_g": Color("c9cfd3")}.get(t.get(&"guantes", &"finos"), Color("6b5c45")), &"", {"hilos": 40.0})
 		&"bota", &"bota2":
-			var b: Color = {&"montana": Color("6a563f"), &"suaves": Color("7a6d52"), &"nieve": Color("2e2f2e"), &"selva_b": Color("4a5038")}.get(t.get(&"botas", &"montana"), Color("6a563f"))
+			var b: Color = Vestuario.TONO_BOTA.get(t.get(&"botas", &"montana"), Color("6a563f"))
 			return tela(b if cual == &"bota" else b.darkened(0.22), &"", {"hilos": 52.0, "relieve": 0.45, "aspereza": 0.82})
 		&"rodillera":
 			return duro(Color("443f30"), {"aspereza": 0.86})
@@ -239,9 +239,9 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 		&"pelo":
 			return tela(t.get(&"pelo", Color("2c211a")), &"", {"hilos": 9.0, "relieve": 1.6, "aspereza": 0.7, "brillo": 0.35, "encoge": 0.002 if t.get(&"cabeza", &"") == &"gorra" else 0.0})
 		&"reloj_correa":
-			return tela({&"digital": Color("9a8760"), &"altimetro": Color("20262b"), &"acero_r": Color("aeb4b8")}.get(t.get(&"reloj", &"tactico"), Color("26272a")), &"", {"hilos": 40.0})
+			return tela(Complementos.tono_reloj(t.get(&"reloj", &"tactico"), 0, Color("26272a")), &"", {"hilos": 40.0})
 		&"reloj_caja":
-			return duro({&"digital": Color("7d6d4b"), &"altimetro": Color("c46a2a"), &"acero_r": Color("d5dadd")}.get(t.get(&"reloj", &"tactico"), Color("2b2d30")), {"aspereza": 0.35})
+			return duro(Complementos.tono_reloj(t.get(&"reloj", &"tactico"), 1, Color("2b2d30")), {"aspereza": 0.35})
 		&"parche_parche_pecho", &"parche_parche_brazo":
 			return _guardar(["parche", t.get(&"parche", &"bandera")], func() -> Material:
 				var m := Colores.parche_propio(t.get(&"parche", &"bandera")).duplicate() as StandardMaterial3D

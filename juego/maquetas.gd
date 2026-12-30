@@ -136,6 +136,11 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 		arma.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 		en.add_child(arma)
 		return Vector3(4, -12 if Armeria.ARMAS[id].ranura == &"pistola" else 0, 0)
+	if Armeria.ARMAS.has(id):
+		var filo := Forja.filo(id)
+		filo.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+		en.add_child(filo)
+		return Vector3(8, -8, 0)
 	var de_tienda: Variant = Armeria.maqueta(id, m)
 	if de_tienda != null:
 		m.en(en)
@@ -331,11 +336,6 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto", &"porta_minimo", &"porta_cuatro", &"blindado_mangas", &"blindado_completo", &"blindado_explosivos":
 			_de_operador(id, en)
 			return Vector3(-5, 158, 0)
-		&"cuchillo":
-			m.poner(Molde.tubo([[0.0, 0.17, 0.035], [1.10, 0.17, 0.035], [1.50, 0.10, 0.025, -0.05], [1.72, 0.01, 0.01, -0.12]], 1.6, 16), Colores.liso(Color("55595d"), 0.35, 0.6), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.05, 0, 0)))
-			m.poner(Molde.bloque(Vector3(0.10, 0.50, 0.14), 5.0), negro)
-			m.poner(Molde.tubo([[0.0, 0.13, 0.10], [0.5, 0.16, 0.12], [1.0, 0.12, 0.10], [1.06, 0.15, 0.12]], 2.6, 16), Colores.liso(Color("33352c"), 0.85), Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(0.05, 0, 0)))
-			angulo = Vector3(10, -10, -6)
 		&"radio":
 			m.poner(Molde.bloque(Vector3(0.62, 1.25, 0.36), 8.0), Colores.polimero(), Transform3D(Basis(), Vector3(0, -0.2, 0)))
 			var antena := Molde.barra(Vector3(-0.18, 0.4, 0), Vector3(-0.18, 1.35, 0), 0.055, 0.035)

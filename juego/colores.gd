@@ -81,6 +81,58 @@ static func liso(color: Color, aspereza := 0.7, metal := 0.0) -> StandardMateria
 	return _guardados[clave]
 
 
+# --- Las armas: el tono del vértice marca los cantos gastados y lo hondo (ver Perfil) -------------
+
+## Una copia de ese material que mira el color de los vértices. Cuenta como metal si el otro lo era.
+static func con_cantos(m: StandardMaterial3D, es_de_metal := false) -> StandardMaterial3D:
+	var clave := ["cantos", m]
+	if not _guardados.has(clave):
+		var otro := m.duplicate() as StandardMaterial3D
+		otro.vertex_color_use_as_albedo = true
+		# El tono de base de Perfil apaga el color: se devuelve lo que quita
+		var c := m.albedo_color.srgb_to_linear() / Perfil.BASE.r
+		c.a = 1.0
+		otro.albedo_color = c.linear_to_srgb()
+		if es_de_metal or es_metal(m):
+			otro.set_meta(&"metal", true)
+		_guardados[clave] = otro
+	return _guardados[clave]
+
+
+static func es_metal(m: Material) -> bool:
+	return m != null and (m == metal() or m.has_meta(&"metal"))
+
+
+## Acero pavonado o fosfatado: grano muy fino, brillo apagado.
+static func pavon(color := Color("33363a"), aspereza := 0.46, brillo := 0.42) -> StandardMaterial3D:
+	var clave := ["pavon", color, aspereza]
+	if not _guardados.has(clave):
+		var m := _pbr("pavon", color, 26.0, 0.10, 0.35, aspereza, brillo, false).duplicate() as StandardMaterial3D
+		m.metallic_specular = 0.55
+		_guardados[clave] = con_cantos(m, true)
+	return _guardados[clave]
+
+
+static func plastico(color := Color("303337")) -> StandardMaterial3D:
+	return con_cantos(_pbr("plastico", color, 30.0, 0.08, 0.6, 0.66, 0.0, false))
+
+
+## Cachas y empuñaduras: rombos finos en relieve.
+static func picado(color := Color("26282b")) -> StandardMaterial3D:
+	return con_cantos(_pbr("picado", color, 44.0, 0.30, 5.0, 0.80, 0.0, false))
+
+
+## Nogal aceitado, con la veta a lo largo del arma.
+static func nogal(color := Color("70421f"), de_mango := false) -> StandardMaterial3D:
+	var clave := ["nogal", color, de_mango]
+	if not _guardados.has(clave):
+		var m := _pbr("nogal", color, 7.0, 0.62, 0.8, 0.46, 0.0, false).duplicate() as StandardMaterial3D
+		m.uv1_scale = Vector3(26.0, 26.0, 3.2) if de_mango else Vector3(26.0, 3.2, 26.0)
+		m.metallic_specular = 0.5
+		_guardados[clave] = con_cantos(m)
+	return _guardados[clave]
+
+
 ## Camuflaje: tres capas de manchas de ruido sobre un fondo arena, y la trama de la tela en el relieve.
 static func camuflaje(escala := 2.6, patron := &"arido") -> StandardMaterial3D:
 	var clave := "camuflaje%.2f%s" % [escala, patron]
@@ -231,8 +283,18 @@ static func _hacer_texturas(nombre: String, mancha: float, relieve: float, asper
 	ruido.noise_type = FastNoiseLite.TYPE_CELLULAR if nombre == "roca" else FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	ruido.frequency = 0.016 if nombre == "roca" else 0.022
 	ruido.fractal_octaves = 4
+	if nombre in ["pavon", "plastico"]:
+		ruido.frequency = 0.09
 	var alturas := ruido.get_seamless_image(256, 256)
 	alturas.convert(Image.FORMAT_L8)
+	if nombre == "picado":
+		# Ocho rombos por lado, cada uno una pirámide con la punta roma
+		for y in 256:
+			for x in 256:
+				var u := absf(fposmod((x + y) / 32.0, 1.0) - 0.5) * 2.0
+				var v := absf(fposmod((x - y) / 32.0, 1.0) - 0.5) * 2.0
+				var h := clampf((1.0 - maxf(u, v)) * 1.7, 0.0, 1.0)
+				alturas.set_pixel(x, y, Color(h, h, h))
 	var datos := alturas.get_data()
 	var tono := PackedByteArray()
 	var aspero := PackedByteArray()

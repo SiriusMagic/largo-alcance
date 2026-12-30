@@ -11,6 +11,7 @@ const LIBRE := 0.150              ## cuánto baja la mano derecha del alza para 
 
 var soldado: Soldado
 var _g: Array[Transform3D] = []
+var _esfera: Node3D
 
 
 func _init(traje: Dictionary) -> void:
@@ -25,6 +26,11 @@ func _init(traje: Dictionary) -> void:
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		malla.custom_aabb = AABB(Vector3(-2, -1, -3), Vector3(4, 4, 6))
 	add_child(soldado)
+	_esfera = Complementos.reloj(traje.get(&"reloj", &"tactico"))
+	if _esfera != null:
+		add_child(_esfera)
+		for malla: MeshInstance3D in _esfera.find_children("*", "MeshInstance3D", true, false):
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_g.resize(14)
 	_g.fill(HOMBROS)
 
@@ -65,3 +71,5 @@ func listo(con_izquierda: bool) -> void:
 		for k in [1, 2, 3]:
 			_g[k] = Transform3D(Basis(), Vector3(0, -6, 0))
 	soldado.poner(_g)
+	if _esfera != null:
+		_esfera.transform = _g[Soldado.ANTEBRAZO_I]

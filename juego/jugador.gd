@@ -54,6 +54,10 @@ var tope_oculto := INF        ## metros a los que como mucho te descubren mientr
 var luz := 1.0                 ## cuánta te da encima: 0 a oscuras, 1 a pleno día. A oscuras fallan más
 var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
+var agarre := 1.0              ## de las botas en la nieve: con poco, frenas tarde y vas más lento
+var agarre_hielo := 1.0        ## y en el lago helado
+var estorbo := 1.0             ## las raquetas y los crampones frenan fuera de la nieve
+
 signal piso
 signal cayo(rapidez: float)
 signal aterrizo                ## al terminar un salto
@@ -308,6 +312,17 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope *= fuerza
 	# Con la mira abierta se camina despacio
 	tope *= aguante * (0.36 if con_lente() else (0.45 if apuntando else 1.0))
+	var frena := 9.0
+	var cede := 0.0
+	if mundo != null and mundo.nevado and postura != Postura.ACOSTADO:
+		if is_on_floor() and position.y - (suelo.call(position.x, position.z) as float) < 0.3:
+			var helado := Nieve.en_el_lago(position.x, position.z) < 1.0
+			var a := agarre_hielo if helado else agarre
+			frena = lerpf(1.1, 8.0, a) if helado else lerpf(3.0, 9.0, a)
+			tope *= lerpf(0.78, 1.0, a)
+			cede = (1.0 - a) * 2.4
+	elif mundo != null:
+		tope *= estorbo
 	encarado = maxf(0.0, encarado - delta)
 	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * encara_a * delta))
 	if fuerza > 0.05:
@@ -316,7 +331,11 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if not mirando_libre:
 		mirada = mirada.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * delta)) if mirada.length() > 0.01 else Vector2.ZERO
 	var meta := rumbo.normalized() * tope if rumbo.length() > 0.05 else Vector3.ZERO
-	var plana := Vector3(velocity.x, 0, velocity.z).lerp(meta, 1.0 - exp(-9.0 * delta))
+	if cede > 0.0 and fuerza > 0.05 and get_floor_normal().y < 0.95:
+		# De costado en la ladera, la bota mala te lleva cuesta abajo
+		var n := get_floor_normal()
+		meta += Vector3(n.x, 0, n.z) * cede
+	var plana := Vector3(velocity.x, 0, velocity.z).lerp(meta, 1.0 - exp(-frena * delta))
 	velocity.x = plana.x
 	velocity.z = plana.z
 	velocity.y = velocity.y - (PESO_SALTO if saltando else 22.0) * delta if not is_on_floor() else -1.0

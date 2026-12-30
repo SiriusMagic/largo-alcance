@@ -74,7 +74,7 @@ func _piel() -> Color:
 	return [Color("8a654d"), Color("9a7258"), Color("7a5641")][variante % 3]
 
 
-func _cuchillo(_m: Molde) -> void:
+func _cuchillo(_en: Node3D) -> void:
 	pass
 
 

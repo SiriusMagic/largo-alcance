@@ -151,13 +151,11 @@ static func bajo_casco(m: Molde, cual: StringName, camo: Material, hay_casco: bo
 static func accesorio(m: Molde, cual: StringName) -> void:
 	if cual in [&"", &"sin_accesorio", &"gafas_claras"]:      # las claras son parte del cuerpo nuevo
 		return
-	var aro := Colores.liso({&"gafas_sol": Color("17181a"), &"gafas_tiro": Color("3a3d40"), &"gafas_viento": Color("4e4d39")}[cual], 0.45)
-	var vidrio := Colores.liso({&"gafas_sol": Color("15191d"), &"gafas_tiro": Color("c8a13c"), &"gafas_viento": Color("5f7f8c")}[cual], 0.08, 0.5)
-	if cual == &"gafas_viento":
-		m.poner(Molde.tubo([[0.028, 0.066, 0.022, 0, -0.094], [0.034, 0.074, 0.030, 0, -0.094], [0.080, 0.074, 0.030, 0, -0.092], [0.088, 0.064, 0.022, 0, -0.092]], 3.2, 22), aro)
-		m.poner(Molde.tubo([[0.038, 0.060, 0.024, 0, -0.102], [0.076, 0.060, 0.024, 0, -0.100]], 3.2, 22), vidrio)
-		m.poner(Molde.tubo([[0.046, 0.086, 0.104], [0.070, 0.086, 0.104]], 2.2, 22), Colores.tela(Color("33332a")))
+	if cual in Complementos.NUEVAS_GAFAS:
+		Complementos.lentes(m, cual)
 		return
+	var aro := Colores.liso(Color("3a3d40"), 0.45)
+	var vidrio := Colores.liso(Color("c8a13c"), 0.08, 0.5)
 	for lado: float in [-1.0, 1.0]:
 		m.poner(Molde.tubo([[-0.0135, 0.020, 0.004], [-0.004, 0.027, 0.005], [0.012, 0.027, 0.005], [0.0150, 0.022, 0.004]], 2.8, 18), vidrio, Transform3D(Basis(Vector3.UP, -lado * 0.22), Vector3(lado * 0.031, 0.058, -0.111)))
 		_b(m, Vector3(0.054, 0.004, 0.007), aro, Vector3(lado * 0.031, 0.074, -0.111), Basis(Vector3.UP, -lado * 0.22))
@@ -183,12 +181,18 @@ static func cuello(m: Molde, con: Dictionary, sale: float) -> void:
 				_b(m, Vector3(0.005, 0.022, 0.006), tela, (p[0] as Vector3) + Vector3((k - 1.5) * 0.012, -0.078, 0.0))
 	var collar: StringName = con.get(&"collar", &"")
 	if not collar in [&"", &"sin_collar"]:
-		var tela: Material = {&"collar_cuero": Colores.liso(Color("4a2f1d"), 0.8), &"collar_cadena": Colores.liso(Color("c3c8cb"), 0.2, 0.8), &"collar_cuentas": Colores.liso(Color("7a4a2a"), 0.5)}[collar]
-		_colgante(m, tela, 0.082, 0.535, -0.118 - sale * 0.75, collar == &"collar_cuentas", 0.0032 if collar == &"collar_cuero" else 0.0026)
+		var tela: Material = {&"collar_cuero": Colores.liso(Color("4a2f1d"), 0.8), &"collar_cadena": Colores.liso(Color("c3c8cb"), 0.2, 0.8), &"collar_cuentas": Colores.liso(Color("7a4a2a"), 0.5),
+			&"collar_trenzado": Colores.tela(Color("565c3c"), 9.0), &"collar_bolitas": Colores.liso(Color("b4b9bd"), 0.22, 0.8)}[collar]
+		_colgante(m, tela, 0.096, 0.520, -0.138 - sale * 0.9, collar in [&"collar_cuentas", &"collar_bolitas"], {&"collar_cuero": 0.0032, &"collar_trenzado": 0.0046, &"collar_bolitas": 0.0034}.get(collar, 0.0026))
 		if collar == &"collar_cuero":
-			m.poner(Molde.tubo([[0.0, 0.002, 0.002], [0.020, 0.006, 0.004], [0.026, 0.004, 0.003]], 2.0, 10), Colores.liso(Color("e8e0c8"), 0.4), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.507, -0.124 - sale * 0.75)))
+			m.poner(Molde.tubo([[0.0, 0.002, 0.002], [0.020, 0.006, 0.004], [0.026, 0.004, 0.003]], 2.0, 10), Colores.liso(Color("e8e0c8"), 0.4), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.492, -0.144 - sale * 0.9)))
 	var medalla: StringName = con.get(&"medallon", &"")
 	if not medalla in [&"", &"sin_medallon"]:
+		if not medalla in [&"placa_acero_id", &"placa_negra_id", &"medalla_id"]:
+			var cordel := medalla in [&"colmillo", &"moneda_m"]
+			_colgante(m, Colores.liso(Color("4a2f1d"), 0.8) if cordel else Colores.liso(Color("8c9195") if medalla != &"cumbre_m" else Color("3a3d40"), 0.30, 0.6), 0.088, 0.500, -0.150 - sale, false, 0.0026 if cordel else 0.0020)
+			Complementos.medallon(m, medalla, -0.163 - sale)
+			return
 		var metal := Colores.liso({&"placa_acero_id": Color("b9bec2"), &"placa_negra_id": Color("2b2d30"), &"medalla_id": Color("b8923f")}[medalla], 0.28, 0.75)
 		_colgante(m, Colores.liso(Color("a3a8ab"), 0.25, 0.7), 0.088, 0.500, -0.150 - sale, false, 0.0022)
 		var z := -0.162 - sale
@@ -202,13 +206,15 @@ static func cuello(m: Molde, con: Dictionary, sale: float) -> void:
 
 
 ## Cadena que cae del cuello en V hasta `abajo`.
+## Con `cuentas`, `grueso` es el radio de cada una si pasa de 3 mm.
 static func _colgante(m: Molde, tela: Material, ancho: float, abajo: float, z: float, cuentas: bool, grueso: float) -> void:
 	var antes := Vector3.INF
-	for k in 17:
-		var t := k / 8.0 - 1.0
+	var pasos := 41 if cuentas and grueso > 0.003 else 17
+	for k in pasos:
+		var t := k / ((pasos - 1) * 0.5) - 1.0
 		var p := Vector3(t * ancho, lerpf(abajo, 0.612, absf(t) * absf(t) * 0.55 + absf(t) * 0.45), lerpf(z, -0.040, pow(absf(t), 1.8)))
 		if cuentas:
-			m.poner(Molde.bola(0.0075, 0.0075, 0.0075), tela, Transform3D(Basis(), p))
+			m.poner(Molde.bola(0.0075, 0.0075, 0.0075) if grueso < 0.003 else Molde.bola(grueso, grueso, grueso), tela, Transform3D(Basis(), p))
 		elif antes != Vector3.INF:
 			var tramo := Molde.barra(antes, p, grueso, grueso, 5)
 			m.poner(tramo[0], tela, tramo[1])

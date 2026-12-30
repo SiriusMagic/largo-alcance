@@ -114,6 +114,17 @@ func _estudio(id: StringName, traje: Dictionary) -> SubViewport:
 func _prenda(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D) -> void:
 	v.size = Vector2i(260, 260)
 	var ranura: StringName = Vestuario.PIEZAS[id].ranura
+	if ranura == &"cuchillo":
+		# El acabado se ve en la hoja: el cuchillo que llevas, solo y de costado
+		var filo: StringName = traje.get(&"filo", &"cuchillo")
+		var hoja := Forja.filo(&"cuchillo" if filo == &"" else filo, id)
+		var largo := 0.13 - (Filos.TALLA[&"cuchillo" if filo == &"" else filo][0] as float)
+		hoja.transform = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)).scaled(Vector3.ONE / largo), Vector3.ZERO)
+		hoja.position = hoja.basis * Vector3(0, (largo - 0.26) * 0.5, 0)
+		v.add_child(hoja)
+		camara.fov = 22.0
+		camara.look_at_from_position(Vector3(0.0, 0.25, 2.5), Vector3.ZERO)
+		return
 	var o := Operador.new()
 	var t := Operador.TRAJE.merged(traje, true)
 	t.merge({&"capa": &"", &"larga": &"", &"rol": &"", ranura: id}, true)
@@ -125,7 +136,7 @@ func _prenda(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D
 	if ranura == &"accesorio":
 		t[&"bajo_casco"] = &""
 	if ranura in [&"collar", &"medallon"]:
-		t.merge({&"bufanda": &"", &"parche": &"sin_parche", &"collar": &"", &"medallon": &""}, true)
+		t.merge({&"bufanda": &"sin_bufanda", &"parche": &"sin_parche", &"collar": &"", &"medallon": &""}, true)
 		t[ranura] = id
 	if ranura == &"parche":
 		t[&"mochila"] = &""
@@ -133,14 +144,14 @@ func _prenda(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D
 	v.add_child(o)
 	o.posar(false)
 	o.rotation.y = PI - 0.3
-	var toma: Array = {&"bajo_casco": [Vector3(0, 1.72, 1.35), Vector3(0, 1.70, 0), 15.0], &"accesorio": [Vector3(0, 1.70, 1.0), Vector3(0, 1.69, 0), 13.0], &"bufanda": [Vector3(0, 1.60, 1.5), Vector3(0, 1.49, 0), 15.0],
-		&"collar": [Vector3(0, 1.58, 1.1), Vector3(0, 1.48, 0), 13.0], &"medallon": [Vector3(0, 1.47, 0.9), Vector3(0, 1.425, 0), 11.0], &"torso": [Vector3(0, 1.42, 2.5), Vector3(0, 1.20, 0), 20.0], &"reloj": [Vector3(0.55, 1.12, 0.95), Vector3(0.28, 0.955, 0.02), 13.0], &"guantes": [Vector3(-0.42, 1.02, 1.3), Vector3(-0.28, 0.90, 0.05), 13.0],
+	var toma: Array = {&"bajo_casco": [Vector3(0, 1.72, 1.35), Vector3(0, 1.70, 0), 15.0], &"accesorio": [Vector3(-0.036, 1.70, 1.0), Vector3(-0.036, 1.69, 0), 14.0], &"bufanda": [Vector3(0, 1.60, 1.5), Vector3(0, 1.49, 0), 15.0],
+		&"collar": [Vector3(-0.045, 1.58, 1.1), Vector3(-0.045, 1.48, 0), 13.0], &"medallon": [Vector3(-0.056, 1.47, 0.9), Vector3(-0.056, 1.425, 0), 11.0], &"torso": [Vector3(0, 1.42, 2.5), Vector3(0, 1.20, 0), 20.0], &"reloj": [Vector3(0.55, 1.12, 0.95), Vector3(0.28, 0.955, 0.02), 13.0], &"guantes": [Vector3(-0.42, 1.02, 1.3), Vector3(-0.28, 0.90, 0.05), 13.0],
 		&"pantalon": [Vector3(0, 0.80, 2.6), Vector3(0, 0.55, 0), 24.0], &"botas": [Vector3(-0.35, 0.75, 1.7), Vector3(0, 0.12, 0.02), 21.0], &"chaleco": [Vector3(0, 1.42, 2.3), Vector3(0, 1.28, 0), 17.0],
-		&"cuchillo": [Vector3(0.55, 0.95, 1.4), Vector3(0.18, 0.74, 0.0), 17.0], &"parche": [Vector3(0, 1.42, 1.5), Vector3(0, 1.36, 0), 14.0]}.get(ranura, [Vector3(0, 1.4, 2.4), Vector3(0, 1.3, 0), 20.0])
+		&"parche": [Vector3(0, 1.42, 1.5), Vector3(0, 1.36, 0), 14.0]}.get(ranura, [Vector3(0, 1.4, 2.4), Vector3(0, 1.3, 0), 20.0])
 	if ranura == &"parche":
 		o.rotation.y = 0.0
-	if ranura == &"cuchillo":
-		o.rotation.y = PI - 1.0
+	if id == &"raquetas":
+		toma[2] = 32.0
 	camara.fov = toma[2]
 	camara.look_at_from_position(toma[0], toma[1])
 
@@ -179,16 +190,13 @@ func _tarjeta(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3
 			camara.look_at_from_position(Vector3(0, 0.05, 2.7), Vector3(0, 0.0, 0))
 		&"cuchillo":
 			v.size = Vector2i(820, 520)
-			var hoja: Color = {&"pavonado": Color("4a4e52"), &"arena": Color("9a8560"), &"satinado": Color("c8ccd0")}[traje[&"cuchillo"]]
-			var giro := Transform3D(Basis(Vector3.BACK, 0.62), Vector3(0.10, 0.12, 0.05))
-			m.poner(Molde.tubo([[0.0, 0.15, 0.028], [0.95, 0.16, 0.028], [1.28, 0.10, 0.02, -0.05], [1.48, 0.008, 0.008, -0.13]], 1.6, 18), Colores.liso(hoja, 0.35, 0.55), giro)
-			m.poner(Molde.bloque(Vector3(0.46, 0.09, 0.12), 5.0), Colores.metal(), giro)
-			m.poner(Molde.tubo([[-0.98, 0.14, 0.09], [-0.92, 0.12, 0.09], [-0.45, 0.145, 0.10], [-0.03, 0.12, 0.09]], 2.6, 18), Colores.tela(Color("8d7a55") if traje[&"cuchillo"] == &"arena" else Color("3c3d31"), 6.0), giro)
-			var funda := Transform3D(Basis(Vector3.BACK, -0.75), Vector3(-0.30, -0.18, -0.16))
-			m.poner(Molde.tubo([[-0.75, 0.06, 0.03], [-0.60, 0.17, 0.05], [0.45, 0.24, 0.06], [0.55, 0.24, 0.05]], 4.0, 20), Colores.liso(Color("23262b"), 0.55), funda)
-			for k in 4:
-				for lado: float in [-1.0, 1.0]:
-					m.poner(Molde.bola(0.022, 0.022, 0.02), Colores.liso(Color("7b8084"), 0.4, 0.5), funda.translated_local(Vector3(lado * (0.15 + 0.012 * k), -0.45 + k * 0.27, 0.05)))
+			var filo: StringName = traje.get(&"filo", &"cuchillo")
+			if filo == &"":
+				filo = &"cuchillo"
+			for p: Array in [[Forja.filo(filo, traje.get(&"cuchillo", &"pavonado")), 0.62, Vector3(-0.05, 0.16, 0.05)], [Filos.funda(filo), -0.75, Vector3(-0.10, -0.10, -0.12)]]:
+				var pieza: Node3D = p[0]
+				pieza.transform = Transform3D(Basis(Vector3.BACK, p[1]) * Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)).scaled(Vector3.ONE * minf(8.4, 1.45 / -(Filos.TALLA[filo][0] as float))), p[2])
+				nodo.add_child(pieza)
 			# Sobre la lona doblada de la mesa
 			m.poner(Molde.bloque(Vector3(4.2, 2.8, 0.1), 8.0), Colores.tela(Color("4a4836"), 2.2), Transform3D(Basis(), Vector3(0, 0, -0.34)))
 			m.poner(Molde.bloque(Vector3(2.2, 2.8, 0.08), 8.0), Colores.tela(Color("565340"), 2.2), Transform3D(Basis(Vector3.BACK, 0.10), Vector3(-1.25, 0, -0.28)))

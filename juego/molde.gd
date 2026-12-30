@@ -11,7 +11,23 @@ func poner(malla: Mesh, material: Material, lugar := Transform3D.IDENTITY) -> vo
 		var nueva := SurfaceTool.new()
 		nueva.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_partes[material] = nueva
+	if material is StandardMaterial3D and (material as StandardMaterial3D).vertex_color_use_as_albedo:
+		malla = _con_tono(malla)
 	(_partes[material] as SurfaceTool).append_from(malla, 0, lugar)
+
+
+## Los materiales de Perfil leen el tono de cada vértice: a las piezas de aquí se les pone el de base, o saldrían negras.
+static func _con_tono(malla: Mesh) -> Mesh:
+	var a := malla.surface_get_arrays(0)
+	if a[Mesh.ARRAY_COLOR] != null:
+		return malla
+	var c := PackedColorArray()
+	c.resize((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	c.fill(Perfil.BASE)
+	a[Mesh.ARRAY_COLOR] = c
+	var otra := ArrayMesh.new()
+	otra.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return otra
 
 
 func en(nodo: Node3D) -> void:

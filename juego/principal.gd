@@ -244,6 +244,8 @@ func _ready() -> void:
 		alijo.y = mundo.altura(alijo.x, alijo.z)
 		mostrar_bulto(inventario.dejar_alijo(alijo))
 	if mundo.nevado:
+		if campana.vestuario.agarre() < 0.65:
+			get_tree().create_timer(9.0, false).timeout.connect(_aviso_de_botas)
 		aliento = Aliento.new()
 		aliento.juego = self
 		add_child(aliento)
@@ -959,6 +961,10 @@ func vestir() -> void:
 	_medir_ropa()
 
 
+func _aviso_de_botas() -> void:
+	hud.avisar("Tus botas resbalan en la nieve: cuidado en las laderas", Hud.AMBAR, 6.0)
+
+
 ## Cuánto te ven y cuánto abriga lo que llevas. Cambia al anochecer.
 func _medir_ropa() -> void:
 	var ropa := campana.vestuario
@@ -973,6 +979,9 @@ func _medir_ropa() -> void:
 	vida.ropa_frio = ropa.frio() * (1.0 if not inventario.cara.objetos.is_empty() else 1.06)
 	vida.ropa_moja = ropa.moja()
 	vida.ropa_ruido = ropa.ruido()
+	jugador.agarre = ropa.agarre()
+	jugador.agarre_hielo = ropa.agarre(true)
+	jugador.estorbo = ropa.estorbo()
 
 
 ## Sale de la base al valle con el encargo elegido. Vuelve a cargar la escena para empezar limpio.
