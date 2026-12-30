@@ -218,3 +218,62 @@ func toma_noche_adentro() -> void:
 		e._pasar(Asedio.Fase.APAGON)
 		e._quedan = 0
 		await esperar(1.0))
+
+
+func _cuesta(que: String) -> void:
+	var vp := root.get_viewport_rid()
+	for i in 6:
+		await process_frame
+	print("CUESTA %s: %d triángulos, %d llamadas, %d nodos" % [que,
+		RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+		RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), get_node_count()])
+
+
+## Cuánto cuesta la noche nueva al lado de Protector, desde la azotea, con todos delante.
+func toma_medir_noche() -> void:
+	for op: StringName in [&"hospital_noche", &"protector"]:
+		await llegar(op, 38.0, 700.0, 23 * 60)
+		Ajustes.primera = true
+		if is_instance_valid(juego.insercion):
+			juego.insercion.tiempo = 99.0
+		await esperar(1.0)
+		var h: Hospital = juego.encargo.hospital
+		_parar(h.to_global(Vector3(-4.0, 7.0, 5.6)), _tierra(Hospital.LUGAR + Vector2(-20, 60)))
+		await _cuesta("%s, sin enemigos" % op)
+		var e := juego.encargo as Asedio
+		if e != null:
+			e.decidido = true
+			e._pasar(Asedio.Fase.APAGON)
+			_con_gente(e, 12, 34.0)
+		else:
+			var yo := juego.jugador.global_position
+			for i in 20:
+				var a := juego.jugador.guinada + (i - 9.5) * 0.09
+				var p := yo + Vector3(-sin(a), 0, -cos(a)) * (34.0 + (i % 3) * 6.0)
+				var g := juego.patrullas._nuevo(PackedVector2Array([Vector2(p.x, p.z), Vector2(p.x + 3, p.z), Vector2(p.x, p.z + 3)]), i)
+				juego.patrullas.add_child(g)
+				g.set_physics_process(false)
+		await _cuesta("%s, con %d enemigos" % [op, 12 if e != null else 20])
+
+
+## Cuánto cuesta cada enemigo con el modelo de huesos y con el simple: doce a la vista, de 0 a 12 finos.
+func toma_medir_finos() -> void:
+	await llegar(&"hospital_noche", 38.0, 700.0, 23 * 60)
+	Ajustes.primera = true
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(1.0)
+	var e := juego.encargo as Asedio
+	e.decidido = true
+	e.set_physics_process(false)
+	_parar(_tierra(Hospital.LUGAR + Vector2(-8, 24)) + Vector3(0, 0.1, 0), _tierra(Hospital.LUGAR + Vector2(-20, 70)))
+	_con_gente(e, 12, 16.0)
+	juego.patrullas.set_physics_process(false)
+	juego.patrullas.set_process(false)
+	for n: int in [0, 5, 12]:
+		for i in 12:
+			var g := juego.patrullas.guardias[i]
+			g.linterna = false
+			g.pide_fina = i < n
+			g.detallar(300.0, true)
+		await _cuesta("%d finos de 12" % n)

@@ -435,7 +435,7 @@ func detallar() -> void:
 		var d := camara.global_position.distance_to(g.global_position)
 		var alto := 1.8 * por_metro / maxf(d, 0.5)
 		var se_ve := d < 6.0 or camara.is_position_in_frustum(g.global_position + Vector3.UP) or camara.is_position_in_frustum(g.global_position + Vector3(0, 1.8, 0))
-		if se_ve and alto > (70.0 if g.pide_fina else 84.0):
+		if se_ve and alto > (50.0 if g.pide_fina else 60.0):
 			grandes.append([alto, g, se_ve])
 		else:
 			g.pide_fina = false
@@ -449,7 +449,7 @@ func detallar() -> void:
 		g.detallar(grandes[i][0], true)
 
 
-const FINOS := [2, 3, 5, 6]        ## cuántos enemigos llevan el modelo con huesos a la vez, según la calidad
+const FINOS := [3, 5, 8, 12]       ## cuántos enemigos llevan el modelo con huesos a la vez, según la calidad. Dibujarlo cuesta casi lo mismo que el simple
 
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.

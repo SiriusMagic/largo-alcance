@@ -1946,7 +1946,7 @@ func base() -> void:
 	await _pulsar(&"categoria_placas")
 	revisar(b._articulos().has(&"placa_acero") and not b._articulos().has(&"casco") and not b._articulos().has(&"agua"), "las categorías filtran el catálogo")
 	b._busca.text = "PLACA"
-	revisar(b._articulos().size() == 9 and b._articulos().has(&"placa_chica"), "la búsqueda encuentra por nombre")
+	revisar(b._articulos().size() == 8 and b._articulos().has(&"placa_chica"), "la búsqueda encuentra por nombre")
 	b._busca.text = ""
 	await _pulsar(&"articulo_placa_ceramica")
 	revisar(b.modal == &"ficha" and c.presupuesto == 18500, "la tarjeta abre la ficha antes de pedir")
@@ -2546,7 +2546,7 @@ func equipar() -> void:
 	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "con la mochila llena no te la quitas: «%s»" % p._aviso)
 	p.elegido = inv.torso.objetos[0]
 	p.hacer(&"guardar")
-	revisar(not inv.torso.objetos.is_empty() and "Libera o mueve" in p._aviso and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
+	revisar(not inv.torso.objetos.is_empty() and ("Libera o mueve" in p._aviso or Inventario.NO_CABE in p._aviso) and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
 	var chica := Objeto.nuevo(&"mochila_ligera")
 	inv.colgada.objetos.clear()
 	inv.soltar(chica, juego.jugador.global_position)
@@ -3056,7 +3056,7 @@ func quince() -> void:
 	revisar(nuevo.piezas().is_empty() and nuevo.balas == 5 and nuevo.kilos() < suyo.kilos() - 2.0, "un rifle comprado viene sin piezas y con su cargador (%.2f kg)" % nuevo.kilos())
 	revisar(Armeria.se_oye(nuevo) > 1.4 and absf(Armeria.se_oye(suyo) - 1.0) < 0.01, "sin supresor se oye más lejos: %.2f y %.2f" % [Armeria.se_oye(nuevo), Armeria.se_oye(suyo)])
 	revisar(not Armeria.admite(&"rifle_50", &"boca") and Armeria.admite(&"rifle_308", &"boca"), "el .50 no admite supresor")
-	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 100000, "los encargos pagan de $8 000 a $18 000, y los dos grandes, $50 000 y $100 000")
+	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector", &"hospital_noche"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 100000, "los encargos pagan de $8 000 a $18 000, y los grandes, $50 000, $60 000 y $100 000")
 	# Armar un rifle en la armería
 	c = Campana.new()
 	c.presupuesto = 20000

@@ -64,6 +64,7 @@ func _ready() -> void:
 		add_child(c)
 		civiles.append(c)
 	_ruinas()
+	_marcar_pista()
 	batalla = Batalla.new()
 	batalla.juego = juego
 	add_child(batalla)
@@ -72,6 +73,19 @@ func _ready() -> void:
 	_caja.mueble = &"suministros"
 	juego.inventario.bultos.append(_caja)
 	_surtir()
+
+
+## Cuatro luces químicas en la pista: se ven de noche y no alumbran.
+func _marcar_pista() -> void:
+	var m := Molde.new()
+	var verde := StandardMaterial3D.new()
+	verde.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	verde.albedo_color = Color(0.55, 1.0, 0.45)
+	verde.disable_fog = true
+	for c: Vector2 in [Vector2(-9, -9), Vector2(9, -9), Vector2(-9, 9), Vector2(9, 9)]:
+		var p := LZ + c
+		m.poner(Molde.bloque(Vector3(0.05, 0.42, 0.05), 6.0), verde, Transform3D(Basis(), Vector3(p.x, juego.mundo.altura(p.x, p.y) + 0.21, p.y)))
+	m.en(self)
 
 
 ## Escombros donde taparse, vidrio en el piso y dos hogueras que conviene rodear.
@@ -126,6 +140,8 @@ func alumbra(p: Vector3) -> float:
 	var hay := 0.0
 	for l in _fuegos:
 		hay = maxf(hay, 0.85 * (1.0 - smoothstep(3.0, 17.0, l.global_position.distance_to(p))))
+	if vuelo != null and vuelo.paso == Vuelo.Paso.POSADO:
+		hay = maxf(hay, 0.9 * (1.0 - smoothstep(8.0, 26.0, vuelo.heli.global_position.distance_to(p))))
 	if hospital.con_luz:
 		if hospital.adentro(p):
 			hay = maxf(hay, 0.80)
@@ -296,7 +312,11 @@ func _pasar(nueva: Fase) -> void:
 				if g.en_pie and not g.en_panico:
 					g.huir(hospital.global_position, 60.0)
 			batalla.calmar()
-			juego.hud.avisar("Terminó la noche. %d de %d a salvo. Llama al helicóptero" % [a_salvo, Hospital.CIVILES], Colores.VERDE, 8.0)
+			if perdonado:
+				juego.hud.avisar("Lo dejaste ir. Insignia: Leyenda Fantasma", Hud.DORADO, 8.0)
+				juego.charlie_bravo("Va a contar lo que vio: la próxima vez patrullarán con miedo. %d de %d a salvo. Llama al helicóptero" % [a_salvo, Hospital.CIVILES])
+			else:
+				juego.hud.avisar("Terminó la noche. %d de %d a salvo. Llama al helicóptero" % [a_salvo, Hospital.CIVILES], Colores.VERDE, 8.0)
 
 
 # --- Los que atacan -----------------------------------------------------------------------
@@ -400,8 +420,6 @@ func _silencio(delta: float) -> void:
 			_pasar(Fase.FIN)
 		elif ultimo.global_position.distance_to(juego.jugador.global_position) > ESCAPA:
 			perdonado = true
-			juego.hud.avisar("Lo dejaste ir. Insignia: Leyenda Fantasma", Hud.DORADO, 7.0)
-			juego.charlie_bravo("Va a contar lo que vio. La próxima vez patrullarán con miedo")
 			ultimo.visible = false
 			juego.patrullas._borrar.call_deferred(ultimo)
 			ultimo = null
@@ -518,6 +536,7 @@ class Vuelo extends Node3D:
 	var heli := Helicoptero.new()
 	var gente: Array[Civil] = []
 	var subieron := 0
+	var _faro := OmniLight3D.new()
 	var _lugar := Vector3.ZERO
 	var _saldran := 0.0
 	var _tiros := 0.0
@@ -526,6 +545,12 @@ class Vuelo extends Node3D:
 	func _ready() -> void:
 		_lugar = Vector3(LZ.x, de.juego.mundo.altura(LZ.x, LZ.y), LZ.y)
 		add_child(heli)
+		# El faro de aterrizaje: alumbra la pista, y también a los que suben
+		_faro.light_color = Color(1.0, 0.93, 0.78)
+		_faro.omni_range = 30.0
+		_faro.omni_attenuation = 0.9
+		_faro.position = Vector3(0, 5.2, -3.0)
+		heli.add_child(_faro)
 		_poner(0.0)
 
 	func _poner(delta: float) -> void:
@@ -542,6 +567,7 @@ class Vuelo extends Node3D:
 				p += Vector3(-22.0 * smoothstep(1.0, 8.0, s) * s * 0.4, 3.4 * pow(s, 1.25), 1.9 * pow(maxf(0.0, s - 2.0), 2.1))
 				heli.rotation = Vector3(-0.18 * smoothstep(1.4, 4.0, s), PI * smoothstep(1.2, 5.0, s), 0.18 * sin(PI * smoothstep(1.2, 5.0, s)))
 		heli.position = p
+		_faro.light_energy = 2.6 * clampf(1.0 - (p.y - _lugar.y) / 45.0, 0.0, 1.0)
 		heli.girar(delta, de.juego.mundo.altura(p.x, p.z))
 		heli.oir(de.juego.jugador.global_position, delta)
 

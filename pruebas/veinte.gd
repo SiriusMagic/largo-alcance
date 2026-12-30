@@ -383,6 +383,8 @@ func escondite() -> void:
 		var si := x.escondido == &"cuerpo"
 		(caso[1] as Callable).call()
 		await t.esperar(0.2)
+		if not si or x.escondido != &"":
+			print("        antes %s, después %s, arma %s, cambio %.2f, recarga %.2f" % [si, x.escondido, juego.arma, juego._cambio, juego.recargando])
 		t.revisar(si and x.escondido == &"", "junto a un caído te tapas; %s te destapa" % caso[0])
 	# Un toque corto acostado te levanta, como siempre
 	juego.recargando = 0.0
@@ -560,7 +562,7 @@ func ultimo() -> void:
 	u.global_position += (u.global_position - j.global_position).normalized() * 170.0
 	await t.esperar(0.4)
 	t.revisar(e.perdonado and e.fase == Asedio.Fase.FIN, "si lo dejas ir, termina la noche")
-	t.revisar(Operaciones.cumplida(&"hospital_noche", juego) and Operaciones.pago(&"hospital_noche", juego) == 130000, "cumplida: paga $%d" % Operaciones.pago(&"hospital_noche", juego))
+	t.revisar(Operaciones.cumplida(&"hospital_noche", juego) and Operaciones.pago(&"hospital_noche", juego) == 60000, "cumplida: paga $%d" % Operaciones.pago(&"hospital_noche", juego))
 	var r := Operaciones.recogida(&"hospital_noche")
 	j.position = Vector3(r.x, juego.mundo.altura(r.x, r.y) + 0.1, r.y)
 	await t.esperar(0.2)

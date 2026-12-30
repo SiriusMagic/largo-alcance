@@ -25,7 +25,7 @@ const LISTA := {
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 100000, "por_uno": false, "gente": "500 hombres, de 20 en 20",
 		"texto": "Doce civiles en un hospital rodeado. Aguanta un día entero: el reloj corre rápido. Cobras según cuántos queden a salvo. Adentro hay suministros."},
-	&"hospital_noche": {"nombre": "Última guardia", "clase": &"asedio", "tipo": "El hospital, de noche", "guardias": true, "noche": true, "pago": 130000, "por_uno": false, "gente": "68 hombres, de 8 a 12 a la vez",
+	&"hospital_noche": {"nombre": "Última guardia", "clase": &"asedio", "tipo": "El hospital, de noche", "guardias": true, "noche": true, "pago": 60000, "por_uno": false, "gente": "68 hombres, de 8 a 12 a la vez",
 		"texto": "Cubre la evacuación de doce personas, aguanta el apagón y termina a oscuras, con la munición contada. Lleva visión nocturna y cuchillo."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.

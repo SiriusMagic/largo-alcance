@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Red Wings"
-config/version="0.19.0"
+config/version="0.20.0"
 run/main_scene="res://juego/carga.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false

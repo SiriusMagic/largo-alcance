@@ -30,13 +30,23 @@ En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, 
 
 El pasto se dobla con ráfagas que cruzan la ladera y se aplasta si te agachas o te acuestas encima; el viento no mueve la bala. Hay cabras, un perro, cuervos y águilas en el valle, y capibaras, jabalíes, un tapir, agutíes, guacamayos y ranas en la selva. Se asustan con tu ruido y con los disparos: las cabras corren cuesta abajo, las capibaras al río, y si tu tiro levanta una bandada a menos de 140 m, los que patrullan cerca van a mirar. En la selva las rocas grandes sirven para cubrirse. De lejos, cada árbol es una foto plana. CONFIGURACIÓN > Gráficos decide cuánto pasto hay, cómo se mueve y desde dónde empiezan esas fotos.
 
-Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000, y los dos grandes, $50 000 (Cacería) y $100 000 (Protector). Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000, y los tres grandes, $50 000 (Cacería), $60 000 (Última guardia) y $100 000 (Protector). Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
-Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta y su reparto de bolsillos, las mochilas van de 4×5 a 5×12 celdas, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
+Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta, y las mochilas van de 5×5 a 5×16 celdas sin reservar ninguna: lo que quepa entra en cualquier hueco y se usa desde ahí. Solo limitan el espacio y el peso, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
 
 Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
+
+## Lo que llegó en la 0.20.0
+
+- **Paredes que se rompen:** antes la pared no se miraba al decidir si un tiro te daba. Ahora cada tiro, tuyo o de ellos, la recorre: deja un hueco de entrada y otro de salida, pierde fuerza según el material y el arma, y a los pocos impactos se cae un pedazo por el que se ve y se dispara. La roca y lo grueso paran. Vale en todas las dificultades.
+- **Puntería por distancia:** de 180 a 260 m los enemigos solo suprimen, de 90 a 180 tiran espaciado y rodean, y de cerca son peligrosos. Aciertan menos de noche, si estás acostado, tapado u oculto, y si vienen corriendo.
+- **Última guardia:** el hospital de noche en tres fases: cubrir la evacuación, el apagón y el final a oscuras con la munición contada. De 8 a 12 enemigos a la vez; el resto de la guerra se oye y se ve lejos. Al último lo puedes dejar ir: ganas la insignia Leyenda Fantasma y en la próxima misión patrullan nerviosos.
+- **Esconderse en el suelo:** mantener ACOSTARSE te tapa con arena, escombros o junto a un caído. Moverte, recargar o disparar te destapa.
+- **Luz:** bajo el pulso se ve cuánta luz te da y cuánto te ocultas. Los enemigos traen linternas y lanzan bengalas de 15 segundos. El vidrio y los escombros crujen al pisarlos.
+- **Mochila sin bloqueos:** todo va en cualquier hueco, y las armas, el telémetro, las gafas y lo demás se usan desde ahí.
+- **Caminar con el telémetro abierto:** siguen la palanca, agacharse, acostarse y saltar.
 
 ## Lo que llegó en la 0.19.0
 
@@ -50,7 +60,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 - **Dificultad:** fácil, media, difícil y Ranger.
 - **Tus favoritas:** camuflajes, amuletos, calcomanías, retícula y largo del cañón.
 - **Granadas:** humo, gas, conmoción y cegadora.
-- **Blindaje por zonas:** 13 chalecos, hasta cuatro placas, y 9 mochilas con bolsillos por tipo de cosa.
+- **Blindaje por zonas:** 13 chalecos, hasta cuatro placas, y 9 mochilas.
 - **Cacería:** 200 hombres, de 20 en 20, y unos pastores que te encuentran. Decides si los dejas ir, los atas o abates al pastor adulto. El niño nunca es un blanco.
 - **Protector:** un hospital, 12 civiles y 500 hombres, de 20 en 20, durante un día del juego.
 - **Recolector de lluvia** y botones con tres distribuciones que se editan.
@@ -96,9 +106,12 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/recolector.gd` | El recolector de lluvia |
 | `juego/gente.gd`, `juego/cuaderno.gd` | Contactos, personaje, lobo solitario y el cuaderno |
 | `juego/apariencia.gd`, `juego/personalizar.gd` | Camuflajes, amuletos, calcomanías y largo del cañón |
-| `juego/blindaje.gd`, `juego/estante.gd` | Qué cubre cada chaleco, qué bolsillos trae cada mochila y su vitrina en la tienda |
+| `juego/blindaje.gd`, `juego/estante.gd` | Qué cubre cada chaleco, cuánto carga cada mochila y su vitrina en la tienda |
 | `juego/nube.gd` | El humo y el gas |
 | `juego/encargo.gd`, `juego/caceria.gd`, `juego/protector.gd`, `juego/hospital.gd`, `juego/civil.gd` | Los encargos por oleadas. `A_LA_VEZ` es cuántos enemigos hay a la vez |
+| `juego/asedio.gd` | Última guardia: las tres fases, los vuelos, la radio, el pánico y la batalla de lejos. `VIENEN` y `A_LA_VEZ_AHORA` son cuántos salen |
+| `juego/muralla.gd`, `juego/rotura.gd` | Cuánto aguanta cada material y cuánto atraviesa cada bala; los huecos, las grietas y los escombros |
+| `juego/exposicion.gd` | Cuánta luz te da, cuánto te ocultas y taparse en el suelo |
 | `juego/figura_enemigo.gd` | El modelo nuevo de los enemigos cercanos; los lejanos usan `figura_guardia.gd` |
 | `juego/destello.gd` | El chispazo de la bala en la roca |
 | `juego/gesto.gd`, `juego/tendido.gd` | Las manos al comer, beber y curarse, y la cama en el suelo |
