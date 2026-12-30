@@ -178,7 +178,7 @@ func _mover_sombra(mira: Vector2, delta: float) -> void:
 
 ## Baja y Media: una imagen al 25 % al encarar, y otra solo si giras mucho. Alta: al 35 %, cada tres cuadros.
 func _ver_afuera(mira: Vector2) -> void:
-	var fina := Ajustes.graficos >= 2
+	var fina := Ajustes.nivel() >= 2
 	var alto := deg_to_rad(Jugador.campo_primera())
 	var ancho := 2.0 * atan(tan(alto * 0.5) * size.x / size.y)
 	var girado := Vector2(angle_difference(_tomada.x, mira.x) / ancho, (mira.y - _tomada.y) / alto)

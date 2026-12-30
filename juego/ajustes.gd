@@ -217,6 +217,11 @@ static func _de_antes(c: ConfigFile) -> void:
 			c.set_value("ajustes", cual, antes[cual])
 
 
+## La calidad con la que se dibuja: la tuya, o la mínima si el juego abrió en modo seguro. La tuya no se toca.
+static func nivel() -> int:
+	return 0 if Arranque.seguro else graficos
+
+
 static func guardar() -> void:
 	var c := ConfigFile.new()
 	var guion := _guion()

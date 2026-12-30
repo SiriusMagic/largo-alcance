@@ -484,13 +484,49 @@ static func de_texto(texto: String) -> Campana:
 	return c
 
 
+const ANTERIOR := "user://campana.ant"     ## cómo estaba al abrir el juego: por si la de ahora se daña
+static var _con_respaldo := false
+
+## Se escribe entera aparte y luego se cambia por la buena: si el teléfono se apaga a la mitad, queda la de antes y no media partida.
 func guardar() -> void:
-	var f := FileAccess.open(ARCHIVO, FileAccess.WRITE)
-	if f != null:
-		f.store_string(a_texto())
+	var nueva := ARCHIVO + ".nueva"
+	var f := FileAccess.open(nueva, FileAccess.WRITE)
+	if f == null:
+		return
+	var bien := f.store_string(a_texto())
+	f.flush()
+	bien = bien and f.get_error() == OK
+	f.close()
+	if not bien:
+		return                            # sin espacio en el teléfono: se queda la que había
+	if not _con_respaldo and FileAccess.file_exists(ARCHIVO):
+		_con_respaldo = true
+		DirAccess.copy_absolute(ARCHIVO, ANTERIOR)
+	DirAccess.rename_absolute(nueva, ARCHIVO)
+
+
+## Si ese texto es una partida completa.
+static func sirve(texto: String) -> bool:
+	if not texto.strip_edges().ends_with("}"):
+		return false
+	var d: Variant = str_to_var(texto)
+	return d is Dictionary and d.get("version") == 1 and d.get("cuerpo") is Dictionary and d.get("ropa") is Dictionary and d.get("deposito") is Array and d.get("equipo") is Array
+
+
+## La partida guardada. Si está dañada, la de la vez anterior; la dañada queda aparte y nunca se pierde.
+static func leer_guardada() -> Campana:
+	if not FileAccess.file_exists(ARCHIVO):
+		return Campana.new()
+	var texto := FileAccess.get_file_as_string(ARCHIVO)
+	if sirve(texto):
+		return de_texto(texto)
+	DirAccess.copy_absolute(ARCHIVO, "user://campana-danada-%d.dat" % int(Time.get_unix_time_from_system()))
+	_con_respaldo = true                 # la dañada no pisa a la buena
+	texto = FileAccess.get_file_as_string(ANTERIOR) if FileAccess.file_exists(ANTERIOR) else ""
+	return de_texto(texto) if sirve(texto) else Campana.new()
 
 
 static func cargar() -> Campana:
-	var c := de_texto(FileAccess.get_file_as_string(ARCHIVO)) if FileAccess.file_exists(ARCHIVO) else Campana.new()
+	var c := leer_guardada()
 	c.presupuesto = maxi(c.presupuesto, DINERO_DE_PRUEBA)
 	return c

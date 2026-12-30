@@ -441,11 +441,11 @@ func detallar() -> void:
 			g.pide_fina = false
 			g.detallar(alto, se_ve)
 	# El modelo bueno es solo para los que se ven más grandes
-	if grandes.size() > FINOS[Ajustes.graficos]:
+	if grandes.size() > FINOS[Ajustes.nivel()]:
 		grandes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for i in grandes.size():
 		var g: Guardia = grandes[i][1]
-		g.pide_fina = i < (FINOS[Ajustes.graficos] as int)
+		g.pide_fina = i < (FINOS[Ajustes.nivel()] as int)
 		g.detallar(grandes[i][0], true)
 
 

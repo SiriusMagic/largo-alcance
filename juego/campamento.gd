@@ -68,7 +68,7 @@ func _ready() -> void:
 	add_child(_taller)
 	_mesa()
 	_taller.add_child(_rifle)
-	operador.detallado = true
+	operador.detallado = not Arranque.seguro
 	add_child(operador)
 	operador.position = OPERADOR
 	var suelo := PlaneMesh.new()

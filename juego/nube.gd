@@ -42,7 +42,7 @@ func contiene(p: Vector3) -> bool:
 func _ready() -> void:
 	vivas.append(self)
 	var r: float = RADIO[clase]
-	_humo.amount = 34 if Ajustes.graficos >= 1 else 24
+	_humo.amount = 34 if Ajustes.nivel() >= 1 else 24
 	_humo.lifetime = 7.0
 	_humo.explosiveness = 0.3
 	_humo.local_coords = false

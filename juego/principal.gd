@@ -123,12 +123,15 @@ var _voces := {}
 
 
 func _ready() -> void:
+	Arranque.paso("Leer tus ajustes")
 	Ajustes.leer()
 	aplicar_ajustes()
+	Arranque.paso("Leer tu partida")
 	if campana == null:
 		campana = Campana.cargar()
 	Ajustes.modo = &"inicio" if en_base else (&"campo" if campana.operacion == &"practica" else &"operaciones")
 	Ajustes.aplicar_sonido()
+	Arranque.paso("Preparar el terreno")
 	var lugar_es := &"valle" if en_base else Operaciones.mapa(campana.operacion)
 	mundo.mapa = lugar_es
 	clima.mapa = lugar_es
@@ -176,8 +179,10 @@ func _ready() -> void:
 		var d := jugador.position - b.position
 		b.rotation.y = atan2(d.x, d.z)
 	mundo.encargo = Operaciones.clase(campana.operacion) if en_encargo() else &""
+	Arranque.paso("Sembrar el valle")
 	mundo.construir(jugador.position, lugares)
-	mundo.calidad(Ajustes.graficos)
+	Arranque.paso("Poner el cielo y la gente")
+	mundo.calidad(Ajustes.nivel())
 	_cielo()
 	if en_encargo():
 		# Siempre te deja a 2 km de lo que buscas, y miras hacia allá
@@ -225,6 +230,7 @@ func _ready() -> void:
 	hud.vida = vida
 	hud.inventario = inventario
 	hud.fotos = pantalla_mochila._fotos
+	Arranque.paso("Preparar la mochila")
 	pantalla_mochila.juego = self
 	pantalla_mochila._fotos.retratar()
 	pantalla_mochila.cerrada.connect(func() -> void: get_tree().paused = false)
@@ -267,6 +273,7 @@ func _ready() -> void:
 	jugador.aterrizo.connect(func() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
+	Arranque.paso("Cargar los sonidos")
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
 			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
@@ -299,6 +306,7 @@ func _ready() -> void:
 		aciertos = guardado.get_value("record", "aciertos", 0)
 	_rehacer_tarjeta()
 	poner_hora(campana.hora())
+	Arranque.paso("Montar la base")
 	if en_base:
 		campamento = Campamento.new()
 		campamento.juego = self
@@ -320,6 +328,20 @@ func _ready() -> void:
 		var baja := Operaciones.bajada(campana.operacion)
 		insercion.lugar = Vector3(baja.x, mundo.altura(baja.x, baja.y), baja.y)
 		add_child(insercion)
+	if Arranque.abriendo():
+		_terminar_de_abrir()
+
+
+## Dibujar por primera vez es lo que más le pide al teléfono: solo después de unos cuadros se da por abierto.
+func _terminar_de_abrir() -> void:
+	Arranque.paso("Dibujar la base")
+	for i in 20:
+		await get_tree().process_frame
+	Arranque.paso("Primeros segundos")
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	Arranque.terminar()
+	if Arranque.seguro and is_instance_valid(hud):
+		hud.avisar("Modo seguro: gráficos al mínimo hasta que cierres el juego", Hud.AMBAR, 6.0)
 
 
 # --- La salida de noche --------------------------------------------------------
@@ -571,13 +593,13 @@ func llamar_helicoptero() -> void:
 
 
 func aplicar_ajustes() -> void:
-	var g: Array = Ajustes.GRAFICOS[Ajustes.graficos]
+	var g: Array = Ajustes.GRAFICOS[Ajustes.nivel()]
 	Engine.max_fps = Ajustes.fps
 	# La base dibuja la cuarta parte que el valle: ahí siempre va nítida, con los bordes suaves
-	get_viewport().scaling_3d_scale = 1.0 if en_base else g[1]
-	get_viewport().msaa_3d = (Viewport.MSAA_2X if Ajustes.graficos == 0 else Viewport.MSAA_4X) if en_base else g[2]
+	get_viewport().scaling_3d_scale = 1.0 if en_base and not Arranque.seguro else g[1]
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Arranque.seguro else (Viewport.MSAA_2X if Ajustes.nivel() == 0 else Viewport.MSAA_4X) if en_base else g[2]
 	if mundo != null and mundo.cesped != null:
-		mundo.calidad(Ajustes.graficos)
+		mundo.calidad(Ajustes.nivel())
 
 
 # --- Mapa --------------------------------------------------------------------------
@@ -1029,6 +1051,8 @@ func _recargar_escena() -> void:
 
 ## Guarda al salir de la app, y el botón Atrás del teléfono hace lo mismo que el de la pantalla.
 func _notification(que: int) -> void:
+	if que == NOTIFICATION_APPLICATION_PAUSED or que == NOTIFICATION_APPLICATION_RESUMED:
+		Arranque.en_pausa(que == NOTIFICATION_APPLICATION_PAUSED)
 	if not is_node_ready():
 		return
 	if que == NOTIFICATION_APPLICATION_PAUSED and en_base:

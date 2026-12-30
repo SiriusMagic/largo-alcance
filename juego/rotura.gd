@@ -27,7 +27,7 @@ var _nubes := 0
 func _ready() -> void:
 	viva = self
 	top_level = true
-	var q: int = clampi(Ajustes.graficos, 0, 3)
+	var q: int = clampi(Ajustes.nivel(), 0, 3)
 	_preparar(_huecos, _cuadro(), _calca(false), HUECOS[q])
 	_preparar(_grietas, _cuadro(), _calca(true), GRIETAS[q])
 	var piedra := Molde.bloque(Vector3(1.0, 0.62, 0.8), 3.4)
@@ -169,7 +169,7 @@ func polvo(p: Vector3, n: Vector3, color: Color, tam: float) -> void:
 ## Un pedazo que se viene abajo: siete trozos que caen, ruedan un poco y se quedan.
 func caer(p: Vector3, va: Vector3, datos: Dictionary, suelo: float) -> void:
 	_restos.visible = true
-	var cuantos := 4 + clampi(Ajustes.graficos, 0, 3)
+	var cuantos := 4 + clampi(Ajustes.nivel(), 0, 3)
 	for i in cuantos:
 		var tam := randf_range(0.07, 0.19)
 		var c: Color = (datos.resto as Color) * randf_range(0.8, 1.15)

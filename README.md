@@ -38,6 +38,12 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.20.1
+
+- Si el juego se cierra al abrir, la próxima vez dice en qué paso se quedó, con un informe para copiar y un modo seguro con los gráficos al mínimo (`juego/arranque.gd`).
+- La partida se copia antes de que la abra una versión nueva, se guarda sin dejarla nunca a medias y, si se daña, abre la anterior.
+- Al cambiar de versión se borran los sombreadores ya preparados: el teléfono los vuelve a hacer.
+
 ## Lo que llegó en la 0.20.0
 
 - **Paredes que se rompen:** antes la pared no se miraba al decidir si un tiro te daba. Ahora cada tiro, tuyo o de ellos, la recorre: deja un hueco de entrada y otro de salida, pierde fuerza según el material y el arma, y a los pocos impactos se cae un pedazo por el que se ve y se dispara. La roca y lo grueso paran. Vale en todas las dificultades.
