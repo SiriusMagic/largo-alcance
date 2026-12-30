@@ -132,6 +132,11 @@ const EQUIPO := {
 	&"blindado_oculto": {"nombre": "Chaleco blindado oculto", "categoria": &"chaleco", "kilos": 1.30, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.10, "aguanta": 70.0, "bolsas": Vector2i(3, 1), "nivel": 1, "material": "Aramida fina", "hace_ver": "Liviano y con solo dos bolsillos separados", "precio": 420, "tono": Color("2e3134")},
 	&"blindado_liso": {"nombre": "Chaleco blindado liso", "categoria": &"chaleco", "kilos": 3.10, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.36, "aguanta": 160.0, "bolsas": Vector2i(2, 2), "nivel": 4, "material": "Aramida", "hace_ver": "Protege bien y es sin bolsillos: solo una bolsa interior de 2×2", "precio": 980, "tono": Color("4f5a3a")},
 	&"blindado_asalto": {"nombre": "Chaleco blindado de asalto", "categoria": &"chaleco", "kilos": 5.20, "w": 3, "h": 4, "ranura": &"chaleco", "protege": 0.55, "aguanta": 240.0, "bolsas": Vector2i(5, 4), "nivel": 6, "material": "Aramida y acero", "hace_ver": "El que más protege, con cuello y hombreras. 3 portacargadores, 4 bolsillos y una bolsa ancha", "precio": 2350, "tono": Color("4a4a3c")},
+	&"porta_minimo": {"nombre": "Portaplacas mínimo", "categoria": &"chaleco", "kilos": 0.85, "w": 3, "h": 2, "ranura": &"chaleco", "protege": 0.10, "aguanta": 65.0, "bolsas": Vector2i(2, 2), "nivel": 1, "material": "Nailon fino", "hace_ver": "Solo sostiene dos placas y dos cargadores. El más liviano con placas", "precio": 360, "tono": Color("34363a")},
+	&"porta_cuatro": {"nombre": "Portaplacas de cuatro placas", "categoria": &"chaleco", "kilos": 2.60, "w": 3, "h": 3, "ranura": &"chaleco", "protege": 0.25, "aguanta": 140.0, "bolsas": Vector2i(5, 4), "nivel": 3, "material": "Nailon y aramida", "hace_ver": "Placas al frente, atrás y en los dos costados. 4 portacargadores", "precio": 1650, "tono": Color("84693f")},
+	&"blindado_mangas": {"nombre": "Chaleco con mangas blindadas", "categoria": &"chaleco", "kilos": 4.60, "w": 3, "h": 4, "ranura": &"chaleco", "protege": 0.36, "aguanta": 190.0, "bolsas": Vector2i(5, 3), "nivel": 4, "material": "Aramida", "hace_ver": "Cubre también los hombros y los antebrazos", "precio": 1980, "tono": Color("4f5a3a")},
+	&"blindado_completo": {"nombre": "Armadura de asalto completa", "categoria": &"chaleco", "kilos": 7.80, "w": 3, "h": 4, "ranura": &"chaleco", "protege": 0.45, "aguanta": 260.0, "bolsas": Vector2i(5, 4), "nivel": 5, "material": "Aramida y acero", "hace_ver": "Del cuello a las piernas, con cuatro placas. Pesa: vas más lento", "precio": 3900, "tono": Color("34363a")},
+	&"blindado_explosivos": {"nombre": "Traje antiexplosivos", "categoria": &"chaleco", "kilos": 14.0, "w": 3, "h": 4, "ranura": &"chaleco", "protege": 0.55, "aguanta": 420.0, "bolsas": Vector2i(2, 1), "nivel": 6, "explosion": 0.75, "material": "Aramida gruesa", "hace_ver": "Lo que más cubre: una explosión cerca duele 75 % menos. Casi sin bolsillos", "precio": 6200, "tono": Color("34363a")},
 	&"auricular_basico": {"nombre": "Auricular sencillo", "categoria": &"chaleco", "kilos": 0.22, "w": 2, "h": 2, "ranura": &"oidos", "oye": 25.0, "aisla": 0.15, "hace_ver": "Oyes pasos a 25 m", "precio": 180},
 	&"auricular_pro": {"nombre": "Auricular de reconocimiento", "categoria": &"chaleco", "kilos": 0.42, "w": 2, "h": 2, "ranura": &"oidos", "oye": 70.0, "aisla": 0.60, "hace_ver": "Oyes pasos a 70 m, aun con lluvia", "precio": 1250},
 	&"orejeras": {"nombre": "Orejeras de tiro", "categoria": &"chaleco", "kilos": 0.30, "w": 2, "h": 2, "ranura": &"oidos", "oye": 0.0, "aisla": 0.80, "hace_ver": "Casi no oyes tus tiros, pero tampoco los pasos", "precio": 95},
@@ -159,10 +164,14 @@ const EQUIPO := {
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
 	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 5), "limite": 55.0, "soporte": false, "hace_ver": "4×5: 20 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
-	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 7), "limite": 70.0, "soporte": true, "hace_ver": "4×7: 28 celdas, con soporte para el panel solar", "precio": 390},
-	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 80.0, "soporte": true, "hace_ver": "5×7: 35 celdas y aguanta 10 kg más, con soporte para el panel", "precio": 760},
-	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 6), "limite": 62.0, "soporte": false, "hace_ver": "4×6: 24 celdas. Alta y angosta, sin soporte para el panel", "precio": 260},
-	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 5), "limite": 66.0, "soporte": true, "hace_ver": "5×5: 25 celdas. Ancha y baja: entran armas cortas acostadas", "precio": 330},
+	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 8), "limite": 70.0, "soporte": true, "hace_ver": "28 celdas, bolsillos para granadas y aparatos, y soporte para el panel solar", "precio": 390},
+	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 9), "limite": 80.0, "soporte": true, "hace_ver": "35 celdas, una funda de placa y bolsillos. Aguanta 10 kg más", "precio": 760},
+	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 7), "limite": 62.0, "soporte": false, "hace_ver": "24 celdas y bolsillos. Alta y angosta, sin soporte para el panel", "precio": 260},
+	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 6), "limite": 66.0, "soporte": true, "hace_ver": "25 celdas y una fila aparte para lo de curar", "precio": 330},
+	&"mochila_municion": {"nombre": "Mochila de munición (40 L)", "categoria": &"mochila", "kilos": 2.00, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 84.0, "soporte": true, "hace_ver": "Cinco cargadores a mano, granadas y 20 celdas", "precio": 640},
+	&"mochila_arma": {"nombre": "Mochila con funda de arma (45 L)", "categoria": &"mochila", "kilos": 2.70, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 8), "limite": 82.0, "soporte": true, "hace_ver": "Llevas un arma larga más, en su propia funda", "precio": 820},
+	&"mochila_blindada": {"nombre": "Mochila de placas (38 L)", "categoria": &"mochila", "kilos": 2.20, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 9), "limite": 80.0, "soporte": true, "hace_ver": "Dos placas de repuesto en sus fundas y 24 celdas", "precio": 700},
+	&"mochila_expedicion": {"nombre": "Mochila de expedición (80 L)", "categoria": &"mochila", "kilos": 3.60, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 12), "limite": 95.0, "soporte": true, "hace_ver": "La más grande: 45 celdas y de todo en su sitio. Pesa bastante", "precio": 1480},
 	&"panel_chico": {"nombre": "Panel solar 6 W", "categoria": &"tactico", "kilos": 0.28, "w": 1, "h": 2, "ranura": &"panel", "vatios": 6.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 240},
 	&"panel_solar": {"nombre": "Panel solar 10 W", "categoria": &"tactico", "kilos": 0.45, "w": 1, "h": 2, "ranura": &"panel", "vatios": 10.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 480},
 	&"panel_grande": {"nombre": "Panel solar 15 W", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"panel", "vatios": 15.0, "hace_ver": "Carga rápido, pero pesa el doble", "precio": 890},
@@ -237,6 +246,20 @@ const BOLSAS := {
 	&"pechera_cuatro": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 1, 2), &"cargador"]],
 	&"pechera_alforjas": [[Rect2i(0, 0, 2, 3), &"bolsa"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 3), &"bolsa"]],
 	&"blindado_oculto": [[Rect2i(0, 0, 1, 1), &"bolsillo"], [Rect2i(2, 0, 1, 1), &"bolsillo"]],
+	&"porta_minimo": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"]],
+	&"porta_cuatro": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 1, 1), &"bolsillo"], [Rect2i(4, 1, 1, 1), &"bolsillo"], [Rect2i(0, 2, 3, 2), &"bolsa"], [Rect2i(3, 2, 2, 1), &"bolsillo"], [Rect2i(3, 3, 2, 1), &"bolsillo"]],
+	&"blindado_mangas": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 2), &"bolsa"], [Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(4, 2, 1, 1), &"bolsillo"]],
+	&"blindado_completo": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 1, 2), &"cargador"], [Rect2i(0, 2, 2, 2), &"bolsa"], [Rect2i(3, 2, 2, 2), &"bolsa"], [Rect2i(2, 2, 1, 1), &"bolsillo"]],
+	&"blindado_explosivos": [[Rect2i(0, 0, 1, 1), &"bolsillo"], [Rect2i(1, 0, 1, 1), &"bolsillo"]],
+	# Las mochilas: el cuerpo va arriba y los bolsillos con nombre, abajo. Así lo guardado en una partida vieja queda donde estaba
+	&"mochila_patrulla": [[Rect2i(0, 0, 4, 6), &"bolsa"], [Rect2i(0, 6, 2, 1), &"arrojadizos"], [Rect2i(2, 6, 2, 1), &"especiales"]],
+	&"mochila_cuadrada": [[Rect2i(0, 0, 5, 5), &"bolsa"], [Rect2i(0, 5, 5, 1), &"medicina"]],
+	&"mochila_media": [[Rect2i(0, 0, 4, 7), &"bolsa"], [Rect2i(0, 7, 2, 1), &"arrojadizos"], [Rect2i(2, 7, 2, 1), &"especiales"]],
+	&"mochila_grande": [[Rect2i(0, 0, 5, 7), &"bolsa"], [Rect2i(0, 7, 2, 2), &"placas"], [Rect2i(2, 7, 3, 1), &"arrojadizos"], [Rect2i(2, 8, 3, 1), &"especiales"]],
+	&"mochila_municion": [[Rect2i(0, 0, 5, 4), &"bolsa"], [Rect2i(0, 4, 1, 2), &"cargador"], [Rect2i(1, 4, 1, 2), &"cargador"], [Rect2i(2, 4, 1, 2), &"cargador"], [Rect2i(3, 4, 1, 2), &"cargador"], [Rect2i(4, 4, 1, 2), &"cargador"], [Rect2i(0, 6, 3, 1), &"arrojadizos"], [Rect2i(3, 6, 2, 1), &"especiales"]],
+	&"mochila_arma": [[Rect2i(0, 0, 2, 7), &"arma"], [Rect2i(2, 0, 3, 7), &"bolsa"], [Rect2i(0, 7, 2, 1), &"arrojadizos"], [Rect2i(2, 7, 3, 1), &"especiales"]],
+	&"mochila_blindada": [[Rect2i(0, 0, 4, 6), &"bolsa"], [Rect2i(0, 6, 2, 2), &"placas"], [Rect2i(2, 6, 2, 2), &"placas"], [Rect2i(0, 8, 2, 1), &"arrojadizos"], [Rect2i(2, 8, 2, 1), &"especiales"]],
+	&"mochila_expedicion": [[Rect2i(0, 0, 5, 9), &"bolsa"], [Rect2i(0, 9, 2, 2), &"placas"], [Rect2i(2, 9, 1, 2), &"cargador"], [Rect2i(3, 9, 1, 2), &"cargador"], [Rect2i(4, 9, 1, 2), &"cargador"], [Rect2i(0, 11, 2, 1), &"arrojadizos"], [Rect2i(2, 11, 2, 1), &"especiales"], [Rect2i(4, 11, 1, 1), &"llaves"]],
 	&"blindado_liso": [[Rect2i(0, 0, 2, 2), &"bolsa"]],
 	&"blindado_asalto": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 1), &"bolsillo"], [Rect2i(3, 1, 1, 1), &"bolsillo"], [Rect2i(4, 1, 1, 1), &"bolsillo"], [Rect2i(0, 2, 3, 2), &"bolsa"], [Rect2i(4, 2, 1, 1), &"bolsillo"]],
 }
@@ -891,9 +914,23 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 			for k in 3:
 				m.poner(Molde.bloque(Vector3(0.80, 0.05, 0.04), 4.0), correa, Transform3D(Basis(Vector3.BACK, 0.6 if k % 2 == 0 else -0.6), Vector3(0, 0.62, 0.40)))
 			return Vector3(8, -24, 0)
-		&"mochila_ligera", &"mochila_media", &"mochila_grande":
-			var g: float = {&"mochila_ligera": 0.80, &"mochila_media": 1.0, &"mochila_grande": 1.18}[id]
-			var tela := Colores.tela({&"mochila_ligera": Color("6d6a55"), &"mochila_media": Color("5a5f43"), &"mochila_grande": Color("4b4a3a")}[id], 1.4)
+		&"mochila_ligera", &"mochila_media", &"mochila_grande", &"mochila_municion", &"mochila_arma", &"mochila_blindada", &"mochila_expedicion":
+			var g: float = {&"mochila_ligera": 0.80, &"mochila_grande": 1.18, &"mochila_municion": 0.92, &"mochila_expedicion": 1.32}.get(id, 1.0)
+			var tela := Colores.tela({&"mochila_ligera": Color("6d6a55"), &"mochila_media": Color("5a5f43"), &"mochila_grande": Color("4b4a3a"), &"mochila_municion": Color("7b6541"), &"mochila_arma": Color("3c4148"), &"mochila_blindada": Color("2f3336"), &"mochila_expedicion": Color("3f5563")}[id], 1.4)
+			match id:
+				&"mochila_municion":
+					for x: float in [-0.56, -0.28, 0.0, 0.28, 0.56]:
+						m.poner(Molde.bloque(Vector3(0.22, 0.42, 0.16), 6.0), Colores.metal(), Transform3D(Basis(), Vector3(x, 0.10, 0.62)))
+						m.poner(Molde.bloque(Vector3(0.25, 0.42, 0.22), 6.0), Colores.tela(Color("5d4b2e"), 1.4), Transform3D(Basis(), Vector3(x, -0.12, 0.62)))
+				&"mochila_arma":
+					# La funda del arma, atravesada a lo alto
+					m.poner(Molde.tubo([[-1.55, 0.16, 0.13], [-1.40, 0.22, 0.17], [0.80, 0.20, 0.15], [1.70, 0.11, 0.09], [1.78, 0.07, 0.06]], 3.0, 18), Colores.tela(Color("23262a"), 1.4), Transform3D(Basis(Vector3.BACK, 0.10), Vector3(0.40, 0.0, 0.66)))
+				&"mochila_blindada":
+					for x: float in [-0.30, 0.30]:
+						m.poner(Molde.bloque(Vector3(0.52, 0.66, 0.14), 8.0), Colores.liso(Color("5b5f63"), 0.6), Transform3D(Basis(), Vector3(x, 0.02, 0.66)))
+				&"mochila_expedicion":
+					m.poner(Molde.tubo([[-0.86, 0.22, 0.22], [0.86, 0.22, 0.22]], 2.0, 18), Colores.tela(Color("b0532b"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 1.52, 0.0)))
+					m.poner(Molde.tubo([[-0.86, 0.20, 0.20], [0.86, 0.20, 0.20]], 2.0, 18), Colores.tela(Color("6d6a55"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, -1.52, 0.1)))
 			var correa := Colores.tela(Color("2b2d2a"), 1.4)
 			m.poner(Molde.tubo([[-1.15 * g, 0.66, 0.36], [-1.0 * g, 0.74, 0.44], [0.55 * g, 0.72, 0.42], [0.95 * g, 0.58, 0.34], [1.08 * g, 0.40, 0.22]], 3.6, 26), tela)
 			m.poner(Molde.bloque(Vector3(1.05, 0.85 * g, 0.28), 8.0), tela, Transform3D(Basis(), Vector3(0, -0.45 * g, 0.48)))

@@ -12,6 +12,8 @@ var bloques: Array = []           ## las bolsas de un chaleco: [dónde, para qu�
 var solo := ""                    ## si no está vacío, solo entra lo de esa clase: las llaves en el llavero, las ópticas en su estuche
 var maximo := 0                   ## si no es cero, cuántas cosas entran como mucho
 var amontona := false             ## el depósito: lo idéntico y sin estado propio se junta sin tope
+var de_torso: Contenedor          ## solo en los sitios de placas: el chaleco que las sostiene
+var pide_placas := 0              ## y cuántas placas tiene que aguantar ese chaleco para que este sitio exista
 var interior := false             ## es lo de adentro de una mochila, un chaleco o una caja: ahí no entra otra con cosas
 var ocultos: Array[Objeto] = []   ## lo que falta descubrir de lo ajeno, en orden
 ## Lo propio ya está ordenado; lo ajeno hay que registrarlo
@@ -52,7 +54,16 @@ func en(celda: Vector2i) -> Objeto:
 	return null
 
 
+## Un sitio de placa existe si el chaleco puesto sostiene tantas. Sin chaleco, solo quedan los dos de siempre.
+func sostiene() -> bool:
+	if de_torso == null:
+		return true
+	return pide_placas < 4 if de_torso.objetos.is_empty() else Blindaje.placas(de_torso.objetos[0].id) >= pide_placas
+
+
 func cabe(o: Objeto, celda: Vector2i) -> bool:
+	if de_torso != null and not sostiene():
+		return false
 	if ranura != &"" and (not es_para(o.dato("ranura")) or objetos.any(func(p: Objeto) -> bool: return p != o)):
 		return false
 	if not _es_de_aqui(o):
@@ -93,7 +104,19 @@ func tope(o: Objeto) -> int:
 
 ## Al portacargador solo van cargadores, balas y granadas; a lo demás, lo que quepa.
 static func va_en(o: Objeto, que: StringName) -> bool:
-	return que != &"cargador" or o.es_cargador() or o.tipo_de_caja() != &"" or Granada.CUALES.has(o.id)
+	match que:
+		&"cargador": return o.es_cargador() or o.tipo_de_caja() != &"" or Granada.CUALES.has(o.id)
+		&"placas": return o.dato("ranura") == &"placa"
+		&"arrojadizos": return Granada.CUALES.has(o.id) or o.id == &"bengala"
+		&"llaves": return o.dato("abre") != null or o.id == &"libreta"
+		&"arma": return o.es_arma()
+		&"medicina": return o.categoria() == &"medicina"
+		&"especiales": return o.categoria() == &"tactico" and o.dato("abre") == null
+	return true
+
+
+## Los bolsillos que son solo para una clase de cosa: esa cosa los busca primero.
+const DE_UNA_COSA: Array[StringName] = [&"placas", &"arrojadizos", &"llaves", &"arma", &"medicina", &"especiales"]
 
 
 ## Para qué es la bolsa de esa celda.
@@ -127,6 +150,13 @@ func hueco(o: Objeto, con_giro := true) -> Vector2i:
 
 
 func _primer_hueco(o: Objeto) -> Vector2i:
+	for b: Array in bloques:
+		if b[1] in DE_UNA_COSA and va_en(o, b[1]):
+			var r: Rect2i = b[0]
+			for y in r.size.y:
+				for x in r.size.x:
+					if cabe(o, r.position + Vector2i(x, y)):
+						return r.position + Vector2i(x, y)
 	if not bloques.is_empty() or ranura != &"" or ancho * alto < 40:
 		for y in alto:
 			for x in ancho:

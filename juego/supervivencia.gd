@@ -214,7 +214,7 @@ func abatido() -> bool:
 
 ## Dónde pega un tiro: casi siempre al bulto.
 static func zona_al_azar(azar := randf()) -> StringName:
-	for par: Array in [[&"torax", 0.36], [&"estomago", 0.18], [&"brazo_izq", 0.10], [&"brazo_der", 0.10], [&"pierna_izq", 0.10], [&"pierna_der", 0.10]]:
+	for par: Array in [[&"torax", 0.42], [&"estomago", 0.22], [&"brazo_izq", 0.07], [&"brazo_der", 0.07], [&"pierna_izq", 0.07], [&"pierna_der", 0.07]]:
 		azar -= par[1]
 		if azar < 0.0:
 			return par[0]

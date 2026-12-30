@@ -13,7 +13,7 @@ const SALTO := 0.28                  ## lo que tarda en llegar a la parte que to
 const SOSTENER := 0.16               ## segundos con el dedo quieto para levantar algo de una lista
 const ACCIONES := {&"abrir": "ABRIR", &"doblar": "DOBLAR", &"desdoblar": "DESDOBLAR", &"usar": "USAR", &"fijar": "FIJAR", &"girar": "GIRAR", &"soltar": "SOLTAR",
 	&"guardar": "GUARDAR", &"cargar": "CARGAR", &"recargar_cargador": "LLENAR", &"quitar_municion": "VACIAR",
-	&"poner": "EQUIPAR", &"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"ordenar": "ORDENAR TODO"}
+	&"poner": "EQUIPAR", &"al_frente": "AL FRENTE", &"a_la_espalda": "A LA ESPALDA", &"al_costado": "AL COSTADO", &"ordenar": "ORDENAR TODO"}
 const FONDO := Color("14181b")
 const LINEA := Color(0.55, 0.60, 0.62, 0.30)
 const SEGUNDOS_BALA := 0.38         ## meter o sacar una bala del cargador
@@ -380,10 +380,10 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 				if inv.chaleco.ancho * inv.chaleco.alto > 0:
 					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"chaleco"] + arriba + 21), bolsas_en_palabras(inv.chaleco), 20, APAGADO])
 					_boton_de_lista(&"orden_chaleco", Rect2(caja.end.x - 128, _puntos[&"chaleco"] + arriba + 2, 128, 34))
-				y = _pieza_y_celdas(y, celda, [[inv.torso, 1.7, "Chaleco", &"chaleco"], [inv.frente, 1.2, "Placa frente", &"placa_ceramica"], [inv.espalda, 1.2, "Placa atrás", &"placa_ceramica"]], inv.chaleco)
+				y = _pieza_y_celdas(y, celda, [[inv.torso, 1.7, "Chaleco", &"chaleco"], [inv.frente, 1.2, "Placa frente", &"placa_ceramica"], [inv.espalda, 1.2, "Placa atrás", &"placa_ceramica"]] + ([[inv.costado_izq, 1.2, "Costado izq.", &"placa_ceramica"], [inv.costado_der, 1.2, "Costado der.", &"placa_ceramica"]] if inv.costado_izq.sostiene() else []), inv.chaleco)
 			&"mochila":
 				if inv.mochila.ancho * inv.mochila.alto > 0:
-					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"mochila"] + arriba + 21), "%d×%d: %d celdas" % [inv.mochila.ancho, inv.mochila.alto, inv.mochila.ancho * inv.mochila.alto], 20, APAGADO])
+					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"mochila"] + arriba + 21), _celdas_en_palabras(inv.mochila), 20, APAGADO])
 					_boton_de_lista(&"orden_mochila", Rect2(caja.end.x - 128, _puntos[&"mochila"] + arriba + 2, 128, 34))
 				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"]], inv.mochila)
 			&"fuerte":
@@ -432,6 +432,17 @@ func _pieza_y_celdas(y: float, celda: float, lista: Array, c: Contenedor) -> flo
 	if c.ancho * c.alto > 0:
 		abajo = maxf(abajo, _cuadricula(c, y, celda, ancho + 12.0))
 	return abajo
+
+
+## Lo de la mochila: las celdas de siempre y, aparte, sus bolsillos con nombre.
+static func _celdas_en_palabras(c: Contenedor) -> String:
+	var suyas := c.ancho * c.alto
+	var aparte := 0
+	for b: Array in c.bloques:
+		if b[1] != &"bolsa":
+			aparte += 1
+			suyas -= (b[0] as Rect2i).get_area()
+	return "%d celdas%s" % [suyas, "" if aparte == 0 else " y %d bolsillos" % aparte]
 
 
 ## Lo que tiene el chaleco, dicho corto: "3 cargadores, 2 bolsas y 5 bolsillos".
@@ -961,6 +972,8 @@ func hacer(accion: StringName) -> void:
 			poner_placa(o, inv.frente)
 		&"a_la_espalda":
 			poner_placa(o, inv.espalda)
+		&"al_costado":
+			poner_placa(o, inv.costado_izq if inv.costado_izq.objetos.is_empty() else inv.costado_der)
 		&"soltar":
 			if c in [inv.torso, inv.espaldar] and not inv.quitar_pieza(c, null, Vector2i.ZERO, true):
 				avisar(_estorban(), LED)
@@ -1191,6 +1204,14 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
 	for b: Array in c.bloques:
 		var sitio: Rect2i = b[0]
+		if b[1] == &"bolsa" and sitio.get_area() > 12:
+			# El cuerpo de la mochila: una cuadrícula corriente
+			for y in sitio.size.y:
+				for x in sitio.size.x:
+					var una := Rect2(esquina + Vector2(sitio.position + Vector2i(x, y)) * _celda, Vector2.ONE * _celda)
+					draw_rect(una, Color(0.075, 0.09, 0.10, 0.96))
+					draw_rect(una, Color(LINEA, 0.17), false, 1)
+			continue
 		var caja := Rect2(esquina + Vector2(sitio.position) * _celda, Vector2(sitio.size) * _celda).grow(-3)
 		var tono: Color = {&"cargador": Color(0.145, 0.140, 0.105, 1), &"bolsa": Color(0.105, 0.125, 0.120, 1)}.get(b[1], Color(0.10, 0.118, 0.132, 1))
 		draw_style_box(_borde(tono, Color(0.52, 0.50, 0.40, 0.55) if b[1] == &"cargador" else Color(LINEA, 0.45), 1, 4), caja)
@@ -1205,6 +1226,12 @@ func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
 		match b[1]:
 			&"cargador": Iconos.cargador(self, caja.get_center(), _celda * 0.30, sombra)
 			&"bolsa": Iconos.maletin(self, caja.get_center(), _celda * 0.34, sombra)
+			&"placas": Iconos.placa(self, caja.get_center(), _celda * 0.34, sombra)
+			&"arrojadizos": Iconos.granada(self, caja.get_center(), _celda * 0.34, sombra)
+			&"llaves": Iconos.llave(self, caja.get_center(), _celda * 0.30, sombra)
+			&"arma": Iconos.rifle(self, caja.get_center(), _celda * 0.60, sombra)
+			&"medicina": Iconos.cruz(self, caja.get_center(), _celda * 0.30, sombra)
+			&"especiales": Iconos.rayo(self, caja.get_center(), _celda * 0.30, sombra)
 
 
 func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:

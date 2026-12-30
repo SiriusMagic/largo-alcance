@@ -1214,11 +1214,11 @@ func _vida_y_placas() -> void:
 		var late := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.007)
 		_texto(alerta, Vector2(caja.get_center().x + 14 * e, caja.end.y - 3 * e), int(17 * e), Color(LED if vida.salud < 30.0 else AMBAR, late), true)
 	var placas: Array[Objeto] = []
-	for donde: Contenedor in [inventario.frente, inventario.espalda]:
+	for donde: Contenedor in ([inventario.frente, inventario.espalda, inventario.costado_izq, inventario.costado_der] if inventario.costado_izq.sostiene() else [inventario.frente, inventario.espalda]):
 		placas.append(donde.objetos[0] if not donde.objetos.is_empty() else null)
 	var suma := 0.0
 	for p in placas:
-		suma += p.estado * 0.5 if p != null else 0.0
+		suma += p.estado / placas.size() if p != null else 0.0
 	var x := caja.position.x + 62 * e
 	var largo := caja.size.x - 66 * e
 	var ya := caja.position.y + 12 * e
@@ -1227,8 +1227,8 @@ func _vida_y_placas() -> void:
 	_texto_en(str(roundi(suma)), Vector2(caja.position.x + 23 * e, ya), int(21 * e), LETRA, true)
 	Iconos.cruz(self, Vector2(caja.position.x + 9 * e, yb), 9 * e, LETRA)
 	_texto_en(str(roundi(vida.salud)), Vector2(caja.position.x + 23 * e, yb), int(21 * e), LED if vida.salud < 30.0 else LETRA, true)
-	var medio := (largo - 6) * 0.5
-	for i in 2:
+	var medio := (largo - 6 * (placas.size() - 1)) / placas.size()
+	for i in placas.size():
 		var tramo := Rect2(x + i * (medio + 6), ya - 5 * e, medio, 10 * e)
 		draw_rect(tramo.grow(1.5), Color(0, 0, 0, 0.45))
 		if placas[i] != null:

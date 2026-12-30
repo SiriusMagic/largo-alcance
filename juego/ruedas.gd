@@ -57,9 +57,9 @@ static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 			j.campana.elegidos[cual] = id
 			herramienta(j, id)
 		&"placas":
-			var o := _placa_de(j, String(id).trim_prefix("frente_").trim_prefix("espalda_"))
+			var o := _placa_de(j, String(id).get_slice("_", 1))
 			if o != null:
-				j.poner_placa(o, j.inventario.frente if String(id).begins_with("frente_") else j.inventario.espalda)
+				j.poner_placa(o, {"frente": j.inventario.frente, "espalda": j.inventario.espalda, "izq": j.inventario.costado_izq, "der": j.inventario.costado_der}[String(id).get_slice("_", 0)])
 		&"recarga":
 			# De apuro es para una vez; el tipo de cargador queda puesto
 			if id != &"apuro":
@@ -157,6 +157,11 @@ static func _placa_de(j: Principal, clave: String) -> Objeto:
 static func _placas(j: Principal) -> Array[Dictionary]:
 	var lista: Array[Dictionary] = []
 	var hay := placas_guardadas(j)
+	if j.inventario.costado_izq.sostiene():
+		# Chaleco de cuatro: dos para el frente arriba, dos para la espalda abajo y una por costado
+		for d: Array in [["frente_", 1], ["der_", 0], ["espalda_", 1], ["espalda_", 0], ["izq_", 0], ["frente_", 0]]:
+			lista.append(_opcion_placa(hay, d[1], d[0]))
+		return lista
 	# Arriba las tres para el frente; abajo, de derecha a izquierda, las tres para la espalda
 	for k: int in [1, 2]:
 		lista.append(_opcion_placa(hay, k, "frente_"))
@@ -168,7 +173,7 @@ static func _placas(j: Principal) -> Array[Dictionary]:
 
 static func _opcion_placa(hay: Array[Objeto], k: int, donde: String) -> Dictionary:
 	var o: Objeto = hay[k] if k < hay.size() else null
-	return {"id": StringName(donde + str(k)), "texto": "FRENTE" if donde == "frente_" else "ESPALDA", "dato": "—" if o == null else "%s %d %%" % [(o.dato("material", "") as String).split(" ")[0], ceili(o.estado)], "foto": &"placa_ceramica" if o == null else o.id, "viva": o != null}
+	return {"id": StringName(donde + str(k)), "texto": {"frente_": "FRENTE", "espalda_": "ESPALDA", "izq_": "IZQUIERDA", "der_": "DERECHA"}[donde], "dato": "—" if o == null else "%s %d %%" % [(o.dato("material", "") as String).split(" ")[0], ceili(o.estado)], "foto": &"placa_ceramica" if o == null else o.id, "viva": o != null}
 
 
 ## La que más falta hace: la ranura vacía o rota primero; si las dos están bien, nada. Devuelve [placa, contenedor] o vacío.
@@ -177,9 +182,11 @@ static func placa_que_falta(j: Principal) -> Array:
 	if hay.is_empty() or j.inventario.torso.objetos.is_empty():
 		return []
 	var peor: Contenedor = null
-	for c: Contenedor in [j.inventario.frente, j.inventario.espalda]:
+	for c: Contenedor in j.inventario.sitios_de_placa():
 		if peor == null or _tiene(c) < _tiene(peor) - 0.01:
 			peor = c
+	if peor == null:
+		return []
 	return [hay[0], peor] if aguante(hay[0]) > _tiene(peor) * 1.05 + 0.5 else []
 
 

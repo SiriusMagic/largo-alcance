@@ -328,7 +328,7 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 		&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"auricular", &"buff", &"auricular_basico", &"auricular_pro", &"orejeras", &"mascara_gas", &"mascara_gas_doble", &"mascara_visor":
 			_de_operador(id, en)
 			return Vector3(-8, 142, 0)
-		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto", &"porta_minimo", &"porta_cuatro", &"blindado_mangas", &"blindado_completo", &"blindado_explosivos":
 			_de_operador(id, en)
 			return Vector3(-5, 158, 0)
 		&"cuchillo":
@@ -386,8 +386,9 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 				arco = p
 		&"buff":
 			o._buff(m)
-		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto", &"porta_minimo", &"porta_cuatro", &"blindado_mangas", &"blindado_completo", &"blindado_explosivos":
 			solo[&"portaplacas"] = id
+			solo[&"chaleco"] = {&"porta_cuatro": &"coyote", &"blindado_completo": &"carbon", &"blindado_explosivos": &"carbon", &"porta_minimo": &"carbon"}.get(id, solo.get(&"chaleco", &"oliva"))
 			o._chaleco(m)
 	m.en(en)
 	for suelto: Node in [o._cuerpo, o._brazos, o._cuello, o._aparato, o]:

@@ -376,3 +376,35 @@ func toma_granadas() -> void:
 		for n in Nube.vivas.duplicate():
 			n.queue_free()
 		await esperar(3.0)
+
+
+func toma_estante() -> void:
+	await _en_la_base()
+	var b := juego.base
+	Principal.campana.presupuesto = 60000
+	b.ir(&"suministros", &"comprar")
+	b._busca.text = ""
+	b.categoria = &"chalecos"
+	await esperar(1.5)
+	for id: StringName in [&"blindado_completo", &"porta_cuatro", &"blindado_explosivos"]:
+		b.en_vitrina = id
+		await esperar(0.6)
+		await guardar("tienda-" + id)
+	b.categoria = &"mochilas"
+	for id: StringName in [&"mochila_expedicion", &"mochila_arma"]:
+		await esperar(0.3)
+		b.en_vitrina = id
+		await esperar(0.6)
+		await guardar("tienda-" + id)
+	b.en_vitrina = &"mochila_grande"
+	b._tocar(&"pedir_y_poner")
+	b.categoria = &"chalecos"
+	await esperar(0.3)
+	b.en_vitrina = &"blindado_completo"
+	b._tocar(&"pedir_y_poner")
+	b.ir(&"personaje", &"equipamiento")
+	await esperar(1.0)
+	await guardar("tienda-puesto")
+	b.ir(&"entrada")
+	await esperar(1.5)
+	await guardar("tienda-operador")

@@ -19,6 +19,7 @@ var _encima := Node3D.new()       ## lo que va en el torso
 var _rifle_modelo: Node3D         ## el rifle largo, uno solo: va de las manos a la espalda
 var _hombro_atras := false
 var _come: Array = []             ## muñecas mientras come o se cura
+var _musleras: Array[Node3D] = [] ## protección de las piernas, si el chaleco la trae
 var _g: Array[Transform3D] = []
 
 
@@ -78,8 +79,8 @@ func _lo_que_lleva() -> Array[StringName]:
 		va.append(&"guantes")
 	if traje.get(&"pantalon", &"reforzado") in [&"reforzado", &"negro_p"]:
 		va.append(&"rodilleras")
-	if traje.get(&"portaplacas", &"chaleco") in NUEVOS:
-		va.append(traje.get(&"portaplacas", &"chaleco"))
+	if Blindaje.modelo(traje.get(&"portaplacas", &"chaleco")) in NUEVOS:
+		va.append(Blindaje.modelo(traje.get(&"portaplacas", &"chaleco")))
 	match cabeza:
 		&"boonie", &"gorra":
 			va.append(cabeza)
@@ -107,7 +108,7 @@ func _lo_que_lleva() -> Array[StringName]:
 		va.append(&"reloj")
 	if traje.get(&"parche", &"bandera") != &"sin_parche":
 		va.append_array([&"parche_brazo", &"parche_brazo_borde"] as Array[StringName])
-		if traje.get(&"portaplacas", &"chaleco") in [&"chaleco", &"chaleco_pesado", &"blindado_asalto", &"chaleco_ligero", &"blindado_liso"]:
+		if Blindaje.modelo(traje.get(&"portaplacas", &"chaleco")) in [&"chaleco", &"chaleco_pesado", &"blindado_asalto", &"chaleco_ligero", &"blindado_liso"]:
 			va.append_array([&"parche_pecho", &"parche_pecho_borde"] as Array[StringName])
 	return va
 
@@ -133,6 +134,17 @@ func _accesorios() -> void:
 	_cuerpo = _encima
 	var t := Molde.new()
 	Prendas.cuello(t, traje.merged({&"bufanda": &""}, true), 0.030)
+	var peto: StringName = traje.get(&"portaplacas", &"chaleco")
+	Blindaje.piezas(t, peto, _tela_chaleco(), _camo())
+	_musleras.clear()
+	if Blindaje.nivel(peto, &"piernas") > 0:
+		for lado: float in LADOS:
+			var eje := Node3D.new()
+			add_child(eje)
+			var p := Molde.new()
+			Blindaje.muslera(p, _tela_chaleco(), lado)
+			p.en(eje)
+			_musleras.append(eje)
 	t.en(_encima)
 	_de_rol()
 	_panel_en_la_tapa()
@@ -263,6 +275,8 @@ func _piernas(c: Transform3D, r: Array[Transform3D], de_pie: float) -> void:
 			muslo.z = _acostado * lado * 0.06 - de_pie * lado * 0.085 * minf(_marcha * 3.0, 1.0)
 		var rodilla := 0.0 if _posado and not _sentado else _rodillas[i].rotation.x
 		_g[k] = c * _en_torno(r[k].origin, Basis.from_euler(muslo))
+		if i < _musleras.size():
+			_musleras[i].transform = _g[k]
 		_g[k + 1] = _g[k] * _en_torno(r[k + 1].origin, Basis(Vector3.RIGHT, rodilla))
 		# El pie se queda plano mientras se puede; atrás, empuja con la punta
 		var inclina := -(muslo.x + rodilla + c.basis.get_euler().x)

@@ -121,6 +121,8 @@ func _chaleco(m: Molde) -> void:
 		return
 	var bolsa := _camo()
 	var oliva := _tela_chaleco()
+	Blindaje.piezas(m, tipo, oliva, bolsa)
+	tipo = Blindaje.modelo(tipo)
 	var correa := Colores.tela(Color("3d3c2e"))
 	if tipo in Prendas.NUEVOS_CHALECOS:
 		Prendas.chaleco(m, tipo, oliva, bolsa)

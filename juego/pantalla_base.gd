@@ -1,5 +1,5 @@
 class_name PantallaBase
-extends Gente
+extends Estante
 ## La Base de Operaciones: entrada, personaje y su ropa, contactos, operaciones, armería y suministros.
 ## Todo sin internet y sin nada de pago: el presupuesto se gana cumpliendo encargos.
 
@@ -30,7 +30,6 @@ static func grupo_de(cual: StringName) -> StringName:
 	return &""
 
 
-var condicion := &"nuevo"             ## nuevo, seminuevo o gastado: cómo se compra lo que protege
 var seccion := &"entrada"
 var para_devolver: Array = []
 var categoria := &"todo"
@@ -469,6 +468,8 @@ func _acciones_de(o: Objeto) -> Array[StringName]:
 		if en != null and en.ranura != &"":
 			a.erase(&"poner")
 			a.erase(&"al_frente" if en == juego.inventario.frente else &"a_la_espalda")
+		elif o.dato("ranura") == &"placa" and juego.inventario.costado_izq.sostiene():
+			a.append(&"al_costado")
 		a.append(&"dejar")
 	if o.cantidad > 1:
 		a.append(&"separar")
@@ -1245,6 +1246,10 @@ func _comprar() -> void:
 	var izq := 300.0
 	var dentro := Rect2(m + izq + 20, 204, size.x - m * 2 - izq - 32, size.y - 204 - 36)
 	var ids := _articulos()
+	if categoria in EN_ESTANTE and _busca.text.strip_edges() == "":
+		_estante(Rect2(dentro.position, dentro.size), ids)
+		_estantes_de_la_izquierda(m, izq)
+		return
 	var usados: bool = not ids.is_empty() and ids.all(func(id: StringName) -> bool: return Campana.con_condicion(id))
 	if usados:
 		_chips_de_condicion(Vector2(dentro.position.x, 204), 56)
@@ -1282,6 +1287,11 @@ func _comprar() -> void:
 		_chips_de_condicion(Vector2(dentro.position.x, 204), 56)
 	if ids.is_empty():
 		_texto("Nada con ese nombre" if categoria != &"favorito" or _busca.text != "" else "Marca con la estrella dorada lo que quieras tener a mano", dentro.get_center(), 30, APAGADO)
+	_estantes_de_la_izquierda(m, izq)
+
+
+## El buscador de arriba y los apartados de la tienda.
+func _estantes_de_la_izquierda(m: float, izq: float) -> void:
 	_busca.visible = modal == &""
 	_busca.position = Vector2(m, 108)
 	_busca.size = Vector2(size.x - m * 2 - 262, 72)
@@ -1818,6 +1828,11 @@ func _tocar(id: StringName) -> void:
 			abrir_ranura(&"armadura")
 		&"buscar":
 			_busca.release_focus()
+		&"ordenar_tienda":
+			orden_tienda = (orden_tienda + 1) % 3
+			corrido[&"vitrina"] = 0.0
+		&"pedir_vitrina", &"pedir_y_poner":
+			_pedir_vitrina(id == &"pedir_y_poner")
 		&"pedir":
 			if _c.comprar(articulo, condicion):
 				juego.sonar(&"recarga", -10.0)
@@ -1975,6 +1990,8 @@ func _tocar(id: StringName) -> void:
 					categoria = &"todo" if cual == categoria and String(cual).begins_with("g_") else cual
 					_busca.text = ""
 					corrido[&"catalogo"] = 0.0
+				"vitrina":
+					en_vitrina = cual
 				"articulo":
 					articulo = cual
 					modal = &"ficha"

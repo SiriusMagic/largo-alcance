@@ -11,6 +11,8 @@ var chaleco := Contenedor.new("Chaleco Táctico", 5, 4)
 var mochila := Contenedor.new("Mochila (35L)", 4, 7)
 var frente := Contenedor.new("Placa del frente", 2, 2)
 var espalda := Contenedor.new("Placa de la espalda", 2, 2)
+var costado_izq := Contenedor.new("Placa del costado izquierdo", 2, 2)
+var costado_der := Contenedor.new("Placa del costado derecho", 2, 2)
 var cabeza := Contenedor.new("Casco", 2, 2)
 var oidos := Contenedor.new("Auricular", 2, 2)
 var cara := Contenedor.new("Máscara", 2, 2)
@@ -81,6 +83,10 @@ func _init() -> void:
 		(d[0] as Contenedor).poner(Objeto.nuevo(d[2]).completar(), Vector2i.ZERO)
 	for d: Array in [[&"brujula", 1, 0, 0], [&"pila", 2, 1, 0], [&"barrita", 1, 2, 0]]:
 		_estrenar(bolsillos, d)
+	for c: Contenedor in [frente, espalda, costado_izq, costado_der]:
+		c.ranura = &"placa"
+		c.de_torso = torso
+		c.pide_placas = 4 if c in [costado_izq, costado_der] else 2
 	llavero.solo = "abre"
 	colgada.ranura = &"larga"
 	arnes.tambien = [&"larga"]
@@ -110,7 +116,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return _ranuras_de_antes() + ([clip, laser] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
+	return _ranuras_de_antes() + ([clip, laser, costado_izq, costado_der] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
 
 
 func _ranuras_de_antes() -> Array[Contenedor]:
@@ -125,6 +131,18 @@ func sitios() -> Array[Contenedor]:
 	lista.append(llavero)
 	lista.append(clip)
 	lista.append(laser)
+	lista.append(costado_izq)
+	lista.append(costado_der)
+	return lista
+
+
+## Los sitios de placa que existen con el chaleco puesto: ninguno, dos o cuatro.
+func sitios_de_placa() -> Array[Contenedor]:
+	var lista: Array[Contenedor] = []
+	if not torso.objetos.is_empty():
+		for c: Contenedor in [frente, espalda, costado_izq, costado_der]:
+			if c.sostiene():
+				lista.append(c)
 	return lista
 
 
@@ -413,11 +431,27 @@ func cambiar_cargador(o: Objeto, arma := la_de_mira()) -> void:
 func ajustar_chaleco() -> bool:
 	mochila.nombre = "Mochila" if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("nombre")
 	return _ajustar(chaleco, Vector2i.ZERO if torso.objetos.is_empty() else torso.objetos[0].dato("bolsas"), mochila) \
-		and _ajustar(mochila, Vector2i.ZERO if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("bolsas"), chaleco)
+		and _ajustar(mochila, Vector2i.ZERO if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("bolsas"), chaleco) \
+		and _soltar_placas_de_mas()
+
+
+## Las placas que el chaleco nuevo no sostiene pasan a lo que llevas o al depósito.
+func _soltar_placas_de_mas() -> bool:
+	var antes := _foto([frente, espalda, costado_izq, costado_der, chaleco, mochila, bolsillos, almacen])
+	for c: Contenedor in [frente, espalda, costado_izq, costado_der]:
+		if c.objetos.is_empty() or c.sostiene():
+			continue
+		var p := c.objetos[0]
+		c.quitar(p)
+		if not guardar(p) and not (almacen != null and almacen.guardar(p)):
+			_volver(antes)
+			faltan = 1
+			return false
+	return true
 
 
 func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
-	var reparto: Array = Armeria.BOLSAS.get(en_ranura(torso), []) if cual == chaleco else []
+	var reparto: Array = Armeria.BOLSAS.get(en_ranura(torso if cual == chaleco else espaldar), [])
 	if bolsas == Vector2i(cual.ancho, cual.alto) and cual.bloques == reparto and cual.objetos.all(func(o: Objeto) -> bool: return cual.cabe(o, o.celda)):
 		return true
 	var antes := _foto([cual, otro, bolsillos, almacen])
@@ -522,7 +556,7 @@ func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 	if de == en or de == null:
 		return de == en
 	faltan = 0
-	var antes := _foto([de, en, chaleco, mochila, bolsillos, almacen, o.dentro])
+	var antes := _foto([de, en, chaleco, mochila, bolsillos, almacen, o.dentro] + ([frente, espalda, costado_izq, costado_der].filter(func(c: Contenedor) -> bool: return not c in [de, en]) if en == torso else []))
 	var vieja: Objeto = null if en.objetos.is_empty() else en.objetos[0]
 	var celda := o.celda
 	if o.cantidad > 1:
@@ -774,9 +808,17 @@ func pasar(o: Objeto, a: Contenedor = null, n := -1) -> int:
 
 ## Un tiro de un guardia. `de_frente` va de 1 (al pecho) a -1 (a la espalda); de costado solo está la tela del chaleco.
 ## Devuelve [daño que pasa, texto].
-func parar_golpe(dano: float, de_frente: float) -> Array:
+## `zona` es la de la vida; `lado`, de -1 (tu izquierda) a 1 (tu derecha): los costados tienen placa solo en los chalecos de cuatro.
+func parar_golpe(dano: float, de_frente: float, zona := &"torax", lado := 0.0) -> Array:
+	if not zona in [&"torax", &"estomago"]:
+		return _parar_fuera_del_torso(dano, Blindaje.de_vida(zona))
 	if absf(de_frente) < 0.35:
 		var tela: Objeto = null if torso.objetos.is_empty() else torso.objetos[0]
+		var costado := costado_der if lado > 0.0 else costado_izq
+		if lado != 0.0 and tela != null and costado.sostiene() and not costado.objetos.is_empty() and costado.objetos[0].estado > 0.0:
+			var p := costado.objetos[0]
+			var paro := _para(p, dano)
+			return [dano - paro, "%s: %s" % [costado.nombre, "se rompió" if p.estado <= 0.0 else "aguantó, queda al %d %%" % ceili(p.estado)]]
 		if tela == null or tela.estado <= 0.0 or tela.dato("protege") <= 0.0:
 			return [dano, "Te dieron de costado: ahí no hay placa"]
 		return [dano - _para(tela, dano), "De costado: el chaleco paró una parte"]
@@ -796,6 +838,31 @@ func parar_golpe(dano: float, de_frente: float) -> Array:
 	return [dano - para, "%s: %s" % [c.nombre, "se rompió" if o.estado <= 0.0 else "aguantó, queda al %d %%" % ceili(o.estado)]]
 
 
+## Cabeza, cuello, brazos y piernas: lo que diga el casco o el nivel del chaleco en esa parte.
+func _parar_fuera_del_torso(dano: float, parte: StringName) -> Array:
+	var c: Objeto = null if cabeza.objetos.is_empty() else cabeza.objetos[0]
+	if parte == &"cabeza":
+		if c == null or c.dato("protege") == null or c.estado <= 0.0:
+			return [dano, "En la cabeza, sin casco"]
+		return [aliviar_casco(dano), "En la cabeza: el casco paró una parte"]
+	var donde: String = {&"cuello": "En el cuello", &"brazo_alto": "En el hombro", &"brazo_bajo": "En el antebrazo", &"piernas": "En la pierna"}[parte]
+	var t: Objeto = null if torso.objetos.is_empty() else torso.objetos[0]
+	var n := 0 if t == null or t.estado <= 0.0 else Blindaje.nivel(t.id, parte)
+	if n == 0:
+		return [dano, "%s: ahí no llevas blindaje" % donde]
+	var para := dano * (Blindaje.PARA[n] as float) * (0.4 + 0.6 * t.estado / 100.0)
+	t.estado = maxf(0.0, t.estado - dano * 45.0 / (t.dato("aguanta") as float))
+	return [dano - para, "%s: el blindaje de nivel %d paró una parte" % [donde, n]]
+
+
+## La onda de una explosión: la frena lo que cubra el pecho, y mucho más un traje hecho para eso.
+func aliviar_explosion(dano: float) -> float:
+	var t: Objeto = null if torso.objetos.is_empty() else torso.objetos[0]
+	if t == null or t.estado <= 0.0:
+		return dano
+	return dano * (1.0 - maxf((Blindaje.PARA[Blindaje.nivel(t.id, &"pecho")] as float) * 0.5, t.dato("explosion", 0.0) as float))
+
+
 ## Cuánto para esa pieza, y se gasta con el golpe.
 func _para(o: Objeto, dano: float) -> float:
 	var para: float = dano * (o.dato("protege") as float) * (0.4 + 0.6 * o.estado / 100.0)
@@ -809,7 +876,7 @@ const NOMBRE_ROTA := {&"placa": "placa", &"cabeza": "casco", &"chaleco": "chalec
 ## Devuelve lo que hay que avisar.
 func quitar_rotas(caido: Array[Objeto]) -> Array[String]:
 	var avisos: Array[String] = []
-	for c: Contenedor in [frente, espalda, cabeza, torso]:
+	for c: Contenedor in [frente, espalda, costado_izq, costado_der, cabeza, torso]:
 		if c.objetos.is_empty() or c.objetos[0].dato("aguanta") == null or c.objetos[0].estado > 0.0:
 			continue
 		var rota := c.objetos[0]
@@ -819,7 +886,7 @@ func quitar_rotas(caido: Array[Objeto]) -> Array[String]:
 			continue
 		# El chaleco se lleva sus celdas y ya no sostiene las placas
 		var iba: Array[Objeto] = chaleco.objetos.duplicate()
-		for p: Contenedor in [frente, espalda]:
+		for p: Contenedor in [frente, espalda, costado_izq, costado_der]:
 			iba.append_array(p.objetos)
 			p.objetos.clear()
 		chaleco.objetos.clear()
@@ -834,7 +901,7 @@ func quitar_rotas(caido: Array[Objeto]) -> Array[String]:
 	return avisos
 
 
-## El casco quita una parte de cualquier golpe y se gasta.
+## El casco quita una parte de lo que te da en la cabeza y se gasta.
 func aliviar_casco(dano: float) -> float:
 	var c: Objeto = null if cabeza.objetos.is_empty() else cabeza.objetos[0]
 	if c == null or c.dato("protege") == null or c.estado <= 0.0:

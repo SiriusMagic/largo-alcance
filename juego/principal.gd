@@ -2092,7 +2092,7 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 		fauna.ruido_fuerte(p, 500.0)
 	if d < 9.0:
 		hud.recibir_golpe(p - jugador.global_position)
-		if vida.herir(46.0 * (1.0 - d / 10.0), &"torax"):
+		if vida.herir(inventario.aliviar_explosion(46.0 * (1.0 - d / 10.0)), &"torax"):
 			_caer()
 
 
@@ -2789,6 +2789,9 @@ func atender_motivo(i: int) -> void:
 func poner_placa(o: Objeto, en: Contenedor) -> void:
 	if inventario.torso.objetos.is_empty():
 		hud.avisar("Sin chaleco no hay dónde ponerla", Hud.AMBAR, 2.5)
+		return
+	if not en.sostiene():
+		hud.avisar("%s: tu chaleco no lleva placa ahí" % en.nombre, Hud.AMBAR, 2.5)
 		return
 	pasar_cosas("Cambiando la placa", func() -> void:
 		if inventario.contenedor_de(o) == null:
@@ -3620,12 +3623,14 @@ func recibir_tiro(g: Guardia, dano: float) -> void:
 	if pantalla_mochila.visible and en_vivo:
 		pantalla_mochila.cerrar()
 	var plano := Vector2(de.x, de.z).normalized()
-	var paro := inventario.parar_golpe(dano, plano.dot(Vector2(-sin(jugador.guinada), -cos(jugador.guinada))))
+	var zona := Supervivencia.zona_al_azar()
+	# En un brazo o una pierna duele menos que en el cuerpo
+	if not zona in [&"torax", &"estomago", &"cabeza"]:
+		dano *= 0.55
+	var paro := inventario.parar_golpe(dano, plano.dot(Vector2(-sin(jugador.guinada), -cos(jugador.guinada))), zona, plano.dot(Vector2(cos(jugador.guinada), -sin(jugador.guinada))))
 	dano = paro[0]
 	hud.avisar(paro[1], Hud.LETRA if dano < 6.0 else Hud.AMBAR, 3.0)
 	hud.carrera = false
-	var zona := Supervivencia.zona_al_azar()
-	dano = inventario.aliviar_casco(dano * 1.17)
 	_perder_lo_roto()
 	var sangraba := vida.sangra.size()
 	if vida.herir(dano, zona):
