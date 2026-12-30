@@ -407,7 +407,8 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito"]
+var estreno := 18                 ## la versión con la que se guardó por última vez
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "estreno"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -462,6 +463,11 @@ static func de_texto(texto: String) -> Campana:
 	if not d.has("filas_deposito"):          # y lo de la 0.17.0
 		for n: Array in NUEVO_17:
 			c.deposito.guardar(Objeto.nuevo(n[0], n[1]))
+	if not d.has("estreno"):                 # la 0.18.0: la pañoleta y las gafas del retrato nuevo, sin pisar lo que elegiste
+		for par: Array in [[&"bufanda", &"sin_bufanda", &"bufanda_verde"], [&"accesorio", &"sin_accesorio", &"gafas_claras"]]:
+			if c.vestuario.puesto[par[0]] == par[1]:
+				c.vestuario.puesto[par[0]] = par[2]
+	c.estreno = 18
 	return c
 
 

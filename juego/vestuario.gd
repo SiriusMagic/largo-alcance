@@ -68,6 +68,7 @@ const PIEZAS := {
 	&"pasamontanas_a": {"ranura": &"bajo_casco", "nombre": "Pasamontañas arena", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.09, "precio": 40},
 	&"pasamontanas_n": {"ranura": &"bajo_casco", "nombre": "Pasamontañas de nieve", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 55},
 	&"sin_accesorio": {"ranura": &"accesorio", "nombre": "Sin accesorio", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"gafas_claras": {"ranura": &"accesorio", "nombre": "Gafas balísticas claras", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 0},
 	&"gafas_sol": {"ranura": &"accesorio", "nombre": "Gafas de sol", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 65},
 	&"gafas_tiro": {"ranura": &"accesorio", "nombre": "Gafas de tiro ámbar", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 80},
 	&"gafas_viento": {"ranura": &"accesorio", "nombre": "Gafas para el viento", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 110},
@@ -88,14 +89,14 @@ const PIEZAS := {
 }
 const DE_SERIE := {&"patron": &"arido", &"torso": &"combate", &"guantes": &"finos", &"pantalon": &"reforzado", &"botas": &"montana",
 	&"cuchillo": &"pavonado", &"arma": &"fabrica", &"parche": &"bandera", &"chaleco": &"oliva", &"rejilla": false, &"reloj": &"tactico",
-	&"bajo_casco": &"nada_bajo", &"accesorio": &"sin_accesorio", &"collar": &"sin_collar", &"medallon": &"placa_acero_id", &"bufanda": &"sin_bufanda"}
+	&"bajo_casco": &"nada_bajo", &"accesorio": &"gafas_claras", &"collar": &"sin_collar", &"medallon": &"placa_acero_id", &"bufanda": &"bufanda_verde"}
 const PRECIO_PATRON := {&"arido": 0, &"roca": 180, &"monte": 180, &"noche": 220, &"nieve": 260, &"selva": 260}
 ## Para qué ocasión se compra. [id, nombre, icono]
 const OCASIONES: Array = [[&"frio", "Frío", "termometro"], [&"lluvia", "Lluvia", "gota"], [&"calor", "Calor y selva", "sol"], [&"noche", "Noche", "ojo"], [&"nieve", "Nieve y altura", "cumbres"]]
 ## Con lo que empiezas. Lo que ya existía antes de la tienda de ropa sigue siendo de las partidas viejas.
 const DE_ENTRADA: Array[StringName] = [&"combate", &"finos", &"sin_guantes", &"reforzado", &"montana", &"pavonado", &"fabrica", &"bandera", &"sin_parche", &"oliva", &"sin_reloj", &"tactico", &"patron_arido"] + DE_ENTRADA_17
 ## Lo de siempre de la 0.17.0, que también llega a las partidas viejas
-const DE_ENTRADA_17: Array[StringName] = [&"nada_bajo", &"sin_accesorio", &"sin_collar", &"sin_medallon", &"placa_acero_id", &"sin_bufanda"]
+const DE_ENTRADA_17: Array[StringName] = [&"nada_bajo", &"sin_accesorio", &"sin_collar", &"sin_medallon", &"placa_acero_id", &"sin_bufanda", &"bufanda_verde", &"gafas_claras"]
 const DE_ANTES: Array[StringName] = [&"combate", &"polar", &"impermeable", &"finos", &"gruesos", &"ligero", &"reforzado", &"lluvia", &"suaves", &"montana", &"nieve", &"pavonado", &"arena", &"satinado",
 	&"fabrica", &"pintura", &"cinta", &"arpillera", &"bandera", &"cumbre", &"brujula", &"sin_parche", &"oliva", &"coyote", &"carbon", &"funda", &"patron_arido", &"patron_roca", &"patron_monte", &"patron_noche"]
 

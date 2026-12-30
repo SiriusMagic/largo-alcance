@@ -344,7 +344,7 @@ static func catalogo() -> Dictionary:
 ## `de_cerca`: con las miras abiertas, para apuntar por ellas en primera persona.
 static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca := false) -> Node3D:
 	if FORMAS.has(id):
-		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode)
+		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode, bipode or de_cerca)
 	var nodo := _modelo(id, de_cerca)
 	var que := "pistola" if ARMAS[id].ranura == &"pistola" else "larga"
 	_pintar(nodo, traje.get(StringName("acabado_" + que), &"fabrica"), traje.get(&"patron", &"arido"))

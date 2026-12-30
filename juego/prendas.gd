@@ -149,7 +149,7 @@ static func bajo_casco(m: Molde, cual: StringName, camo: Material, hay_casco: bo
 
 ## Lentes y demás de la cara.
 static func accesorio(m: Molde, cual: StringName) -> void:
-	if cual in [&"", &"sin_accesorio"]:
+	if cual in [&"", &"sin_accesorio", &"gafas_claras"]:      # las claras son parte del cuerpo nuevo
 		return
 	var aro := Colores.liso({&"gafas_sol": Color("17181a"), &"gafas_tiro": Color("3a3d40"), &"gafas_viento": Color("4e4d39")}[cual], 0.45)
 	var vidrio := Colores.liso({&"gafas_sol": Color("15191d"), &"gafas_tiro": Color("c8a13c"), &"gafas_viento": Color("5f7f8c")}[cual], 0.08, 0.5)

@@ -1,5 +1,5 @@
 class_name FiguraGuardia
-extends Operador
+extends Muneco
 ## Un talibán: túnica larga, chaleco con cargadores, turbante o pakol y fusil corto en las manos.
 
 const TONOS: Array[Dictionary] = [

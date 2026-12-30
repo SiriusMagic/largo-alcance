@@ -730,3 +730,58 @@ static func reloj_pulsera(en: CanvasItem, c: Vector2, t: float, color: Color) ->
 
 static func estrella_llena(en: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	estrella(en, c, t, color, true)
+
+
+## La mochila de la entrada, llena y con sus bolsillos.
+static func morral(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var hueco := Color(0.09, 0.085, 0.08)
+	var p := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		p.append(c + Vector2(cos(a) * t * 0.64, -t * 0.30 + sin(a) * t * 0.50))
+	p.append(c + Vector2(t * 0.64, t * 0.92))
+	p.append(c + Vector2(-t * 0.64, t * 0.92))
+	d.draw_colored_polygon(p, color)
+	d.draw_arc(c + Vector2(0, -t * 0.80), t * 0.20, PI, TAU, 12, color, t * 0.13, true)
+	for lado: float in [-1.0, 1.0]:
+		d.draw_rect(Rect2(c + Vector2(lado * t * 0.84 - t * 0.12, t * 0.12), Vector2(t * 0.24, t * 0.66)), color)
+	d.draw_rect(Rect2(c + Vector2(-t * 0.40, t * 0.22), Vector2(t * 0.80, t * 0.46)), hueco, false, t * 0.10)
+	d.draw_line(c + Vector2(-t * 0.30, -t * 0.18), c + Vector2(t * 0.30, -t * 0.18), hueco, t * 0.12)
+
+
+## Una pesa, para los kilos.
+static func pesa(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c + Vector2(0, -t * 0.52), t * 0.28, 0, TAU, 20, color, t * 0.17, true)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.52, -t * 0.28), c + Vector2(t * 0.52, -t * 0.28), c + Vector2(t * 0.86, t * 0.86), c + Vector2(-t * 0.86, t * 0.86)]), color)
+
+
+static func trio(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	persona(d, c + Vector2(-t * 0.95, t * 0.10), t * 0.58, color)
+	persona(d, c + Vector2(t * 0.95, t * 0.10), t * 0.58, color)
+	d.draw_circle(c + Vector2(0, -t * 0.48), t * 0.50, Color(0.10, 0.095, 0.09))
+	persona(d, c + Vector2(0, 0), t * 0.82, color)
+
+
+## El borde de unas montañas, para el fondo de una tarjeta.
+static func sierra(d: CanvasItem, caja: Rect2, color: Color) -> void:
+	var dibuja := func(puntos: Array, tono: Color) -> void:
+		var p := PackedVector2Array()
+		for q: Vector2 in puntos:
+			p.append(caja.position + q * caja.size)
+		p.append(caja.position + Vector2(1, 1) * caja.size)
+		p.append(caja.position + Vector2(0, 1) * caja.size)
+		d.draw_colored_polygon(p, tono)
+	dibuja.call([Vector2(0, 0.86), Vector2(0.10, 0.62), Vector2(0.16, 0.66), Vector2(0.27, 0.36), Vector2(0.33, 0.44), Vector2(0.40, 0.30), Vector2(0.52, 0.62), Vector2(0.62, 0.50), Vector2(0.74, 0.24), Vector2(0.80, 0.34), Vector2(0.86, 0.28), Vector2(1, 0.66)], Color(color, color.a * 0.55))
+	dibuja.call([Vector2(0, 0.98), Vector2(0.14, 0.80), Vector2(0.22, 0.84), Vector2(0.36, 0.52), Vector2(0.41, 0.56), Vector2(0.50, 0.10), Vector2(0.56, 0.22), Vector2(0.60, 0.18), Vector2(0.72, 0.60), Vector2(0.78, 0.56), Vector2(0.90, 0.80), Vector2(1, 0.88)], color)
+	for q: Array in [[Vector2(0.50, 0.10), Vector2(0.47, 0.34), Vector2(0.50, 0.30), Vector2(0.52, 0.44), Vector2(0.55, 0.30), Vector2(0.56, 0.22)], [Vector2(0.60, 0.18), Vector2(0.58, 0.36), Vector2(0.62, 0.32), Vector2(0.64, 0.42), Vector2(0.66, 0.36)]]:
+		var p := PackedVector2Array()
+		for v: Vector2 in q:
+			p.append(caja.position + v * caja.size)
+		d.draw_colored_polygon(p, Color(color.lightened(0.5), color.a * 0.55))
+
+
+## Pila acostada, con lo que le queda.
+static func bateria(d: CanvasItem, c: Vector2, t: float, color: Color, cuanto: float) -> void:
+	d.draw_rect(Rect2(c - Vector2(t, t * 0.55), Vector2(t * 1.86, t * 1.10)), color, false, t * 0.13)
+	d.draw_rect(Rect2(c + Vector2(t * 0.92, -t * 0.22), Vector2(t * 0.14, t * 0.44)), color)
+	d.draw_rect(Rect2(c - Vector2(t * 0.82, t * 0.37), Vector2(t * 1.50 * clampf(cuanto, 0.0, 1.0), t * 0.74)), color)

@@ -24,14 +24,29 @@ func _preparar() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().size_changed.connect(_medir_margen)
-	var angosta := FontVariation.new()
-	angosta.base_font = ThemeDB.fallback_font
-	angosta.variation_transform = Transform2D(Vector2(0.86, 0), Vector2(0, 1), Vector2.ZERO)
-	angosta.variation_embolden = 0.2
-	angosta.spacing_glyph = -2
 	theme = Theme.new()
-	theme.default_font = angosta
+	theme.default_font = letra()
 	_medir_margen()
+
+
+static var _letras := {}
+
+## Roboto Condensed (Apache 2.0). `gruesa` para los títulos. Lo que no trae, sale de la letra del motor.
+static func letra(gruesa := false) -> Font:
+	if not _letras.has(gruesa):
+		var f := FontVariation.new()
+		f.base_font = load("res://letras/RobotoCondensed-%s.ttf" % ("Bold" if gruesa else "Medium"))
+		f.fallbacks = [ThemeDB.fallback_font]
+		_letras[gruesa] = f
+	return _letras[gruesa]
+
+
+## Título en negrita que empieza en `p`, centrado en alto.
+func _titulo(texto: String, p: Vector2, tam: int, color: Color, al_centro := false) -> float:
+	var f := letra(true)
+	var ancho := f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	draw_string(f, p + Vector2(-ancho * 0.5 if al_centro else 0.0, (f.get_ascent(tam) - f.get_descent(tam)) * 0.5), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color)
+	return ancho
 
 
 ## Deja libre el agujero de la cámara y las esquinas redondeadas.

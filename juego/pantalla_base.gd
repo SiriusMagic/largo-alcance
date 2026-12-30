@@ -37,6 +37,8 @@ var para_devolver: Array = []
 var categoria := &"todo"
 var contacto := &"mando"
 var _busca := LineEdit.new()
+var _pila := -1.0                     ## lo que le queda al teléfono, de 0 a 1
+var _pila_leida := 0
 
 
 func _ready() -> void:
@@ -98,7 +100,7 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	_busca.release_focus()
 	var camp := juego.campamento
 	camp.vuelta = PI
-	camp.posar(true, not donde in [&"personaje", &"armero"])
+	camp.posar(true)
 	match donde:
 		&"personaje":
 			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
@@ -220,40 +222,123 @@ func _arrastre_base() -> void:
 
 # --- Entrada -------------------------------------------------------------------------------
 
+const TARJETAS: Array = [[&"ir_personaje", "EQUIPAMIENTO", "Equipo, ropa y protección", &"casco"], [&"ir_armero", "ARMERÍA", "Personalizar, limpiar y recargar", &"rifle"],
+	[&"ir_suministros", "SUMINISTROS", "Comprar equipo y provisiones", &"caja"], [&"ir_deposito", "MOCHILA Y DEPÓSITO", "Almacén e inventario", &"morral"]]
+const CARBON := Color(0.095, 0.090, 0.084, 0.86)
+const ORO := Color("e0912f")
+const FILO := Color(0.62, 0.58, 0.52, 0.34)
+
+func _cuadro(caja: Rect2, id := &"", radio := 9) -> void:
+	if id != &"":
+		_botones[id] = caja
+	draw_style_box(_borde(Color(0.20, 0.17, 0.13, 0.94) if id != &"" and _bajo == id else CARBON, FILO, 1, radio), caja)
+
+
 func _entrada() -> void:
-	# Sombra a los lados para leer bien, y el campamento limpio al centro
-	for k in 12:
-		draw_rect(Rect2(k * 46, 0, 46, size.y), Color(0.04, 0.05, 0.06, 0.60 * (1.0 - k / 12.0)))
-	draw_rect(Rect2(0, 0, size.x, 84), Color(0.05, 0.06, 0.07, 0.82))
-	draw_line(Vector2(0, 84), Vector2(size.x, 84), LINEA, 1)
-	var m := _margen.x
-	_texto_en("BASE DE OPERACIONES", Vector2(m, 30), 34, LETRA)
-	_texto_en("Mirador • Cota %s m • Día %d • %s" % [miles(juego.hud.cota()), _c.dia(), _c.texto_hora()], Vector2(m, 64), 22, APAGADO)
-	var x := size.x - m
-	boton(&"sonido", Rect2(x - 72, 12, 72, 60))
-	Iconos.parlante(self, Vector2(x - 36, 42), 18, HUESO if juego.con_sonido else Color(HUESO, 0.35), 2 if juego.con_sonido else 0)
-	boton(&"reportes", Rect2(x - 154, 12, 72, 60))
-	icono("tablero", Vector2(x - 118, 42), 19)
-	_dinero(Vector2(x - 182, 42), 32)
-	_texto(_clima(), Vector2(size.x * 0.5 + 40, 42), 25, HUESO)
-	var alto := (size.y - 84 - 60) / MODULOS.size()
-	for i in MODULOS.size():
-		var d: Array = MODULOS[i]
-		var caja := Rect2(m, 108 + i * alto, 400, alto - 14)
-		boton(StringName("ir_" + d[0]), caja, "", _bajo == StringName("ir_" + d[0]))
-		icono(d[3], Vector2(caja.position.x + 52, caja.get_center().y), 25)
-		_texto_en(d[1], Vector2(caja.position.x + 104, caja.get_center().y - 16), 30, LETRA)
-		_texto_en(d[2], Vector2(caja.position.x + 104, caja.get_center().y + 20), 22, APAGADO)
-	# Estado del operador y DESPLEGAR
-	var ancho := 440.0
-	var caja := Rect2(x - ancho, size.y - 36 - 130 - 16 - 60, ancho, 60)
-	# Solo el peso: puedes salir tan lleno como quieras
-	panel(caja, 0.80)
+	var u := size.y / 1080.0
+	var m := _margen.x + 4.0
+	# Barra de arriba, con una caída suave de sombra
+	draw_rect(Rect2(0, 0, size.x, 108 * u), Color(0.055, 0.052, 0.048, 0.88))
+	draw_line(Vector2(0, 108 * u), Vector2(size.x, 108 * u), Color(0.72, 0.68, 0.62, 0.42), 1.5)
+	for k in 6:
+		draw_rect(Rect2(0, (108 + k * 5) * u, size.x, 5 * u), Color(0, 0, 0, 0.16 * (1.0 - k / 6.0)))
+	var w := _titulo("BASE DE OPERACIONES", Vector2(m, 42 * u), int(35 * u), LETRA)
+	var hora := "Mirador • Cota %s m • Día %d • %s" % [miles(juego.hud.cota()), _c.dia(), _c.texto_hora()]
+	_texto_en(hora, Vector2(m, 76 * u), int(22 * u), APAGADO)
+	var x := m + maxf(w, _ancho(hora, int(22 * u))) + 26.0
+	draw_line(Vector2(x, 26 * u), Vector2(x, 82 * u), FILO, 1.5)
+	var plata := dolares(_c.presupuesto)
+	var caja := Rect2(x + 24, 28 * u, _ancho(plata, int(30 * u)) + 104 * u, 54 * u)
+	_cuadro(caja)
+	Iconos.billete(self, caja.position + Vector2(40, 27) * u, 17 * u)
+	_titulo(plata, caja.position + Vector2(74, 27) * u, int(29 * u), LETRA)
+	_titulo(_clima(), Vector2(size.x * 0.5, 55 * u), int(27 * u), LETRA, true)
+	x = size.x - m
+	_botones[&"sonido"] = Rect2(x - 58 * u, 14 * u, 78 * u, 82 * u)
+	Iconos.parlante(self, Vector2(x - 18 * u, 55 * u), 21 * u, HUESO if juego.con_sonido else Color(HUESO, 0.45), 2 if juego.con_sonido else 0)
+	if not juego.con_sonido:
+		draw_line(Vector2(x - 40 * u, 36 * u), Vector2(x + 2 * u, 74 * u), ORO, 4 * u, true)
+	Iconos.bateria(self, Vector2(x - 82 * u, 55 * u), 18 * u, HUESO, pila_del_telefono())
+	caja = Rect2(x - 302 * u, 28 * u, 178 * u, 54 * u)
+	_cuadro(caja, &"ajustes")
+	Iconos.engranaje(self, caja.position + Vector2(31, 27) * u, 14 * u, HUESO)
+	_titulo("AJUSTES", caja.position + Vector2(58, 27) * u, int(27 * u), LETRA)
+
+	# La fogata se toca: se sienta un rato, o se levanta
+	var fuego := juego.campamento.en_fogata()
+	_botones[&"fogata"] = Rect2(fuego - Vector2(105, 100) * u, Vector2(210, 170) * u)
+
+	# Las cuatro tarjetas de la izquierda
+	var alto := 112.0 * u
+	var y := 296.0 * u - (18.0 * u if size.y < 1000.0 else 0.0)
+	var ancho := 442.0 * u
+	for t: Array in TARJETAS:
+		caja = Rect2(m, y, ancho, alto)
+		_cuadro(caja, t[0])
+		draw_style_box(_caja_estilo(ORO, 3), Rect2(m - 2, y + 2, 6 * u, alto - 4))
+		icono(String(t[3]), Vector2(m + 56 * u, caja.get_center().y), 25 * u, ORO)
+		_titulo(t[1], Vector2(m + 102 * u, caja.get_center().y - 15 * u), int(33 * u), LETRA)
+		_texto_en(t[2], Vector2(m + 102 * u, caja.get_center().y + 20 * u), int(22 * u), APAGADO)
+		y += alto + 19 * u
+	x = m
+	for t: Array in [[&"ir_campo", "ENTRENAMIENTO", &"reticula"], [&"ir_contactos", "CONTACTOS", &"radio"], [&"reportes", "HISTORIAL", &"tablero"]]:
+		var largo := letra(true).get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * u)).x + 76 * u
+		caja = Rect2(x, y + 6 * u, largo, 54 * u)
+		_cuadro(caja, t[0])
+		icono(String(t[2]), caja.position + Vector2(31, 27) * u, 13 * u, HUESO)
+		_titulo(t[1], caja.position + Vector2(56, 27) * u, int(24 * u), LETRA)
+		x += largo + 12 * u
+
+	# A la derecha: el mapa, la escuadra, el peso y salir
+	ancho = 450.0 * u
+	x = size.x - m - ancho
+	caja = Rect2(x, 664 * u, ancho, 176 * u)
+	_cuadro(caja)
+	Iconos.sierra(self, Rect2(caja.end - Vector2(258, 142) * u, Vector2(250, 118) * u), Color(0.58, 0.55, 0.50, 0.34))
+	var donde := Operaciones.mapa(_c.operacion)
+	_titulo("AMAZONAS" if donde == &"selva" else "AFGANISTÁN", caja.position + Vector2(25, 40) * u, int(34 * u), LETRA)
+	Iconos.aire(self, caja.position + Vector2(38, 77) * u, 12 * u, APAGADO)
+	_texto_en("Operación activa", caja.position + Vector2(60, 76) * u, int(23 * u), APAGADO)
+	var pildora := Rect2(caja.position + Vector2(25, 108) * u, Vector2(172, 44) * u)
+	_botones[&"ir_operaciones"] = Rect2(caja.position, caja.size)
+	draw_style_box(_borde(Color(0.30, 0.19, 0.06, 0.92) if _bajo != &"ir_operaciones" else Color(0.45, 0.28, 0.08, 1), ORO, 2, 22), pildora)
+	_titulo("CAMBIAR MAPA", pildora.get_center(), int(22 * u), Color("f0b04e"), true)
+	caja = Rect2(x, 858 * u, 214 * u, 62 * u)
+	_cuadro(caja, &"ir_elegir")
+	Iconos.trio(self, caja.position + Vector2(32, 31) * u, 12 * u, APAGADO)
+	w = _titulo("ESCUADRA", caja.position + Vector2(59, 31) * u, int(22 * u), LETRA) + 8 * u
+	_texto_en("%d/4" % _en_escuadra(), caja.position + Vector2(59 * u + w, 31 * u), int(22 * u), APAGADO)
+	caja = Rect2(x + 226 * u, 858 * u, 224 * u, 62 * u)
 	var inv := juego.inventario
-	icono("mochila", Vector2(caja.position.x + 36, caja.get_center().y), 15)
-	_texto_en("Peso", Vector2(caja.position.x + 70, caja.get_center().y), 26, APAGADO)
-	_texto_der("%s kg" % decimal(inv.kilos()), Vector2(caja.end.x - 22, caja.get_center().y), 28, LETRA if inv.kilos() <= inv.limite() else AMBAR)
-	_boton_desplegar(Rect2(x - ancho, size.y - 36 - 130, ancho, 130), &"desplegar")
+	_cuadro(caja, &"ir_deposito_peso")
+	Iconos.pesa(self, caja.position + Vector2(30, 31) * u, 15 * u, APAGADO)
+	var cuanto := clampf(inv.kilos() / inv.limite(), 0.0, 1.0)
+	_texto_en("PESO: %s / %s KG" % [decimal(inv.kilos()), decimal(inv.limite())], caja.position + Vector2(52, 25) * u, int(19 * u), LETRA)
+	draw_rect(Rect2(caja.position + Vector2(55, 43) * u, Vector2(152, 5) * u), Color(1, 1, 1, 0.16))
+	draw_rect(Rect2(caja.position + Vector2(55, 43) * u, Vector2(152 * cuanto, 5) * u), ORO if inv.kilos() <= inv.limite() else ROJO)
+	caja = Rect2(x, 938 * u, ancho, 92 * u)
+	_botones[&"desplegar"] = caja
+	draw_style_box(_borde(Color("c97f26") if _bajo != &"desplegar" else Color("e29a3e"), Color("f3b04c"), 2, 9), caja)
+	w = _titulo("DESPLEGAR", caja.get_center() - Vector2(18 * u, 0), int(46 * u), Color.WHITE, true)
+	var p := Vector2(caja.get_center().x + w * 0.5 + 14 * u, caja.get_center().y + 2 * u)
+	draw_polyline(PackedVector2Array([p + Vector2(-7, -17) * u, p + Vector2(9, 0) * u, p + Vector2(-7, 17) * u]), Color(1, 1, 1, 0.92), 6 * u, true)
+
+
+## Tú y los que van contigo.
+func _en_escuadra() -> int:
+	return 1 + Escuadra.ROLES.filter(func(r: StringName) -> bool: return r != _c.personaje).size()
+
+
+## Lo que le queda al teléfono de verdad.
+func pila_del_telefono() -> float:
+	if _pila < 0.0 or Time.get_ticks_msec() - _pila_leida > 60000:
+		_pila_leida = Time.get_ticks_msec()
+		_pila = 1.0
+		if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+			var maneja: Variant = Engine.get_singleton("AndroidRuntime").getApplicationContext().getSystemService("batterymanager")
+			if maneja != null:
+				_pila = clampf(float(maneja.getIntProperty(4)) / 100.0, 0.05, 1.0)
+	return _pila
 
 
 func _boton_desplegar(caja: Rect2, id: StringName, texto := "DESPLEGAR") -> void:
@@ -1574,6 +1659,8 @@ func _comprar_ropa_vista() -> void:
 
 
 func _operador_en(p: Vector2) -> bool:
+	if seccion == &"entrada":
+		return not juego.campamento.sentado and absf(p.x - size.x * 0.5) < size.x * 0.17 and p.y > size.y * 0.12
 	return (seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and p.x > size.x * 0.38)
 
 
@@ -1643,6 +1730,8 @@ func _tocar(id: StringName) -> void:
 		&"volver": _volver()
 		&"sonido": juego._al_tocar(&"sonido")
 		&"ir_elegir": ir(&"personaje", &"elegir")
+		&"fogata": juego.campamento.posar(true, not juego.campamento.sentado)
+		&"ir_deposito", &"ir_deposito_peso": ir(&"personaje", &"equipamiento")
 		&"reportes": modal = &"informe"
 		&"en_escuadra":
 			if contacto in _c.escuadra:
