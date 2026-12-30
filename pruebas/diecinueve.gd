@@ -121,7 +121,9 @@ func inteligente() -> void:
 	# Equipar rápido completa la dotación con botellas llenas y sin pasarse de peso
 	for id: StringName in [&"botella", &"racion", &"barrita", &"venda", &"torniquete", &"pila", &"chocolate", &"manta_termica"]:
 		c.deposito.guardar(Objeto.nuevo(id, 4).completar() if id == &"botella" else Objeto.nuevo(id, mini(4, Objeto.CATALOGO[id].max)))
+	c.deposito.guardar(Objeto.nuevo(&"granada_humo", 2))
 	var puestas := Dotacion.surtir(c, &"nieve")
+	t.revisar(inv.cuantos(&"granada_humo") == 2 and not puestas.faltan.any(func(f: Array) -> bool: return f[0] in Granada.CUALES), "y las granadas que tengas; si no tienes, no las cobra")
 	t.revisar(inv.cuantos(&"manta_termica") >= 1 and inv.cuantos(&"botella") + inv.cuantos(&"agua") * 2 >= 3 and inv.cuantos(&"botella_vacia") == 0 and inv.kilos() <= inv.limite(), "paquete Nieve: manta, agua llena y sin pasar el peso (%.1f de %.0f kg) %s" % [inv.kilos(), inv.limite(), puestas.faltan])
 	# Sin rifle también se sale
 	juego.base.ir(&"personaje", &"equipamiento")

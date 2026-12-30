@@ -8,6 +8,8 @@ const LLEVA := {
 	&"valle": [[&"botella", 3], [&"racion", 2], [&"barrita", 2], [&"venda", 3], [&"torniquete", 1], [&"pila", 1]],
 	&"selva": [[&"botella", 3], [&"racion", 2], [&"barrita", 2], [&"venda", 3], [&"torniquete", 1], [&"purificador", 1], [&"pila", 1]],
 	&"nieve": [[&"manta_termica", 1], [&"botella", 3], [&"racion", 3], [&"chocolate", 2], [&"venda", 3], [&"torniquete", 1], [&"pila", 2]]}
+## Van si las tienes en el depósito; si no, no se piden.
+const GRANADAS: Array = [[&"granada_humo", 2], [&"granada", 1], [&"granada_cegadora", 1]]
 const CARGADORES := {&"rifle": 3, &"larga": 4, &"pistola": 2}
 ## La ropa del paquete Nieve.
 const ROPA_NIEVE := {&"torso": &"parka", &"pantalon": &"termico", &"guantes": &"nieve_g", &"botas": &"nieve", &"bajo_casco": &"pasamontanas_n", &"patron": &"nieve"}
@@ -30,6 +32,11 @@ static func surtir(c: Campana, mapa: StringName) -> Dictionary:
 		if id == &"botella":
 			falta -= inv.cuantos(&"agua") * 2       # las de un litro valen por dos
 		_llevar(c, pre, func(o: Objeto) -> bool: return o.id == id, id, falta, r)
+	var sin_pedir := {"puestas": 0, "faltan": [], "sin_sitio": false}
+	for par: Array in GRANADAS:
+		var id: StringName = par[0]
+		_llevar(c, pre, func(o: Objeto) -> bool: return o.id == id, id, par[1] - inv.cuantos(id), sin_pedir)
+	r.puestas += sin_pedir.puestas
 	return r
 
 
