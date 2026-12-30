@@ -451,6 +451,21 @@ static func granada(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_arc(c + Vector2(-t * 0.36, -t * 0.58), t * 0.17, 0, TAU, 16, color, t * 0.08, true)
 
 
+## Una bengala con su paracaídas.
+static func bengala(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var cielo := PackedVector2Array()
+	for k in 13:
+		var a := PI + PI * k / 12.0
+		cielo.append(c + Vector2(cos(a) * t * 0.62, -t * 0.28 + sin(a) * t * 0.52))
+	d.draw_colored_polygon(cielo, color)
+	for x: float in [-0.58, 0.0, 0.58]:
+		d.draw_line(c + Vector2(x, -0.28) * t, c + Vector2(0, 0.34) * t, color, t * 0.06, true)
+	d.draw_circle(c + Vector2(0, 0.48) * t, t * 0.17, color)
+	for k in 7:
+		var va := Vector2.from_angle(TAU * k / 7.0 + 0.25)
+		d.draw_line(c + Vector2(0, 0.48) * t + va * t * 0.26, c + Vector2(0, 0.48) * t + va * t * 0.42, color, t * 0.07, true)
+
+
 static func engranaje(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
@@ -630,6 +645,15 @@ static func sena_emboscada(d: CanvasItem, c: Vector2, t: float, color: Color) ->
 			d.draw_line(c + Vector2(x - 0.1625, -0.66) * t, c + Vector2(x - 0.1625, 0.16) * t, _TINTA, t * 0.055, true)
 	_trazo(d, [c + Vector2(-0.62, 0.16) * t, c + Vector2(-0.30, 0.34) * t, c + Vector2(0.22, 0.30) * t], t * 0.36, _TINTA)
 	_trazo(d, [c + Vector2(-0.66, 0.10) * t, c + Vector2(-0.30, 0.34) * t, c + Vector2(0.22, 0.30) * t], t * 0.25, color)
+
+
+## Una retícula sobre el puño: cada uno a su rifle.
+static func sena_francotirar(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c, t * 0.72, 0, TAU, 40, color, t * 0.14, true)
+	for k in 4:
+		var va := Vector2.from_angle(PI * 0.5 * k)
+		d.draw_line(c + va * t * 0.30, c + va * t * 1.05, color, t * 0.13, true)
+	d.draw_circle(c, t * 0.11, color)
 
 
 ## La mano plana que baja.

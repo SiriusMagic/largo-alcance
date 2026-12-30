@@ -25,6 +25,7 @@ const PROPIOS := {
 	&"llave_bodega": {"nombre": "Llave de la bodega", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "la bodega", "hace_ver": "Abre sin ruido la casa que hace de bodega"},
 	&"llave_cuartel": {"nombre": "Llave del cuartel", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el cuartel", "hace_ver": "Abre sin ruido la casa que hace de cuartel"},
 	&"llave_taller": {"nombre": "Llave del taller", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el taller", "hace_ver": "Abre sin ruido la casa que hace de taller"},
+	&"bengala": {"nombre": "Bengala de mano", "categoria": &"tactico", "kilos": 0.22, "w": 1, "h": 1, "max": 3, "hace_ver": "Alumbra 130 m a la redonda por 26 s y muestra a los que estén debajo"},
 	&"estuche_optica": {"nombre": "Estuche de ópticas", "categoria": &"tactico", "kilos": 0.90, "w": 2, "h": 2, "max": 1, "rejilla": Vector2i(8, 6), "solo": "optica", "cosas": 12, "hace_ver": "Guarda hasta 12 telémetros y miras en 2×2 celdas"},
 	&"caja_herramientas": {"nombre": "Caja de herramientas", "categoria": &"tactico", "kilos": 1.40, "w": 2, "h": 2, "max": 1, "rejilla": Vector2i(6, 4), "solo": "herramienta", "hace_ver": "Guarda kits de limpieza, pilas y baterías en 2×2 celdas"},
 	&"radio": {"nombre": "Radio", "categoria": &"tactico", "kilos": 0.60, "w": 1, "h": 2, "max": 1},

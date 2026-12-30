@@ -190,7 +190,7 @@ func _ubicar_botones() -> void:
 		_ubicar_valle()
 		return
 	_botones[&"salir"] = Rect2(m.x, m.y, 190, 92)
-	_botones[&"medir"] = Rect2(m.x, h - m.y - 210, 210, 210)
+	_botones[&"medir" if jugador.vista == Jugador.Vista.TELEMETRO else &"marcar"] = Rect2(m.x, h - m.y - 210, 210, 210)
 	# Arriba: zoom a la izquierda, elevación al centro y deriva a la derecha
 	if con_gafas():
 		_botones[&"gafas"] = Rect2(w - m.x - 404, m.y + 150, 196, 62)
@@ -282,11 +282,12 @@ func _ubicar_valle(todo := false) -> void:
 		match id:
 			&"escuadra": va = hay_escuadra()
 			&"telemetro": va = not apoyo or apuntando
-			&"aire": va = (not apoyo or apuntando) and not eligiendo
+			&"aire": va = (not apoyo or apuntando) and not eligiendo and not ordenes
 			&"pistola": va = inventario.cargado(&"pistola") != null
 			&"arma_2": va = _segunda() != &""
 			&"acostarse": va = not Ajustes.sin_acostarse
 			&"granada": va = inventario.cuantos(&"granada") > 0
+			&"bengala": va = inventario.cuantos(&"bengala") > 0
 			&"gafas": va = con_gafas()
 			&"selector": va = (tiene_selector() or arma == &"rifle") and not ordenes
 			&"laser": va = not inventario.laser.objetos.is_empty()
@@ -340,7 +341,7 @@ func _ubicar_valle(todo := false) -> void:
 	if ordenes and hay_escuadra():
 		var c := _centro_ordenes()
 		for i in SENAS.size():
-			_botones[SENAS[i][0]] = Rect2(c + Vector2.from_angle(TAU * i / 8.0 - PI * 0.5) * 236.0 - Vector2(60, 56), Vector2(120, 112))
+			_botones[SENAS[i][0]] = Rect2(c + Vector2.from_angle(TAU * i / SENAS.size() - PI * 0.5) * 236.0 - Vector2(52, 50), Vector2(104, 100))
 		_botones[&"orden_fuego"] = Rect2(c + Vector2(-172, RUEDA.y + 22), Vector2(166, 58))
 		_botones[&"orden_curar"] = Rect2(c + Vector2(6, RUEDA.y + 22), Vector2(166, 58))
 	if eligiendo:
@@ -373,12 +374,12 @@ func _segunda() -> StringName:
 
 
 const CANAL: Array = [[&"radio_reportar", "REPORTAR ABATIDOS"], [&"radio_coordenadas", "PEDIR COORDENADAS"], [&"radio_extraccion", "PEDIR EXTRACCIÓN"], [&"radio_abortar", "ABORTAR MISIÓN"]]
-## Las ocho señas, desde arriba y en el sentido del reloj.
+## Las nueve señas, desde arriba y en el sentido del reloj.
 static var SENAS: Array = [
 	[&"orden_alto", ["DETENERSE", "/ ALTO"], "ALTO", Iconos.sena_alto], [&"orden_agrupar", ["AGRUPARSE"], "JUNTOS", Iconos.sena_agrupar],
 	[&"orden_emboscada", ["EMBOSCADA"], "EMBOSC.", Iconos.sena_emboscada], [&"orden_cubrirse", ["CUBRIRSE"], "CUBRIRSE", Iconos.sena_cubrirse],
 	[&"orden_retirada", ["RETIRADA"], "RETIRADA", Iconos.sena_retirada], [&"orden_flanquear", ["FLANQUEAR"], "FLANCO", Iconos.sena_flanquear],
-	[&"orden_sigilo", ["SIGILO"], "SIGILO", Iconos.sena_sigilo], [&"orden_avanzar", ["AVANZAR"], "AVANZAR", Iconos.sena_avanzar]]
+	[&"orden_sigilo", ["SIGILO"], "SIGILO", Iconos.sena_sigilo], [&"orden_francotirar", ["FRANCO-", "TIRAR"], "FRANCOT.", Iconos.sena_francotirar], [&"orden_avanzar", ["AVANZAR"], "AVANZAR", Iconos.sena_avanzar]]
 const RUEDA := Vector2(122, 352)      ## radio de adentro y de afuera
 const EQUIPO: Array[StringName] = [&"ver_chaleco", &"ver_cargadores", &"ver_granadas"]
 
@@ -407,7 +408,7 @@ func _sena_en(p: Vector2) -> StringName:
 
 
 func _sena_hacia(va: Vector2) -> StringName:
-	return SENAS[posmod(roundi((va.angle() + PI * 0.5) / (TAU / 8.0)), 8)][0]
+	return SENAS[posmod(roundi((va.angle() + PI * 0.5) / (TAU / SENAS.size())), SENAS.size())][0]
 
 
 func _rueda_abierta() -> bool:
@@ -654,6 +655,8 @@ func _dibujar_valle() -> void:
 		if metros > 70.0 or metros < 2.6 or camara.is_position_behind(b.lugar):
 			continue
 		var p := camara.unproject_position(b.lugar + Vector3(0, 0.75, 0))
+		if not Rect2(Vector2.ZERO, size).grow(40).has_point(p):
+			continue
 		draw_circle(p, 23, Color(0.09, 0.11, 0.13, 0.78))
 		draw_arc(p, 23, 0, TAU, 32, Color(HUESO, 0.6), 2, true)
 		Iconos.mochila(self, p, 13, HUESO)
@@ -731,6 +734,10 @@ func _mandos() -> void:
 		_redondo(&"granada", "", Iconos.granada, false, 0.50, 0.46)
 		var caja: Rect2 = _botones[&"granada"]
 		_texto(str(inventario.cuantos(&"granada")), caja.position + caja.size * Vector2(0.80, 0.82), int(caja.size.x * 0.26), LETRA, true)
+	if _botones.has(&"bengala"):
+		_redondo(&"bengala", "", Iconos.bengala, false, 0.50, 0.46)
+		var caja: Rect2 = _botones[&"bengala"]
+		_texto(str(inventario.cuantos(&"bengala")), caja.position + caja.size * Vector2(0.80, 0.82), int(caja.size.x * 0.28), LETRA, true)
 	_redondo(&"recargar_valle", "", Iconos.recargar, cargador == 0 and recargando <= 0.0, 0.52, 0.44)
 	_ajustes_y_reloj()
 	_arma_en_la_mano()
@@ -1337,16 +1344,16 @@ func _boton_gafas() -> void:
 
 
 func _gajo(c: Vector2, i: int, r0: float, r1: float, hueco := 0.012) -> PackedVector2Array:
-	var a := TAU * i / 8.0 - PI * 0.5
+	var a := TAU * i / SENAS.size() - PI * 0.5
 	var p := PackedVector2Array()
 	for k in 11:
-		p.append(c + Vector2.from_angle(a + lerpf(-PI / 8.0 + hueco, PI / 8.0 - hueco, k / 10.0)) * r1)
+		p.append(c + Vector2.from_angle(a + lerpf(-PI / SENAS.size() + hueco, PI / SENAS.size() - hueco, k / 10.0)) * r1)
 	for k in 11:
-		p.append(c + Vector2.from_angle(a + lerpf(PI / 8.0 - hueco, -PI / 8.0 + hueco, k / 10.0)) * r0)
+		p.append(c + Vector2.from_angle(a + lerpf(PI / SENAS.size() - hueco, -PI / SENAS.size() + hueco, k / 10.0)) * r0)
 	return p
 
 
-## Las ocho señas alrededor del guante. La que está bajo el dedo se enciende en ámbar; la que cumplen lleva un filo dorado.
+## Las nueve señas alrededor del guante. La que está bajo el dedo se enciende en ámbar; la que cumplen lleva un filo dorado.
 func _rueda_ordenes() -> void:
 	var c := _centro_ordenes()
 	var abre := smoothstep(0.0, 1.0, _abre)
@@ -1356,7 +1363,7 @@ func _rueda_ordenes() -> void:
 		var id: StringName = SENAS[i][0]
 		var marcada := _marcada == id
 		var puesta := juego.escuadra.sena == id
-		var a := TAU * i / 8.0 - PI * 0.5
+		var a := TAU * i / SENAS.size() - PI * 0.5
 		var gajo := _gajo(c, i, r0, r1)
 		draw_colored_polygon(gajo, Color(0.035, 0.042, 0.048, 0.70 * abre))
 		if marcada:
@@ -1366,11 +1373,11 @@ func _rueda_ordenes() -> void:
 				colores.append(Color(1.0, 0.62, 0.12, 0.62) if k < 11 else Color(1.0, 0.55, 0.10, 0.10))
 			draw_polygon(gajo, colores)
 			for k in 5:
-				draw_arc(c, r1 + 3 + k * 5.0, a - PI / 8.0 + 0.012, a + PI / 8.0 - 0.012, 20, Color(1.0, 0.62, 0.14, 0.42 - k * 0.08), 6.0, true)
-			draw_arc(c, r1 - 1, a - PI / 8.0 + 0.012, a + PI / 8.0 - 0.012, 20, Color("ffc25a"), 4.0, true)
+				draw_arc(c, r1 + 3 + k * 5.0, a - PI / SENAS.size() + 0.012, a + PI / SENAS.size() - 0.012, 20, Color(1.0, 0.62, 0.14, 0.42 - k * 0.08), 6.0, true)
+			draw_arc(c, r1 - 1, a - PI / SENAS.size() + 0.012, a + PI / SENAS.size() - 0.012, 20, Color("ffc25a"), 4.0, true)
 		elif puesta:
-			draw_arc(c, r1 - 3, a - PI / 8.0 + 0.03, a + PI / 8.0 - 0.03, 20, DORADO, 5.0, true)
-		draw_line(c + Vector2.from_angle(a + PI / 8.0) * r0, c + Vector2.from_angle(a + PI / 8.0) * r1, Color(1, 1, 1, 0.20 * abre), 1.5, true)
+			draw_arc(c, r1 - 3, a - PI / SENAS.size() + 0.03, a + PI / SENAS.size() - 0.03, 20, DORADO, 5.0, true)
+		draw_line(c + Vector2.from_angle(a + PI / SENAS.size()) * r0, c + Vector2.from_angle(a + PI / SENAS.size()) * r1, Color(1, 1, 1, 0.20 * abre), 1.5, true)
 		var p := c + Vector2.from_angle(a) * lerpf(r0, r1, 0.50)
 		var lineas: Array = SENAS[i][1]
 		var tinta := Color("fff3da") if marcada else LETRA
@@ -1841,6 +1848,7 @@ func _dibujar_mira() -> void:
 	var c := centro_mira()
 	var r := radio_vivo()
 	_reticula(c, r)
+	_marca_del_observador()
 	_lectura(c, r)
 	_panel_izquierdo()
 	_panel_superior()
@@ -1997,7 +2005,45 @@ func _panel_izquierdo() -> void:
 			draw_rect(Rect2(x + 6, y - alto * 0.5, 238, alto), DORADO)
 		_texto(miles(roundi(_tarjeta[i].x)), Vector2(x + 70, y), 30, Colores.TINTA)
 		_texto(decimal(_tarjeta[i].y), Vector2(x + 180, y), 30, Colores.TINTA)
-	_boton_redondo(&"medir", "MEDIR", Color("7a1f14"))
+	_boton_marcar()
+
+
+## MARCAR: se lo pides al observador. Sin él queda apagado y mides tú con el telémetro.
+func _boton_marcar() -> void:
+	var caja: Rect2 = _botones[&"marcar"]
+	var c := caja.get_center()
+	var r := caja.size.x * 0.5
+	var espera: bool = juego.esperando_observador
+	var hay: bool = juego.hay_observador()
+	var tocado := _dedos.values().has(&"marcar")
+	draw_circle(c, r, Color("b9791c") if espera else Color(Color("7a1f14").lightened(0.25 if tocado else 0.0), 0.92) if hay else Color(0.16, 0.16, 0.16, 0.85))
+	draw_arc(c, r, 0, TAU, 64, Color(LETRA, 0.8 if hay else 0.25), 5, true)
+	var tinta := Color(LETRA, 1.0 if hay else 0.42)
+	Iconos.binoculares(self, c - Vector2(0, r * 0.32), r * 0.36, tinta)
+	if espera:
+		_texto("Esperando", c + Vector2(0, r * 0.24), int(r * 0.25), tinta)
+		_texto("observador...", c + Vector2(0, r * 0.50), int(r * 0.25), tinta)
+	else:
+		_texto("MARCAR", c + Vector2(0, r * 0.32), int(r * 0.34), tinta)
+		if not hay:
+			_texto("sin observador", c + Vector2(0, r * 0.62), int(r * 0.20), tinta)
+
+
+## Lo que marcó el observador: la distancia encima, y nada más.
+func _marca_del_observador() -> void:
+	var punto: Vector3 = juego.punto_marcado()
+	var camara := jugador.camara_activa()
+	if punto == Vector3.INF or camara.is_position_behind(punto):
+		return
+	var p := camara.unproject_position(punto)
+	if not Rect2(Vector2.ZERO, size).has_point(p):
+		return
+	var alto := 1.8 / punto.distance_to(jugador.ojos()) / Balistica.MIL * pixeles_por_mil() * 0.5
+	var arriba := p - Vector2(0, clampf(alto, 10.0, 150.0) + 12.0)
+	_esquinas(p, Vector2(maxf(alto * 0.6, 16), maxf(alto, 22)), 9, 3, AMBAR)
+	draw_colored_polygon(PackedVector2Array([arriba, arriba + Vector2(-11, -17), arriba + Vector2(11, -17)]), AMBAR)
+	if juego.metros_marcados > 0:
+		_cartel("%s m" % miles(juego.metros_marcados), arriba - Vector2(0, 46), 28, AMBAR)
 
 
 func _fila_cercana() -> int:

@@ -220,7 +220,7 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -1934,6 +1934,8 @@ func _al_tocar(id: StringName) -> void:
 			saltar()
 		&"granada":
 			lanzar_granada()
+		&"bengala":
+			lanzar_bengala()
 		&"botiquin":
 			curar_rapido()
 		&"cuerpo":
@@ -2079,6 +2081,8 @@ func _al_tocar(id: StringName) -> void:
 			deriva = 0.0
 		&"medir":
 			medir()
+		&"marcar":
+			marcar()
 		&"recargar":
 			empezar_a_recargar()
 		&"limpiar_lente":
@@ -2233,6 +2237,26 @@ func lanzar_granada() -> void:
 	hud.avisar("Granada: 4 segundos", Hud.AMBAR, 1.6)
 
 
+## Tu bengala: sale hacia donde miras. Apuntando, hasta donde da la vista; si no, a unos 130 metros.
+func lanzar_bengala() -> void:
+	if _cambio > 0.0 or not inventario.gastar(&"bengala"):
+		return
+	_cambio = 0.7
+	jugador.en_mano.esconder()
+	sonar(&"bengala", -5.0)
+	vida.ruido = maxf(vida.ruido, 0.7)
+	var ojo := jugador.camara_activa()
+	var hacia := -ojo.global_basis.z
+	var plano := Vector3(hacia.x, 0, hacia.z).normalized()
+	var lejos := 130.0
+	if jugador.apuntando or jugador.con_lente():
+		var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo.global_position, ojo.global_position + hacia * 420.0, 1))
+		lejos = clampf(420.0 if toca.is_empty() else ojo.global_position.distance_to(toca.position), 60.0, 420.0)
+	var donde := jugador.global_position + plano * lejos
+	var hay := patrullas.tu_bengala(donde)
+	hud.avisar("Bengala a %d m%s" % [roundi(lejos), "" if hay == 0 else ": alumbra a %d" % hay], Hud.AMBAR, 3.0)
+
+
 func atender_herido() -> void:
 	var c := escuadra.a_tu_lado()
 	if c == null:
@@ -2337,6 +2361,74 @@ func medir() -> void:
 			hud.avisar("Talibán marcado", Hud.AMBAR, 2.0)
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
+
+
+# --- MARCAR: el observador contesta por radio ----------------------------------
+
+const TARDA_OBSERVADOR := 1.2
+var esperando_observador := false
+var metros_marcados := 0              ## lo que dijo el observador; 0 mientras lo mide
+var _marcado: Node3D                  ## a quién sigue la marca
+var _donde_marque := Vector3.INF
+
+
+func hay_observador() -> bool:
+	return is_instance_valid(escuadra) and escuadra.activo(&"observador") != null
+
+
+## Dónde va la marca ahora. INF si no hay ninguna.
+func punto_marcado() -> Vector3:
+	if is_instance_valid(_marcado):
+		if not _marcado.en_pie:
+			return Vector3.INF
+		return _marcado.centro()
+	return _donde_marque
+
+
+## Marca lo que está en la cruz y le pregunta al observador, que solo dice a cuántos metros está.
+func marcar() -> void:
+	if esperando_observador:
+		return
+	if not hay_observador():
+		hud.avisar("Sin observador: mide con el TELÉMETRO", Hud.AMBAR, 2.4)
+		return
+	var desde := jugador.ojos()
+	var hacia := jugador.direccion()
+	_marcado = null
+	_donde_marque = Vector3.INF
+	metros_marcados = 0
+	var eco := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * 3200.0, 1 | Guardia.CAPA))
+	if not eco.is_empty():
+		_donde_marque = eco.position
+		for clase: StringName in [&"blanco", &"guardia"]:
+			if eco.collider.has_meta(clase):
+				_marcado = eco.collider.get_meta(clase)
+	if _marcado == null:                    # la cruz casi encima también vale
+		var menor := 0.0035
+		for x: Node3D in blancos + patrullas.guardias:
+			var angulo: float = hacia.angle_to(x.centro() - desde)
+			if x.en_pie and angulo < menor and (_se_ve(x) if x is Blanco else (x as Guardia).hay_linea(desde)):
+				menor = angulo
+				_marcado = x
+	esperando_observador = true
+	sonar(&"clic", -10.0)
+	await get_tree().create_timer(TARDA_OBSERVADOR).timeout
+	esperando_observador = false
+	if not hay_observador():
+		_marcado = null
+		_donde_marque = Vector3.INF
+		return
+	sonar(&"clic_radio", -8.0)
+	var punto := punto_marcado()
+	if punto == Vector3.INF:
+		escuadra.decir(&"observador", "Ahí no veo nada que medir", true)
+		return
+	metros_marcados = roundi(punto.distance_to(jugador.ojos()))
+	if _marcado is Guardia:
+		(_marcado as Guardia).marcado = true
+	elif _marcado is Blanco:
+		(_marcado as Blanco).detectado = true
+	escuadra.decir(&"observador", "%s, %s metros" % ["Blanco marcado" if _marcado != null else "Punto marcado", Hud.miles(metros_marcados)], true)
 
 
 ## Sin medir, la tarjeta cubre todo el alcance. Al medir, se acerca a esa distancia.
@@ -2867,7 +2959,7 @@ func _guia() -> String:
 			return "Blanco marcado. Ahora toca MIRA"
 		return "Lleva el centro a una placa y toca MEDIR"
 	if hud.distancia <= 0.0:
-		return "1. Pon la cruz sobre la placa y toca MEDIR"
+		return "1. Mide la placa: toca TELÉMETRO y luego MEDIR"
 	if absf(torreta - hud.correccion_ideal) > 0.35:
 		return "2. Busca %s m en la tarjeta y pon ese número en elevación" % Hud.miles(roundi(hud.distancia))
 	return "3. Cruz sobre la placa y FUEGO"

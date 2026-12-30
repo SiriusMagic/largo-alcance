@@ -16,10 +16,10 @@ const LISTA := {
 	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 11000, "por_uno": false,
 		"texto": "Amazonas. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
-		"texto": "El helicóptero te deja a 5 km. Camina hasta los 2 km, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
+		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
-const ATERRIZAJE := Vector2(-20, 3558)
+const ATERRIZAJE := Vector2(-48, 572)
 const JEFE := Vector2(50, -1440)
 const PUNTO_DE_TIRO := Vector2(-195, 540)
 const LEJOS := 1500.0              ## metros desde los que paga completo

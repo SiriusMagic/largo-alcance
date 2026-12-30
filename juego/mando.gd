@@ -31,6 +31,7 @@ const SITIOS := {
 	&"minimapa": [[1.0, -140], [0.0, 212], 262, 324, "Mapa"],
 	&"fuego": [[0.78, 0], [0.33, 0], 212, 212, "Disparo derecho"],
 	&"granada": [[0.845, 0], [0.505, 0], 100, 100, "Granada"],
+	&"bengala": [[0.785, 0], [0.520, 0], 84, 84, "Bengala"],
 	&"recargar_valle": [[0.74, 0], [0.60, 0], 98, 98, "Recargar"],
 	&"municion": [[0.645, 0], [0.925, 0], 262, 62, "Arma en la mano"],
 	&"selector": [[0.645, 0], [0.925, -58], 262, 44, "Modo de disparo o vaina"],

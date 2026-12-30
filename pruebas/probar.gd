@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -58,7 +58,7 @@ func correr() -> void:
 			"heridas": await heridas()
 			"casas": await casas()
 			"selva": await selva()
-			"mover", "deposito", "salida": await Diecisiete.new(self).call(parte)
+			"mover", "deposito", "salida", "francotirar", "marcar": await Diecisiete.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1312,7 +1312,9 @@ func noche() -> void:
 	revisar(juego.patrullas.guardias.size() == Patrullas.TOTAL and juego.patrullas.jefe != null and juego.blancos.is_empty(), "unos 50 talibanes, uno es el jefe, y sin placas de práctica")
 	await esperar(10.0)
 	revisar(not juego.insercion_activa() and juego.hud.visible and j.visible, "a los diez segundos tomas el control")
-	revisar(absf(juego.falta_al_objetivo() - 5000.0) < 40.0, "quedas a %d m del objetivo" % roundi(juego.falta_al_objetivo()))
+	revisar(absf(juego.falta_al_objetivo() - 2000.0) < 40.0, "el helicóptero te deja a %d m del objetivo" % roundi(juego.falta_al_objetivo()))
+	# De vuelta hacia el Mirador, lejos de todos, se puede adelantar el tiempo
+	j.position = Vector3(-40, juego.mundo.altura(-40, 3000) + 0.2, 3000)
 	# Marcha rápida
 	j.guinada = 0.0
 	juego.hud.carrera = true
@@ -1326,7 +1328,7 @@ func noche() -> void:
 	revisar(Engine.time_scale == 1.0, "al parar, el tiempo vuelve a su ritmo")
 	# El camino se puede andar: sin paredes en todo el cauce
 	var peor := 0.0
-	for z in range(560, 3560, 10):
+	for z in range(560, 1500, 10):
 		if Vector2(Mundo.camino(z), z - 1100.0).length() < 190.0:
 			continue       # la loma del Mirador se rodea
 		peor = maxf(peor, absf(juego.mundo.altura(Mundo.camino(z), z) - juego.mundo.altura(Mundo.camino(z + 10), z + 10)) / 10.0)
@@ -1780,14 +1782,11 @@ func completa() -> void:
 	await _otra_escena()
 	await esperar(10.5)
 	var j := juego.jugador
-	# Rodea por el este a las dos patrullas del camino y la loma del Mirador
-	var ruta: Array[Vector2] = []
-	for z in range(3400, 1400, -200):
-		ruta.append(Vector2(Mundo.camino(z) + (230.0 if z < 3100 else 90.0), z))
-	ruta.append_array([Vector2(250, 1200), Vector2(200, 900), Vector2(-60, 640), Operaciones.PUNTO_DE_TIRO])
+	# Del helicóptero al punto de tiro hay 150 m
+	var ruta: Array[Vector2] = [Vector2(-110, 565), Operaciones.PUNTO_DE_TIRO]
 	var reloj := [0.0]
 	var bien := await _caminar(ruta, reloj, 3600.0)
-	revisar(bien, "camina de los 5 km al punto de tiro en %d min de juego, a %d m del objetivo; vida %d %%, agua %d %%" % [roundi(reloj[0] / 60.0), roundi(juego.falta_al_objetivo()), roundi(juego.vida.salud), roundi(juego.vida.agua)])
+	revisar(bien, "camina del helicóptero al punto de tiro en %d min de juego, a %d m del objetivo; vida %d %%, agua %d %%" % [roundi(reloj[0] / 60.0), roundi(juego.falta_al_objetivo()), roundi(juego.vida.salud), roundi(juego.vida.agua)])
 	revisar(not juego.descubierto, "sin que nadie lo vea")
 	juego.hud.palanca = Vector2.ZERO
 	juego._al_tocar(&"acostarse")
@@ -1837,7 +1836,7 @@ func _caminar(ruta: Array[Vector2], reloj: Array, tope: float) -> bool:
 	for p in ruta:
 		while Vector2(j.position.x, j.position.z).distance_to(p) > 1.6 * Engine.time_scale:
 			if juego.hud.hoja == &"abatido" or reloj[0] - inicio > tope:
-				print("        se quedó en ", j.position, " yendo a ", p, " ", juego.hud.hoja)
+				print("        se quedó en ", j.position, " yendo a ", p, " ", juego.hud.hoja, juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.global_position.distance_to(j.position) < 260.0).map(func(g: Guardia) -> Array: return [g.get_index(), g.ruta[0], g.estado, g.escondido]))
 				return false
 			var d := p - Vector2(j.position.x, j.position.z)
 			j.guinada = atan2(-d.x, -d.y)
@@ -2832,7 +2831,7 @@ func senas() -> void:
 	juego._al_tocar(&"ordenes")
 	juego.hud._ubicar_botones()
 	var hay := Hud.SENAS.filter(func(s: Array) -> bool: return juego.hud._botones.has(s[0])).size()
-	revisar(hay == 8, "SEÑAS abre la rueda de ocho: %d" % hay)
+	revisar(hay == 9, "SEÑAS abre la rueda de nueve: %d" % hay)
 	var lejos := func() -> float:
 		var s := 0.0
 		for c in e.gente:

@@ -12,6 +12,7 @@ const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vu
 const EMBOSCA := 85.0               ## metros a los que salta la emboscada
 const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
+const PRECISION := 950.0            ## hasta dónde tiran con el rifle de precisión, de día y en el valle
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
 const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"base": Color("f0a35a")}
 
@@ -29,7 +30,16 @@ const TARDA_EL_PASE := 2.0
 
 var juego: Principal
 var gente: Array[Companero] = []
-var sena := &"orden_agrupar"        ## la última seña que diste
+## La última seña que diste
+var sena := &"orden_agrupar":
+	set(v):
+		var antes := sena
+		sena = v
+		if (antes == &"orden_francotirar") != (v == &"orden_francotirar"):
+			for c in gente:
+				c.armar(v == &"orden_francotirar")
+			if v != &"orden_francotirar":
+				juego.patrullas.terminar_oleada()
 var metas := {}                     ## papel -> a dónde lo mandó la seña. Sin meta, va en su puesto
 var tapados := {}                   ## papel -> encontró una roca donde cubrirse
 var cara := 0.0                     ## hacia dónde miran al llegar
@@ -285,6 +295,8 @@ func a_quien_tira(c: Companero) -> Guardia:
 	# En sigilo solo se defienden de cerca; replegándose, primero llegan
 	if sena == &"orden_retirada" and c.va_en_camino():
 		return null
+	if sena == &"orden_francotirar":
+		return _blanco_de_precision(c)
 	var mejor: Guardia = null
 	var menor := 80.0 if sena == &"orden_sigilo" else c.alcance()
 	var libre := fuego_libre or _suelta > 0.0
@@ -297,8 +309,33 @@ func a_quien_tira(c: Companero) -> Guardia:
 	return mejor
 
 
+## Con el rifle de precisión: primero el que ya apuntaba, luego los más cercanos. Mira solo unos pocos por vez.
+func _blanco_de_precision(c: Companero) -> Guardia:
+	var sirve := func(g: Guardia) -> bool: return is_instance_valid(g) and g.en_pie and g.visible and not g.es_jefe and g.global_position.distance_to(c.global_position) < c.alcance()
+	if c.blanco != null and sirve.call(c.blanco) and c.hay_linea(c.blanco.centro()):
+		return c.blanco
+	var otros := gente.map(func(x: Companero) -> Guardia: return x.blanco if x != c else null)
+	var lista := juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return sirve.call(g) and (g.oleada or g.visto or g.marcado or g.estado == Guardia.Estado.ALERTA) and not g in otros)
+	lista.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(c.global_position) < b.global_position.distance_squared_to(c.global_position))
+	for g: Guardia in lista.slice(0, 6):
+		if c.hay_linea(g.centro()):
+			g.visto = true
+			return g
+	return null
+
+
 func tira(c: Companero, g: Guardia) -> void:
 	var d := g.global_position.distance_to(c.global_position)
+	if sena == &"orden_francotirar":
+		juego.sonar(&"tiro_308", -9.0, randf_range(0.95, 1.05))
+		juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 1.1, 0.12, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
+		juego.patrullas.se_oyo_un_tiro(c.global_position, false, 0.9)
+		if randf() < clampf((0.80 if c.rol == &"francotirador" else 0.62) * (1.0 - d / 1500.0), 0.18, 0.80):
+			if g.recibir_bala(false, 1.0):
+				decir(c.rol, "Cayó uno, a %s" % metros_a(g, juego.jugador))
+		else:
+			juego.patrullas.pego_una_bala(g.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)), c.global_position)
+		return
 	juego.deslumbrar(0.12)
 	if fuego_libre or _suelta > 0.0:
 		juego.patrullas.se_oyo_un_tiro(c.global_position, false, 0.8)
@@ -508,6 +545,23 @@ func ordenar(cual: StringName) -> void:
 		&"orden_flanquear":
 			fuego_libre = false
 			_flanquear(enemigo, habla)
+		&"orden_francotirar":
+			_en_linea()
+			if juego.arma != &"rifle" and not j.con_lente():
+				juego.empunar(&"rifle")
+			juego.patrullas.empezar_oleada(cara)
+			decir(habla, "Todos con el rifle de precisión. Que vengan", true)
+
+
+## Acostados uno al lado del otro, mirando al frente.
+func _en_linea() -> void:
+	metas.clear()
+	var lado := Basis(Vector3.UP, cara) * Vector3(1, 0, 0)
+	var i := 0
+	for c in gente:
+		var x: float = [-4.5, 4.5, -8.5, 8.5][i]
+		metas[c.rol] = _suelo_libre(c.global_position, juego.jugador.global_position + lado * x)
+		i += 1
 
 
 func _agruparse() -> void:

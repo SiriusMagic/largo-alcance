@@ -451,3 +451,139 @@ func salida() -> void:
 	cuenta = inv.censo()
 	b._tocar(&"rellenar")
 	t.revisar(inv.cuantos(&"venda") == 2 and inv.censo() == cuenta, "RELLENAR repone el paquete guardado: «%s»" % b._aviso)
+
+
+# --- Bengalas y la orden de francotirar ---------------------------------------------------------------------
+
+func francotirar() -> void:
+	var c := Campana.new()
+	c.operacion = &"despejar"
+	c.lluvia = false
+	c.minutos = 23 * 60
+	Principal.campana = c
+	Principal.en_base = false
+	Principal.con_guardias = true
+	await t._abrir_escena()
+	juego = t.juego
+	var p := juego.patrullas
+	var j := juego.jugador
+	var inv := juego.inventario
+	t.revisar(c.es_noche(), "de noche")
+	# Sin que te descubran, un tiro no trae ninguna bengala
+	var g: Guardia = p.guardias[0]
+	var cerca := g.global_position + Vector3(140, 0, 0)
+	for x in p.guardias:
+		x.te_ve = false
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	p.se_oyo_un_tiro(cerca)
+	await t.esperar(4.0)
+	t.revisar(not is_instance_valid(p.bengala) and not p.te_descubrieron(), "en sigilo, un tiro que oyen no trae bengalas")
+	g.vio.emit(g)
+	p._otra_bengala = 0.0
+	p.se_oyo_un_tiro(cerca)
+	await t.esperar(4.0)
+	t.revisar(is_instance_valid(p.bengala), "después de descubrirte, sí")
+	# La tuya
+	inv.guardar(Objeto.nuevo(&"bengala", 2))
+	juego.hud._ubicar_botones()
+	t.revisar(juego.hud._botones.has(&"bengala"), "con bengalas en la mochila sale su botón")
+	for x in p.guardias:
+		x.visto = false
+	var de := g.global_position - j.global_position
+	j.guinada = atan2(-de.x, -de.z)
+	juego._al_tocar(&"bengala")
+	await t.process_frame
+	t.revisar(inv.cuantos(&"bengala") == 1 and is_instance_valid(p.bengala) and absf(Vector2(p.bengala.global_position.x - j.global_position.x, p.bengala.global_position.z - j.global_position.z).length() - 130.0) < 6.0, "el botón la lanza a 130 m y gasta una")
+	var alumbra := p.tu_bengala(g.global_position)
+	t.revisar(alumbra > 0 and g.visto, "deja a la vista a los %d que están debajo" % alumbra)
+	# Francotirar
+	p.process_mode = Node.PROCESS_MODE_INHERIT
+	c.minutos = 14 * 60
+	for x: Guardia in p.guardias.duplicate():
+		p.guardias.erase(x)
+		x.queue_free()
+	p.camioneta.queue_free()
+	j.position = Vector3(0, juego.mundo.altura(0, 1070) + 0.2, 1070)
+	j.guinada = 0.0
+	var e := juego.escuadra
+	e.formar()
+	await t.esperar(0.5)
+	juego.empunar(&"pistola")
+	juego._al_tocar(&"orden_francotirar")
+	t.revisar(e.gente.size() == 3 and e.gente.all(func(x: Companero) -> bool: return x.figura.traje[&"larga"] == &"rifle_308") and juego.arma == &"rifle", "con la orden, los cuatro tienen su rifle de precisión")
+	j.cambiar_postura(Jugador.Postura.ACOSTADO)
+	var tope := 0
+	var minimo := 99.0
+	var se_cubren := false
+	var llegaron := 0
+	for s in 180:
+		await t.esperar(0.5)
+		juego.vida.salud = 100.0
+		for x in e.gente:
+			x.vida = 100.0
+		var vivos := p.guardias.filter(func(x: Guardia) -> bool: return x.oleada and x.en_pie)
+		tope = maxi(tope, vivos.size())
+		llegaron = maxi(llegaron, vivos.size() + p.caidos_oleada)
+		for x: Guardia in vivos:
+			minimo = minf(minimo, 999.0 if x._reloj > 0.4 else x.global_position.distance_to(j.global_position))
+			se_cubren = se_cubren or x.estado == Guardia.Estado.CUBRE
+	t.revisar(p.caidos_oleada >= 5 and llegaron > 4, "en minuto y medio cayeron %d y llegaron %d: por cada uno que cae vienen más" % [p.caidos_oleada, llegaron])
+	t.revisar(tope <= Patrullas.TOPE_ACTIVOS and se_cubren, "nunca más de %d a la vez (hubo %d), y se cubren al avanzar" % [Patrullas.TOPE_ACTIVOS, tope])
+	t.revisar(p.guardias.filter(func(x: Guardia) -> bool: return x.oleada and not x.en_pie).size() <= Patrullas.TOPE_CAIDOS + 3 and p.del_encargo().is_empty(), "los cuerpos viejos se retiran y no cuentan para el encargo")
+	juego._al_tocar(&"orden_agrupar")
+	t.revisar(not p.oleada and e.gente.all(func(x: Companero) -> bool: return x.figura.traje[&"larga"] != &"rifle_308"), "con otra orden dejan de venir y vuelven a su fusil")
+	var quedan := p.activos()
+	await t.esperar(12.0)
+	t.revisar(p.activos() <= quedan, "y no aparece ninguno más")
+
+
+# --- MARCAR: el observador dice a cuántos metros --------------------------------------------------------
+
+func marcar() -> void:
+	var c := Campana.new()
+	c.operacion = &"despejar"
+	c.lluvia = false
+	c.minutos = 12 * 60
+	Principal.campana = c
+	Principal.en_base = false
+	Principal.con_guardias = true
+	await t._abrir_escena()
+	juego = t.juego
+	var j := juego.jugador
+	var hud := juego.hud
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	j.position = Vector3(0, juego.mundo.altura(0, 1070) + 0.2, 1070)
+	juego.escuadra.formar()
+	await t.esperar(0.4)
+	juego._al_tocar(&"mira")
+	await t.esperar(0.6)
+	hud._ubicar_botones()
+	t.revisar(j.vista == Jugador.Vista.MIRA and hud._botones.has(&"marcar") and not hud._botones.has(&"medir") and hud._botones.has(&"telemetro"), "en la mira sale MARCAR y sigue el TELÉMETRO")
+	var g: Guardia = null
+	for x: Guardia in juego.patrullas.guardias:
+		var d := x.global_position.distance_to(j.position)
+		if x.visible and d > 300.0 and d < 1500.0 and x.hay_linea(j.ojos()):
+			g = x
+			break
+	t.revisar(g != null, "hay un blanco a la vista")
+	var torreta := juego.torreta
+	j.mirar_a(g.centro())
+	await t.physics_frame
+	juego._al_tocar(&"marcar")
+	t.revisar(juego.esperando_observador and juego.metros_marcados == 0, "al tocar queda esperando al observador")
+	await t.esperar(0.9)
+	t.revisar(juego.esperando_observador, "todavía a los 0,9 s")
+	await t.esperar(0.6)
+	var d := roundi(g.centro().distance_to(j.ojos()))
+	t.revisar(not juego.esperando_observador and absi(juego.metros_marcados - d) <= 1 and hud.voz_quien == "Observador" and hud.voz_texto == "Blanco marcado, %s metros" % Hud.miles(juego.metros_marcados), "contesta: %s: %s" % [hud.voz_quien, hud.voz_texto])
+	t.revisar(g.marcado and juego.punto_marcado().distance_to(g.centro()) < 0.01, "y la marca queda sobre él")
+	t.revisar(juego.torreta == torreta and hud.distancia <= 0.0, "solo da la distancia: ni la torreta ni la tarjeta cambian")
+	# Sin observador
+	juego.escuadra.quien(&"observador").herir(500.0)
+	t.revisar(not juego.hay_observador(), "si el observador cae, no hay quien conteste")
+	juego._al_tocar(&"marcar")
+	t.revisar(not juego.esperando_observador and "TELÉMETRO" in hud.aviso, "MARCAR se apaga y queda el telémetro")
+	juego._al_tocar(&"telemetro")
+	await t.esperar(0.4)
+	hud._ubicar_botones()
+	t.revisar(hud._botones.has(&"medir"), "que sigue midiendo como antes")

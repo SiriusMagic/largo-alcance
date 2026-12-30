@@ -42,7 +42,22 @@ func _ready() -> void:
 	add_child(_sombra)
 
 
+## Con la orden de francotirar todos sacan su rifle de precisión; después vuelven al fusil.
+func armar(precision: bool) -> void:
+	var t := Escuadra.traje_de(rol, escuadra.de_noche)
+	if precision:
+		t[&"larga"] = &"rifle_308"
+	figura.rehacer(t)
+	figura.solo_apoyo = true
+	figura.arma = &""
+	figura.empunar(&"larga")
+	blanco = null
+	_gatillo = _azar.randf_range(0.8, 2.4)
+
+
 func alcance() -> float:
+	if escuadra.sena == &"orden_francotirar":
+		return minf(Escuadra.PRECISION, 340.0 if mundo.selva != null else escuadra.alcance_de_vista())
 	return ALCANCE if rol != &"francotirador" else 420.0
 
 
@@ -124,7 +139,7 @@ func _marchar(puesto: Vector3, falta: float, delta: float) -> void:
 
 func _postura_mandada() -> int:
 	match escuadra.sena:
-		&"orden_emboscada":
+		&"orden_emboscada", &"orden_francotirar":
 			return 2
 		&"orden_cubrirse":
 			return 1 if escuadra.tapados.has(rol) else 2
@@ -146,7 +161,7 @@ func _pelear(delta: float) -> void:
 	_quieto(delta, _rumbo(blanco.global_position))
 	_gatillo -= delta
 	if _gatillo <= 0.0:
-		_gatillo = _azar.randf_range(1.5, 2.8) * (1.5 if rol == &"francotirador" else 1.0)
+		_gatillo = _azar.randf_range(1.5, 2.8) * (1.5 if rol == &"francotirador" else 1.0) if escuadra.sena != &"orden_francotirar" else _azar.randf_range(3.6, 6.0)
 		escuadra.tira(self, blanco)
 
 

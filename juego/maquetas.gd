@@ -284,6 +284,13 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 				var cepillo := Molde.barra(Vector3(0.15, 0.156 - k * 0.27, 0.1 * k), Vector3(0.62, 0.10 - k * 0.26, 0.1 * k), 0.11, 0.09)
 				m.poner(cepillo[0], [Colores.cobre(), Colores.tela(Color("2c2a26"), 9.0), Colores.tela(Color("cfc6ae"), 9.0)][k], cepillo[1])
 			angulo = Vector3(14, -14, 0)
+		&"bengala":
+			m.poner(Molde.tubo([[-0.95, 0.27, 0.27], [-0.90, 0.30, 0.30], [0.62, 0.30, 0.30], [0.66, 0.27, 0.27]], 2.0, 22), Colores.liso(Color("b5372a"), 0.55))
+			m.poner(Molde.tubo([[-0.95, 0.315, 0.315], [-0.62, 0.315, 0.315]], 2.0, 22), Colores.metal())
+			m.poner(Molde.tubo([[0.64, 0.31, 0.31], [0.88, 0.31, 0.31], [0.96, 0.24, 0.24]], 2.0, 22), Colores.liso(Color("e3dac2"), 0.6))
+			for y: float in [-0.30, 0.20]:
+				m.poner(Molde.tubo([[y, 0.306, 0.306], [y + 0.09, 0.306, 0.306]], 2.0, 22), Colores.liso(Color("e3dac2"), 0.7))
+			angulo = Vector3(16, -24, -24)
 		&"estuche_optica", &"caja_herramientas":
 			# Dos valijas propias: la de las ópticas es negra y acolchada; la de herramientas, de chapa roja con bandeja
 			var optica := id == &"estuche_optica"

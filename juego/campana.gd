@@ -5,7 +5,7 @@ extends RefCounted
 const ARCHIVO := "user://campana.dat"
 const PRECIOS := {&"brujula": 90, &"pila": 25, &"venda": 18, &"torniquete": 45, &"linterna": 110, 
 	&"botiquin": 184, &"kit_medico": 620,
-	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120, &"estuche_optica": 480, &"caja_herramientas": 190}
+	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120, &"bengala": 45, &"estuche_optica": 480, &"caja_herramientas": 190}
 ## Todo lo que se vende y su precio: lo de aquí y lo que trae Armeria.
 static var PRECIO := _precios()
 const NOMBRES_KIT: Array[String] = ["Montaña alta", "Reconocimiento ligero", "Lluvia y viento", "Noche", "Tiro largo", "Reserva"]
@@ -56,6 +56,8 @@ var informe := {}                   ## el de la última salida, hasta que se lee
 
 const NUEVO_13: Array = [[&"clip_termico", 1], [&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
 
+const NUEVO_17: Array = [[&"bengala", 3]]
+
 func _init() -> void:
 	deposito.amontona = true
 	canon = 76.0
@@ -63,7 +65,7 @@ func _init() -> void:
 	supresor = 8.0
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
 			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
-			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13:
+			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13 + NUEVO_17:
 		deposito.guardar(Objeto.nuevo(d[0], d[1]))
 	deposito.ordenar()
 
@@ -430,6 +432,9 @@ static func de_texto(texto: String) -> Campana:
 	c.inventario.almacen = null
 	if not d.has("personaje"):               # lo que estrena la 0.13.0 también llega a las partidas de antes
 		for n: Array in NUEVO_13:
+			c.deposito.guardar(Objeto.nuevo(n[0], n[1]))
+	if not d.has("filas_deposito"):          # y lo de la 0.17.0
+		for n: Array in NUEVO_17:
 			c.deposito.guardar(Objeto.nuevo(n[0], n[1]))
 	return c
 

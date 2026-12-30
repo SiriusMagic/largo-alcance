@@ -48,6 +48,8 @@ func _poner(delta: float) -> void:
 		heli.rotation = Vector3(-0.22 * smoothstep(0.05, 0.3, t), PI * smoothstep(0.02, 0.34, t), 0.18 * sin(PI * smoothstep(0.02, 0.4, t)))
 	else:
 		heli.rotation = Vector3.ZERO
+	if tiempo > SUELTA + 2.0:
+		aqui.y = maxf(aqui.y, juego.mundo.altura(aqui.x, aqui.z) + minf(22.0, (tiempo - SUELTA - 2.0) * 9.0))   # pasa por encima de la loma
 	heli.position = aqui
 	heli.girar(delta, juego.mundo.altura(aqui.x, aqui.z))
 
@@ -89,7 +91,7 @@ func _entregar() -> void:
 	juego.hud.visible = true
 	juego.hud.soltar_todo()
 	juego.jugador.camara_activa().make_current()
-	juego.hud.avisar("Camina hacia el norte: el objetivo está a %s km" % Hud.decimal(juego.falta_al_objetivo() / 1000.0), Hud.LETRA, 6.0)
+	juego.hud.avisar("El objetivo está al norte, a %s km: busca desde dónde verlo" % Hud.decimal(juego.falta_al_objetivo() / 1000.0), Hud.LETRA, 6.0)
 
 
 func _input(evento: InputEvent) -> void:

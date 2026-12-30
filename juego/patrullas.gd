@@ -16,6 +16,7 @@ var _reloj := 0.0
 var camioneta: Camioneta
 var bengala: Bengala
 var _otra_bengala := 0.0         ## segundos hasta poder lanzar la siguiente
+var _desde_que_vieron := INF     ## segundos desde la última vez que te descubrieron
 var _reloj_cuerpos := 0.0
 var jefe: Guardia                ## el objetivo de la salida de noche
 
@@ -41,9 +42,9 @@ func desplegar(juego: Principal) -> void:
 	rutas.append(PackedVector2Array([Vector2(95, -330), Vector2(120, -400), Vector2(70, -430)]))
 	var con_jefe := campana_de(juego) == &"infiltrar"
 	if con_jefe:
-		# Deja libre el punto de tiro: los del camino van más al sur, por donde llegas
-		rutas[3] = _tramo_del_camino(1760.0, 2050.0, 11.0)
-		rutas[4] = _tramo_del_camino(2620.0, 2860.0, -13.0)
+		# Deja libre el punto de tiro y donde baja el helicóptero: unos van al sur del Mirador y otros entre la aldea y el jefe
+		rutas[3] = _tramo_del_camino(1330.0, 1610.0, 11.0)
+		rutas[4] = _tramo_del_camino(-40.0, -330.0, -13.0)
 		var c := Operaciones.JEFE
 		rutas.append(PackedVector2Array([c, c + Vector2(4.5, 1.5), c + Vector2(1.0, 4.0)]))
 		for k in 3:
@@ -133,7 +134,7 @@ func _mas(de_noche: bool) -> Array[PackedVector2Array]:
 	var tramos: Array = [[20.0, -230.0, 8.0, 4], [-900.0, -1180.0, 9.0, 4]]
 	if de_noche:
 		rondas.append_array([[Operaciones.JEFE, 46.0, 4]])
-		tramos.append_array([[1720.0, 1990.0, -9.0, 3], [2580.0, 2830.0, 10.0, 3]])
+		tramos.append_array([[1360.0, 1640.0, -9.0, 3], [-480.0, -760.0, 14.0, 3]])
 	else:
 		rondas.append_array([[Operaciones.JEFE, 22.0, 4], [aldea + Vector2(60, 190), 24.0, 3]])
 		tramos.append_array([[-420.0, -700.0, 10.0, 4], [560.0, 330.0, -10.0, 2]])
@@ -172,7 +173,7 @@ func _esconder(de_noche: bool, semilla: int) -> void:
 		var r: Vector3 = rocas[k]
 		rocas.remove_at(k)
 		var c := Vector2(r.x, r.y)
-		if (c.y > 860.0 if not de_noche else c.y > 420.0) or lejos_de.any(func(p: Vector2) -> bool: return p.distance_to(c) < 170.0) or elegidas.any(func(p: Vector2) -> bool: return p.distance_to(c) < 95.0):
+		if (c.y > 860.0 if not de_noche else c.y > 160.0) or lejos_de.any(func(p: Vector2) -> bool: return p.distance_to(c) < 170.0) or elegidas.any(func(p: Vector2) -> bool: return p.distance_to(c) < 95.0):
 			continue
 		var fuera := (c - desde).normalized()
 		var radio := r.z * 1.35 + 0.35
@@ -215,7 +216,10 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	g.preparar(ruta, semilla)
 	g.variante = semilla
 	guardias.append(g)
-	g.vio.connect(func(_g: Guardia) -> void:
+	g.vio.connect(func(quien: Guardia) -> void:
+		_desde_que_vieron = 0.0
+		if quien.oleada and principal.descubierto:
+			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
 		principal.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
 		principal.sonar(&"alerta", -9.0))
@@ -298,6 +302,8 @@ func avanzar(delta: float) -> void:
 			g.avanzar(g.debe, oido, tapa)
 			g.debe = 0.0
 	_otra_bengala = maxf(0.0, _otra_bengala - delta)
+	_desde_que_vieron += delta
+	_avanzar_oleada(delta)
 	_reloj_cuerpos -= delta
 	if _reloj_cuerpos <= 0.0:
 		_reloj_cuerpos = 0.6
@@ -376,7 +382,142 @@ func pego_una_bala(punto: Vector3, desde: Vector3) -> void:
 			g.asustar(0.22, desde, randf_range(4.0, 7.0))
 
 
+# --- Francotirar: cada uno que cae trae a otros ---------------------------------------------------
+
+const TOPE_ACTIVOS := 12          ## los que pueden estar viniendo a la vez, por el teléfono
+const TOPE_CAIDOS := 8            ## cuerpos de las oleadas que se dejan en el suelo
+var oleada := false
+var caidos_oleada := 0
+var _deben := 0.0                 ## cuántos faltan por salir
+var _reloj_oleada := 0.0
+var _reloj_empuje := 0.0
+var _frente := 0.0                ## hacia dónde miraba la escuadra al empezar
+
+
+## Empieza: salen los primeros cuatro y, por cada uno que caiga, vienen uno o dos más.
+func empezar_oleada(frente: float) -> void:
+	oleada = true
+	caidos_oleada = 0
+	_deben = 5.0
+	_reloj_oleada = 5.0
+	_frente = frente
+
+
+## Termina: los que quedaban dejan de venir, y los que no te ven se van.
+func terminar_oleada() -> void:
+	oleada = false
+	_deben = 0.0
+	for g in guardias:
+		if g.oleada and g.en_pie and not g.te_ve:
+			g.huir(principal.jugador.global_position, 45.0)
+
+
+func activos() -> int:
+	return guardias.filter(func(g: Guardia) -> bool: return g.oleada and g.en_pie).size()
+
+
+func _avanzar_oleada(delta: float) -> void:
+	_reloj_empuje -= delta
+	if _reloj_empuje <= 0.0:
+		_reloj_empuje = 0.5
+		_empujar()
+	if not oleada or _deben < 1.0:
+		return
+	_reloj_oleada -= delta
+	if _reloj_oleada > 0.0:
+		return
+	_reloj_oleada = randf_range(3.0, 6.0)
+	var cuantos := mini(mini(int(_deben), 3), TOPE_ACTIVOS - activos())
+	if cuantos <= 0:
+		return
+	var donde := _por_donde_vienen()
+	if donde == Vector3.INF:
+		return
+	_deben -= cuantos
+	for i in cuantos:
+		var c := Vector2(donde.x, donde.z) + Vector2.from_angle(TAU * i / 3.0) * 4.0
+		var g := _nuevo(PackedVector2Array([c, c + Vector2(9, 0), c + Vector2(4, 8)]), 400 + randi() % 900)
+		g.oleada = true
+		g.refuerzo = true                      # no cuentan para el encargo
+		g.de_selva = principal.mundo.selva != null
+		g.placa = caidos_oleada > 5 and randf() < 0.25
+		g.rol = &"tirador" if randf() < 0.2 else &"fusilero"
+		add_child(g)
+		g.acudir(principal.jugador.global_position)
+	if is_instance_valid(principal.escuadra):
+		principal.escuadra.decir(principal.escuadra._quien_habla(), "Viene%s, al %s" % ["n %d más" % cuantos if cuantos > 1 else " uno más", Escuadra.rumbo_de(donde - principal.jugador.global_position)])
+
+
+## Un sitio llano, delante y a media distancia, que no se vea desde donde estás.
+func _por_donde_vienen() -> Vector3:
+	var yo := principal.jugador.global_position
+	var ojos := principal.jugador.ojos()
+	var espacio := principal.get_world_3d().direct_space_state
+	var selva := principal.mundo.selva != null
+	var cerca := 130.0 if selva else 250.0
+	var lejos := 230.0 if selva else 450.0
+	var sirve := Vector3.INF
+	for i in 26:
+		var a := _frente + randf_range(-1.25, 1.25)
+		var p := yo + Vector3(-sin(a), 0, -cos(a)) * randf_range(cerca, lejos)
+		if absf(p.x) > 700.0 or p.z < (Selva.NORTE + 190.0 if selva else -1600.0) or p.z > (Selva.SUR - 190.0 if selva else 1600.0):
+			continue
+		p.y = principal.mundo.altura(p.x, p.z)
+		if selva and p.y < Selva.AGUA + 0.4:
+			continue
+		if not _cabe(PackedVector2Array([Vector2(p.x, p.z), Vector2(p.x + 4.0, p.z), Vector2(p.x - 2.0, p.z + 3.4)])):
+			continue
+		if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(ojos, p + Vector3(0, 1.4, 0), 1)).is_empty():
+			return p
+		if p.distance_to(yo) > lejos * 0.8:
+			sirve = p
+	return sirve
+
+
+## Avanzan por tramos: corren, se cubren unos segundos tras lo que haya cerca y siguen. También recoge a los que ya no hacen falta.
+func _empujar() -> void:
+	var yo := principal.jugador.global_position
+	var tirados: Array[Guardia] = []
+	for g: Guardia in guardias.duplicate():
+		if not g.oleada:
+			continue
+		if not g.en_pie:
+			tirados.append(g)
+			continue
+		if not oleada:
+			if g.estado == Guardia.Estado.PATRULLA and g.global_position.distance_to(yo) > 200.0:
+				_borrar(g)
+			continue
+		if g.te_ve or g.estado in [Guardia.Estado.ALERTA, Guardia.Estado.HUYE, Guardia.Estado.CUBRE]:
+			continue
+		g.relevo -= 0.5
+		if g.relevo > 0.0:
+			continue
+		if g.corriendo:
+			g.corriendo = false
+			g.relevo = 0.5
+			g.cubrirse(yo, randf_range(2.0, 4.0))
+		else:
+			g.corriendo = true
+			g.relevo = randf_range(5.0, 9.0)
+			g.acudir(yo)
+	for k in tirados.size() - TOPE_CAIDOS:
+		if tirados[k].global_position.distance_to(yo) > 60.0:
+			_borrar(tirados[k])
+
+
+func _borrar(g: Guardia) -> void:
+	guardias.erase(g)
+	for b: Inventario.Bulto in principal.inventario.bultos.duplicate():
+		if b.cuerpo != &"" and b.lugar.distance_to(g.global_position) < 0.6 and principal.pantalla_mochila.ventana_bulto != b:
+			principal.inventario.bultos.erase(b)
+	g.queue_free()
+
+
 func _al_caer(caido: Guardia) -> void:
+	if oleada and caido.a_bordo == null:
+		caidos_oleada += 1
+		_deben = minf(_deben + (1.5 if caidos_oleada > 6 else 1.0), TOPE_ACTIVOS)
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)):
 			g.oir_tiro(principal.jugador.global_position, 45.0, 85.0)
@@ -405,9 +546,16 @@ func _mirar_cuerpos() -> void:
 			break
 
 
-## De noche, si oyen un tiro cerca y nadie te ve, uno lanza una bengala hacia donde cree que estás.
+const TE_VIERON := 90.0           ## segundos que dura saber que estás ahí, después de perderte de vista
+
+## Mientras no te descubran, nadie lanza bengalas: un tiro que solo se oye no alcanza.
+func te_descubrieron() -> bool:
+	return _desde_que_vieron < TE_VIERON or guardias.any(func(g: Guardia) -> bool: return g.en_pie and g.estado == Guardia.Estado.ALERTA)
+
+
+## De noche, si ya te descubrieron, oyen un tiro cerca y ahora nadie te ve, uno lanza una bengala hacia donde cree que estás.
 func _pedir_bengala(oyeron: Array[Guardia], lugar: Vector3) -> void:
-	if oyeron.is_empty() or _otra_bengala > 0.0 or not principal.campana.es_noche() or oyeron[0].global_position.distance_to(lugar) > 420.0 or guardias.any(func(g: Guardia) -> bool: return g.en_pie and g.te_ve):
+	if not te_descubrieron() or oyeron.is_empty() or _otra_bengala > 0.0 or not principal.campana.es_noche() or oyeron[0].global_position.distance_to(lugar) > 420.0 or guardias.any(func(g: Guardia) -> bool: return g.en_pie and g.te_ve):
 		return
 	_otra_bengala = 55.0
 	var donde := oyeron[0].ultimo
@@ -415,10 +563,35 @@ func _pedir_bengala(oyeron: Array[Guardia], lugar: Vector3) -> void:
 
 
 func lanzar_bengala(donde: Vector3) -> void:
+	_encender(donde)
+	principal.hud.avisar("¡Bengala! Quieto o fuera de la luz", Hud.AMBAR, 4.0)
+
+
+func _encender(donde: Vector3) -> void:
+	if is_instance_valid(bengala):
+		bengala.queue_free()              # una sola a la vez: la luz cuesta
 	bengala = Bengala.new()
 	bengala.position = Vector3(donde.x, principal.mundo.altura(donde.x, donde.z), donde.z)
 	add_child(bengala)
-	principal.hud.avisar("¡Bengala! Quieto o fuera de la luz", Hud.AMBAR, 4.0)
+
+
+## La tuya: alumbra ese sitio, deja a la vista a los que estén debajo y atrae a los que la vean. Devuelve a cuántos alumbra.
+func tu_bengala(donde: Vector3) -> int:
+	_encender(donde)
+	var bajo_la_luz := 0
+	var yo := principal.jugador.global_position
+	for g in guardias:
+		if not g.en_pie or g.a_bordo != null:
+			continue
+		var d := Vector2(g.global_position.x - donde.x, g.global_position.z - donde.z).length()
+		if d < Bengala.RADIO:
+			g.visto = true
+			bajo_la_luz += 1
+		if d < 260.0:
+			g.oir_tiro(donde, 10.0, 60.0)          # van a mirar qué la encendió, no a donde estás tú
+		if g.global_position.distance_to(yo) < 90.0:
+			g.oir_tiro(yo, 14.0, 75.0)             # a los de al lado no los engañas: oyeron salir el cohete
+	return bajo_la_luz
 
 
 ## El rescate urgente pasa rasante: los de cerca huyen y los demás se cubren. Devuelve cuántos huyen.

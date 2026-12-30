@@ -23,7 +23,7 @@ const LISTA := {
 	&"sem_cuchillo": [&"semanal", "En silencio", "Abate a 2 con el cuchillo", &"cuchillo", 2, 3500, &"recuperar"],
 	&"ev_luna": [&"evento", "Luna baja", "Cumple la salida de noche", &"noches", 1, 7000, &"infiltrar"],
 	&"ev_rio": [&"evento", "Río negro", "Abate a 10 en el Amazonas", &"abatidos_selva", 10, 6500, &"selva_rio"],
-	&"ev_marcas": [&"evento", "Mil ojos", "Marca con el láser a 20 enemigos", &"marcados", 20, 5500, &"reconocer"],
+	&"ev_marcas": [&"evento", "Mil ojos", "Marca a 20 enemigos, con el láser o con el observador", &"marcados", 20, 5500, &"reconocer"],
 }
 const EVENTOS: Array[StringName] = [&"ev_luna", &"ev_rio", &"ev_marcas"]
 

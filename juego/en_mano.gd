@@ -73,7 +73,7 @@ func rehacer(traje: Dictionary) -> void:
 
 const TARDA_LA_SENA := 1.35
 const FORMA_SENA := {&"orden_alto": &"abierta", &"orden_agrupar": &"abierta", &"orden_emboscada": &"puno", &"orden_cubrirse": &"abierta",
-	&"orden_retirada": &"abierta", &"orden_flanquear": &"filo", &"orden_sigilo": &"indice", &"orden_avanzar": &"filo"}
+	&"orden_retirada": &"abierta", &"orden_flanquear": &"filo", &"orden_sigilo": &"indice", &"orden_avanzar": &"filo", &"orden_francotirar": &"indice"}
 
 func senalar(cual: StringName) -> void:
 	if FORMA_SENA.has(cual):
@@ -159,6 +159,9 @@ func _mover_sena(delta: float) -> float:
 		&"orden_sigilo":
 			lugar = Vector3(-0.050, -0.165, -0.33)
 			giro = Vector3(0.05, 0.25, -0.10)
+		&"orden_francotirar":
+			lugar += Vector3(0.03, 0.03, -0.02)
+			giro += Vector3(-0.30 - ida * 0.55, 0, 0)
 		&"orden_avanzar":
 			lugar += Vector3(0.0, 0.0, 0.03 - ida * 0.10)
 			giro += Vector3(0.30 - ida * 1.45, 0, 0)

@@ -42,6 +42,9 @@ var _dura := 0.0
 var _flanco := Vector3.INF               ## da un rodeo antes de ir a buscarte
 var _plazo := 32.0                       ## cuánto busca antes de rendirse
 var refuerzo := false                    ## llegó en la camioneta: no cuenta para el encargo
+var oleada := false                      ## vino por la orden de francotirar: avanza hacia ti y te busca con más ganas
+var corriendo := false
+var relevo := 0.0                        ## segundos hasta cubrirse o volver a correr
 var a_bordo: Camioneta
 var variante := 0
 var debe := 0.0                          ## tiempo que le falta vivir, si se saltó cuadros
@@ -168,7 +171,7 @@ func _limite(tapa: float) -> float:
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
-	return limite * jugador.delata * (1.5 if estado == Estado.ALERTA else 1.0)
+	return limite * jugador.delata * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
 
 
 func _lo_ve(d: float, tapa: float) -> bool:
