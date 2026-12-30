@@ -30,6 +30,7 @@ var aguante := 1.0             ## cansado, con sed o con hambre se corre menos
 var desvio := 0.0              ## cuánto baja el centro de la mira en la pantalla, en fracción del alto
 var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
 
+var lente := true              ## si el arma en las manos se apunta por la mira
 var arma := &"rifle"           ## con la pistola o el fusil de apoyo se dispara desde el valle
 var apuntando := false
 var encarado := 0.0            ## segundos que el cuerpo sigue a la mirada después de disparar
@@ -128,7 +129,7 @@ func empunar(cual: StringName) -> void:
 
 
 func de_apoyo() -> bool:
-	return arma != &"rifle"
+	return not lente
 
 
 ## De dónde sale el fogonazo del arma de apoyo.

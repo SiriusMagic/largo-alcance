@@ -30,11 +30,11 @@ func correr() -> void:
 	change_scene_to_file("res://juego/principal.tscn")
 	await escena()
 	await esperar(0.8)
-	b.categoria = &"precision"
+	b.categoria = &"cerrojo"
 	await pulsar(&"ir_suministros", 1.2)
 	await foto("tienda-1-rifles")
 	var n := 2
-	for cual: StringName in [&"fusiles", &"pistolas", &"cuchillos", &"cargadores", &"municion", &"cascos", &"chalecos", &"medicina", &"comida", &"telemetros", &"descanso"]:
+	for cual: StringName in [&"asalto", &"pistola", &"filo", &"cargadores", &"municion", &"cascos", &"chalecos", &"medicina", &"comida", &"telemetros", &"descanso"]:
 		# La lista de estantes baja sola hasta el que toca
 		b.corrido[&"categorias"] = maxf(0.0, PantallaBase.CATEGORIAS.map(func(x: Array) -> StringName: return x[0]).find(cual) * 80.0 - 500.0)
 		await process_frame

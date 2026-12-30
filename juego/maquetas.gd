@@ -313,10 +313,10 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 			else:
 				m.poner(Molde.bloque(Vector3(0.70, 0.16, 0.03), 5.0), Colores.liso(Color("e3dac2"), 0.7), Transform3D(Basis(), Vector3(0, 0.17, 0.69)))
 			angulo = Vector3(24, -26, 0)
-		&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"auricular", &"buff":
+		&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"auricular", &"buff", &"auricular_basico", &"auricular_pro", &"orejeras", &"mascara_gas", &"mascara_gas_doble", &"mascara_visor":
 			_de_operador(id, en)
 			return Vector3(-8, 142, 0)
-		&"chaleco", &"chaleco_ligero", &"chaleco_pesado":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto":
 			_de_operador(id, en)
 			return Vector3(-5, 158, 0)
 		&"cuchillo":
@@ -358,8 +358,12 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 		&"gorra", &"boonie":
 			solo[&"cabeza"] = id
 			o._sombrero(m)
-		&"auricular":
-			o._audifonos(m)
+		&"mascara_gas", &"mascara_gas_doble", &"mascara_visor":
+			Prendas.mascara(m, id)
+		&"orejeras":
+			Prendas.auriculares(m, id)
+		&"auricular", &"auricular_basico", &"auricular_pro":
+			Prendas.auriculares(m, id)
 			var arco: Vector3
 			for k in 13:
 				var a := PI * k / 12.0
@@ -370,7 +374,7 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 				arco = p
 		&"buff":
 			o._buff(m)
-		&"chaleco", &"chaleco_ligero", &"chaleco_pesado":
+		&"chaleco", &"chaleco_ligero", &"chaleco_pesado", &"pechera_cuatro", &"pechera_alforjas", &"blindado_oculto", &"blindado_liso", &"blindado_asalto":
 			solo[&"portaplacas"] = id
 			o._chaleco(m)
 	m.en(en)

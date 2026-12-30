@@ -6,9 +6,31 @@ extends Taller
 const MODULOS: Array = [[&"personaje", "PERSONAJE", "Equipo, ropa y depósito", "chaleco"], [&"contactos", "CONTACTOS", "Encargos y apoyo", "personas"],
 	[&"operaciones", "OPERACIONES", "Elegir la misión", "tablero"], [&"armero", "ARMERÍA", "Personalizar, limpiar y recargar", "rifle"],
 	[&"suministros", "SUMINISTROS", "Comprar equipo y ropa", "caja"], [&"campo", "CAMPO DE TIRO", "Las cinco placas", "blanco"]]
-const CATEGORIAS: Array = [[&"favorito", "Favorito"], [&"precision", "Rifles de francotirador"], [&"piezas", "Miras y piezas"], [&"fusiles", "Fusiles y escopetas"], [&"pistolas", "Pistolas"], [&"cuchillos", "Cuchillos"],
-	[&"cargadores", "Cargadores"], [&"municion", "Munición"], [&"cascos", "Cascos y gorras"], [&"chalecos", "Chalecos y placas"], [&"ropa", "Ropa y mochilas"], [&"medicina", "Medicina"],
-	[&"comida", "Comida y agua"], [&"telemetros", "Telémetros"], [&"descanso", "Para dormir"], [&"herramientas", "Herramientas"], [&"todo", "Todo"]]
+## Los apartados de la tienda. Cada grupo se abre y enseña los suyos; tocar el grupo los junta todos.
+const GRUPOS: Array = [
+	[&"g_armas", "Armas", [[&"asalto", "Rifle de asalto"], [&"subfusil", "Subfusiles"], [&"tirador", "Rifle de tirador"], [&"cerrojo", "Rifle de cerrojo"], [&"ligera", "Ametralladora ligera"], [&"escopeta", "Escopeta"], [&"carabina", "Carabina"], [&"pistola", "Pistola"], [&"filo", "Cuchillos"]]],
+	[&"g_balas", "Munición y piezas", [[&"municion", "Munición"], [&"cargadores", "Cargadores"], [&"piezas", "Miras y piezas"]]],
+	[&"g_equipo", "Equipo", [[&"chalecos", "Chalecos y pecheras"], [&"placas", "Placas"], [&"cascos", "Cascos y gorras"], [&"auriculares", "Auriculares"], [&"mascaras", "Máscaras"], [&"mochilas", "Mochilas"], [&"ropa", "Capas y abrigo"]]],
+	[&"g_medicina", "Medicina", [[&"medicinas", "Medicinas"], [&"lesiones", "Tratamiento de lesiones"], [&"kits", "Kits de medicina"], [&"farmacos", "Fármacos"]]],
+	[&"g_campo", "Campo", [[&"comida", "Comida y agua"], [&"telemetros", "Telémetros"], [&"descanso", "Para dormir"], [&"herramientas", "Herramientas"]]]]
+static var CATEGORIAS: Array = _todas_las_categorias()
+
+static func _todas_las_categorias() -> Array:
+	var c: Array = [[&"favorito", "Favoritos"]]
+	for g: Array in GRUPOS:
+		c.append_array(g[2])
+	return c + [[&"todo", "Todo"]]
+
+
+## El grupo de un apartado, o el mismo si ya es un grupo.
+static func grupo_de(cual: StringName) -> StringName:
+	for g: Array in GRUPOS:
+		if g[0] == cual or g[2].any(func(x: Array) -> bool: return x[0] == cual):
+			return g[0]
+	return &""
+
+
+var condicion := &"nuevo"             ## nuevo, seminuevo o gastado: cómo se compra lo que protege
 var seccion := &"entrada"
 var sub := &""
 var para_devolver: Array = []
@@ -46,6 +68,9 @@ func entrar() -> void:
 	filtro = &"todo"
 	_fotos.retratar()
 	ir(&"entrada")
+	if _c.movidas > 0:
+		avisar("%s al depósito porque cambiaron las medidas" % ("Una cosa pasó" if _c.movidas == 1 else "%d cosas pasaron" % _c.movidas), AMBAR)
+		_c.movidas = 0
 	if not _c.informe.is_empty():
 		if _c.auto_equipar and not _c.anterior.is_empty():
 			_c.equipar_kit(_c.anterior)
@@ -1188,6 +1213,10 @@ func _comprar() -> void:
 	var izq := 300.0
 	var dentro := Rect2(m + izq + 20, 204, size.x - m * 2 - izq - 32, size.y - 204 - 36)
 	var ids := _articulos()
+	var usados: bool = not ids.is_empty() and ids.all(func(id: StringName) -> bool: return Campana.con_condicion(id))
+	if usados:
+		_chips_de_condicion(Vector2(dentro.position.x, 204), 56)
+		dentro = dentro.grow_side(SIDE_TOP, -72)
 	var columnas := 3 if dentro.size.x < 1700 else 4
 	var w := (dentro.size.x - (columnas - 1) * 18) / columnas
 	var h := 330.0
@@ -1200,10 +1229,8 @@ func _comprar() -> void:
 			continue
 		boton(StringName("articulo_" + id), caja)
 		_recortes[StringName("articulo_" + id)] = dentro
-		_foto_en(id, Rect2(caja.position + Vector2(40, 24), Vector2(w - 80, h - 140)))
-		_botones[StringName("favorito_" + id)] = Rect2(caja.position, Vector2(68, 64))
-		_recortes[StringName("favorito_" + id)] = dentro
-		Iconos.estrella(self, caja.position + Vector2(34, 34), 16, DORADO if id in _c.favoritos else Color(HUESO, 0.6), id in _c.favoritos)
+		_foto_en(id, Rect2(caja.position + Vector2(40, 22), Vector2(w - 80, h - 166)))
+		_estrellas(id, caja.position + Vector2(34, 34), 16, dentro)
 		if id == _c.oferta():
 			_texto_der("−30 %", caja.position + Vector2(w - 18, 30), 26, VERDE)
 		_texto_max_izq(d.nombre, Vector2(caja.position.x + 18, caja.end.y - 92), 28, LETRA, w - 36)
@@ -1212,28 +1239,70 @@ func _comprar() -> void:
 			_texto_der(dice, Vector2(caja.end.x - 18, caja.end.y - 124), 22, HUESO, true)
 		draw_line(Vector2(caja.position.x + 18, caja.end.y - 66), Vector2(caja.end.x - 18, caja.end.y - 66), LINEA, 1)
 		Iconos.billete(self, Vector2(caja.position.x + 38, caja.end.y - 34), 16)
-		_texto_en(dolares(_c.precio(id)), Vector2(caja.position.x + 68, caja.end.y - 34), 28, LETRA if _c.presupuesto >= _c.precio(id) else LED)
+		var cuesta := _c.precio_de(id, condicion)
+		_texto_en(dolares(cuesta), Vector2(caja.position.x + 68, caja.end.y - 34), 28, LETRA if _c.presupuesto >= cuesta else LED)
+		if Campana.con_condicion(id):
+			_durabilidad(Rect2(caja.position + Vector2(18, h - 69), Vector2(w - 36, 6)), condicion)
 		var peso: float = d.kilos if Campana.lote(id) == 1 else Campana.lote(id) * Objeto.peso_bala(Objeto.nuevo(id).tipo_de_caja())
 		_texto_der("%s kg%s" % [_centesimas(peso), " • ×%d" % Campana.lote(id) if Campana.lote(id) > 1 else ""], Vector2(caja.end.x - 18, caja.end.y - 34), 23, APAGADO)
 	tapar(dentro)
+	if usados:
+		_chips_de_condicion(Vector2(dentro.position.x, 204), 56)
 	if ids.is_empty():
-		_texto("Nada con ese nombre", dentro.get_center(), 30, APAGADO)
+		_texto("Nada con ese nombre" if categoria != &"favorito" or _busca.text != "" else "Marca con la estrella dorada lo que quieras tener a mano", dentro.get_center(), 30, APAGADO)
 	_busca.visible = modal == &""
 	_busca.position = Vector2(m, 108)
 	_busca.size = Vector2(size.x - m * 2 - 262, 72)
 	boton(&"buscar", Rect2(size.x - m - 246, 108, 246, 72), "Buscar objetos", false, 27)
 	var estantes := Rect2(m, 204, izq, size.y - 204 - 36)
-	var baja := lista(&"categorias", estantes, CATEGORIAS.size() * 80.0)
-	for i in CATEGORIAS.size():
-		var c: Array = CATEGORIAS[i]
-		var caja := Rect2(m, 204 + i * 80 - baja, izq, 70)
+	var filas: Array = [[&"favorito", "Favoritos", 0]]
+	for g: Array in GRUPOS:
+		filas.append([g[0], g[1], 1])
+		if grupo_de(categoria) == g[0]:
+			for x: Array in g[2]:
+				if _hay_en(x[0]):
+					filas.append([x[0], x[1], 2])
+	filas.append([&"todo", "Todo", 0])
+	var baja := lista(&"categorias", estantes, filas.size() * 72.0)
+	for i in filas.size():
+		var c: Array = filas[i]
+		var sangra := 18.0 if c[2] == 2 else 0.0
+		var caja := Rect2(m + sangra, 204 + i * 72 - baja, izq - sangra, 64)
 		if caja.end.y < estantes.position.y or caja.position.y > estantes.end.y:
 			continue
 		boton(StringName("categoria_" + c[0]), caja, "", c[0] == categoria)
 		_recortes[StringName("categoria_" + c[0])] = estantes
-		_texto_max_izq(c[1], Vector2(caja.position.x + 18, caja.get_center().y), 26, NARANJA if c[0] == categoria else LETRA, izq - 34)
+		_texto_max_izq(c[1], Vector2(caja.position.x + 18, caja.get_center().y), 26 if c[2] < 2 else 23, NARANJA if c[0] == categoria else LETRA, caja.size.x - (66 if c[2] == 1 else 34))
+		if c[2] == 1:
+			var p := Vector2(caja.end.x - 26, caja.get_center().y)
+			var abierto: bool = grupo_de(categoria) == c[0]
+			draw_polyline(PackedVector2Array([p + Vector2(-9, -5), p + Vector2(0, 5), p + Vector2(9, -5)] if abierto else [p + Vector2(-5, -9), p + Vector2(5, 0), p + Vector2(-5, 9)]), HUESO, 3, true)
 	tapar(estantes)
 	cabecera("SUMINISTROS", PESTANAS_SUMINISTROS, &"comprar")
+
+
+## Si en ese apartado se vende algo: los vacíos no se enseñan.
+func _hay_en(cual: StringName) -> bool:
+	return Campana.PRECIO.keys().any(func(id: StringName) -> bool: return _seccion_de(id) == cual)
+
+
+## Nuevo, seminuevo o gastado: vale para todo lo que protege.
+func _chips_de_condicion(p: Vector2, alto: float) -> void:
+	for i in Campana.CONDICIONES.size():
+		var k: Array = Campana.CONDICIONES[i]
+		boton(StringName("condicion_" + k[0]), Rect2(p + Vector2(i * 214, 0), Vector2(204, alto)), "%s • %d %%" % [k[1], roundi(k[2])], condicion == k[0], 24)
+
+
+func _durabilidad(caja: Rect2, cual: StringName) -> void:
+	for k: Array in Campana.CONDICIONES:
+		if k[0] == cual:
+			draw_rect(caja, Color(1, 1, 1, 0.14))
+			draw_rect(Rect2(caja.position, Vector2(caja.size.x * (k[2] as float) / 100.0, caja.size.y)), VERDE if k[2] > 60.0 else AMBAR)
+
+
+## Un número de 0 a 1, en palabras.
+static func _grado(v: float) -> String:
+	return "nula" if v <= 0.01 else ("baja" if v < 0.30 else ("media" if v < 0.55 else ("alta" if v < 0.75 else "muy alta")))
 
 
 ## Lo que decide una compra, a la vista: calibre y balas, montura, kilos que aguanta o energía.
@@ -1244,10 +1313,16 @@ func _dato_de_tarjeta(id: StringName) -> String:
 		return "%s • %d balas" % [Armeria.modos(id), o.caben()]
 	if o.es_cargador():
 		return "Lleva %d balas" % o.caben()
+	if d.has("oye"):
+		return "Oye %d m • aísla %d %%" % [roundi(d.oye), roundi((d.aisla as float) * 100)]
+	if d.has("nivel"):
+		return "Nivel %d • %d %%" % [d.nivel, roundi((d.protege as float) * 100)] if d.nivel > 0 else "Sin blindaje"
+	if d.get("ranura") == &"placa":
+		return "Para el %d %%" % roundi((d.protege as float) * 100)
+	if d.has("limite"):
+		return "%d×%d • hasta %s kg" % [d.bolsas.x, d.bolsas.y, decimal(d.limite)]
 	if d.get("ranura") == &"cabeza":
 		return "Con montura NVG" if id in Inventario.CON_MONTURA else "Sin montura NVG"
-	if d.has("limite"):
-		return "Hasta %s kg" % decimal(d.limite)
 	if d.has("vatios"):
 		return "%s W" % decimal(d.vatios)
 	if d.has("wh"):
@@ -1257,18 +1332,30 @@ func _dato_de_tarjeta(id: StringName) -> String:
 
 func _articulos() -> Array:
 	var texto := _busca.text.strip_edges().to_lower()
-	return Campana.PRECIO.keys().filter(func(id: StringName) -> bool:
+	var grupo := categoria if String(categoria).begins_with("g_") else &""
+	return favoritos_primero(Campana.PRECIO.keys().filter(func(id: StringName) -> bool:
 		if texto != "":
 			return texto in (Objeto.CATALOGO[id].nombre as String).to_lower()
 		if categoria == &"favorito":
 			return id in _c.favoritos
-		return categoria == &"todo" or Objeto.nuevo(id).seccion() == categoria)
+		if categoria == &"todo":
+			return true
+		var suya := _seccion_de(id)
+		return grupo_de(suya) == grupo if grupo != &"" else suya == categoria))
+
+
+static var _secciones := {}
+
+static func _seccion_de(id: StringName) -> StringName:
+	if not _secciones.has(id):
+		_secciones[id] = Objeto.nuevo(id).seccion()
+	return _secciones[id]
 
 
 func _ficha_articulo() -> void:
 	var d: Dictionary = Objeto.CATALOGO[articulo]
 	var o := Objeto.nuevo(articulo, Campana.lote(articulo))
-	var marco := _marco_modal(Vector2(1080, 680), d.nombre)
+	var marco := _marco_modal(Vector2(1080, 720), d.nombre)
 	var foto := Rect2(marco.position + Vector2(36, 116), Vector2(360, 330))
 	draw_style_box(_borde(Color(0.055, 0.066, 0.076, 1), LINEA), foto)
 	_foto_en(articulo, foto.grow(-24))
@@ -1278,7 +1365,9 @@ func _ficha_articulo() -> void:
 	for p in juego.inventario.a_mano():
 		if p.id == articulo:
 			tiene += p.cantidad
-	var filas: Array = [["Precio", "%s%s" % [dolares(_c.precio(articulo)), " por %d" % Campana.lote(articulo) if Campana.lote(articulo) > 1 else ""]],
+	var cuesta := _c.precio_de(articulo, condicion)
+	_estrellas(articulo, foto.position + Vector2(34, 34), 17, marco)
+	var filas: Array = [["Precio", "%s%s" % [dolares(cuesta), " por %d" % Campana.lote(articulo) if Campana.lote(articulo) > 1 else ""]],
 		["Tipo", Objeto.NOMBRE_CATEGORIA[d.categoria]], ["Ocupa", "%d×%d celdas" % [d.w, d.h]], ["Pesa", "%s kg" % _centesimas(o.kilos())], ["Ya tienes", str(tiene)]]
 	if o.es_arma() and o.caben() > 0:
 		filas.append(["Dispara", {"De cerrojo": "De cerrojo: un tiro y accionas", "De corredera": "De corredera: un tiro y accionas", "Semi y automática": "Semi o automática, con selector"}.get(Armeria.modos(articulo), Armeria.modos(articulo) + (": mantén FUEGO" if Armeria.modos(articulo) == "Automática" else ": un tiro por toque"))])
@@ -1306,6 +1395,13 @@ func _ficha_articulo() -> void:
 		filas.append(["Entra en", ", ".join(o._tabla().armas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].nombre))])
 	elif o.caben() > 0 and not o.es_arma():
 		filas.append(["Munición", "%s • caben %d" % [", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre)), o.caben()]])
+	if d.has("oye"):
+		filas.append(["Detección", "%s: pasos a %d m" % [_grado((d.oye as float) / 90.0), roundi(d.oye)] if d.oye > 0.0 else "nula: no amplifica nada"])
+		filas.append(["Ruido", "lo reduce %d %%: %s" % [roundi((d.aisla as float) * 100), _grado(d.aisla)]])
+	if d.has("nivel"):
+		filas.append(["Protección", "nivel %d: para el %d %%" % [d.nivel, roundi((d.protege as float) * 100)] if d.nivel > 0 else "ninguna"])
+	if d.has("bolsas") and d.get("ranura") == &"chaleco":
+		filas.append(["Lleva", bolsas_en_palabras(o.dentro)])
 	if d.has("material"):
 		filas.append(["Material", d.material])
 	if d.has("aguanta"):
@@ -1313,10 +1409,22 @@ func _ficha_articulo() -> void:
 	filas.insert(4, filas.pop_at(filas.size() - 1) if d.has("aguanta") else filas.pop_at(4))
 	for f: Array in filas:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
-		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, marco.end.x - x - 180)
-		y += minf(50.0, 420.0 / (filas.size() - 1))
+		var cabe := marco.end.x - x - 180
+		if _ancho(str(f[1]), 23) > cabe:
+			var partes := _partir(str(f[1]), cabe, 20)
+			for k in mini(partes.size(), 2):
+				_texto_en(partes[k], Vector2(x + 150, y - 10 + k * 21), 20, LETRA)
+		else:
+			_texto_max_izq(str(f[1]), Vector2(x + 150, y), 27, LETRA, cabe)
+		y += minf(50.0, 408.0 / (filas.size() - 1))
 	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 112, 280, 82), "VOLVER", false, 28)
-	boton(&"pedir", Rect2(marco.end.x - 36 - 480, marco.end.y - 112, 480, 82), "PEDIR • %s" % dolares(_c.precio(articulo)), _c.presupuesto >= _c.precio(articulo), 29)
+	boton(&"pedir", Rect2(marco.end.x - 36 - 480, marco.end.y - 112, 480, 82), "PEDIR • %s" % dolares(cuesta), _c.presupuesto >= cuesta, 29)
+	if Campana.con_condicion(articulo):
+		for i in 3:
+			var k: Array = Campana.CONDICIONES[i]
+			boton(StringName("condicion_" + k[0]), Rect2(foto.position.x + i * 122, foto.end.y + 14, 116, 50), k[1], condicion == k[0], 20)
+		_texto_en("Durabilidad", Vector2(foto.position.x, foto.end.y + 82), 20, APAGADO)
+		_durabilidad(Rect2(foto.position.x + 120, foto.end.y + 79, 240, 7), condicion)
 
 
 func _devolver() -> void:
@@ -1404,6 +1512,7 @@ func _tienda_de_ropa() -> void:
 		_texto_max_izq(filas[i][1], Vector2(caja.position.x + 78, caja.get_center().y), 26, LETRA, izq - 92)
 	var cual := hoy if ocasion == &"hoy" else (&"" if ocasion == &"todo" else ocasion)
 	var ids := Vestuario.de_ocasion(cual)
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return (_clave(a) in _c.favoritos) and not (_clave(b) in _c.favoritos))
 	retratos.pedir(ids.filter(func(id: StringName) -> bool: return Vestuario.PIEZAS.has(id)).map(func(id: StringName) -> StringName: return StringName("ropa_" + id)), juego.traje())
 	var x := m + izq + 24
 	var nombre := ""
@@ -1425,6 +1534,7 @@ func _tienda_de_ropa() -> void:
 		boton(StringName("prenda_" + id), caja, "", ropa_vista == id)
 		_recortes[StringName("prenda_" + id)] = dentro
 		_foto_ropa(id, Rect2(caja.position + Vector2(20, 16), Vector2(w - 40, h - 146)))
+		_estrellas(_clave(id), caja.position + Vector2(32, 32), 14, dentro)
 		_texto_max_izq(_nombre_ropa(id), Vector2(caja.position.x + 18, caja.end.y - 104), 26, LETRA, w - 36)
 		_texto_max_izq(datos_ropa(id) if not String(id).begins_with("patron_") else "Cambia el dibujo de toda la tela", Vector2(caja.position.x + 18, caja.end.y - 72), 20, APAGADO, w - 36)
 		draw_line(Vector2(caja.position.x + 18, caja.end.y - 52), Vector2(caja.end.x - 18, caja.end.y - 52), LINEA, 1)
@@ -1646,12 +1756,12 @@ func _tocar(id: StringName) -> void:
 		&"buscar":
 			_busca.release_focus()
 		&"pedir":
-			if _c.comprar(articulo):
+			if _c.comprar(articulo, condicion):
 				juego.sonar(&"recarga", -10.0)
 				avisar("%s: ya está en el depósito" % Objeto.CATALOGO[articulo].nombre, VERDE)
 				_c.guardar()
 			else:
-				avisar("No alcanza el presupuesto" if _c.presupuesto < _c.precio(articulo) else SIN_SITIO + " en el depósito", LED)
+				avisar("No alcanza el presupuesto" if _c.presupuesto < _c.precio_de(articulo, condicion) else SIN_SITIO + " en el depósito", LED)
 		&"confirmar_devolver":
 			var lista_o: Array[Objeto] = []
 			lista_o.assign(para_devolver)
@@ -1674,6 +1784,13 @@ func _tocar(id: StringName) -> void:
 				juego.poner_hora(_c.hora())
 		&"cerrar_cuadro", &"cerrar_cuadro_2": cerrar_cuadro()
 		&"comprar_probado": comprar_probado()
+		&"ver_todo":
+			ver_todo = not ver_todo
+			corrido[&"rapida"] = 0.0
+			corrido[&"ropero"] = 0.0
+			corrido[&"mis_armas"] = 0.0
+			if cuadro != &"":
+				retratos.pedir(opciones().filter(func(x: StringName) -> bool: return Vestuario.PIEZAS.has(x)).map(func(x: StringName) -> StringName: return StringName("ropa_" + x)), juego.traje())
 		&"cerrar_pieza":
 			pieza = &""
 			elegida = &""
@@ -1681,7 +1798,7 @@ func _tocar(id: StringName) -> void:
 		&"comprar_opcion": comprar_opcion()
 		&"comprar_arma":
 			ir(&"suministros")
-			categoria = {&"principal": &"precision", &"larga": &"fusiles", &"pistola": &"pistolas"}[Armeria.ARMAS[arma_vista.id].ranura]
+			categoria = arma_vista.seccion()
 		&"taller_modo":
 			arma_vista.auto = not arma_vista.auto
 			_c.guardar()
@@ -1777,8 +1894,17 @@ func _tocar(id: StringName) -> void:
 					_c.operacion = Misiones.LISTA[cual][6]
 					ir(&"operaciones")
 					avisar("Se hace en %s" % Operaciones.LISTA[_c.operacion].nombre)
+				"condicion":
+					condicion = cual
+				"vitrina":
+					if cual in _c.vitrina:
+						_c.vitrina.erase(cual)
+					else:
+						_c.vitrina.append(cual)
+					_c.guardar()
 				"categoria":
-					categoria = cual
+					# Tocar otra vez un grupo abierto lo cierra
+					categoria = &"todo" if cual == categoria and String(cual).begins_with("g_") else cual
 					_busca.text = ""
 					corrido[&"catalogo"] = 0.0
 				"articulo":
@@ -1802,7 +1928,7 @@ func _tocar(id: StringName) -> void:
 ## Primero lo que está puesto en cada arma, luego los sueltos del rifle, la pistola y el fusil.
 func _cargadores() -> Array[Objeto]:
 	var inv := juego.inventario
-	var todos: Array[Objeto] = [inv.puesto]
+	var todos: Array[Objeto] = [inv.arnes.objetos[0]]
 	for arma: StringName in [&"larga", &"pistola"]:
 		if inv.cargado(arma) != null:
 			todos.append(inv.cargado(arma))

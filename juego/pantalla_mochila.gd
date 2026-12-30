@@ -230,7 +230,7 @@ func descargar(o: Objeto) -> void:
 ## En el valle, casco, auricular y buff se ponen de una vez.
 func ponerse(o: Objeto) -> void:
 	for c in juego.inventario.ranuras():
-		if c.ranura == o.dato("ranura"):
+		if c.ranura == o.dato("ranura"):    # el arma larga vuelve a su lugar de siempre; para ponerla en el otro, se arrastra
 			if juego.inventario.cambiar_pieza(o, c):
 				juego.sonar(&"clic", -8.0, 0.8)
 				avisar("%s: %s" % [c.nombre, o.dato("nombre")], VERDE)
@@ -381,16 +381,15 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 				_letreros.append([Vector2(caja.position.x + celda * 4 + 16, y + celda * 0.5), "Recargas rápido", 20, APAGADO])
 				y = _cuadricula(inv.bolsillos, y, celda)
 			&"chaleco":
-				_letreros.append([Vector2(caja.position.x + 118, _puntos[&"chaleco"] + arriba + 21), "portacargadores, bolsa y bolsillos", 20, APAGADO])
-				y = _fila(y, celda * 1.55, [[inv.torso, 1.3, "Chaleco", &"chaleco"], [inv.frente, 1.0, "Placa del frente", &"placa_ceramica"], [inv.espalda, 1.0, "Placa de atrás", &"placa_ceramica"]])
 				if inv.chaleco.ancho * inv.chaleco.alto > 0:
+					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"chaleco"] + arriba + 21), bolsas_en_palabras(inv.chaleco), 20, APAGADO])
 					_boton_de_lista(&"orden_chaleco", Rect2(caja.end.x - 128, _puntos[&"chaleco"] + arriba + 2, 128, 34))
-					y = _cuadricula(inv.chaleco, y, celda)
+				y = _pieza_y_celdas(y, celda, [[inv.torso, 1.7, "Chaleco", &"chaleco"], [inv.frente, 1.2, "Placa frente", &"placa_ceramica"], [inv.espalda, 1.2, "Placa atrás", &"placa_ceramica"]], inv.chaleco)
 			&"mochila":
-				y = _fila(y, celda * 1.7, [[inv.espaldar, 1.4, "Mochila", &"mochila_media"], [inv.panel, 1.0, "Panel solar", &"panel_solar"]])
 				if inv.mochila.ancho * inv.mochila.alto > 0:
+					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"mochila"] + arriba + 21), "%d×%d: %d celdas" % [inv.mochila.ancho, inv.mochila.alto, inv.mochila.ancho * inv.mochila.alto], 20, APAGADO])
 					_boton_de_lista(&"orden_mochila", Rect2(caja.end.x - 128, _puntos[&"mochila"] + arriba + 2, 128, 34))
-					y = _cuadricula(inv.mochila, y, celda)
+				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"]], inv.mochila)
 			&"fuerte":
 				var x := caja.position.x + celda * 2 + 20
 				var k := 0
@@ -424,8 +423,33 @@ func _fila(y: float, alto: float, lista: Array) -> float:
 	return y + alto + 8.0
 
 
-func _cuadricula(c: Contenedor, y: float, celda: float) -> float:
-	var caja := Rect2(_caja_lista.position.x, y, celda * c.ancho, celda * c.alto)
+## Lo que se lleva puesto, en su cuadro de la esquina, y sus celdas afuera, a la derecha. `lista`: [contenedor, alto en celdas, título, sombra].
+func _pieza_y_celdas(y: float, celda: float, lista: Array, c: Contenedor) -> float:
+	var ancho := _caja_lista.size.x - celda * 5.0 - 12.0
+	var abajo := y
+	for d: Array in lista:
+		var caja := Rect2(_caja_lista.position.x, abajo, ancho, celda * (d[1] as float))
+		_casillas.append([d[0], caja, d[2], d[3]])
+		if caja.intersects(_caja_lista):
+			_zonas.append([d[0], caja.position, 1.0, caja.intersection(_caja_lista)])
+		abajo += caja.size.y + 8.0
+	if c.ancho * c.alto > 0:
+		abajo = maxf(abajo, _cuadricula(c, y, celda, ancho + 12.0))
+	return abajo
+
+
+## Lo que tiene el chaleco, dicho corto: "3 cargadores, 2 bolsas y 5 bolsillos".
+static func bolsas_en_palabras(c: Contenedor) -> String:
+	var partes: Array[String] = []
+	for k: Array in [[&"cargador", "cargador", "cargadores"], [&"bolsa", "bolsa", "bolsas"], [&"bolsillo", "bolsillo", "bolsillos"]]:
+		var n := c.bloques.filter(func(b: Array) -> bool: return b[1] == k[0]).size()
+		if n > 0:
+			partes.append("%d %s" % [n, k[1] if n == 1 else k[2]])
+	return partes[0] if partes.size() == 1 else "%s y %s" % [", ".join(partes.slice(0, -1)), partes[-1]] if not partes.is_empty() else ""
+
+
+func _cuadricula(c: Contenedor, y: float, celda: float, corre := 0.0) -> float:
+	var caja := Rect2(_caja_lista.position.x + corre, y, celda * c.ancho, celda * c.alto)
 	_casillas.append([c, caja, "", &""])
 	if caja.intersects(_caja_lista):
 		_zonas.append([c, caja.position, celda, caja.intersection(_caja_lista)])
@@ -1142,7 +1166,7 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 	if con_titulo:
 		draw_rect(Rect2(esquina + Vector2(0, -31), Vector2(3, 20)), HUESO)
 		_texto_en(c.nombre, esquina + Vector2(12, -21), 25, LETRA)
-	for y in c.alto:
+	for y in c.alto if c.bloques.is_empty() else 0:     # un chaleco no tiene fondo: solo se ven sus bolsas, con la silueta de cada modelo
 		for x in c.ancho:
 			var caja := Rect2(esquina + Vector2(x, y) * _celda, Vector2.ONE * _celda)
 			draw_rect(caja, Color(0.075, 0.09, 0.10, 0.96))
@@ -1161,7 +1185,6 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 
 ## Cada bolsa del chaleco por separado: portacargadores con su solapa, la bolsa grande y los bolsillos.
 func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
-	draw_rect(Rect2(esquina, Vector2(c.ancho, c.alto) * _celda), Color(0.045, 0.054, 0.062, 1))
 	for b: Array in c.bloques:
 		var sitio: Rect2i = b[0]
 		var caja := Rect2(esquina + Vector2(sitio.position) * _celda, Vector2(sitio.size) * _celda).grow(-3)

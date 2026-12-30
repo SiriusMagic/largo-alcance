@@ -587,3 +587,111 @@ func marcar() -> void:
 	await t.esperar(0.4)
 	hud._ubicar_botones()
 	t.revisar(hud._botones.has(&"medir"), "que sigue midiendo como antes")
+
+
+# --- 5 a 8 y 12 a 16: armas, chalecos, mochilas y estrellas ---------------------------------------
+
+## Lo que dice el texto de una partida, sin pasar por el juego: id -> cuántos, y cuántas balas de cada tipo.
+func _cuenta_cruda(datos: Array, hay: Dictionary) -> void:
+	for x: Dictionary in datos:
+		hay[x.id] = hay.get(x.id, 0) + x.n
+		for b: StringName in x.t:
+			hay[b] = hay.get(b, 0) + 1
+		_cuenta_cruda(x.d, hay)
+
+
+func equipo() -> void:
+	# Las partidas viejas entran con las medidas nuevas y no falta nada
+	for cual: String in ["0.11.0", "0.11.0_sin_chaleco", "0.12.0", "0.14.0", "0.16.0"]:
+		var texto := FileAccess.get_file_as_string("res://pruebas/partidas/%s.txt" % cual)
+		var crudo: Dictionary = str_to_var(texto)
+		var habia := {}
+		_cuenta_cruda(crudo.deposito, habia)
+		for s: Array in crudo.equipo:
+			_cuenta_cruda(s, habia)
+		var v := Campana.de_texto(texto)
+		var hay := v.inventario.censo([v.deposito])
+		var faltan := habia.keys().filter(func(id: StringName) -> bool: return hay.get(id, 0) < habia[id])
+		t.revisar(faltan.is_empty() and v.inventario.sitios().all(_en_orden) and _en_orden(v.deposito), "partida de la %s: no falta nada, y %d cosas pasaron al depósito %s" % [cual, v.movidas, faltan])
+		var otra := Campana.de_texto(v.a_texto())
+		t.revisar(otra.inventario.censo([otra.deposito]) == hay and otra.movidas == 0, "y guardarla y abrirla otra vez la deja igual")
+	var c := Principal.campana
+	var inv := c.inventario
+	var base := juego.base
+	inv.almacen = c.deposito
+	c.presupuesto = 9000000
+	# Cada arma larga va en los dos sitios
+	var malos: Array = []
+	var clases := {}
+	for id: StringName in Armeria.ARMAS:
+		var a: Dictionary = Armeria.ARMAS[id]
+		if not a.ranura in [&"principal", &"larga"]:
+			continue
+		clases[Armeria.clase(id)] = clases.get(Armeria.clase(id), 0) + 1
+		for en: Contenedor in [inv.arnes, inv.colgada]:
+			c.deposito.objetos.clear()
+			c.comprar(id)
+			var o: Objeto = c.deposito.objetos.filter(func(x: Objeto) -> bool: return x.id == id)[0]
+			var cuenta := inv.censo()
+			if not inv.cambiar_pieza(o, en) or Inventario.en_ranura(en) != id or inv.censo() != cuenta:
+				malos.append("%s en %s" % [id, en.nombre])
+	t.revisar(malos.is_empty() and clases.size() >= 7, "cualquier arma larga va en la mano o en la espalda %s %s" % [clases, malos])
+	t.revisar(not inv.quitar_pieza(inv.arnes) and not inv.arnes.objetos.is_empty(), "y siempre queda una en la mano")
+	# Chalecos y mochilas: todos distintos, y lo de adentro no se pierde al cambiarlos
+	var medidas := {}
+	for id: StringName in Objeto.CATALOGO:
+		var d: Dictionary = Objeto.CATALOGO[id]
+		var en: Contenedor = {&"chaleco": inv.torso, &"mochila": inv.espaldar}.get(d.get("ranura", &""))
+		if en == null or not Campana.PRECIO.has(id):
+			continue
+		if en == inv.torso:
+			c.deposito.objetos.clear()
+		c.comprar(id)
+		var o: Objeto = c.deposito.objetos.filter(func(x: Objeto) -> bool: return x.id == id)[0]
+		var cuenta := inv.censo()
+		if not inv.cambiar_pieza(o, en) or inv.censo() != cuenta or not _en_orden(inv.chaleco) or not _en_orden(inv.mochila):
+			malos.append(id)
+		var huella := str(Armeria.BOLSAS.get(id, d.bolsas))
+		if en == inv.torso:
+			if medidas.has(huella):
+				malos.append("%s igual a %s" % [id, medidas[huella]])
+			medidas[huella] = id
+	t.revisar(malos.is_empty() and medidas.size() >= 8, "%d chalecos con reparto distinto, y al cambiarlos no se pierde nada %s" % [medidas.size(), malos])
+	var tallas := Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura", &"") == &"mochila").map(func(id: StringName) -> Vector2i: return Objeto.CATALOGO[id].bolsas)
+	t.revisar([Vector2i(4, 5), Vector2i(4, 6), Vector2i(4, 7), Vector2i(5, 7), Vector2i(5, 5)].all(func(v: Vector2i) -> bool: return v in tallas), "mochilas de 4×5, 4×6, 4×7, 5×7 y 5×5 %s" % [tallas])
+	# Nuevo, seminuevo y gastado
+	var precios: Array = []
+	for k: StringName in [&"nuevo", &"seminuevo", &"gastado"]:
+		var antes := c.presupuesto
+		c.comprar(&"blindado_liso", k)
+		precios.append([antes - c.presupuesto, c.deposito.objetos.filter(func(x: Objeto) -> bool: return x.id == &"blindado_liso").map(func(x: Objeto) -> float: return x.estado).min()])
+	t.revisar(precios[0][0] > precios[1][0] and precios[1][0] > precios[2][0] and precios[0][1] > precios[2][1], "nuevo, seminuevo y gastado: distinto precio y durabilidad %s" % [precios])
+	# Auriculares
+	var oyen: Array = []
+	for id: StringName in [&"auricular_basico", &"auricular_pro", &"orejeras"]:
+		c.comprar(id)
+		inv.cambiar_pieza(c.deposito.objetos.filter(func(x: Objeto) -> bool: return x.id == id)[0], inv.oidos)
+		oyen.append([juego.oye_pasos(), juego.aisla()])
+	t.revisar(oyen[0][0] < oyen[1][0] and oyen[2][0] == 0.0 and oyen[2][1] > oyen[1][1], "cada auricular oye y aísla distinto %s" % [oyen])
+	# Las dos estrellas
+	c.favoritos.clear()
+	c.vitrina.clear()
+	base.ir(&"suministros")
+	base.categoria = &"subfusil"
+	await t.esperar(0.1)
+	await t._pulsar(&"favorito_subfusil_compacto")
+	await t.esperar(0.1)
+	t.revisar(c.favoritos == [&"subfusil_compacto"] and c.vitrina.is_empty() and base._articulos()[0] == &"subfusil_compacto", "la dorada lo pone primero en la tienda y no toca la otra")
+	await t._pulsar(&"vitrina_subfusil_45")
+	t.revisar(c.vitrina == [&"subfusil_45"] and c.favoritos == [&"subfusil_compacto"], "la celeste va aparte")
+	c.comprar(&"subfusil_45")
+	c.comprar(&"subfusil_compacto")
+	base.ver_todo = false
+	var salen: Array = base.a_la_vista(&"primaria").map(func(o: Objeto) -> StringName: return o.id)
+	base.ver_todo = true
+	var todas: Array = base.a_la_vista(&"primaria").map(func(o: Objeto) -> StringName: return o.id)
+	base.ver_todo = false
+	t.revisar(&"subfusil_45" in salen and not &"subfusil_compacto" in salen and &"subfusil_compacto" in todas, "personalización enseña solo lo marcado con la celeste, y Ver todo lo demás %s" % [salen])
+	var copia := Campana.de_texto(c.a_texto())
+	t.revisar(copia.vitrina == c.vitrina and copia.favoritos == c.favoritos, "las dos se guardan con la partida")
+	inv.almacen = null

@@ -7,6 +7,7 @@ var ancho := 0
 var alto := 0
 var objetos: Array[Objeto] = []
 var ranura := &""                 ## si no está vacía, solo entra una cosa de esa ranura
+var tambien: Array[StringName] = []   ## otras clases que entran en esa ranura: ningún arma larga es fija
 var bloques: Array = []           ## las bolsas de un chaleco: [dónde, para qué]. Vacío: una sola cuadrícula
 var solo := ""                    ## si no está vacío, solo entra lo de esa clase: las llaves en el llavero, las ópticas en su estuche
 var maximo := 0                   ## si no es cero, cuántas cosas entran como mucho
@@ -32,6 +33,11 @@ func _init(titulo := "", w := 1, h := 1) -> void:
 	alto = h
 
 
+## Si algo de esa clase va en esta ranura.
+func es_para(clase: Variant) -> bool:
+	return clase != null and ranura != &"" and (clase == ranura or clase in tambien)
+
+
 func kilos() -> float:
 	var total := 0.0
 	for o in objetos:
@@ -47,7 +53,7 @@ func en(celda: Vector2i) -> Objeto:
 
 
 func cabe(o: Objeto, celda: Vector2i) -> bool:
-	if ranura != &"" and (o.dato("ranura") != ranura or objetos.any(func(p: Objeto) -> bool: return p != o)):
+	if ranura != &"" and (not es_para(o.dato("ranura")) or objetos.any(func(p: Objeto) -> bool: return p != o)):
 		return false
 	if not _es_de_aqui(o):
 		return false

@@ -92,3 +92,72 @@ func tienda() -> void:
 func ficha() -> void:
 	juego.base.ir(&"suministros")
 	juego.base._tocar(&"articulo_estuche_optica")
+
+
+# --- Bloque 3 -------------------------------------------------------------------------------------
+
+func personaje() -> void:
+	juego.base.ir(&"personaje", &"rapido")
+	Principal.campana.vestuario.puesto.merge({&"bajo_casco": &"nada_bajo", &"accesorio": &"gafas_tiro", &"collar": &"collar_cuentas", &"medallon": &"placa_acero_id", &"bufanda": &"bufanda_arena"}, true)
+	juego.base.vestir()
+	await espera(30)
+
+
+func medallon() -> void:
+	juego.base.abrir_cuadro(&"medallon")
+	juego.base.ver_todo = true
+	juego.base._ropa().puesto[&"bufanda"] = &"sin_bufanda"
+	juego.base._ropa().puesto[&"bajo_casco"] = &"pasamontanas"
+	juego.base.vestir()
+	await espera(40)
+
+
+func equipo() -> void:
+	juego.base.cerrar_cuadro()
+	juego.base.ir(&"personaje", &"equipamiento")
+	await espera()
+	juego.base.ver(juego.inventario.torso)
+
+
+func equipo_mochila() -> void:
+	juego.base.ver(juego.inventario.espaldar)
+
+
+func equipo_pesado() -> void:
+	var c := Principal.campana
+	c.comprar(&"blindado_asalto")
+	c.comprar(&"mochila_cuadrada")
+	for o: Objeto in c.deposito.objetos.duplicate():
+		if o.id in [&"blindado_asalto", &"mochila_cuadrada"]:
+			juego.base.equipar(o)
+	juego.base.ver(juego.inventario.torso)
+
+
+func tienda_armas() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.categoria = &"subfusil"
+	Principal.campana.favoritos.append(&"subfusil_45")
+	Principal.campana.vitrina.append(&"subfusil")
+
+
+func tienda_chalecos() -> void:
+	juego.base.categoria = &"chalecos"
+	juego.base.condicion = &"seminuevo"
+
+
+func tienda_oidos() -> void:
+	juego.base.categoria = &"auriculares"
+
+
+func tienda_mascaras() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.categoria = &"mascaras"
+
+
+func tienda_mochilas() -> void:
+	juego.base.categoria = &"mochilas"
+
+
+func ficha_chaleco() -> void:
+	juego.base.articulo = &"blindado_asalto"
+	juego.base.modal = &"ficha"

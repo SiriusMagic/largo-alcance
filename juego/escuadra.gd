@@ -547,8 +547,8 @@ func ordenar(cual: StringName) -> void:
 			_flanquear(enemigo, habla)
 		&"orden_francotirar":
 			_en_linea()
-			if juego.arma != &"rifle" and not j.con_lente():
-				juego.empunar(&"rifle")
+			if not j.con_lente():
+				juego.empunar_la_de_mira()
 			juego.patrullas.empezar_oleada(cara)
 			decir(habla, "Todos con el rifle de precisión. Que vengan", true)
 

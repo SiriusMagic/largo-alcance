@@ -63,6 +63,36 @@ func conviene(cual: StringName) -> Array:
 	return lista_c
 
 
+const CIAN := Color("5fc9e8")        ## la segunda estrella
+var ver_todo := false                ## aunque haya marcados para personalización, enseñar todo lo tuyo
+
+## Las dos estrellas de una cosa, que no dependen una de la otra. Dorada: favorita de la tienda, sale primero allá.
+## Celeste: aparece en personalización. `p` es el centro de la primera.
+func _estrellas(id: StringName, p: Vector2, r: float, dentro: Rect2) -> void:
+	var paso := r * 3.4
+	for k in 2:
+		var si: bool = id in (_c.favoritos if k == 0 else _c.vitrina)
+		var boton_e := StringName(["favorito_", "vitrina_"][k] + id)
+		var c := p + Vector2(k * paso, 0)
+		_botones[boton_e] = Rect2(c - Vector2.ONE * paso * 0.5, Vector2.ONE * paso)
+		_recortes[boton_e] = dentro
+		draw_circle(c, r * 1.45, Color(0.05, 0.06, 0.07, 0.62))
+		Iconos.estrella(self, c, r, ([DORADO, CIAN][k] as Color) if si else Color([DORADO, CIAN][k] as Color, 0.42), si)
+
+
+## Si marcaste algo de ahí para personalización, solo eso y lo puesto. Si no marcaste nada, todo lo tuyo.
+func marcados(ids: Array) -> bool:
+	return not ver_todo and ids.any(func(id: StringName) -> bool: return id in _c.vitrina)
+
+
+func a_la_vista(cual: StringName) -> Array[Objeto]:
+	var todos := tengo(cual)
+	if not marcados(todos.map(func(o: Objeto) -> StringName: return o.id)):
+		return todos
+	var suyos := contenedores_de(cual)
+	return todos.filter(func(o: Objeto) -> bool: return o.id in _c.vitrina or suyos.any(func(c: Contenedor) -> bool: return o in c.objetos))
+
+
 ## Todo lo tuyo que va en esa ranura: primero lo puesto, luego lo favorito.
 func tengo(cual: StringName) -> Array[Objeto]:
 	var suyos := contenedores_de(cual)
@@ -71,7 +101,7 @@ func tengo(cual: StringName) -> Array[Objeto]:
 		puestos.append_array(c.objetos)
 	var otros: Array[Objeto] = []
 	for o in juego.inventario.todo() + _c.deposito.todo():
-		if o.dato("ranura") == suyos[0].ranura:
+		if suyos[0].es_para(o.dato("ranura")):
 			otros.append(o)
 	otros.sort_custom(func(a: Objeto, b: Objeto) -> bool:
 		var fa: bool = a.id in _c.favoritos
@@ -120,10 +150,11 @@ func _mover_panel(delta: float) -> void:
 # --- Poner y quitar ---------------------------------------------------------------
 
 ## Lo pone donde va. Las placas llenan primero el lado vacío, y si no, el más gastado.
-func equipar(o: Objeto) -> bool:
+## `cual`: en qué ranura, si entra en más de una. Sin decirlo, la suya de siempre.
+func equipar(o: Objeto, cual := &"") -> bool:
 	for r: Array in RANURAS:
 		var suyos := contenedores_de(r[0])
-		if suyos[0].ranura != o.dato("ranura"):
+		if not (suyos[0].es_para(o.dato("ranura")) if cual == r[0] else (suyos[0].ranura == o.dato("ranura") and (cual == &"" or not contenedores_de(cual)[0].es_para(o.dato("ranura"))))):
 			continue
 		var en := suyos[0]
 		for c in suyos:
@@ -160,14 +191,14 @@ func equipar_lo_que_conviene() -> void:
 		var ids := conviene(r[0])
 		var suyos := contenedores_de(r[0])
 		var trae: Array = suyos.map(func(c: Contenedor) -> StringName: return Inventario.en_ranura(c))
-		var de_ranura := ids.filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura") == suyos[0].ranura)
+		var de_ranura := ids.filter(func(id: StringName) -> bool: return suyos[0].es_para(Objeto.CATALOGO[id].get("ranura")))
 		var vacia := trae.has(&"")
 		if vacia or (not r[0] in [&"primaria", &"trasera", &"pistola", &"armadura"] and not trae.any(func(id: StringName) -> bool: return id in de_ranura)):
 			for vez in (trae.count(&"") if r[0] == &"armadura" else 1):
 				var hubo := false
 				for id: StringName in de_ranura:
 					for o in _c.deposito.objetos.duplicate():
-						if not hubo and o.id == id and equipar(o):
+						if not hubo and o.id == id and equipar(o, r[0]):
 							hubo = true
 							puestas += 1
 				if not hubo and vacia:
@@ -199,7 +230,7 @@ func equipar_lo_anterior() -> void:
 func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
 	match tipo:
 		"tengo":
-			var lista_o := tengo(ranura_abierta)
+			var lista_o := a_la_vista(ranura_abierta)
 			var i := int(String(cual))
 			if i >= lista_o.size():
 				return
@@ -209,15 +240,15 @@ func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
 				if al_deposito(o):
 					avisar("%s: al depósito" % o.nombre())
 					_c.guardar()
-			elif equipar(o):
+			elif equipar(o, ranura_abierta):
 				avisar("%s: puesto" % o.nombre(), VERDE)
 		"conviene":
-			var de_ranura: bool = Objeto.CATALOGO[cual].get("ranura") == contenedores_de(ranura_abierta)[0].ranura
+			var de_ranura: bool = contenedores_de(ranura_abierta)[0].es_para(Objeto.CATALOGO[cual].get("ranura"))
 			for o in tengo(ranura_abierta) if de_ranura else _c.deposito.objetos:
 				if o.id == cual:
 					if juego.inventario.contenedor_de(o) in contenedores_de(ranura_abierta):
 						avisar("Ya lo llevas puesto")
-					elif (equipar(o) if de_ranura else llevar(cual)):
+					elif (equipar(o, ranura_abierta) if de_ranura else llevar(cual)):
 						avisar("%s: %s" % [o.nombre(), "puesto" if de_ranura else "va en la mochila"], VERDE)
 					elif not de_ranura:
 						avisar(SIN_SITIO + " en la mochila", LED)
@@ -273,10 +304,11 @@ func _rapido() -> void:
 	var selva := Operaciones.mapa(_c.operacion) == &"selva"
 	if ranura_abierta == &"":
 		_cuadros_de_ropa()
-		var letrero := Rect2(z.end.x + 24, 104, 420, 88)
+		var medio_l := (z.end.x + 22 + der) * 0.5
+		var letrero := Rect2(medio_l - 210, 92, 420, 76)
 		panel(letrero, 0.8)
-		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 28), 28, NARANJA, 380)
-		_texto_en("Amazonas" if selva else "Afganistán", letrero.position + Vector2(20, 62), 23, APAGADO)
+		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 25), 27, NARANJA, 380)
+		_texto_en("Amazonas" if selva else "Afganistán", letrero.position + Vector2(20, 54), 21, APAGADO)
 		var marca := Rect2(der - 640, size.y - 208, 640, 60)
 		_botones[&"auto_equipar"] = marca
 		draw_style_box(_borde(Color(0.05, 0.06, 0.07, 0.86), LINEA, 1, 4), marca)
@@ -344,6 +376,8 @@ static func _color_estado(o: Objeto) -> Color:
 func _medida(o: Objeto) -> String:
 	if o.caben() > 0:
 		return "%d/%d" % [o.balas, o.caben()]
+	if o.dato("oye") != null:
+		return "%d m" % roundi(o.dato("oye"))
 	if o.dato("aguanta") != null and (o.dato("protege", 0.0) as float) > 0.0:
 		return "%d/%d" % [ceili((o.dato("aguanta") as float) * o.estado / 100.0), roundi(o.dato("aguanta"))]
 	if o.dato("bolsas") != null:
@@ -384,7 +418,7 @@ func _panel_rapido(x: float) -> void:
 	Iconos.equis(self, cierre.get_center(), 18, LETRA)
 	var medio := cuerpo.size.x * 0.5
 	for k in 2:
-		var d: Array = [[&"deposito", "Depósito y favoritos"], [&"tienda", "Tienda"]][k]
+		var d: Array = [[&"deposito", "Depósito"], [&"tienda", "Tienda"]][k]
 		var caja := Rect2(cuerpo.position.x + k * medio, p.position.y + 74, medio - 8, 54)
 		_botones[StringName("estante_" + d[0])] = caja
 		_texto_max(d[1], caja.get_center(), 27, NARANJA if estante == d[0] else APAGADO, caja.size.x - 10)
@@ -411,16 +445,18 @@ func _cuerpo_rapido(cuerpo: Rect2, r: Array) -> void:
 	var y := cuerpo.position.y - (corrido.get(&"rapida", 0.0) as float)
 	var arriba := y
 	if estante == &"deposito":
-		_texto_en("Recomendados", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
-		_texto_en("para %s" % ("el Amazonas" if Operaciones.mapa(_c.operacion) == &"selva" else "Afganistán"), Vector2(cuerpo.position.x + _ancho("Recomendados", 27) + 14, y + 21), 22, APAGADO)
-		y += 44
-		var ids := conviene(r[0])
-		for i in ids.size():
-			_tarjeta(StringName("conviene_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, true)
-		y += ceilf(ids.size() / float(columnas)) * (h + 12) + 8
+		var todos := tengo(r[0])
+		var mios := a_la_vista(r[0])
+		var solo_marcados := mios.size() < todos.size()
+		if solo_marcados or ver_todo:
+			_texto_en("Lo que marcaste con la estrella celeste" if solo_marcados else "Todo lo tuyo", Vector2(cuerpo.position.x, y + 24), 25, CIAN if solo_marcados else LETRA)
+			boton(&"ver_todo", Rect2(cuerpo.end.x - 210, y, 210, 48), "Ver todo" if solo_marcados else "Solo marcados", false, 23)
+			_recortes[&"ver_todo"] = cuerpo
+			y += 60
+		if not solo_marcados:
+			y = _recomendados(cuerpo, r, y, columnas, w, h)
 		_texto_en("En posesión", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
 		y += 44
-		var mios := tengo(r[0])
 		if mios.is_empty():
 			draw_style_box(_borde(Color(0.10, 0.115, 0.125, 1), LINEA, 1, 4), Rect2(cuerpo.position.x, y, cuerpo.size.x, 90))
 			_texto("No hay equipamiento en el Depósito.", Vector2(cuerpo.get_center().x, y + 45), 26, APAGADO)
@@ -429,12 +465,28 @@ func _cuerpo_rapido(cuerpo: Rect2, r: Array) -> void:
 			_tarjeta(StringName("tengo_%d" % i), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, mios[i].id, mios[i], false)
 		y += ceilf(mios.size() / float(columnas)) * (h + 12)
 	else:
-		var suya := contenedores_de(r[0])[0].ranura
-		var ids: Array = Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura") == suya)
+		var suya := contenedores_de(r[0])[0]
+		var ids := favoritos_primero(Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return suya.es_para(Objeto.CATALOGO[id].get("ranura"))))
 		for i in ids.size():
 			_tarjeta(StringName("venta_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, false)
 		y += ceilf(ids.size() / float(columnas)) * (h + 12)
 	lista(&"rapida", cuerpo, y - arriba)
+
+
+## Lo de la primera estrella sale primero en la tienda, y lo demás queda en su orden.
+func favoritos_primero(ids: Array) -> Array:
+	return ids.filter(func(id: StringName) -> bool: return id in _c.favoritos) + ids.filter(func(id: StringName) -> bool: return not id in _c.favoritos)
+
+
+func _recomendados(cuerpo: Rect2, r: Array, y: float, columnas: int, w: float, h: float) -> float:
+	_texto_en("Recomendados", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
+	_texto_en("para %s" % ("el Amazonas" if Operaciones.mapa(_c.operacion) == &"selva" else "Afganistán"), Vector2(cuerpo.position.x + _ancho("Recomendados", 27) + 14, y + 21), 22, APAGADO)
+	y += 44
+	var ids := conviene(r[0])
+	for i in ids.size():
+		_tarjeta(StringName("conviene_" + ids[i]), Rect2(cuerpo.position.x + (i % columnas) * (w + 12), y + (i / columnas) * (h + 12), w, h), cuerpo, ids[i], null, true)
+	y += ceilf(ids.size() / float(columnas)) * (h + 12) + 8
+	return y
 
 
 func _cuadros_de_ropa() -> void:
@@ -463,12 +515,8 @@ func _tarjeta(id: StringName, caja: Rect2, cuerpo: Rect2, que: StringName, o: Ob
 	if recomendada:
 		draw_rect(Rect2(caja.position + Vector2(2, 2), Vector2(_ancho("Recomendado", 19) + 20, 27)), NARANJA)
 		_texto_en("Recomendado", caja.position + Vector2(12, 16), 19, LETRA)
-	elif o != null:
-		var primera: bool = tengo(ranura_abierta).filter(func(m: Objeto) -> bool: return m.id == que)[0] == o
-		if primera:
-			_botones[StringName("favorito_" + que)] = Rect2(caja.position, Vector2(58, 54))
-			_recortes[StringName("favorito_" + que)] = cuerpo
-		Iconos.estrella(self, caja.position + Vector2(24, 24), 12, DORADO if que in _c.favoritos else Color(HUESO, 0.5), que in _c.favoritos)
+	elif o == null or tengo(ranura_abierta).filter(func(m: Objeto) -> bool: return m.id == que)[0] == o:
+		_estrellas(que, caja.position + Vector2(26, 26), 13, cuerpo)
 	if puesta >= 0:
 		_texto_der("PUESTO" if suyos.size() == 1 else ["FRENTE", "ATRÁS"][puesta], Vector2(caja.end.x - 12, caja.position.y + 18), 20, NARANJA, true)
 	else:
@@ -482,7 +530,7 @@ func _tarjeta(id: StringName, caja: Rect2, cuerpo: Rect2, que: StringName, o: Ob
 		dice = "Lleva %d" % muestra.caben()
 	elif muestra.dato("limite") != null:
 		dice = "Hasta %s kg" % decimal(muestra.dato("limite"))
-	elif not suyos.any(func(c: Contenedor) -> bool: return c.ranura == muestra.dato("ranura")):
+	elif not suyos.any(func(c: Contenedor) -> bool: return c.es_para(muestra.dato("ranura"))):
 		dice = "Llevas %d" % juego.inventario.cuantos(que)
 	else:
 		dice = "%s kg" % _centesimas(muestra.dato("kilos"))

@@ -6,11 +6,11 @@ extends RefCounted
 const PROPIOS := {
 	&"brujula": {"nombre": "Brújula", "categoria": &"tactico", "kilos": 0.08, "w": 1, "h": 1, "max": 1},
 	&"pila": {"nombre": "Pilas telémetro", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "Telémetro al 100 %"},
-	&"venda": {"nombre": "Venda táctica", "categoria": &"medicina", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "+30 en una zona, corta el sangrado leve y venda torceduras"},
-	&"torniquete": {"nombre": "Torniquete", "categoria": &"medicina", "kilos": 0.08, "w": 1, "h": 1, "max": 2, "hace": "Detiene una hemorragia grave de brazo o pierna"},
+	&"venda": {"nombre": "Venda táctica", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.05, "w": 1, "h": 1, "max": 4, "hace": "+30 en una zona, corta el sangrado leve y venda torceduras"},
+	&"torniquete": {"nombre": "Torniquete", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.08, "w": 1, "h": 1, "max": 2, "hace": "Detiene una hemorragia grave de brazo o pierna"},
 	&"linterna": {"nombre": "Linterna táctica", "categoria": &"tactico", "kilos": 0.18, "w": 1, "h": 1, "max": 1},
-	&"botiquin": {"nombre": "Botiquín IFAK", "categoria": &"medicina", "kilos": 0.30, "w": 2, "h": 2, "max": 3, "hace": "+75 puntos y corta el sangrado", "usos": true},
-	&"kit_medico": {"nombre": "Kit médico estuche", "categoria": &"medicina", "kilos": 1.20, "w": 2, "h": 2, "max": 1, "hace": "Vida completa"},
+	&"botiquin": {"nombre": "Botiquín IFAK", "categoria": &"medicina", "grupo": &"kits", "kilos": 0.30, "w": 2, "h": 2, "max": 3, "hace": "+75 puntos y corta el sangrado", "usos": true},
+	&"kit_medico": {"nombre": "Kit médico estuche", "categoria": &"medicina", "grupo": &"kits", "kilos": 1.20, "w": 2, "h": 2, "max": 1, "hace": "Vida completa"},
 	&"mochila_simple": {"nombre": "Mochila simple", "categoria": &"mochila", "kilos": 0.85, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"abrigo": {"nombre": "Abrigo enrollable", "categoria": &"chaleco", "kilos": 1.10, "w": 2, "h": 2, "max": 1, "plegado": Vector2i(2, 1), "hace": "Abriga 10 minutos"},
@@ -20,7 +20,7 @@ const PROPIOS := {
 	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
 	&"gorra": {"nombre": "Gorra mate", "categoria": &"chaleco", "kilos": 0.10, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Pesa poco, no protege"},
 	&"boonie": {"nombre": "Sombrero de ala", "categoria": &"chaleco", "kilos": 0.14, "w": 2, "h": 2, "max": 1, "ranura": &"cabeza", "hace_ver": "Rompe la silueta: te ven menos"},
-	&"auricular": {"nombre": "Auricular táctico", "categoria": &"chaleco", "kilos": 0.35, "w": 2, "h": 2, "max": 1, "ranura": &"oidos", "hace_ver": "Oyes pasos a 45 m"},
+	&"auricular": {"nombre": "Auricular táctico", "categoria": &"chaleco", "kilos": 0.35, "w": 2, "h": 2, "max": 1, "ranura": &"oidos", "oye": 45.0, "aisla": 0.35, "hace_ver": "Oyes pasos a 45 m"},
 	&"buff": {"nombre": "Buff de cuello", "categoria": &"chaleco", "kilos": 0.08, "w": 1, "h": 1, "max": 1, "ranura": &"cara", "hace_ver": "Tapa la cara y abriga"},
 	&"llave_bodega": {"nombre": "Llave de la bodega", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "la bodega", "hace_ver": "Abre sin ruido la casa que hace de bodega"},
 	&"llave_cuartel": {"nombre": "Llave del cuartel", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el cuartel", "hace_ver": "Abre sin ruido la casa que hace de cuartel"},
@@ -228,15 +228,17 @@ func kilos() -> float:
 
 ## En qué estante de la tienda va.
 func seccion() -> StringName:
+	if es_arma():
+		return Armeria.clase(id)
 	match dato("ranura"):
-		&"principal": return &"precision"
-		&"larga": return &"fusiles"
-		&"pistola": return &"pistolas"
-		&"filo": return &"cuchillos"
 		&"cabeza": return &"cascos"
-		&"placa", &"chaleco": return &"chalecos"
+		&"placa": return &"placas"
+		&"chaleco": return &"chalecos"
+		&"oidos": return &"auriculares"
+		&"cara": return &"mascaras"
+		&"mochila": return &"mochilas"
 		&"telemetro": return &"telemetros"
-		&"mochila", &"capa", &"cara": return &"ropa"
+		&"capa": return &"ropa"
 		&"panel", &"malla", &"clip", &"laser", &"nocturnas": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
@@ -246,7 +248,9 @@ func seccion() -> StringName:
 		return &"municion"
 	if dato("reposo") != null or id == &"manta":
 		return &"descanso"
-	return {&"medicina": &"medicina", &"comida": &"comida", &"tactico": &"herramientas"}.get(categoria(), &"ropa")
+	if categoria() == &"medicina":
+		return dato("grupo", &"medicinas")
+	return {&"mochila": &"mochilas", &"comida": &"comida", &"tactico": &"herramientas"}.get(categoria(), &"ropa")
 
 
 ## Lo que se puede hacer con esto. La barra de abajo lee esta lista y nada más.

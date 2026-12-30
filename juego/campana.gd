@@ -23,13 +23,14 @@ var deposito := Contenedor.new("Depósito", 8, FILAS_DE_ENTRADA)
 ## Cuántas filas tiene el depósito: se compran de diez en diez
 var filas_deposito: int:
 	get: return deposito.alto
-	set(n): deposito.alto = clampi(n, FILAS_DE_ENTRADA, FILAS_TOPE)
+	set(n): deposito.alto = maxi(n, FILAS_DE_ENTRADA)
 var inventario := Inventario.new()
 var vida := Supervivencia.new()
 var vestuario := Vestuario.new()
 var kits: Array = []                ## {nombre, piezas}
 var historial: Array = []           ## [minutos, texto, monto]
 var favoritos: Array = []           ## ids del catálogo y de contactos
+var vitrina: Array = []             ## la segunda estrella: lo que aparece en personalización
 var confianza := {}                 ## contacto -> misiones cumplidas con él
 var operacion := &"practica"
 var alijo := false                  ## agua y balas esperando en el valle
@@ -51,6 +52,7 @@ var cuentas := {}                   ## todo lo hecho desde el principio, para la
 var misiones := {}                  ## por categoría: turno, desde dónde se cuenta y cuáles se cobraron
 var anterior := {}                  ## con qué saliste la última vez: un paquete sin nombre
 var auto_equipar := false           ## volver a equiparlo solo al regresar
+var movidas := 0                    ## al cargar: cuántas cosas pasaron al depósito porque cambiaron las medidas
 var informe := {}                   ## el de la última salida, hasta que se lee
 
 
@@ -161,17 +163,40 @@ func oferta() -> StringName:
 	return ids[(dia() * 7 + 3) % ids.size()]
 
 
-func comprar(id: StringName) -> bool:
-	if presupuesto < precio(id):
+## Lo que protege se vende también usado: [id, nombre, estado, parte del precio].
+const CONDICIONES: Array = [[&"nuevo", "Nuevo", 100.0, 1.0], [&"seminuevo", "Seminuevo", 78.0, 0.70], [&"gastado", "Gastado", 48.0, 0.40]]
+
+static func con_condicion(id: StringName) -> bool:
+	return Objeto.CATALOGO[id].has("aguanta")
+
+
+static func condicion_de(estado: float) -> String:
+	return "Nuevo" if estado >= 90.0 else ("Seminuevo" if estado >= 60.0 else "Gastado")
+
+
+func precio_de(id: StringName, condicion := &"nuevo") -> int:
+	for k: Array in CONDICIONES:
+		if k[0] == condicion and con_condicion(id):
+			return roundi(precio(id) * (k[3] as float))
+	return precio(id)
+
+
+func comprar(id: StringName, condicion := &"nuevo") -> bool:
+	var cuesta := precio_de(id, condicion)
+	if presupuesto < cuesta:
 		return false
 	var o := Objeto.nuevo(id, lote(id))
+	if con_condicion(id):
+		for k: Array in CONDICIONES:
+			if k[0] == condicion:
+				o.estado = k[2]
 	# Las armas traen su cargador lleno; los cargadores sueltos vienen vacíos
 	if o.caben() > 0 and not o.es_arma():
 		o.tiros.clear()
 	if not deposito.guardar(o):
 		return false
-	presupuesto -= precio(id)
-	anotar("Pediste %s%s" % [o.dato("nombre"), " ×%d" % lote(id) if lote(id) > 1 else ""], -precio(id))
+	presupuesto -= cuesta
+	anotar("Pediste %s%s" % [o.dato("nombre"), " ×%d" % lote(id) if lote(id) > 1 else ""], -cuesta)
 	return true
 
 
@@ -314,7 +339,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 	# Primero el chaleco y la mochila, que dicen cuántas celdas hay
 	for p: Array in kit.piezas:
 		for a: Contenedor in [inventario.torso, inventario.espaldar]:
-			if Objeto.CATALOGO[p[1].id].get("ranura") == a.ranura:
+			if a.es_para(Objeto.CATALOGO[p[1].id].get("ranura")):
 				for o: Objeto in deposito.objetos.duplicate():
 					if o.id == p[1].id and a.objetos.is_empty() and o.vacio():
 						deposito.quitar(o)
@@ -327,9 +352,9 @@ func equipar_kit(kit: Dictionary) -> Array:
 		if a == inventario.torso or a == inventario.espaldar:
 			continue
 		if a == inventario.arnes:
-			if inventario.puesto.id != quiere.id:
+			if inventario.arnes.objetos[0].id != quiere.id:
 				for o: Objeto in deposito.objetos.duplicate():
-					if o.id == quiere.id and inventario.puesto.id != quiere.id:
+					if o.id == quiere.id and inventario.arnes.objetos[0].id != quiere.id:
 						inventario.cambiar_pieza(o, a)
 			continue
 		var quedan := quiere.cantidad
@@ -382,7 +407,7 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -409,6 +434,9 @@ static func de_texto(texto: String) -> Campana:
 		c.vida.salud = d.cuerpo.salud
 	c.vestuario.puesto = Vestuario.DE_SERIE.merged(d.ropa, true)
 	c.vestuario.mias = d.get("mias", Vestuario.DE_ENTRADA + Vestuario.DE_ANTES.filter(func(id: StringName) -> bool: return not id in Vestuario.DE_ENTRADA))
+	for id in Vestuario.DE_ENTRADA_17:
+		if not id in c.vestuario.mias:
+			c.vestuario.mias.append(id)
 	c.inventario.rapido = d.rapido
 	c.deposito.objetos.assign(d.deposito.map(_de_datos))
 	var sitios := c.inventario.sitios()
@@ -420,9 +448,7 @@ static func de_texto(texto: String) -> Campana:
 		c.supresor = d.supresor
 	if not d.has("mias"):                    # antes el acabado era uno solo, el del rifle puesto
 		c.inventario.puesto.acabado = c.vestuario.puesto[&"arma"]
-	c.inventario.almacen = c.deposito       # lo que ya no quepa va al depósito, nunca se pierde
-	c.inventario.ajustar_chaleco()
-	c.inventario.almacen = null
+	c.movidas = c.inventario.reacomodar(c.deposito)      # lo que ya no quepa va al depósito, nunca se pierde
 	# Lo que ya estaba roto en una partida vieja desaparece, sin perder lo que llevaba dentro
 	for o: Objeto in c.deposito.objetos.duplicate():
 		if o.dato("aguanta") != null and o.estado <= 0.0:

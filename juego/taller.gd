@@ -24,6 +24,9 @@ func mis_armas() -> Array[Objeto]:
 	for o in inv.todo() + _c.deposito.todo():
 		if _es_de_fuego(o):
 			lista_a.append(o)
+	# Si marcaste armas con la estrella celeste, solo esas y las puestas
+	if marcados(lista_a.map(func(o: Objeto) -> StringName: return o.id)):
+		return lista_a.filter(func(o: Objeto) -> bool: return o.id in _c.vitrina or puesta_en_mi(o))
 	return lista_a
 
 
@@ -56,7 +59,7 @@ func piezas_de(o: Objeto) -> Array:
 	var principal: bool = d.ranura == &"principal"
 	var corta: bool = d.ranura == &"pistola"
 	var boca: float = Armeria.FORMAS[o.id].boca if principal else 0.0
-	lista_p.append([&"cerrojo", "Cerrojo" if principal and not d.has("selector") else "Mecanismo", "%d %%" % roundi(o.cerrojo), Vector3(-0.03, 0.33, 0.012) if principal else (Vector3(0, 0.05, 0.030) if corta else Vector3(0, 0.22, 0.02)), true, o.cerrojo])
+	lista_p.append([&"cerrojo", "Cerrojo" if principal and Armeria.de_cerrojo(o.id) else "Mecanismo", "%d %%" % roundi(o.cerrojo), Vector3(-0.03, 0.33, 0.012) if principal else (Vector3(0, 0.05, 0.030) if corta else Vector3(0, 0.22, 0.02)), true, o.cerrojo])
 	if principal:
 		lista_p.append([&"mira", "Mira", _nombre_corto(o.mira), Vector3(0, 0.200, 0.135), true, 100.0 if o.mira != &"" else 0.0])
 		lista_p.append([&"montura", "Montura", _nombre_corto(o.montura), Vector3(0, 0.265, 0.050), false, 100.0 if o.montura != &"" else 0.0])
@@ -69,9 +72,9 @@ func piezas_de(o: Objeto) -> Array:
 	lista_p.append([&"acabado", "Acabado", Vestuario.PIEZAS[_acabado(o)].nombre, Vector3(0, 0.57, -0.02) if not corta else Vector3(0, 0.065, -0.070), false, 100.0])
 	if Armeria.cargador_de(o.id) != &"":
 		lista_p.append([&"cargador", "Cargador", "%d balas" % o.caben(), Vector3(0, 0.17, -0.10) if principal else (Vector3(0, 0.080, -0.105) if corta else Vector3(0, 0.11, -0.13)), false, 100.0])
-	if mia and (principal or o.id in [&"carabina", &"fusil_762", &"fusil_viejo", &"subfusil"]):
+	if mia and (principal or Armeria.lleva_laser(o.id)):
 		lista_p.append([&"laser", "Láser", _corto_de(inv.laser) if not inv.laser.objetos.is_empty() else "ninguno", Vector3(0.034, -0.190, 0.004) if principal else Vector3(0.034, -0.10, 0.006), false, 100.0])
-	lista_p.append([&"canon", "Cañón", "limpio %d %%" % roundi(o.canon), Vector3(0, boca * 0.72, 0) if principal else (Vector3(0, -0.10, 0.022) if corta else Vector3(0, -0.34, 0)), false, o.canon])
+	lista_p.append([&"canon", "Cañón", "limpio %d %%" % roundi(o.canon), Vector3(0, boca * 0.72, 0) if principal else (Vector3(0, -0.10, 0.022) if corta else Vector3(0, minf(-0.10, EnMano.boca_de(o.id) * 0.7), 0)), false, o.canon])
 	return lista_p
 
 
@@ -243,6 +246,10 @@ func _limpiar() -> void:
 
 
 func ranura_de(o: Objeto) -> StringName:
+	if o in juego.inventario.arnes.objetos:
+		return &"primaria"
+	if o in juego.inventario.colgada.objetos:
+		return &"trasera"
 	return {&"principal": &"primaria", &"larga": &"trasera", &"pistola": &"pistola"}[Armeria.ARMAS[o.id].ranura]
 
 
@@ -270,13 +277,16 @@ func _taller() -> void:
 		boton(id, caja, "", o == arma_vista)
 		_recortes[id] = dentro
 		_foto_en(Maquetas.clave(o), Rect2(caja.position + Vector2(12, 26), Vector2(caja.size.x - 24, 62)))
-		_texto_max_izq(o.nombre(), caja.position + Vector2(12, 18), 21, LETRA, caja.size.x - 24)
+		_texto_max_izq(o.nombre(), caja.position + Vector2(12, 18), 21, LETRA, caja.size.x - 100)
+		_estrellas(o.id, Vector2(caja.end.x - 60, caja.position.y + 22), 10, dentro)
 		_texto_max_izq(Armeria.modo(o.id, o.auto), Vector2(caja.position.x + 12, caja.end.y - 17), 19, HUESO, caja.size.x * 0.6)
 		var sucia := minf(o.canon, o.cerrojo)
 		_texto_der("PUESTA" if puesta_en_mi(o) else ("SUCIA" if sucia < 40.0 else "guardada"), Vector2(caja.end.x - 12, caja.end.y - 17), 19, NARANJA if puesta_en_mi(o) else (AMBAR if sucia < 40.0 else APAGADO))
 	draw_rect(Rect2(0, 84, m + izq + 14, 62), Color(0.05, 0.06, 0.07, 1))
 	draw_rect(Rect2(0, dentro.end.y + 2, m + izq + 14, 200), Color(0.05, 0.06, 0.07, 1))
 	_texto_en("Mis armas", Vector2(m, 118), 28, LETRA)
+	if _c.vitrina.any(func(id: StringName) -> bool: return Armeria.ARMAS.has(id)):
+		boton(&"ver_todo", Rect2(m + izq - 14 - 140, 96, 140, 44), "Marcadas" if ver_todo else "Ver todas", ver_todo, 21)
 	boton(&"comprar_arma", Rect2(m, size.y - 36 - 68, izq - 14, 68), "Comprar otra", false, 25)
 	# Las piezas, arriba y abajo del arma
 	var o := arma_vista

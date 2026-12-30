@@ -25,13 +25,13 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
 	Principal.con_guardias = false    # solo salen en su parte
 	Principal.campana = Campana.new()
-	Principal.en_base = "base" in partes or "tienda" in partes or "deposito" in partes or "salida" in partes
+	Principal.en_base = "base" in partes or "tienda" in partes or "deposito" in partes or "salida" in partes or "equipo" in partes
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	await esperar(1.0)
@@ -58,7 +58,7 @@ func correr() -> void:
 			"heridas": await heridas()
 			"casas": await casas()
 			"selva": await selva()
-			"mover", "deposito", "salida", "francotirar", "marcar": await Diecisiete.new(self).call(parte)
+			"mover", "deposito", "salida", "francotirar", "marcar", "equipo": await Diecisiete.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -759,29 +759,29 @@ func mochila() -> void:
 			caja.quitar(o)
 			aparte.append(o)
 	# Arrastrar con el dedo: el rollo a la última fila, a la derecha
-	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(4, 3))
-	revisar(rollo.celda == Vector2i(4, 3), "arrastrar mueve la cosa")
+	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(1, 6))
+	revisar(rollo.celda == Vector2i(1, 6), "arrastrar mueve la cosa")
 	# Tocar y después tocar el destino
 	p.elegido = null
-	tocar_en(p, celda_de(p, caja, Vector2i(5, 3)))
+	tocar_en(p, celda_de(p, caja, Vector2i(2, 6)))
 	revisar(p.elegido == rollo, "tocar elige")
-	tocar_en(p, celda_de(p, caja, Vector2i(3, 2)))
-	revisar(rollo.celda == Vector2i(3, 2), "y tocar un hueco la lleva")
+	tocar_en(p, celda_de(p, caja, Vector2i(0, 6)))
+	revisar(rollo.celda == Vector2i(0, 6), "y tocar un hueco la lleva")
 	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(0, 0))
 	print("        ", rollo.celda, rollo.girado, p._aviso)
 	revisar(ver_todo(caja) and caja.objetos.has(rollo), "encima de otra cosa se cambian de lugar si caben, sin encimarse")
-	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(3, 3))
+	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(0, 6))
 	# Plegar
 	var pesa := rollo.kilos()
 	var linterna: Objeto = inv.chaleco.objetos.filter(func(o: Objeto) -> bool: return o.id == &"linterna")[0]
-	revisar(p.mover(linterna, caja, Vector2i(6, 3), Vector2i(6, 3)), "del chaleco a la mochila")
+	revisar(p.mover(linterna, caja, Vector2i(3, 6), Vector2i(3, 6)), "del chaleco a la mochila")
 	for o: Objeto in aparte:
 		caja.guardar(o)
 	p.elegido = rollo
 	p.hacer(&"desdoblar")
 	revisar(rollo.plegado and "espacio" in p._aviso, "sin sitio no se desdobla")
-	inv.soltar(inv.mochila.en(Vector2i(5, 0)), Vector3.ZERO)
-	inv.soltar(inv.mochila.en(Vector2i(3, 0)), Vector3.ZERO)
+	for id: StringName in [&"botiquin", &"kit_medico"]:
+		inv.soltar(caja.objetos.filter(func(o: Objeto) -> bool: return o.id == id)[0], Vector3.ZERO)
 	p.hacer(&"desdoblar")
 	revisar(not rollo.plegado and rollo.medida().x * rollo.medida().y == 6 and rollo.kilos() == pesa, "con sitio pasa de 3 a 6 celdas y pesa lo mismo")
 	revisar(p.mover(linterna, caja, rollo.celda, rollo.celda) and rollo.dentro.objetos.has(linterna), "soltar una cosa sobre la mochila la mete adentro")
@@ -1107,7 +1107,7 @@ func _encimados() -> String:
 			return "%s se sale" % ids[i]
 		for k in range(i + 1, ids.size()):
 			var otro: Rect2 = b._botones[ids[k]]
-			if String(ids[k]).begins_with("favorito_") or otro.position.x < 0 or b._recortes.has(ids[i]) or b._recortes.has(ids[k]):
+			if String(ids[k]).begins_with("favorito_") or String(ids[k]).begins_with("vitrina_") or otro.position.x < 0 or b._recortes.has(ids[i]) or b._recortes.has(ids[k]):
 				continue
 			if a.grow(-2).intersects(otro.grow(-2)):
 				return "%s con %s" % [ids[i], ids[k]]
@@ -1154,7 +1154,7 @@ func tienda() -> void:
 			if not Campana.PRECIO.has(Armeria.BALAS[t].caja):
 				mal.append("%s: no se vende %s" % [id, t])
 		var suyos := Armeria.CARGADORES.keys().filter(func(k: StringName) -> bool: return id in Armeria.CARGADORES[k].armas)
-		if suyos.is_empty() != ("escopeta" in String(id)):
+		if suyos.is_empty() != ("escopeta" in String(id) or id in [&"carabina_palanca", &"revolver"]):
 			mal.append("%s: cargadores %s" % [id, suyos])
 		for k: StringName in suyos:
 			if (Armeria.CARGADORES[k].caben != a.caben and k == Armeria.cargador_de(id)) or Armeria.CARGADORES[k].tipos != a.tipos:
@@ -1188,15 +1188,15 @@ func tienda() -> void:
 			b.ponerse(o)
 		if Inventario.en_ranura(par[1]) != par[0]:
 			mal.append(par[0])
-	revisar(mal.is_empty() and inv.chaleco.ancho == 6, "rifle, escopeta, pistola, machete, telémetro, casco, chaleco y placa se cambian %s" % [mal])
+	revisar(mal.is_empty() and inv.chaleco.alto == 5, "rifle, escopeta, pistola, machete, telémetro, casco, chaleco y placa se cambian %s" % [mal])
 	revisar(not b.al_deposito(inv.puesto) and inv.puesto.id == &"rifle_50", "el rifle no se puede quitar sin otro")
 	var copia := Campana.de_texto(c.a_texto())
-	revisar(copia.inventario.puesto.id == &"rifle_50" and copia.inventario.chaleco.ancho == 6, "y se guarda con la partida")
+	revisar(copia.inventario.puesto.id == &"rifle_50" and copia.inventario.chaleco.alto == 5, "y se guarda con la partida")
 	# Volver al chaleco chico con el grande lleno
 	for o: Objeto in c.deposito.objetos.duplicate():
 		if o.id == &"chaleco":
 			b.ponerse(o)
-	revisar(inv.chaleco.ancho == 5, "el chaleco anterior vuelve y las celdas también")
+	revisar(inv.chaleco.alto == 4, "el chaleco anterior vuelve y las celdas también")
 	# Protección: el acero dura más, el casco pesado quita más
 	var acero := Objeto.nuevo(&"placa_acero")
 	var fibra := Objeto.nuevo(&"placa_ligera")
@@ -1889,7 +1889,8 @@ func base() -> void:
 	# Pedir y devolver
 	b.ir(&"entrada")
 	await _pulsar(&"ir_suministros")
-	await _pulsar(&"categoria_chalecos")
+	await _pulsar(&"categoria_g_equipo")
+	await _pulsar(&"categoria_placas")
 	revisar(b._articulos().has(&"placa_acero") and not b._articulos().has(&"casco") and not b._articulos().has(&"agua"), "las categorías filtran el catálogo")
 	b._busca.text = "PLACA"
 	revisar(b._articulos().size() == 6 and b._articulos().has(&"placa_chica"), "la búsqueda encuentra por nombre")
@@ -2445,7 +2446,7 @@ func equipar() -> void:
 	# Partidas de la 0.11.0
 	var vieja := _leer("0.11.0")
 	revisar(vieja.presupuesto == 4321 and vieja.kits.size() == 1 and Inventario.en_ranura(vieja.inventario.capa) == &"ghillie_arido" and vieja.inventario.cuantos(&"notas") == 2, "una partida de la 0.11.0 abre con todo en su sitio")
-	revisar(vieja.inventario.fuerte.objetos.is_empty() and vieja.inventario.chaleco.ancho == 5 and vieja.inventario.mochila.ancho == 7 and vieja.falta(vieja.kits[0]).is_empty(), "y su paquete sigue completo")
+	revisar(vieja.inventario.fuerte.objetos.is_empty() and vieja.inventario.chaleco.ancho == 5 and vieja.inventario.mochila.alto == 7 and vieja.falta(vieja.kits[0]).is_empty(), "y su paquete sigue completo")
 	vieja = _leer("0.11.0_sin_chaleco")
 	revisar(vieja.inventario.chaleco.ancho == 0 and vieja.inventario.mochila.ancho == 0, "sin chaleco ni mochila no hay celdas")
 	var vendas := 0
@@ -2488,7 +2489,7 @@ func equipar() -> void:
 	var habia := _cuenta(Principal.campana)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.ancho == 7, "con la mochila llena no te la quitas: «%s»" % p._aviso)
+	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 7, "con la mochila llena no te la quitas: «%s»" % p._aviso)
 	p.elegido = inv.torso.objetos[0]
 	p.hacer(&"guardar")
 	revisar(not inv.torso.objetos.is_empty() and "Libera o mueve" in p._aviso and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)

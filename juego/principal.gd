@@ -730,7 +730,7 @@ func cambiar_modo() -> void:
 	if a == null:
 		return
 	if not datos_arma().has("selector"):
-		if arma == &"rifle":
+		if de_mira() and Armeria.de_cerrojo(a.id):
 			guarda_vaina = not guarda_vaina
 			sonar(&"clic", -6.0, 0.9)
 			hud.avisar("Cerrojo despacio: guardas la vaina, no suena ni brilla" if guarda_vaina else "La vaina cae al suelo", Hud.AMBAR, 2.5)
@@ -836,7 +836,7 @@ func traje() -> Dictionary:
 	t[&"cabeza"] = Inventario.en_ranura(inventario.cabeza)
 	t[&"oidos"] = Inventario.en_ranura(inventario.oidos)
 	t[&"cara"] = Inventario.en_ranura(inventario.cara)
-	t[&"rifle"] = inventario.puesto.id
+	t[&"rifle"] = inventario.arnes.objetos[0].id
 	t[&"pistola"] = Inventario.en_ranura(inventario.pistolera)
 	t[&"larga"] = Inventario.en_ranura(inventario.colgada)
 	t[&"portaplacas"] = Inventario.en_ranura(inventario.torso)
@@ -851,14 +851,16 @@ func traje() -> Dictionary:
 			if suya.has(que):
 				t[que] = suya[que]
 		t[&"rol"] = campana.personaje
-	t[&"arma"] = inventario.puesto.acabado if inventario.puesto.acabado != &"" else &"fabrica"
-	t[&"cargador_rifle"] = inventario.puesto.montado
+	var primera: Objeto = inventario.arnes.objetos[0]
+	t[&"arma"] = primera.acabado if primera.acabado != &"" else &"fabrica"
+	t[&"cargador_rifle"] = primera.montado
 	for par: Array in [["larga", inventario.colgada], ["pistola", inventario.pistolera]]:
 		var o: Objeto = null if par[1].objetos.is_empty() else par[1].objetos[0]
 		t[StringName("acabado_" + par[0])] = &"fabrica" if o == null or o.acabado == &"" else o.acabado
 		t[StringName("cargador_" + par[0])] = &"" if o == null else o.montado
 	for que in Objeto.PIEZAS:
-		t[que] = inventario.puesto.get(que)
+		t[que] = primera.get(que)
+		t[StringName(que + "_larga")] = &"" if inventario.colgada.objetos.is_empty() else inventario.colgada.objetos[0].get(que)
 	t[&"clip"] = Inventario.en_ranura(inventario.clip)
 	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
@@ -866,11 +868,13 @@ func traje() -> Dictionary:
 
 ## Cambia la figura del valle y lo que la ropa hace: cuánto te ven, el frío, el agua y el ruido.
 func vestir() -> void:
-	campana.vestuario.puesto[&"arma"] = inventario.puesto.acabado if inventario.puesto.acabado != &"" else &"fabrica"
+	var primera: Objeto = inventario.arnes.objetos[0]
+	campana.vestuario.puesto[&"arma"] = primera.acabado if primera.acabado != &"" else &"fabrica"
 	inventario.ajustar_chaleco()
 	jugador.vestir(traje())
 	if inventario.cargado(arma) == null:
 		empunar(&"rifle")
+	jugador.lente = de_mira()
 	pantalla_mochila.poner_traje(traje())
 	_medir_ropa()
 
@@ -1104,7 +1108,24 @@ func _oir_bosque(delta: float) -> void:
 	_bosque.volume_db = move_toward(_bosque.volume_db, v, delta * 22.0)
 
 
+var _aturdido := 0.0             ## segundos sin oír pasos después de un tiro propio
+
+## Cuánto ruido quita lo que llevas en los oídos, de 0 a 1.
+func aisla() -> float:
+	return 0.0 if inventario.oidos.objetos.is_empty() else inventario.oidos.objetos[0].dato("aisla", 0.0)
+
+
+## A cuántos metros oyes los pasos ahora: la lluvia y tus propios tiros los tapan, menos cuanto mejor aísle el auricular.
+func oye_pasos() -> float:
+	if inventario.oidos.objetos.is_empty() or _aturdido > 0.0:
+		return 0.0
+	var tapa := 0.0 if clima.lluvia == Clima.Lluvia.NADA else 0.35
+	return (inventario.oidos.objetos[0].dato("oye", 0.0) as float) * (1.0 - tapa * (1.0 - aisla()))
+
+
 func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
+	if cual == &"disparo" or String(cual).begins_with("tiro_") or cual == &"explosion":
+		volumen -= 10.0 * aisla()
 	var voz: AudioStreamPlayer = _voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]]
 	voz.volume_db = volumen
 	voz.pitch_scale = tono
@@ -1196,9 +1217,9 @@ func _physics_process(delta: float) -> void:
 		empunar(&"rifle")
 	if jugador.apuntando and hud.carrera:
 		jugador.apuntando = false
-	if arma == &"rifle" and inventario.puesto.auto and hud.disparando_en_mira() and (not _al_soltar_tira or jugador._apunta > 0.75 or jugador.con_lente()):
+	if de_mira() and inventario.puesto.auto and hud.disparando_en_mira() and (not _al_soltar_tira or jugador._apunta > 0.75 or jugador.con_lente()):
 		disparar()
-	if arma != &"rifle" and datos_arma().seguido and hud.disparando() and (not _al_soltar_tira or jugador._apunta > 0.75):
+	if not de_mira() and datos_arma().seguido and hud.disparando() and (not _al_soltar_tira or jugador._apunta > 0.75):
 		disparar_apoyo(false)
 	_mover_torretas(delta)
 	_recargar(delta)
@@ -1225,7 +1246,8 @@ func _physics_process(delta: float) -> void:
 	hud.companero_cerca = is_instance_valid(escuadra) and trato == null and escuadra.para_tratar() != null and not hud.moviendose
 	hud.curar = is_instance_valid(escuadra) and escuadra.puede_curarte()
 	hud.herido_cerca = is_instance_valid(escuadra) and escuadra.a_tu_lado() != null
-	hud.pasos_cerca = patrullas.pasos_cerca() if Inventario.en_ranura(inventario.oidos) != &"" else ([] as Array[Vector3])
+	_aturdido = maxf(0.0, _aturdido - delta)
+	hud.pasos_cerca = patrullas.pasos_cerca(oye_pasos()) if oye_pasos() > 0.0 else ([] as Array[Vector3])
 
 
 ## El reloj del valle, el cielo que cambia, el sol en el panel y las heridas que sangran.
@@ -1755,20 +1777,20 @@ func empezar_a_recargar() -> void:
 			return
 		if _suelta() == &"":
 			# Solo en la práctica se repone sola
-			if puesta.balas > 0 or arma != &"rifle" or con_guardias:
+			if puesta.balas > 0 or not de_mira() or con_guardias:
 				hud.avisar("No te quedan más balas" if puesta.balas > 0 else "Sin balas para esta arma", Hud.AMBAR)
 				return
 			reserva = RESERVA
 			hud.avisar("Munición repuesta")
-			_entra = inventario.mejor_cargador()
-	_tarda = datos_arma().recarga if _entra != null else TIEMPO_BALA * (1.0 if arma == &"rifle" else 0.65)
+			_entra = inventario.mejor_cargador(arma)
+	_tarda = datos_arma().recarga if _entra != null else TIEMPO_BALA * (1.0 if de_mira() else 0.65)
 	# Del chaleco o los bolsillos sale rápido; en la mochila hay que buscarlo
 	if _entra != null and not inventario.a_la_mano(_entra):
 		_tarda *= 1.45
-	if arma != &"rifle":
+	if not de_mira():
 		jugador.apuntando = false
 	recargando = _tarda * vida.torpeza()
-	sonar((&"recarga_corta" if arma == &"pistola" else (&"recarga" if arma == &"rifle" else &"recarga_fusil")) if _entra != null else (&"recarga_escopeta" if puesta.id in [&"escopeta", &"escopeta_auto"] else &"clic"), -6.0)
+	sonar((&"recarga_corta" if arma == &"pistola" else (&"recarga" if de_mira() else &"recarga_fusil")) if _entra != null else (&"recarga_escopeta" if Armeria.clase(puesta.id) == &"escopeta" else &"clic"), -6.0)
 
 
 func _suelta() -> StringName:
@@ -2123,7 +2145,7 @@ func apuntar(si: bool) -> void:
 	hud.carrera = false
 	if si and _bajar_visor() and inventario.clip.objetos.is_empty() and campana.es_noche():
 		hud.avisar("Guardaste el visor de mano. Un visor de mira te deja ver por el lente", Hud.AMBAR, 3.0)
-	if arma == &"rifle" or jugador.vista == Jugador.Vista.MIRA:
+	if de_mira() or jugador.vista == Jugador.Vista.MIRA:
 		_cambiar_vista(Jugador.Vista.MIRA if si else Jugador.Vista.VALLE)
 	else:
 		jugador.apuntando = si and recargando <= 0.0
@@ -2159,7 +2181,7 @@ func _al_soltar(id: StringName) -> void:
 		&"fuego", &"fuego_izq":
 			if _al_soltar_tira and not hud.disparando():
 				_al_soltar_tira = false
-				if arma == &"rifle":
+				if de_mira():
 					disparar()
 				elif not datos_arma().seguido:
 					disparar_apoyo(true)
@@ -2176,7 +2198,7 @@ func _fuego_abajo() -> void:
 		_al_soltar_tira = true
 		apuntar(true)
 		return
-	if arma == &"rifle":
+	if de_mira():
 		disparar()
 	else:
 		disparar_apoyo(true)
@@ -2289,13 +2311,14 @@ func _abrir(cual: StringName) -> void:
 
 
 func _cambiar_vista(vista: Jugador.Vista) -> void:
+	if vista == Jugador.Vista.MIRA and not empunar_la_de_mira():
+		hud.avisar("No llevas un rifle con mira: pon uno en la base", Hud.AMBAR, 3.0)
+		return
 	if vista == Jugador.Vista.MIRA and inventario.puesto.mira == &"":
 		hud.avisar("Este rifle no tiene mira: ponle una en ARMERÍA", Hud.AMBAR, 3.0)
 		return
 	if vista == Jugador.Vista.VALLE:
 		_fija = false
-	if vista == Jugador.Vista.MIRA:
-		empunar(&"rifle")
 	jugador.apuntando = false
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
@@ -2464,7 +2487,7 @@ func disparar() -> void:
 	if con_supresor:
 		campana.supresor = minf(100.0, campana.supresor + 0.3)
 	var datos := datos_arma()
-	var de_cerrojo := not datos.has("selector")
+	var de_cerrojo := Armeria.de_cerrojo(inventario.puesto.id)
 	_ciclo = (datos.cada_auto if inventario.puesto.auto else datos.cada) * (0.9 if campana.personaje == &"francotirador" else 1.0) * (1.0 + 0.8 * maxf(0.0, (50.0 - campana.cerrojo) / 50.0))
 	if campana.canon < 30.0 and randf() < 0.15:
 		_ciclo += 2.0
@@ -2476,7 +2499,7 @@ func disparar() -> void:
 		_ciclo *= LENTO_CON_VAINA
 	recarga = _ciclo
 	# Sin supresor se oye más fuerte. El .338 siempre sonó con él puesto
-	sonar(datos.sonido, (0.0 if con_supresor else 3.0) if inventario.puesto.id == &"rifle" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
+	sonar(datos.sonido, (0.0 if con_supresor else 3.0) if datos.sonido == &"disparo" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
 	if de_cerrojo:
 		get_tree().create_timer(0.75).timeout.connect(func() -> void:
 			sonar(&"cerrojo", -8.0 if not retiene else -15.0, 1.0 if not retiene else 0.86)
@@ -2494,6 +2517,7 @@ func disparar() -> void:
 		jugador.encarado = 1.8
 		_fogonazo(va)
 	jugador.en_mano.patear(0.9 * (datos.salto as float))
+	_aturdido = 2.4 * (1.0 - aisla())
 	var bala := Bala.new()
 	bala.tipo = tipo
 	add_child(bala)
@@ -2528,6 +2552,20 @@ func _expulsar(tipo: StringName) -> void:
 ## Los números del arma que tiene en las manos.
 func datos_arma() -> Dictionary:
 	return Armeria.ARMAS[inventario.cargado(arma).id]
+
+
+## Si lo que tienes en las manos se apunta por la mira, vaya en la ranura que vaya.
+func de_mira() -> bool:
+	return inventario.de_mira(arma)
+
+
+## Se pone en las manos un rifle con mira, si lleva alguno.
+func empunar_la_de_mira() -> bool:
+	for cual: StringName in [arma, &"rifle", &"larga"]:
+		if inventario.de_mira(cual):
+			empunar(cual)
+			return true
+	return false
 
 
 ## Las que llevas, empezando por el rifle.
@@ -2578,6 +2616,7 @@ func empunar(cual: StringName) -> void:
 	if cual == arma:
 		return
 	arma = cual
+	inventario.en_uso = cual
 	recargando = 0.0
 	limpiando_cerrojo = -1.0
 	_entra = null
@@ -2586,6 +2625,7 @@ func empunar(cual: StringName) -> void:
 	if cual != &"pistola":
 		_larga = cual
 	jugador.empunar(cual)
+	jugador.lente = de_mira()
 	sonar(&"recarga_corta", -10.0, 0.9)
 
 
@@ -2611,9 +2651,9 @@ func _fogonazo(rumbo: Vector3) -> void:
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
 func disparar_apoyo(con_toque: bool) -> void:
-	if arma != &"rifle" and _bajar_visor():
+	if not de_mira() and _bajar_visor():
 		return
-	if arma == &"rifle" or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando():
+	if de_mira() or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando():
 		return
 	var datos: Dictionary = datos_arma()
 	var puesta := inventario.cargado(arma)
@@ -2622,6 +2662,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 			sonar(&"vacio", -6.0, 1.2)
 			hud.avisar("Sin balas: toca RECARGAR o la tarjeta del arma")
 		return
+	_aturdido = 2.4 * (1.0 - aisla())
 	var tipo: StringName = puesta.tiros.pop_back()
 	disparos += 1
 	_ciclo = datos.cada

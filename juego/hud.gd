@@ -276,7 +276,7 @@ func _ubicar_valle(todo := false) -> void:
 	var h := size.y
 	if not todo:
 		_ubicar_paneles()
-	var apoyo := arma != &"rifle"
+	var apoyo: bool = not inventario.de_mira(arma)
 	for id: StringName in Mando.SITIOS:
 		var va := true
 		match id:
@@ -289,7 +289,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"granada": va = inventario.cuantos(&"granada") > 0
 			&"bengala": va = inventario.cuantos(&"bengala") > 0
 			&"gafas": va = con_gafas()
-			&"selector": va = (tiene_selector() or arma == &"rifle") and not ordenes
+			&"selector": va = (tiene_selector() or (not apoyo and Armeria.de_cerrojo(inventario.cargado(arma).id))) and not ordenes
 			&"laser": va = not inventario.laser.objetos.is_empty()
 			&"curar": va = curar or herido_cerca
 			&"trato": va = companero_cerca
@@ -666,7 +666,7 @@ func _dibujar_valle() -> void:
 	# Con el arma en la cara se apunta por sus miras
 	if not (jugador.en_primera() and jugador.apuntando):
 		_cruz_pequena(size * 0.5, abertura)
-	elif arma == &"larga" and inventario.cargado(arma).id == &"carabina":
+	elif Armeria.ARMAS[inventario.cargado(arma).id].has("punto"):
 		draw_circle(size * 0.5, 5, Color(LED, 0.35), true, -1.0, true)
 		draw_circle(size * 0.5, 2.6, LED, true, -1.0, true)
 	_arcos()

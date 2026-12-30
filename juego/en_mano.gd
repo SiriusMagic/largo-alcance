@@ -13,8 +13,21 @@ const AGARRES := {
 	&"subfusil": {"alza": 0.058, "der": Vector3(0, -0.068, 0.200), "izq": Vector3(0, -0.030, -0.03), "ojo": 0.46},
 	&"escopeta": {"alza": 0.047, "der": Vector3(0, -0.040, 0.370), "izq": Vector3(0, -0.036, -0.15), "ojo": 0.58},
 	&"escopeta_auto": {"alza": 0.047, "der": Vector3(0, -0.066, 0.330), "izq": Vector3(0, -0.036, -0.15), "ojo": 0.56},
+	&"fusil_bullpup": {"alza": 0.076, "der": Vector3(0, -0.076, 0.105), "izq": Vector3(0, -0.036, -0.085), "ojo": 0.34},
+	&"carabina_corta": {"alza": 0.070, "der": Vector3(0, -0.068, 0.295), "izq": Vector3(0, -0.034, -0.045), "ojo": 0.44},
+	&"carabina_palanca": {"alza": 0.052, "der": Vector3(0, -0.052, 0.290), "izq": Vector3(0, -0.026, -0.10), "ojo": 0.50},
+	&"subfusil_45": {"alza": 0.056, "der": Vector3(0, -0.078, 0.205), "izq": Vector3(0, -0.044, 0.02), "ojo": 0.46},
+	&"subfusil_compacto": {"alza": 0.044, "der": Vector3(0, -0.072, 0.080), "izq": Vector3(0, -0.050, -0.070), "ojo": 0.42},
+	&"ametralladora": {"alza": 0.074, "der": Vector3(0, -0.074, 0.335), "izq": Vector3(0, -0.040, -0.10), "ojo": 0.52},
+	&"ametralladora_762": {"alza": 0.074, "der": Vector3(0, -0.074, 0.335), "izq": Vector3(0, -0.040, -0.10), "ojo": 0.52},
+	&"escopeta_doble": {"alza": 0.040, "der": Vector3(0, -0.036, 0.255), "izq": Vector3(0, -0.032, -0.10), "ojo": 0.50},
+	&"revolver": {"alza": 0.0478, "der": Vector3(0, -0.044, 0.058), "izq": Vector3(-0.010, -0.056, 0.045), "ojo": 0.48},
 	&"pistola": {"alza": 0.0478, "der": Vector3(0, -0.050, 0.060), "izq": Vector3(-0.010, -0.060, 0.045), "ojo": 0.46},
 }
+## Hasta dónde llega el cañón de cada una
+const BOCAS := {&"carabina": -0.485, &"fusil_viejo": -0.485, &"fusil_762": -0.585, &"subfusil": -0.24, &"escopeta": -0.58, &"escopeta_auto": -0.58, &"pistola_sil": -0.27,
+	&"fusil_bullpup": -0.40, &"carabina_corta": -0.345, &"carabina_palanca": -0.52, &"subfusil_45": -0.26, &"subfusil_compacto": -0.17, &"ametralladora": -0.56, &"ametralladora_762": -0.62,
+	&"escopeta_doble": -0.44, &"pistola_chica": -0.090, &"revolver": -0.150}
 const CADERA := Vector3(0.150, -0.185, -0.58)
 const CADERA_RIFLE := Vector3(0.165, -0.225, -0.66)
 const CADERA_PISTOLA := Vector3(0.115, -0.150, -0.46)
@@ -47,12 +60,12 @@ func rehacer(traje: Dictionary) -> void:
 		var id: StringName = traje.get(ranura, &"")
 		if id == &"":
 			continue
-		var clave := &"rifle" if ranura == &"rifle" else (&"pistola" if ranura == &"pistola" else id)
+		var clave := &"rifle" if Armeria.FORMAS.has(id) else (id if AGARRES.has(id) else &"pistola")
 		var agarre: Dictionary = AGARRES[clave].duplicate()
 		if id == &"pistola_45":
 			agarre.alza *= 1.12
 		var nodo := Node3D.new()
-		var modelo := Armeria.modelo(id, traje, false, true)
+		var modelo := Armeria.del_sitio(traje, ranura, true)
 		modelo.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
 		nodo.add_child(modelo)
 		for pieza in modelo.get_children():
@@ -64,7 +77,7 @@ func rehacer(traje: Dictionary) -> void:
 		_brazo(izquierda, -1.0, agarre.izq, ranura, traje)
 		nodo.add_child(izquierda)
 		add_child(nodo)
-		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": _boca(id, traje)}
+		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": boca_de(id, traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "lente": Armeria.FORMAS.has(id)}
 	_hacer_manos_sena(traje)
 	_ver()
 
@@ -170,10 +183,10 @@ func _mover_sena(delta: float) -> float:
 	return arriba
 
 
-static func _boca(id: StringName, traje: Dictionary) -> float:
+static func boca_de(id: StringName, con_supresor := false) -> float:
 	if Armeria.FORMAS.has(id):
-		return Armeria.FORMAS[id].boca - (0.20 if traje.get(&"boca", &"") != &"" else 0.0)
-	return {&"carabina": -0.485, &"fusil_viejo": -0.485, &"fusil_762": -0.585, &"subfusil": -0.24, &"escopeta": -0.58, &"escopeta_auto": -0.58, &"pistola_sil": -0.27}.get(id, -0.112)
+		return Armeria.FORMAS[id].boca - (0.20 if con_supresor else 0.0)
+	return BOCAS.get(id, -0.112)
 
 
 ## Antebrazo con la manga arrugada, puño del guante y una mano que de verdad agarra.
@@ -340,7 +353,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 		_tiempo_sena = 9.0
 		_mover_sena(0.0)
 	var suelto := 1.0 - apunta * 0.88
-	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if arma == &"rifle" else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
+	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if a.lente else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
 	lugar += Vector3(-_demora.x * 0.55, _demora.y * 0.55, 0) * suelto
 	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada

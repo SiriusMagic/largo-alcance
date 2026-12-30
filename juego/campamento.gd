@@ -5,13 +5,14 @@ extends Node3D
 
 const TOMAS := {        ## cámara: lugar, hacia dónde mira y campo
 	&"entrada": [Vector3(-0.55, 1.42, 4.35), Vector3(0.12, 0.92, 0.0), 42.0],
-	&"equipar": [Vector3(0.22, 1.16, 4.7), Vector3(0.22, 0.96, 0.0), 30.0],
+	&"equipar": [Vector3(0.0, 1.16, 5.0), Vector3(0.0, 0.93, 0.0), 30.0],
 	&"operador": [Vector3(0.25, 1.22, 4.25), Vector3(0.25, 0.98, 0.0), 32.0],
 	&"espalda": [Vector3(1.05, 1.60, 2.1), Vector3(0.95, 1.36, 0.0), 30.0],
 	&"mesa": [Vector3(-2.74, 1.42, 2.80), Vector3(-2.70, 1.06, 0.4), 39.0],
 	&"rifle": [Vector3(-3.30, 1.42, 2.62), Vector3(-3.26, 1.06, 0.4), 38.0],
 	&"vestir": [Vector3(0.86, 1.10, 4.7), Vector3(0.86, 0.92, 0.0), 30.0],
 	&"v_cabeza": [Vector3(0.86, 1.74, 1.9), Vector3(0.86, 1.66, 0.0), 28.0],
+	&"v_cuello": [Vector3(0.86, 1.58, 1.45), Vector3(0.86, 1.47, 0.0), 26.0],
 	&"v_torso": [Vector3(0.86, 1.42, 2.7), Vector3(0.86, 1.24, 0.0), 30.0],
 	&"v_reloj": [Vector3(1.42, 1.14, 1.10), Vector3(1.15, 0.95, 0.0), 27.0],
 	&"v_guantes": [Vector3(0.42, 1.10, 1.35), Vector3(0.56, 0.92, 0.0), 28.0],
@@ -92,7 +93,7 @@ func vestir() -> void:
 	for hijo in _apoyado.get_children():
 		_apoyado.remove_child(hijo)
 		hijo.queue_free()
-	var suyo := Armeria.modelo(juego.inventario.puesto.id, juego.traje())
+	var suyo := Armeria.del_sitio(juego.traje(), &"rifle")
 	suyo.basis = Basis(Vector3.BACK, 0.20) * Basis(Vector3.RIGHT, PI - 0.14)
 	suyo.position = BANCO + Vector3(0.86, _suelo(BANCO) + 0.68, -0.12)
 	_apoyado.add_child(suyo)
@@ -106,7 +107,7 @@ func mostrar_arma(o: Objeto, prueba := &"") -> void:
 		_rifle.remove_child(hijo)
 		hijo.queue_free()
 	var t := juego.traje()
-	var puesta := o == juego.inventario.puesto or o in juego.inventario.colgada.objetos or o in juego.inventario.pistolera.objetos
+	var puesta := o in juego.inventario.arnes.objetos or o in juego.inventario.colgada.objetos or o in juego.inventario.pistolera.objetos
 	if not puesta:
 		t.merge({&"clip": &"", &"laser": &"", &"rejilla": false}, true)
 	var acabado := prueba if prueba != &"" else (o.acabado if o.acabado != &"" else &"fabrica")

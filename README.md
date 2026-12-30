@@ -28,6 +28,8 @@ El pasto se dobla con ráfagas que cruzan la ladera y se aplasta si te agachas o
 
 Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
+Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta y su reparto de bolsillos, las mochilas van de 4×5 a 5×7 celdas, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
+
 ## Abrirlo
 
 1. Instala [Godot 4.7.2](https://godotengine.org/download) (la versión normal, sin .NET).
@@ -61,6 +63,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |
+| `juego/armas_nuevas.gd`, `juego/prendas.gd` | Los modelos de las armas, chalecos, auriculares y máscaras que llegaron en la 0.17.0 |
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |

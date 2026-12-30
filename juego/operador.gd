@@ -105,8 +105,9 @@ func _torso() -> void:
 		var donde := Vector3(sin(a) * 0.205, -0.045, cos(a) * 0.165)
 		m.poner(Molde.bloque(Vector3(0.10, alto, 0.065)), bolsa, Transform3D(Basis(Vector3.UP, a), donde))
 		m.poner(Molde.bloque(Vector3(0.105, 0.045, 0.072)), oliva, Transform3D(Basis(Vector3.UP, a), donde + Vector3(0, alto * 0.5 - 0.015, 0)))
+	Prendas.cuello(m, traje, 0.0 if traje.get(&"portaplacas", &"chaleco") == &"" else (0.012 if traje.get(&"portaplacas") in [&"blindado_oculto", &"pechera_cuatro", &"pechera_alforjas"] else 0.030))
 	m.en(_cuerpo)
-	if traje[&"cara"] != &"":
+	if not traje[&"cara"] in ([&""] as Array[StringName]) + Prendas.MASCARAS:
 		var b := Molde.new()
 		_buff(b)
 		b.en(_cuerpo)
@@ -120,6 +121,9 @@ func _chaleco(m: Molde) -> void:
 	var bolsa := _camo()
 	var oliva := _tela_chaleco()
 	var correa := Colores.tela(Color("3d3c2e"))
+	if tipo in Prendas.NUEVOS_CHALECOS:
+		Prendas.chaleco(m, tipo, oliva, bolsa)
+		return
 	# Chaleco con bolsillos al frente y a los lados
 	m.poner(Molde.tubo([[0.14, 0.175, 0.140], [0.18, 0.190, 0.152], [0.46, 0.190, 0.152], [0.50, 0.160, 0.135]], 3.6), oliva)
 	if tipo == &"chaleco_pesado":
@@ -398,10 +402,17 @@ func _cabeza() -> void:
 			var pata := Molde.barra(Vector3(lado * 0.053, 0.060, -0.110), Vector3(lado * 0.082, 0.062, 0.0), 0.0022, 0.0022, 6)
 			m.poner(pata[0], aro, pata[1])
 		m.poner(Molde.bloque(Vector3(0.018, 0.004, 0.004), 4.0), aro, Transform3D(Basis(), Vector3(0, 0.062, -0.113)))
-	_sombrero(m)
+	var con_casco: bool = traje[&"cabeza"] != &""
+	Prendas.bajo_casco(m, traje.get(&"bajo_casco", &""), camo, con_casco)
+	if con_casco or traje.get(&"bajo_casco", &"") in [&"", &"nada_bajo"]:
+		_sombrero(m)
+	if traje[&"cara"] in Prendas.MASCARAS:
+		Prendas.mascara(m, traje[&"cara"])
+	else:
+		Prendas.accesorio(m, traje.get(&"accesorio", &""))
 	_gafas(m)
 	if traje[&"oidos"] != &"":
-		_audifonos(m)
+		Prendas.auriculares(m, traje[&"oidos"])
 	m.en(_cuello)
 
 
@@ -436,17 +447,6 @@ func _sombrero(m: Molde) -> void:
 			m.poner(Molde.bola(0.035, 0.045, 0.040), pelo, Transform3D(Basis(), Vector3(0, 0.09, 0.125)))
 		_:
 			m.poner(Molde.tubo([[0.095, 0.080, 0.100, 0, 0.006], [0.15, 0.083, 0.103, 0, 0.004], [0.20, 0.070, 0.086], [0.222, 0.036, 0.044], [0.228, 0.010, 0.012]], 2.1, 18), pelo)
-
-
-func _audifonos(m: Molde) -> void:
-	var negro := Colores.metal()
-	var oliva := Colores.tela(Color("4e4d39"))
-	for lado: float in [-1.0, 1.0]:
-		m.poner(Molde.tubo([[0.0, 0.034, 0.042], [0.012, 0.040, 0.050], [0.038, 0.036, 0.046], [0.044, 0.026, 0.034]], 2.6), oliva,
-			Transform3D(Basis(Vector3.BACK, -lado * PI * 0.5), Vector3(lado * 0.078, 0.072, 0.008)))
-		m.poner(Molde.bloque(Vector3(0.012, 0.075, 0.016), 5.0), negro, Transform3D(Basis(), Vector3(lado * 0.118, 0.115, 0.018)))
-	var micro := Molde.barra(Vector3(-0.115, 0.05, -0.01), Vector3(-0.040, 0.000, -0.108), 0.004, 0.004, 6)
-	m.poner(micro[0], negro, micro[1])
 
 
 func _casco(m: Molde, cual := &"casco") -> void:
@@ -505,14 +505,14 @@ func _hacer_brazos() -> void:
 func _armas_de_apoyo() -> void:
 	var al_frente := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
 	if traje.get(&"larga", &"") != &"":
-		_colgada = Armeria.modelo(traje[&"larga"], traje)
+		_colgada = Armeria.del_sitio(traje, &"larga")
 		_colgada.position = Vector3(0.265, 0.02, 0.20)
 		_colgada.rotation = Vector3(0.05, -0.5, 0.10)
 		_cuerpo.add_child(_colgada)
 	for cual: StringName in [&"pistola", &"larga"]:
 		if traje.get(cual, &"") == &"":
 			continue
-		var modelo := Armeria.modelo(traje[cual], traje)
+		var modelo := Armeria.del_sitio(traje, cual)
 		var brazos := Node3D.new()
 		brazos.position.y = 0.50
 		_cuerpo.add_child(brazos)
@@ -709,7 +709,7 @@ func _cuchillo(m: Molde) -> void:
 
 ## Rifle a lo largo de Y, con la boca hacia abajo. El origen queda en el cajón de mecanismos.
 func _rifle() -> Node3D:
-	return hacer_rifle(traje)
+	return Armeria.del_sitio(traje, &"rifle")
 
 
 ## `bipode` lo abre, para apoyarlo en la mesa del taller.
@@ -812,6 +812,16 @@ static func hacer_rifle(con: Dictionary, bipode := false) -> Node3D:
 		for k in 6:
 			m.poner(Molde.tubo([[-0.60 + k * 0.045, 0.024, 0.024], [-0.582 + k * 0.045, 0.024, 0.024]], 2.0, 12), negro)
 		m.poner(Molde.bloque(Vector3(0.024, 0.20, 0.016), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.05, 0.072)))
+	if forma.has("semi"):
+		# Semiautomático: tubo de gases, guardamanos con rieles y palanca de carga en vez de cerrojo
+		m.poner(Molde.tubo([[boca + 0.14, 0.007, 0.007, 0, 0.022], [-0.24, 0.007, 0.007, 0, 0.022]], 2.0, 10), negro)
+		m.poner(Molde.bloque(Vector3(0.026, 0.030, 0.040), 5.0), negro, Transform3D(Basis(), Vector3(0, boca + 0.15, 0.010)))
+		for lado: float in [-1.0, 1.0]:
+			for k in 6:
+				m.poner(Molde.bloque(Vector3(0.006, 0.020, 0.012), 4.0), negro, Transform3D(Basis(), Vector3(lado * 0.0205, -0.23 + k * 0.044, 0)))
+		m.poner(Molde.bloque(Vector3(0.022, 0.020, 0.010), 4.0), negro, Transform3D(Basis(), Vector3(-0.024, 0.12, 0.020)))
+		m.en(nodo)
+		return nodo
 	# Cerrojo
 	var cerrojo := Molde.barra(Vector3(-0.018, 0.315, 0.012), Vector3(-0.060, 0.325, -0.010), 0.006, 0.006, 6)
 	m.poner(cerrojo[0], negro, cerrojo[1])

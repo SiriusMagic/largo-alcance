@@ -60,15 +60,42 @@ const PIEZAS := {
 	&"arena_lisa": {"ranura": &"arma", "nombre": "Arena lisa", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 90},
 	&"verde_monte": {"ranura": &"arma", "nombre": "Verde monte", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 90},
 	&"blanco_nieve": {"ranura": &"arma", "nombre": "Blanco de nieve", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.05, "precio": 110},
+	# 0.17.0: lo que va en la cara, el cuello y debajo del casco
+	&"nada_bajo": {"ranura": &"bajo_casco", "nombre": "Nada", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"gorra_visera": {"ranura": &"bajo_casco", "nombre": "Gorra de tu camuflaje", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.10, "precio": 35},
+	&"gorra_negra": {"ranura": &"bajo_casco", "nombre": "Gorra negra", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.10, "precio": 30},
+	&"pasamontanas": {"ranura": &"bajo_casco", "nombre": "Pasamontañas negro", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.09, "precio": 40},
+	&"pasamontanas_a": {"ranura": &"bajo_casco", "nombre": "Pasamontañas arena", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.09, "precio": 40},
+	&"pasamontanas_n": {"ranura": &"bajo_casco", "nombre": "Pasamontañas de nieve", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 55},
+	&"sin_accesorio": {"ranura": &"accesorio", "nombre": "Sin accesorio", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"gafas_sol": {"ranura": &"accesorio", "nombre": "Gafas de sol", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 65},
+	&"gafas_tiro": {"ranura": &"accesorio", "nombre": "Gafas de tiro ámbar", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 80},
+	&"gafas_viento": {"ranura": &"accesorio", "nombre": "Gafas para el viento", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.12, "precio": 110},
+	&"sin_collar": {"ranura": &"collar", "nombre": "Sin collar", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"collar_cuero": {"ranura": &"collar", "nombre": "Cordón de cuero", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.02, "precio": 20},
+	&"collar_cadena": {"ranura": &"collar", "nombre": "Cadena de acero", "temp": [], "seco": 0, "ruido": 2, "brillo": 10, "kilos": 0.05, "precio": 90},
+	&"collar_cuentas": {"ranura": &"collar", "nombre": "Collar de cuentas", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.04, "precio": 25},
+	&"sin_medallon": {"ranura": &"medallon", "nombre": "Sin medallón", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"placa_acero_id": {"ranura": &"medallon", "nombre": "Placas de identidad", "temp": [], "seco": 0, "ruido": 2, "brillo": 5, "kilos": 0.03, "precio": 0},
+	&"placa_negra_id": {"ranura": &"medallon", "nombre": "Placas de identidad mate", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.03, "precio": 30},
+	&"medalla_id": {"ranura": &"medallon", "nombre": "Medalla de bronce", "temp": [], "seco": 0, "ruido": 0, "brillo": 5, "kilos": 0.03, "precio": 75},
+	&"sin_bufanda": {"ranura": &"bufanda", "nombre": "Sin bufanda", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.0, "precio": 0},
+	&"bufanda_arena": {"ranura": &"bufanda", "nombre": "Bufanda arena", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 30},
+	&"bufanda_verde": {"ranura": &"bufanda", "nombre": "Bufanda verde", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 30},
+	&"bufanda_negra": {"ranura": &"bufanda", "nombre": "Bufanda negra", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 30},
+	&"bufanda_roja": {"ranura": &"bufanda", "nombre": "Bufanda roja", "temp": [], "seco": 0, "ruido": 0, "brillo": 10, "kilos": 0.15, "precio": 30},
 	&"funda": {"ranura": &"chaleco", "nombre": "Funda del patrón", "temp": [], "seco": 0, "ruido": 0, "brillo": 0, "kilos": 0.15, "precio": 90},
 }
 const DE_SERIE := {&"patron": &"arido", &"torso": &"combate", &"guantes": &"finos", &"pantalon": &"reforzado", &"botas": &"montana",
-	&"cuchillo": &"pavonado", &"arma": &"fabrica", &"parche": &"bandera", &"chaleco": &"oliva", &"rejilla": false, &"reloj": &"tactico"}
+	&"cuchillo": &"pavonado", &"arma": &"fabrica", &"parche": &"bandera", &"chaleco": &"oliva", &"rejilla": false, &"reloj": &"tactico",
+	&"bajo_casco": &"nada_bajo", &"accesorio": &"sin_accesorio", &"collar": &"sin_collar", &"medallon": &"placa_acero_id", &"bufanda": &"sin_bufanda"}
 const PRECIO_PATRON := {&"arido": 0, &"roca": 180, &"monte": 180, &"noche": 220, &"nieve": 260, &"selva": 260}
 ## Para qué ocasión se compra. [id, nombre, icono]
 const OCASIONES: Array = [[&"frio", "Frío", "termometro"], [&"lluvia", "Lluvia", "gota"], [&"calor", "Calor y selva", "sol"], [&"noche", "Noche", "ojo"], [&"nieve", "Nieve y altura", "cumbres"]]
 ## Con lo que empiezas. Lo que ya existía antes de la tienda de ropa sigue siendo de las partidas viejas.
-const DE_ENTRADA: Array[StringName] = [&"combate", &"finos", &"sin_guantes", &"reforzado", &"montana", &"pavonado", &"fabrica", &"bandera", &"sin_parche", &"oliva", &"sin_reloj", &"tactico", &"patron_arido"]
+const DE_ENTRADA: Array[StringName] = [&"combate", &"finos", &"sin_guantes", &"reforzado", &"montana", &"pavonado", &"fabrica", &"bandera", &"sin_parche", &"oliva", &"sin_reloj", &"tactico", &"patron_arido"] + DE_ENTRADA_17
+## Lo de siempre de la 0.17.0, que también llega a las partidas viejas
+const DE_ENTRADA_17: Array[StringName] = [&"nada_bajo", &"sin_accesorio", &"sin_collar", &"sin_medallon", &"placa_acero_id", &"sin_bufanda"]
 const DE_ANTES: Array[StringName] = [&"combate", &"polar", &"impermeable", &"finos", &"gruesos", &"ligero", &"reforzado", &"lluvia", &"suaves", &"montana", &"nieve", &"pavonado", &"arena", &"satinado",
 	&"fabrica", &"pintura", &"cinta", &"arpillera", &"bandera", &"cumbre", &"brujula", &"sin_parche", &"oliva", &"coyote", &"carbon", &"funda", &"patron_arido", &"patron_roca", &"patron_monte", &"patron_noche"]
 
@@ -142,7 +169,7 @@ func pieza(ranura: StringName) -> Dictionary:
 
 func _suma(que: String, de: Dictionary) -> float:
 	var total := 0.0
-	for ranura: StringName in [&"torso", &"guantes", &"pantalon", &"botas", &"cuchillo", &"arma", &"chaleco", &"reloj"]:
+	for ranura: StringName in [&"torso", &"guantes", &"pantalon", &"botas", &"cuchillo", &"arma", &"chaleco", &"reloj", &"bajo_casco", &"accesorio", &"collar", &"medallon", &"bufanda"]:
 		total += PIEZAS[de[ranura]][que]
 	return total
 
@@ -172,9 +199,9 @@ func se_ve(terreno: StringName) -> float:
 	return (1.0 + 0.40 * (1.0 - camuflaje(terreno))) * (1.0 + brillo * 0.0025) * (0.96 if puesto[&"rejilla"] else 1.0)
 
 
-## Multiplica el frío: con ropa de más abrigo, menos.
+## Multiplica el frío: con ropa de más abrigo, menos. La bufanda y el pasamontañas también cuentan.
 func frio() -> float:
-	return clampf(1.0 + (rango()[0] - _rango_de(DE_SERIE)[0]) * 0.07, 0.35, 1.5)
+	return clampf(1.0 - (0.05 if puesto[&"bufanda"] != &"sin_bufanda" else 0.0) - (0.05 if String(puesto[&"bajo_casco"]).begins_with("pasa") else 0.0) + (rango()[0] - _rango_de(DE_SERIE)[0]) * 0.07, 0.35, 1.5)
 
 
 ## Multiplica lo rápido que te mojas.

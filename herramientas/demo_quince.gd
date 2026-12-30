@@ -191,7 +191,7 @@ func _base() -> void:
 	await pulsar(&"pieza_mira", 0.6)
 	await foto("quince-12-miras")
 	await pulsar(&"volver", 0.4)
-	b.categoria = &"precision"
+	b.categoria = &"cerrojo"
 	await pulsar(&"ir_suministros", 1.2)
 	await foto("quince-13-rifles")
 	await pulsar(&"categoria_piezas", 0.8)

@@ -60,14 +60,7 @@ static func guardar() -> void:
 
 ## A qué tipo pertenece un arma.
 static func tipo(id: StringName) -> StringName:
-	var n := String(id)
-	if n.begins_with("rifle"):
-		return &"rifle"
-	if n.begins_with("pistola"):
-		return &"pistola"
-	if n.begins_with("escopeta"):
-		return &"escopeta"
-	return &"subfusil" if id == &"subfusil" else &"fusil"
+	return {&"cerrojo": &"rifle", &"tirador": &"rifle", &"pistola": &"pistola", &"escopeta": &"escopeta", &"subfusil": &"subfusil"}.get(Armeria.clase(id), &"fusil")
 
 
 static func apunta_solo(id: StringName) -> bool:

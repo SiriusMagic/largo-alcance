@@ -271,11 +271,11 @@ func en_pie() -> int:
 	return guardias.filter(func(g: Guardia) -> bool: return g.en_pie).size()
 
 
-## Los que caminan a menos de 45 m: el auricular los deja oír.
-func pasos_cerca() -> Array[Vector3]:
+## Los que caminan a menos de esos metros: el auricular los deja oír.
+func pasos_cerca(oye := 45.0) -> Array[Vector3]:
 	var lista: Array[Vector3] = []
 	for g in guardias:
-		if g.en_pie and g.moviendose and g.global_position.distance_to(principal.jugador.global_position) < 45.0:
+		if g.en_pie and g.moviendose and g.global_position.distance_to(principal.jugador.global_position) < oye:
 			lista.append(g.global_position)
 	return lista
 
