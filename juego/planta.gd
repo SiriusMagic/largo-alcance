@@ -85,6 +85,26 @@ static func cedro(semilla: int) -> ArrayMesh:
 	return st.commit()
 
 
+## La misma planta cargada de nieve: blanca hacia afuera y arriba, verde hacia el tronco. No agrega ningún triángulo.
+static func nevar(malla: ArrayMesh, cuanto: float) -> ArrayMesh:
+	var partes := malla.surface_get_arrays(0)
+	var puntos: PackedVector3Array = partes[Mesh.ARRAY_VERTEX]
+	var colores: PackedColorArray = partes[Mesh.ARRAY_COLOR]
+	var tiembla: PackedVector2Array = partes[Mesh.ARRAY_TEX_UV]
+	var blanco := Color(0.80, 0.85, 0.92)
+	for i in puntos.size():
+		if tiembla[i].y < 0.5:
+			continue                     # tronco y ramas
+		var p := puntos[i]
+		var azar := fposmod(sin(p.x * 91.7 + p.y * 57.3 + p.z * 133.1) * 4375.5, 1.0)
+		var fuera := smoothstep(0.02, 0.10, Vector2(p.x, p.z).length())
+		colores[i] = colores[i].lerp(blanco, cuanto * fuera * (0.50 + 0.50 * azar))
+	partes[Mesh.ARRAY_COLOR] = colores
+	var nueva := ArrayMesh.new()
+	nueva.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, partes)
+	return nueva
+
+
 static func _rama(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float) -> void:
 	var eje := (b - a).normalized()
 	var u := eje.cross(Vector3(0.3, 0.2, 0.9)).normalized()

@@ -42,6 +42,17 @@ func agarrar(arma: Transform3D, agarre: Dictionary, corta: bool, izquierda: Tran
 	Operador.doblar(_g, 0, HOMBROS, r, b * r[Soldado.MANO_I].origin, Vector3(-0.45, -1.0, 0.1), b.basis, 0.6)
 
 
+## Sin nada en las manos: suben y bajan al correr, una con cada paso. `cuanto`, de 0 (guardadas abajo) a 1.
+func sueltas(fase: float, cuanto: float) -> void:
+	var r := soldado.reposo
+	for i in 2:
+		var va := sin(fase + PI * i)
+		var lado := -1.0 if i == 0 else 1.0
+		var muneca := Vector3(lado * (0.235 - 0.05 * maxf(0.0, va)), -0.62 + 0.30 * cuanto + 0.10 * va * cuanto, -0.34 - 0.13 * va * cuanto)
+		var mano := Basis.from_euler(Vector3(1.05 + 0.35 * va, lado * 0.25, 0.0))
+		Operador.doblar(_g, i, HOMBROS, r, muneca, Vector3(lado * 0.8, -0.8, 0.5), mano, 0.5)
+
+
 func listo(con_izquierda: bool) -> void:
 	if not con_izquierda:
 		# Guardada bajo la pantalla mientras hace la seña

@@ -13,6 +13,7 @@ const AVES := 9
 ## Qué anda en cada mapa: especie, cuántos y a qué distancia unos de otros. La primera es la manada principal.
 const MANADAS := {
 	&"valle": [[&"cabra", 5, 6.0]],
+	&"nieve": [[&"reno", 5, 6.5], [&"liebre", 3, 9.0], [&"lobo", 3, 4.0]],
 	&"selva": [[&"capibara", 4, 3.5], [&"jabali", 3, 3.0], [&"aguti", 2, 5.0], [&"tapir", 1, 1.0]]}
 
 var juego: Principal
@@ -40,7 +41,7 @@ func _ready() -> void:
 	_azar.randomize()
 	_en_selva = juego.mundo.selva != null
 	_hacer_bandadas()
-	for m: Array in MANADAS[&"selva" if _en_selva else &"valle"]:
+	for m: Array in MANADAS[juego.mundo.mapa]:
 		_hacer_manada(m[0], m[1], m[2])
 	cabras = manadas[0].bichos
 	for m in manadas:
@@ -48,7 +49,7 @@ func _ready() -> void:
 	if not _en_selva:
 		_hacer_manada(&"perro", 1, 0.0)
 		perro = manadas.back().bichos[0]
-		perro.donde = _suelo(Vector3(-150, 0, 215))
+		perro.donde = _suelo(Vector3(-150, 0, 215) if not juego.mundo.nevado else Vector3(Nieve.CAMPO.x + 20, 0, Nieve.CAMPO.y + 34))
 		perro.casa = perro.donde
 		perro.ladra = 0.0
 	_hacer_insectos()
@@ -477,6 +478,8 @@ func _insectos(yo: Vector3, ruido: float) -> void:
 	for g in juego.patrullas.guardias:
 		if not g.en_pie and g.a_bordo == null and g.global_position.distance_to(yo) < minf(35.0, cuerpo.distance_to(yo)):
 			cuerpo = g.global_position
+	if juego.mundo.nevado:
+		return                       # con este frío no hay moscas, mosquitos ni grillos
 	_moscas.emitting = cuerpo != Vector3.INF
 	if cuerpo != Vector3.INF:
 		_moscas.position = cuerpo + Vector3(0, 0.45, 0)

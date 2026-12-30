@@ -5,6 +5,7 @@ extends Node3D
 
 const LARGO := 1.90
 const ANCHO := 0.62
+const ANCHO_MANTA := 1.16
 var cosas: Array[Objeto] = []
 var abierto := 0.0: set = abrir
 var _capas: Array = []             ## [plano, rollo, radio, grosor]
@@ -19,11 +20,19 @@ func _init(lleva: Array[Objeto] = []) -> void:
 
 
 func _capa(id: StringName, y: float) -> float:
-	var tono: Color = {&"colchoneta": Color("5b7a6e"), &"colchon_inflable": Color("b8742f")}.get(id, Color("3f4a38"))
+	var tono: Color = {&"colchoneta": Color("5b7a6e"), &"colchon_inflable": Color("b8742f"), &"manta_termica": Color("5d6656")}.get(id, Color("3f4a38"))
 	var tela := Colores.tela(tono, 1.6)
 	var plano := Molde.new()
-	var alto: float = {&"colchoneta": 0.022, &"colchon_inflable": 0.090}.get(id, 0.075)
+	var alto: float = {&"colchoneta": 0.022, &"colchon_inflable": 0.090, &"manta_termica": 0.018}.get(id, 0.075)
 	match id:
+		&"manta_termica":
+			# Lona acolchada por arriba y el aluminio asomando por el borde
+			plano.poner(Molde.bloque(Vector3(ANCHO_MANTA, 0.010, LARGO + 0.10), 9.0), Colores.liso(Color("b9bfc4"), 0.30, 0.75), Transform3D(Basis(), Vector3(0, 0.006, -LARGO * 0.5)))
+			plano.poner(Molde.bloque(Vector3(ANCHO_MANTA - 0.10, 0.014, LARGO), 7.0), tela, Transform3D(Basis(), Vector3(0, 0.014, -LARGO * 0.5)))
+			for k in 6:
+				plano.poner(Molde.bloque(Vector3(ANCHO_MANTA - 0.14, 0.006, 0.014), 4.0), Colores.tela(tono.darkened(0.3), 1.6), Transform3D(Basis(), Vector3(0, 0.022, -0.25 - k * 0.28)))
+			for lado: float in [-1.0, 1.0]:
+				plano.poner(Molde.bloque(Vector3(0.010, 0.006, LARGO - 0.1), 4.0), Colores.tela(tono.darkened(0.3), 1.6), Transform3D(Basis(), Vector3(lado * 0.24, 0.022, -LARGO * 0.5)))
 		&"colchoneta":
 			plano.poner(Molde.bloque(Vector3(ANCHO, 0.022, LARGO), 9.0), tela, Transform3D(Basis(), Vector3(0, 0.011, -LARGO * 0.5)))
 			for k in 12:
@@ -45,12 +54,13 @@ func _capa(id: StringName, y: float) -> float:
 	nodo.position.y = y
 	plano.en(nodo)
 	add_child(nodo)
-	var r: float = {&"colchoneta": 0.13, &"colchon_inflable": 0.10}.get(id, 0.16)
+	var r: float = {&"colchoneta": 0.13, &"colchon_inflable": 0.10, &"manta_termica": 0.09}.get(id, 0.16)
+	var w := ANCHO_MANTA if id == &"manta_termica" else ANCHO
 	var rollo := Molde.new()
-	rollo.poner(Molde.tubo([[-ANCHO * 0.5, 0.94, 0.94], [-ANCHO * 0.48, 1.0, 1.0], [ANCHO * 0.48, 1.0, 1.0], [ANCHO * 0.5, 0.94, 0.94]], 2.0, 22), tela, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	rollo.poner(Molde.tubo([[-w * 0.5, 0.94, 0.94], [-w * 0.48, 1.0, 1.0], [w * 0.48, 1.0, 1.0], [w * 0.5, 0.94, 0.94]], 2.0, 22), tela, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
 	for lado: float in [-1.0, 1.0]:
 		for k in 3:
-			rollo.poner(Molde.tubo([[ANCHO * 0.5, 0.74 - k * 0.24, 0.74 - k * 0.24], [ANCHO * 0.5 + 0.004 + k * 0.002, 0.74 - k * 0.24, 0.74 - k * 0.24]], 2.0, 20), Colores.liso(Color("2a2d2b"), 0.9) if k % 2 == 0 else tela, Transform3D(Basis(Vector3.BACK, lado * PI * 0.5), Vector3.ZERO))
+			rollo.poner(Molde.tubo([[w * 0.5, 0.74 - k * 0.24, 0.74 - k * 0.24], [w * 0.5 + 0.004 + k * 0.002, 0.74 - k * 0.24, 0.74 - k * 0.24]], 2.0, 20), Colores.liso(Color("2a2d2b"), 0.9) if k % 2 == 0 else tela, Transform3D(Basis(Vector3.BACK, lado * PI * 0.5), Vector3.ZERO))
 	var gira := Node3D.new()
 	gira.position.y = y
 	rollo.en(gira)
@@ -77,6 +87,11 @@ func abrir(n: float) -> void:
 		rollo.rotation.x = -k * 9.0
 
 
+## Si lo que está en el suelo es la manta térmica: encima no se pierde calor.
+func es_manta() -> bool:
+	return cosas.any(func(o: Objeto) -> bool: return o.id == &"manta_termica")
+
+
 func medio() -> Vector3:
 	return to_global(Vector3(0, 0, -LARGO * 0.5))
 
@@ -84,4 +99,6 @@ func medio() -> Vector3:
 ## Lo que descansa una hora ahí.
 func da() -> float:
 	var ids := cosas.map(func(o: Objeto) -> StringName: return o.id)
+	if es_manta():
+		return 30.0
 	return 35.0 + (20.0 if &"colchon_inflable" in ids else (10.0 if &"colchoneta" in ids else 0.0))

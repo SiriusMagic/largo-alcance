@@ -254,6 +254,18 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 					m.poner(manga[0], tela, manga[1])
 				m.poner(Molde.bloque(Vector3(0.05, 1.75, 0.03), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.05, 0.25)))
 				angulo = Vector3(8, -18, 0)
+		&"recolector":
+			_rollo(m, Colores.tela(Color("5a6b52"), 1.4), correa, 0.9, 0.30)
+			for k in 3:
+				var vara := Molde.barra(Vector3(-1.0, 0.36 + 0.05 * (k % 2), -0.10 + k * 0.10), Vector3(1.0, 0.36 + 0.05 * (k % 2), -0.10 + k * 0.10), 0.028, 0.028, 8)
+				m.poner(vara[0], Colores.metal(), vara[1])
+			m.poner(Molde.bloque(Vector3(0.52, 0.10, 0.44), 5.0), Colores.liso(Color(0.62, 0.74, 0.80), 0.35), Transform3D(Basis(), Vector3(0, -0.36, 0)))
+			angulo = Vector3(24, -30, 0)
+		&"manta_termica":
+			_rollo(m, Colores.tela(Color("5d6656"), 1.4), correa, 1.0, 0.36)
+			for lado: float in [-1.0, 1.0]:
+				m.poner(Molde.tubo([[0.99, 0.30, 0.30], [1.03, 0.30, 0.30]], 2.0, 20), Colores.liso(Color("b9bfc4"), 0.28, 0.75), Transform3D(Basis(Vector3.BACK, lado * PI * 0.5), Vector3.ZERO))
+			angulo = Vector3(24, -30, 0)
 		&"manta":
 			for k in 4:
 				m.poner(Molde.bloque(Vector3(1.9 - 0.05 * (k % 2), 0.19, 1.1), 7.0), Colores.liso(Color("b9bfc4").darkened(0.06 * (k % 2)), 0.28, 0.75), Transform3D(Basis(Vector3.UP, 0.03 * (k - 1.5)), Vector3(0.02 * k, k * 0.17, 0)))

@@ -317,13 +317,14 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_figura.rotation.z = lerpf(_figura.rotation.z, inclinado.y, 1.0 - exp(-8.0 * delta))
 	var desde_dentro := en_primera() and not con_lente()
 	_figura.sin_cabeza = desde_dentro
-	_figura.visible = not con_lente() and not (desde_dentro and _ojos < 0.9)
+	# Desde los ojos, el cuerpo solo se ve de pie y sin apuntar: agachado, el brazo que sube al hombro quedaba delante de la cámara y tapaba todo
+	_figura.visible = not con_lente() and not (desde_dentro and (_ojos < 1.45 or _apunta > 0.04 or encara))
 	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
 	_figura.animar(plana.length(), delta, postura, _ladeo, mirada)
 	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
-	en_mano.visible = desde_dentro and not manos_ocupadas
+	en_mano.visible = desde_dentro and (not manos_ocupadas or arma == &"manos")
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
 	_figura.position = Vector3.ZERO
 	if desde_dentro:
@@ -400,7 +401,8 @@ func _camara_en_los_ojos() -> void:
 		var pared := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(centro, lugar + hacia * 0.15, 1))
 		if not pared.is_empty():
 			lugar = pared.position - hacia * 0.15
-	_camara.near = 0.05
+	# Al encarar, lo que queda pegado al ojo (la culata) no se dibuja: solo estorba
+	_camara.near = lerpf(0.05, 0.20, _apunta)
 	_camara.fov = lerpf(campo_primera(), CAMPO_ENCARADO, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)
 

@@ -16,10 +16,18 @@ const EN_SELVA: Array[Dictionary] = [
 	{"ropa": "39443a", "chaleco": "54452f", "tocado": "23282a", "gorra": true},
 	{"ropa": "6a6446", "chaleco": "2b2f2a", "tocado": "4e5a34", "gorra": true},
 ]
+## Milicianos de la nieve: parkas claras, chaleco y gorro de piel
+const EN_NIEVE: Array[Dictionary] = [
+	{"ropa": "c4cbd1", "chaleco": "5b625f", "tocado": "8d857a", "piel": true},
+	{"ropa": "a7b0b8", "chaleco": "474c50", "tocado": "d5dade", "piel": true},
+	{"ropa": "d9dee2", "chaleco": "6b6a5c", "tocado": "4e463f", "piel": true},
+	{"ropa": "8b97a3", "chaleco": "3d4347", "tocado": "bfc5c9", "piel": true},
+]
 const JEFE := {"ropa": "b9ae95", "chaleco": "7d6a4c", "tocado": "ded8c8"}
 
 var variante := 0
 var de_selva := false      ## contrabandista: camisa, chaleco y gorra
+var de_nieve := false      ## miliciano: parka y gorro de piel
 
 var apunta := false        ## con el fusil al hombro; si no, lo lleva bajo
 var con_placa := false     ## chaleco con placa, para reconocerlo con el telémetro
@@ -52,6 +60,8 @@ func _tela_guante() -> Material:
 
 
 func _tono() -> Dictionary:
+	if de_nieve:
+		return EN_NIEVE[variante % EN_NIEVE.size()]
 	return JEFE if es_jefe else (EN_SELVA[variante % EN_SELVA.size()] if de_selva else TONOS[variante % TONOS.size()])
 
 
@@ -124,7 +134,13 @@ func _cabeza() -> void:
 		m.poner(Molde.bola(0.008, 0.006, 0.004), Colores.liso(Color("1d1814"), 0.3), Transform3D(Basis(), Vector3(lado * 0.029, 0.060, -0.098)))
 		m.poner(Molde.bloque(Vector3(0.030, 0.007, 0.012), 4.0), pelo, Transform3D(Basis(Vector3.BACK, lado * 0.08), Vector3(lado * 0.030, 0.073, -0.098)))
 	var tocado := Colores.tela(Color(_tono().tocado))
-	if _tono().get("gorra", false):
+	if _tono().get("piel", false):
+		# Gorro de piel con orejeras y la capucha de la parka caída atrás
+		m.poner(Molde.tubo([[0.075, 0.086, 0.104, 0, 0.004], [0.100, 0.104, 0.122, 0, 0.002], [0.160, 0.106, 0.124], [0.205, 0.092, 0.108], [0.225, 0.040, 0.048]], 2.4, 18), tocado)
+		for lado: float in [-1.0, 1.0]:
+			m.poner(Molde.tubo([[-0.055, 0.012, 0.030], [-0.02, 0.020, 0.044], [0.10, 0.022, 0.050]], 2.2, 10), tocado, Transform3D(Basis(Vector3.BACK, -lado * 0.10), Vector3(lado * 0.088, 0.0, 0.012)))
+		m.poner(Molde.tubo([[-0.10, 0.110, 0.105, 0, 0.030], [-0.03, 0.125, 0.120, 0, 0.045], [0.03, 0.105, 0.085, 0, 0.075]], 2.2, 16), _ropa())
+	elif _tono().get("gorra", false):
 		m.poner(Molde.tubo([[0.098, 0.083, 0.100, 0, -0.004], [0.140, 0.086, 0.102, 0, -0.002], [0.185, 0.070, 0.084], [0.205, 0.030, 0.036]], 2.0, 18), tocado)
 		m.poner(Molde.bloque(Vector3(0.150, 0.012, 0.100), 3.0), tocado, Transform3D(Basis(Vector3.RIGHT, 0.10), Vector3(0, 0.106, -0.140)))
 	elif _tono().get("boina", false):
@@ -143,11 +159,13 @@ func _cabeza() -> void:
 static var _lejanas := {}
 
 ## La figura entera en una sola malla, para los que se ven chicos: un dibujo por persona y no treinta.
-static func lejana(tono: int, jefe: bool, selva := false) -> ArrayMesh:
+static func lejana(tono: int, jefe: bool, selva := false, nieve := false) -> ArrayMesh:
 	var clave := -1 if jefe else (100 + tono % EN_SELVA.size() if selva else tono % TONOS.size())
+	if nieve:
+		clave = 200 + tono % EN_NIEVE.size()
 	if _lejanas.has(clave):
 		return _lejanas[clave]
-	var t: Dictionary = JEFE if jefe else (EN_SELVA[clave - 100] if selva else TONOS[clave])
+	var t: Dictionary = EN_NIEVE[clave - 200] if nieve else (JEFE if jefe else (EN_SELVA[clave - 100] if selva else TONOS[clave]))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pon := func(malla: Mesh, color: Color, lugar: Transform3D) -> void:

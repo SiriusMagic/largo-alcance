@@ -26,7 +26,7 @@ func _ready() -> void:
 	esfera.radial_segments = 8
 	esfera.rings = 4
 	mesh = esfera
-	material_override = Colores.mate(Color("ff5a30") if tipo == &"trazadora" else Color("fff3b0"), true)
+	material_override = Colores.mate(Color("ff5a30") if Objeto.BALAS[tipo].has("traza") else Color("fff3b0"), true)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -58,5 +58,5 @@ func _physics_process(delta: float) -> void:
 		return
 	# La estela se dibuja más grande que una bala real, para poder seguirla con la mira
 	var lejos := pos.distance_to(origen)
-	visible = lejos > (25.0 if tipo == &"trazadora" else 60.0)
-	scale = Vector3.ONE * (0.03 + lejos * 0.00013) * (2.2 if tipo == &"trazadora" else 1.0)
+	visible = lejos > (25.0 if Objeto.BALAS[tipo].has("traza") else 60.0)
+	scale = Vector3.ONE * (0.03 + lejos * 0.00013) * (2.2 if Objeto.BALAS[tipo].has("traza") else 1.0)

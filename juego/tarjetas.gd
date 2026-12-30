@@ -25,6 +25,15 @@ static func malla(cual: int) -> ArrayMesh:
 	return PlantaSelva.mata(7)
 
 
+## En el mapa nevado son las mismas plantas con nieve encima, retratadas aparte.
+static func nevadas(si: bool) -> void:
+	material().set_shader_parameter("fotos", load("res://mundo/plantas_nieve.png" if si else "res://mundo/plantas.png"))
+
+
+static func malla_nevada(cual: int) -> ArrayMesh:
+	return Planta.nevar(malla(cual), 0.86 if cual == CEDRO else 0.62) if cual in [CEDRO, ARBUSTO] else null
+
+
 static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()

@@ -6,7 +6,7 @@ const CUANTAS := 16
 const DURA := 240.0             ## segundos que se quedan
 ## Tipo de bala -> largo y grueso, en metros
 const MEDIDA := {&"match": Vector2(0.070, 0.0074), &"trazadora": Vector2(0.070, 0.0074), &"perforante": Vector2(0.070, 0.0074), &"c50": Vector2(0.099, 0.0100), &"c300": Vector2(0.067, 0.0065),
-	&"c308": Vector2(0.051, 0.0060), &"c308p": Vector2(0.051, 0.0060), &"c39": Vector2(0.039, 0.0056), &"ligera": Vector2(0.045, 0.0048), &"nueve": Vector2(0.019, 0.0050), &"cuarenta": Vector2(0.023, 0.0060),
+	&"c308": Vector2(0.051, 0.0060), &"c308p": Vector2(0.051, 0.0060), &"c308t": Vector2(0.051, 0.0060), &"ligera_p": Vector2(0.045, 0.0048), &"ligera_t": Vector2(0.045, 0.0048), &"c39": Vector2(0.039, 0.0056), &"ligera": Vector2(0.045, 0.0048), &"nueve": Vector2(0.019, 0.0050), &"cuarenta": Vector2(0.023, 0.0060),
 	&"perdigon": Vector2(0.060, 0.0100), &"posta": Vector2(0.060, 0.0100)}
 
 var juego: Principal

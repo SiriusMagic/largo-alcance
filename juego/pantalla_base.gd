@@ -112,7 +112,7 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 			sub = pestana_nueva if pestana_nueva != &"" else &"mantenimiento"
 			camp.encuadrar(&"mesa")
 			if arma_vista == null or not arma_vista in mis_armas():
-				arma_vista = juego.inventario.puesto
+				arma_vista = mis_armas()[0] if not mis_armas().is_empty() else null
 			camp.mostrar_arma(arma_vista)
 		&"suministros":
 			sub = pestana_nueva if pestana_nueva != &"" else &"comprar"
@@ -299,7 +299,7 @@ func _entrada() -> void:
 	_cuadro(caja)
 	Iconos.sierra(self, Rect2(caja.end - Vector2(258, 142) * u, Vector2(250, 118) * u), Color(0.58, 0.55, 0.50, 0.34))
 	var donde := Operaciones.mapa(_c.operacion)
-	_titulo("AMAZONAS" if donde == &"selva" else "AFGANISTÁN", caja.position + Vector2(25, 40) * u, int(34 * u), LETRA)
+	_titulo({&"valle": "AFGANISTÁN", &"selva": "AMAZONAS", &"nieve": "PASO HELADO"}[donde], caja.position + Vector2(25, 40) * u, int(34 * u), LETRA)
 	Iconos.aire(self, caja.position + Vector2(38, 77) * u, 12 * u, APAGADO)
 	_texto_en("Operación activa", caja.position + Vector2(60, 76) * u, int(23 * u), APAGADO)
 	var pildora := Rect2(caja.position + Vector2(25, 108) * u, Vector2(172, 44) * u)
@@ -351,7 +351,8 @@ func _boton_desplegar(caja: Rect2, id: StringName, texto := "DESPLEGAR") -> void
 
 
 func _clima() -> String:
-	return "%s • VIENTO: %s m/s • %d °C" % ["LLUVIA" if _c.lluvia else "SIN LLUVIA", decimal(juego.clima.viento().length()), _c.grados + (9 if Operaciones.mapa(_c.operacion) == &"selva" else 0)]
+	var nieva := Operaciones.mapa(_c.operacion) == &"nieve"
+	return "%s • VIENTO: %s m/s • %d °C" % [("NIEVA" if nieva else "LLUVIA") if _c.lluvia else ("SIN NIEVE" if nieva else "SIN LLUVIA"), decimal(juego.clima.viento().length()), Operaciones.grados(_c.operacion, _c)]
 
 
 # --- Personaje: equipamiento --------------------------------------------------------------------
@@ -441,7 +442,7 @@ func _equipamiento() -> void:
 
 
 var abierta: Objeto                  ## la mochila, el chaleco o la caja que se está llenando junto al depósito
-var _otra_vez := []                  ## lo que se pide confirmar con un segundo toque: [qué, objeto]
+
 
 ## Lo de adentro de una mochila guardada, un chaleco o una caja, en lugar del equipo.
 func _contenedor_abierto(caja: Rect2) -> void:
@@ -506,8 +507,7 @@ func _acciones_de(o: Objeto) -> Array[StringName]:
 		if en != null and en.ranura != &"":
 			a.erase(&"poner")
 			a.erase(&"al_frente" if en == juego.inventario.frente else &"a_la_espalda")
-		if en != juego.inventario.arnes:
-			a.append(&"dejar")
+		a.append(&"dejar")
 	if o.cantidad > 1:
 		a.append(&"separar")
 	if en == _c.deposito and a.size() < 6:
@@ -695,10 +695,20 @@ func _paquetes() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LISO)
 	var m := _margen.x
 	var dentro := Rect2(m, 196, size.x - m * 2 - 12, size.y - 196 - 40)
-	var sube := lista(&"paquetes", dentro, _c.kits.size() * 150.0)
+	var sube := lista(&"paquetes", dentro, (_c.kits.size() + 1) * 150.0)
+	# El que ya viene hecho va primero
+	var hecho := Rect2(m, dentro.position.y - sube, dentro.size.x, 136)
+	if hecho.end.y > dentro.position.y:
+		panel(hecho, 1.0)
+		Iconos.copo(self, hecho.position + Vector2(46, 42), 20, Color("a9d3ee"))
+		_texto_en("Nieve", hecho.position + Vector2(80, 42), 34, LETRA)
+		_texto_en("Paquete listo", hecho.position + Vector2(28, 92), 25, APAGADO)
+		_texto_max_izq("Manta térmica, ropa térmica, telémetro, comida, agua en botellas llenas, dos armas y cargadores llenos", hecho.position + Vector2(dentro.size.x * 0.20, 68), 24, HUESO, dentro.size.x * 0.80 - 240)
+		boton(&"kit_nieve", Rect2(hecho.end.x - 210, hecho.position.y + 36, 180, 64), "EQUIPAR", true)
+		_recortes[&"kit_nieve"] = dentro
 	for i in _c.kits.size():
 		var kit: Dictionary = _c.kits[i]
-		var caja := Rect2(m, dentro.position.y + i * 150 - sube, dentro.size.x, 136)
+		var caja := Rect2(m, dentro.position.y + (i + 1) * 150 - sube, dentro.size.x, 136)
 		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
 			continue
 		panel(caja, 1.0)
@@ -717,7 +727,7 @@ func _paquetes() -> void:
 			_recortes[StringName(b[0])] = dentro
 	tapar(dentro)
 	if _c.kits.is_empty():
-		_texto("Aún no guardas ningún paquete. Arma tu equipo y toca GUARDAR LO QUE LLEVO.", dentro.get_center(), 30, APAGADO)
+		_texto("Aún no guardas ningún paquete. Arma tu equipo y toca GUARDAR LO QUE LLEVO.", dentro.get_center() + Vector2(0, 60), 28, APAGADO)
 	_texto_en("Un paquete recuerda qué llevas, dónde va y qué ropa vistes.", Vector2(m, 140), 27, APAGADO)
 	boton(&"guardar_kit", Rect2(size.x - m - 400, 106, 400, 66), "GUARDAR LO QUE LLEVO", true)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"paquetes")
@@ -846,7 +856,8 @@ func _precio_cura() -> int:
 # --- Operaciones ---------------------------------------------------------------------------------------------
 
 const PESTANAS_OPERACIONES: Array = [[&"encargos", "Encargos"], [&"misiones", "Misiones"]]
-const MAPAS: Array = [[&"valle", "AFGANISTÁN", "Valle abierto: tiros de 400 a 2000 m"], [&"selva", "AMAZONAS", "Selva cerrada: calor, lluvia y tiros de hasta 300 m"]]
+const MAPAS: Array = [[&"valle", "AFGANISTÁN", "Valle abierto: 400 a 2000 m"], [&"selva", "AMAZONAS", "Selva: calor, hasta 300 m"], [&"nieve", "PASO HELADO", "Nieve: bajo cero, hasta 900 m"]]
+const PRIMERO := {&"valle": &"reconocer", &"selva": &"selva_rio", &"nieve": &"nieve_puesto"}
 
 func _operaciones() -> void:
 	velo(0.80)
@@ -859,14 +870,14 @@ func _operaciones() -> void:
 	var ancho := size.x - m - x
 	# Primero el lugar, después el encargo
 	var aqui := Operaciones.mapa(_c.operacion)
-	var medio := (ancho - 14) * 0.5
-	for i in 2:
+	var medio := (ancho - 28) / 3.0
+	for i in 3:
 		var caja := Rect2(x + i * (medio + 14), 108, medio, 92)
 		boton(StringName("mapa_" + MAPAS[i][0]), caja, "", MAPAS[i][0] == aqui)
-		_texto_en(MAPAS[i][1], caja.position + Vector2(24, 32), 32, NARANJA if MAPAS[i][0] == aqui else LETRA)
-		_texto_max_izq(MAPAS[i][2], caja.position + Vector2(24, 68), 22, APAGADO, medio - 40)
+		_texto_max_izq(MAPAS[i][1], caja.position + Vector2(20, 32), 31, NARANJA if MAPAS[i][0] == aqui else LETRA, medio - 34)
+		_texto_max_izq(MAPAS[i][2], caja.position + Vector2(20, 68), 21, APAGADO, medio - 34)
 	var ids := Operaciones.LISTA.keys().filter(func(id: StringName) -> bool: return Operaciones.mapa(id) == aqui)
-	var h := minf(190.0, (lado - 104 - 106 - 14 * ids.size()) / ids.size())
+	var h := minf(178.0, (lado - 104 - 106 - 92 - 14 * ids.size()) / ids.size())
 	for i in ids.size():
 		var id: StringName = ids[i]
 		var d: Dictionary = Operaciones.LISTA[id]
@@ -875,18 +886,24 @@ func _operaciones() -> void:
 		_texto_en(d.nombre, caja.position + Vector2(24, 28), 30, LETRA)
 		_texto_en(d.tipo, caja.position + Vector2(34 + _ancho(d.nombre, 30), 29), 22, NARANJA if id == _c.operacion else APAGADO)
 		_texto_der("%s%s" % [dolares(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 30), 28, VERDE)
-		_texto_der("Sin enemigos" if not d.guardias else ("30 contrabandistas" if aqui == &"selva" else "Unos 50 talibanes" + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
+		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else "Unos 50 talibanes" + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
 		parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
-	if aqui == &"selva":
-		_equipo_para_la_selva(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
+	if aqui != &"valle":
+		_conviene_llevar(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
 	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
+	# Dificultad: vale para todos los encargos con enemigos
+	var dy := abajo.position.y - 96
+	var dw := (ancho - 14 * 3) / 4.0
+	for i in 4:
+		boton(StringName("dificultad_%d" % i), Rect2(x + i * (dw + 14), dy, dw, 52), Dificultad.NOMBRE[i], _c.dificultad == i, 25)
+	_texto_max_izq(Dificultad.DICE[_c.dificultad], Vector2(x + 4, dy + 72), 21, APAGADO, ancho - 8)
 	_texto_en("%s • %s" % [_c.texto_hora(), _clima()], Vector2(x, abajo.get_center().y), 22, APAGADO)
 	_boton_desplegar(Rect2(abajo.end.x - 280, abajo.position.y, 280, 90), &"desplegar")
 	cabecera("OPERACIONES", PESTANAS_OPERACIONES, &"encargos")
 
 
 ## Lo que conviene llevar ahí, y si ya lo tienes puesto.
-func _equipo_para_la_selva(caja: Rect2) -> void:
+func _conviene_llevar(caja: Rect2) -> void:
 	var inv := juego.inventario
 	panel(caja, 0.9)
 	_texto_en("Conviene llevar", caja.position + Vector2(24, 32), 27, LETRA)
@@ -894,6 +911,10 @@ func _equipo_para_la_selva(caja: Rect2) -> void:
 	var filas: Array = [["Traje ghillie de selva", capa != null and capa.dato("bioma") == &"selva"], ["Arma corta o fusil", not inv.colgada.objetos.is_empty() or not inv.pistolera.objetos.is_empty()],
 		["Purificador para el agua del río", inv.cuantos(&"purificador") > 0], ["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0],
 		["Pilas AA: hay poca señal", inv.cuantos(&"pila_aa") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+	if Operaciones.mapa(_c.operacion) == &"nieve":
+		filas = [["Manta térmica: para tirar y dormir", inv.cuantos(&"manta_termica") > 0], ["Ropa para %d °C" % Operaciones.grados(_c.operacion, _c), (_c.vestuario.rango()[0] as int) <= -5],
+			["Camuflaje blanco", _c.vestuario.camuflaje(&"nieve") >= 0.8 or (capa != null and capa.dato("bioma") == &"nieve")], ["Telémetro", not inv.visor.objetos.is_empty()],
+			["Botellas llenas y raciones", inv.cuantos(&"botella") + inv.cuantos(&"agua") > 0 and inv.cuantos(&"racion") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
 	for i in filas.size():
 		var p := caja.position + Vector2(24 + (i % 2) * caja.size.x * 0.5, 80 + (i / 2) * 44)
 		draw_circle(p + Vector2(9, 0), 8, VERDE if filas[i][1] else Color(HUESO, 0.25))
@@ -947,15 +968,16 @@ func _misiones() -> void:
 	cabecera("OPERACIONES", PESTANAS_OPERACIONES, &"misiones")
 
 
-var _mapa_selva: ImageTexture
+var _otros_mapas := {}                ## el de la selva y el nevado: se dibujan la primera vez que se miran
 
 func _mapa_mision(caja: Rect2) -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
-	var selva := Operaciones.mapa(_c.operacion) == &"selva"
-	if selva and _mapa_selva == null:
-		_mapa_selva = Mundo.hacer_mapa(Selva.datos(), true)
-	var dibujo := _mapa_selva if selva else _mapa
+	var cual := Operaciones.mapa(_c.operacion)
+	var selva := cual != &"valle"
+	if selva and not _otros_mapas.has(cual):
+		_otros_mapas[cual] = Mundo.hacer_mapa(Selva.datos() if cual == &"selva" else Nieve.datos(), cual)
+	var dibujo: Texture2D = _otros_mapas[cual] if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion == &"infiltrar"
 	var medio := 2750.0 if noche else (1240.0 if selva else (1700.0 if Operaciones.LISTA[_c.operacion].guardias else 1250.0))
@@ -975,7 +997,9 @@ func _mapa_mision(caja: Rect2) -> void:
 		draw_line(Vector2(caja.position.x, a.call(0, k * 500.0).y), Vector2(caja.end.x, a.call(0, k * 500.0).y), Color(0, 0, 0, 0.18), 1)
 	var hay: bool = Operaciones.LISTA[_c.operacion].guardias
 	var marcas: Array = [[Vector2(0, 1078), "Claro de extracción" if selva else "Mirador", VERDE]]
-	if selva:
+	if cual == &"nieve":
+		marcas.append_array([[Nieve.CAMPO, "Puesto", LED], [Nieve.ASERRADERO, "Aserradero", LED], [Nieve.LAGO, "Lago helado", Color("7fb6d6")], [Nieve.REFUGIO, "", LETRA]])
+	elif selva:
 		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
 	elif hay:
 		marcas.append([Vector2(-190, 120), "Aldea", LED])
@@ -991,7 +1015,8 @@ func _mapa_mision(caja: Rect2) -> void:
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])
 	if _c.alijo:
-		marcas.append([Vector2(182, 768) if selva else Vector2(Mundo.camino(700.0) - 14, 700), "Alijo", DORADO])
+		var alijo := Operaciones.donde_esta_el_alijo(_c.operacion)
+		marcas.append([Vector2(alijo.x, alijo.z), "Alijo", DORADO])
 	for mk: Array in marcas:
 		var p: Vector2 = a.call(mk[0].x, mk[0].y)
 		draw_circle(p, 11, NEGRO)
@@ -1236,6 +1261,10 @@ func _recarga() -> void:
 	velo(0.78)
 	var m := _margen.x
 	var todos := _cargadores()
+	if todos.is_empty():
+		_texto("No llevas armas ni tienes cargadores", size * 0.5, 30, APAGADO)
+		cabecera("ARMERÍA", PESTANAS_ARMERO, &"recarga")
+		return
 	if cargando == null or not cargando in todos:
 		cargando = todos[0]
 	var ancho := size.x - m * 2 - 680
@@ -1254,6 +1283,8 @@ func _recarga() -> void:
 		var donde := o.nombre() if juego.inventario.contenedor_de(o) in juego.inventario.ranuras() else "%s • %s" % [o.nombre().trim_prefix("Cargador "), "depósito" if _c.deposito.objetos.has(o) else "contigo"]
 		_texto_max_izq(donde, caja.position + Vector2(126, 32), 24, NARANJA if i == 0 or o.es_arma() else APAGADO, w - 134)
 		_texto_en("%d / %d" % [o.balas, o.caben()], caja.position + Vector2(126, 68), 30, LED if o.balas == 0 else LETRA)
+		if o.es_cargador():
+			_texto_max_izq("Para %s" % o.sirve_en(true), caja.position + Vector2(126, 172 if o.caben() > 6 else 96), 20, DORADO, w - 134)
 		if o.caben() > 6:
 			_barrita(Rect2(caja.position + Vector2(126, 100), Vector2(w - 146, 8)), 100.0 * o.balas / o.caben(), DORADO)
 			_texto_max_izq(Objeto.BALAS[o.acepta()[0]].nombre, caja.position + Vector2(126, 134), 22, APAGADO, w - 134)
@@ -1264,7 +1295,17 @@ func _recarga() -> void:
 	draw_rect(Rect2(m - 4, 84, ancho + 8, dentro.position.y - 88), Color(0.06, 0.07, 0.08, 0.96))
 	_texto_en("Cargadores", Vector2(m, 134), 32, LETRA)
 	draw_rect(Rect2(m - 4, dentro.end.y, ancho + 8, size.y - dentro.end.y), Color(0.06, 0.07, 0.08, 0.96))
-	parrafo("Las balas sueltas salen del depósito y de tu mochila. Mezcla los tipos como quieras: sale primero la última que entró.", Vector2(m, size.y - 92), ancho, 24)
+	# Recarga inteligente: una trazadora por cada tantas perforantes
+	var y := size.y - 108
+	var cada: int = _c.elegidos.get(&"proporcion", 4)
+	var b := (ancho - 32) / 3.0
+	boton(&"mezclar_uno", Rect2(m, y, b, 68), "Recarga inteligente", true, 26)
+	boton(&"mezclar_todos", Rect2(m + b + 16, y, b, 68), "En todos los que llevo", false, 24)
+	boton(&"mezcla_menos", Rect2(m + (b + 16) * 2, y, 60, 68), "−", false, 40)
+	boton(&"mezcla_mas", Rect2(m + ancho - 60, y, 60, 68), "+", false, 36)
+	_texto("1 trazadora cada %d" % cada, Vector2(m + (b + 16) * 2 + b * 0.5, y + 22), 22, LETRA)
+	_texto("perforante%s" % ("" if cada == 1 else "s"), Vector2(m + (b + 16) * 2 + b * 0.5, y + 47), 20, APAGADO)
+	_texto_en("Usa las balas sueltas del depósito y de tu mochila", Vector2(m, size.y - 22), 20, APAGADO)
 	_ubicar_cargador()
 	_botones.erase(&"cargador_x")
 	_botones[&"cargador_x"] = Rect2(-500, -500, 1, 1)
@@ -1404,7 +1445,7 @@ func _dato_de_tarjeta(id: StringName) -> String:
 	if o.es_arma() and o.caben() > 0:
 		return "%s • %d balas" % [Armeria.modos(id), o.caben()]
 	if o.es_cargador():
-		return "Lleva %d balas" % o.caben()
+		return "%d balas • %s" % [o.caben(), o.sirve_en(true)]
 	if d.categoria == &"medicina":
 		return "%s s%s" % [decimal(d.tarda), " • %d por s" % d.cura if d.has("cura") else ""]
 	if d.has("oye"):
@@ -1474,6 +1515,7 @@ func _ficha_articulo() -> void:
 		filas.append(["Reserva", "%d balas tuyas de ese calibre" % reserva if reserva > 0 else "No tienes balas de ese calibre"])
 	if o.tipo_de_caja() != &"":
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
+		filas.append(["Armas", o.sirve_en(true)])
 	elif not o.es_cargador() and (d.has("hace_ver") or d.has("hace")):
 		filas.append(["Efecto" if d.categoria == &"medicina" else "Sirve para", d.get("hace_ver", d.get("hace"))])
 	if d.categoria == &"medicina":
@@ -1491,7 +1533,8 @@ func _ficha_articulo() -> void:
 		filas.append(["Guarda", "%s Wh" % decimal(d.wh)])
 	if o.es_cargador():
 		filas.append(["Lleva", "%d balas, %s" % [o.caben(), " o ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre))]])
-		filas.append(["Entra en", ", ".join(o._tabla().armas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].nombre))])
+		filas.append(["Sirve en", o.sirve_en()])
+		filas.append(["Contigo", _lo_uso(o)[0]])
 	elif o.caben() > 0 and not o.es_arma():
 		filas.append(["Munición", "%s • caben %d" % [", ".join(o.acepta().map(func(t: StringName) -> String: return Objeto.BALAS[t].nombre)), o.caben()]])
 	if d.has("oye"):
@@ -1595,7 +1638,7 @@ var ocasion := &"hoy"
 var ropa_vista := &""
 
 func _ocasion_de_hoy() -> StringName:
-	return Vestuario.ocasion_de(_c.grados, _c.lluvia, _c.es_noche(), Operaciones.mapa(_c.operacion) == &"selva")
+	return Vestuario.ocasion_de(_c.grados, _c.lluvia, _c.es_noche(), Operaciones.mapa(_c.operacion) == &"selva", Operaciones.mapa(_c.operacion) == &"nieve")
 
 
 func _tienda_de_ropa() -> void:
@@ -1772,6 +1815,7 @@ func _tocar(id: StringName) -> void:
 			modal = &"salida"
 		&"cerrar_ranura", &"listo_ranura": cerrar_ranura()
 		&"rapido_conviene": equipar_lo_que_conviene()
+		&"kit_nieve": equipar_nieve()
 		&"rapido_anterior": equipar_lo_anterior()
 		&"auto_equipar":
 			_c.auto_equipar = not _c.auto_equipar
@@ -1856,6 +1900,16 @@ func _tocar(id: StringName) -> void:
 				_c.alijo = true
 				_c.anotar("Alijo al valle", -900)
 				_c.guardar()
+		&"mezclar_uno": _mezclar([cargando] as Array[Objeto])
+		&"mezclar_todos":
+			var suyos: Array[Objeto] = []
+			for o in _cargadores():
+				if not _c.deposito.objetos.has(o) and o.caben() > 0:
+					suyos.append(o)
+			_mezclar(suyos)
+		&"mezcla_menos", &"mezcla_mas":
+			_c.elegidos[&"proporcion"] = clampi((_c.elegidos.get(&"proporcion", 4) as int) + (1 if id == &"mezcla_mas" else -1), 1, 9)
+			_c.guardar()
 		&"limpiar": _limpiar()
 		&"cambiar_pila": _usar_de([&"pila"])
 		&"cambiar_placas":
@@ -1906,7 +1960,7 @@ func _tocar(id: StringName) -> void:
 		&"comprar_opcion": comprar_opcion()
 		&"comprar_arma":
 			ir(&"suministros")
-			categoria = arma_vista.seccion()
+			categoria = arma_vista.seccion() if arma_vista != null else &"todo"
 		&"taller_modo":
 			arma_vista.auto = not arma_vista.auto
 			_c.guardar()
@@ -1987,11 +2041,14 @@ func _tocar(id: StringName) -> void:
 					vestir()
 					_c.guardar()
 					avisar("Ahora juegas como %s" % ("francotirador" if cual == &"francotirador" else (Escuadra.NOMBRE[cual] as String).to_lower()), VERDE)
+				"dificultad":
+					_c.dificultad = int(String(cual))
+					_c.guardar()
 				"operacion":
 					_c.operacion = cual
 				"mapa":
 					if Operaciones.mapa(_c.operacion) != cual:
-						_c.operacion = &"selva_rio" if cual == &"selva" else &"reconocer"
+						_c.operacion = PRIMERO[cual]
 				"cat":
 					categoria_mision = cual
 				"cobrar":
@@ -2034,10 +2091,38 @@ func _tocar(id: StringName) -> void:
 
 
 ## Primero lo que está puesto en cada arma, luego los sueltos del rifle, la pistola y el fusil.
+## Una trazadora por cada tantas perforantes en cada uno; si faltan, lo completa con lo que haya y lo dice.
+func _mezclar(cuales: Array[Objeto]) -> void:
+	var cada: int = _c.elegidos.get(&"proporcion", 4)
+	var suma := {"trazadoras": 0, "perforantes": 0, "comunes": 0, "vacias": 0}
+	var sin: Array[String] = []
+	for o in cuales:
+		if o == null or o.caben() == 0:
+			continue
+		var r := Dotacion.mezclar(juego.inventario, o, cada)
+		for k: String in suma:
+			suma[k] += r[k]
+		for s: String in r.sin:
+			if not s in sin:
+				sin.append(s)
+	juego.sonar(&"cartucho", -8.0, 1.0)
+	_c.guardar()
+	var puso: Array[String] = []
+	for k: String in ["trazadoras", "perforantes", "comunes"]:
+		if suma[k] > 0:
+			puso.append("%d %s" % [suma[k], k.trim_suffix("s") if suma[k] == 1 else k])
+	var texto := "Listo: %s" % ", ".join(puso) if not puso.is_empty() else "No hay balas sueltas para eso"
+	if not sin.is_empty():
+		texto += " • No hay %s: lo completé con lo que había" % " ni ".join(sin) if not puso.is_empty() else ""
+	if suma.vacias > 0 and not puso.is_empty():
+		texto += " • Quedaron %d sin llenar" % suma.vacias
+	avisar(texto, VERDE if sin.is_empty() and suma.vacias == 0 else AMBAR)
+
+
 func _cargadores() -> Array[Objeto]:
 	var inv := juego.inventario
-	var todos: Array[Objeto] = [inv.arnes.objetos[0]]
-	for arma: StringName in [&"larga", &"pistola"]:
+	var todos: Array[Objeto] = []
+	for arma: StringName in [&"rifle", &"larga", &"pistola"]:
 		if inv.cargado(arma) != null:
 			todos.append(inv.cargado(arma))
 	# Primero los que entran en lo que llevas puesto

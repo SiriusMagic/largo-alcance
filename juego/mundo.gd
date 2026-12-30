@@ -21,7 +21,11 @@ var _material_roca: ShaderMaterial        ## la piedra de la selva
 var _polvos: Array[CPUParticles3D] = []
 var cesped: Cesped
 var mapa := &"valle"
+var nevado := false                   ## el mapa de nieve: el suelo enfría, quedan huellas y se ve el aliento
 var selva: Selva                      ## arma el otro mapa; nada en el valle
+var nieve: Nieve                      ## y este, el nevado
+var fuegos: Array[Vector3] = []       ## fogatas donde se entra en calor
+var huellas: Huellas                  ## las que quedan en la nieve
 var casas: Array[Casa] = []           ## en las que se entra
 var aire_espeso := 1.0                ## la selva tiene más bruma
 var limite := 1960.0                  ## hasta dónde se camina, de este a oeste
@@ -33,6 +37,16 @@ var largo_sombra := 1.7               ## metros de sombra por metro de alto
 
 ## `mirador` y `blancos` sirven para no plantar nada que tape los tiros de prueba.
 func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
+	Tarjetas.nevadas(mapa == &"nieve")
+	material_sombra().set_shader_parameter("tinte", Vector3(0.10, 0.15, 0.27) if mapa == &"nieve" else Vector3(0.16, 0.075, 0.03))
+	if mapa == &"nieve":
+		add_child(_cuerpo)
+		nieve = Nieve.new()
+		nieve.construir(self)
+		huellas = Huellas.new()
+		huellas.mundo = self
+		add_child(huellas)
+		return
 	if mapa == &"selva":
 		add_child(_cuerpo)
 		selva = Selva.new()
@@ -98,6 +112,7 @@ func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int
 	c.mundo = self
 	c.semilla = semilla
 	c.de_madera = madera
+	c.nevada = nevado
 	c.con_gas = gas
 	c.lleva.assign(muebles)
 	if &"cajon_municion" in muebles:          # donde guardan munición, echan llave
@@ -254,6 +269,11 @@ static func pista(z: float) -> float:
 	return 8.0 + 46.0 * sin(z / 95.0 + 0.6) + 60.0 * sin(z / 340.0)
 
 
+## Por dónde van las camionetas en este mapa.
+func via(z: float) -> float:
+	return Nieve.senda(z) if nevado else pista(z)
+
+
 ## Arbustos bajos y mechones de hierba seca, pocos y agrupados. No chocan: la bala y el láser los atraviesan.
 func _matas() -> void:
 	var azar := RandomNumberGenerator.new()
@@ -307,6 +327,8 @@ func _poner_pastos() -> void:
 func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
 	if selva != null:
 		return selva.crece_pasto(x, z, ruido, suerte)
+	if nieve != null:
+		return nieve.crece_pasto(x, z, ruido, suerte)
 	# Tupido cerca del cauce y a manchas en lo demás. Nada en el agua, el camino ni la roca
 	var cauce := absf(x - camino(z))
 	if cauce < 5.0 or (z < 1035.0 and absf(x - pista(z)) < 3.0):
@@ -754,11 +776,13 @@ func fogata(p: Vector2) -> OmniLight3D:
 
 
 ## Mapa de relieve de todo el valle: norte arriba, curvas de nivel cada 50 m.
-static func hacer_mapa(relieve: TerrenoDatos, de_selva := false) -> ImageTexture:
-	return ImageTexture.create_from_image(imagen_mapa(relieve, de_selva))
+static func hacer_mapa(relieve: TerrenoDatos, de := &"valle") -> ImageTexture:
+	return ImageTexture.create_from_image(imagen_mapa(relieve, de))
 
 
-static func imagen_mapa(relieve: TerrenoDatos, de_selva := false) -> Image:
+static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
+	var de_selva := de == &"selva"
+	var de_nieve := de == &"nieve"
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
 	var alto := int(TerrenoDatos.LARGO * TerrenoDatos.CELDA / paso)
@@ -766,7 +790,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de_selva := false) -> Image:
 	bytes.resize(ancho * alto * 3)
 	for iy in alto:
 		var z := (iy + 0.5) * paso - TerrenoDatos.MITAD
-		var cauce := Selva.rio(z) if de_selva else camino(z)
+		var cauce := Selva.rio(z) if de_selva else (Nieve.senda(z) if de_nieve else camino(z))
 		for ix in ancho:
 			var x := (ix + 0.5) * paso - TerrenoDatos.MITAD
 			var h := relieve.altura(x, z)
@@ -778,8 +802,12 @@ static func imagen_mapa(relieve: TerrenoDatos, de_selva := false) -> Image:
 				c = Color("3f5a2e").lerp(Color("6d7f45"), smoothstep(4.0, 30.0, h))
 				if Selva.CLAROS.any(func(k: Array) -> bool: return Vector2(x, z).distance_to(k[0]) < (k[1] as float)):
 					c = Color("a5a562")
-			if absf(x - cauce) < 13.0:
-				c = Color("d8cba6") if not de_selva else Color("6f8d8f")
+			if de_nieve:
+				c = Color("c3ccd6").lerp(Color("a9b2bd"), smoothstep(60.0, 200.0, h)).lerp(Color("dfe5ea"), smoothstep(230.0, 380.0, h))
+				if Nieve.en_el_lago(x, z) < 1.0:
+					c = Color("7fa3b5")
+			if absf(x - cauce) < (13.0 if not de_nieve else 7.0):
+				c = Color("6f8d8f") if de_selva else (Color("8f8f90") if de_nieve else Color("d8cba6"))
 			if int(floor(h / 50.0)) != int(floor((h + dx) / 50.0)) or int(floor(h / 50.0)) != int(floor((h + dz) / 50.0)):
 				luz *= 0.78
 			var i := (iy * ancho + ix) * 3

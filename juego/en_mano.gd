@@ -264,9 +264,24 @@ func boca() -> Vector3:
 	return (a.nodo as Node3D).global_transform * Vector3(0, 0.0, a.boca)
 
 
+## Las manos libres: quietas no se ven, corriendo se balancean a los lados. Las señas y lo que comes salen igual.
+func _sin_arma(j: Jugador, corriendo: bool, delta: float) -> void:
+	var rapidez := Vector2(j.velocity.x, j.velocity.z).length()
+	arrastre = Vector2.ZERO
+	_fase += rapidez * delta * 1.45
+	_corre = lerpf(_corre, (1.0 if corriendo else 0.35) if rapidez > 2.0 and j.is_on_floor() else 0.0, 1.0 - exp(-7.0 * delta))
+	if gesto.activo():
+		_tiempo_sena = 9.0
+	_mover_sena(delta)
+	_brazos.visible = _corre > 0.03 and not gesto.activo()
+	_brazos.sueltas(_fase, _corre)
+	_brazos.listo(_tiempo_sena > TARDA_LA_SENA)
+
+
 func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	gesto.visible = gesto.activo()
 	if not _armas.has(arma):
+		_sin_arma(j, corriendo, delta)
 		return
 	var a: Dictionary = _armas[arma]
 	var nodo: Node3D = a.nodo
@@ -287,7 +302,9 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	var toca := j.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, ojo - global_basis.z * largo, 1))
 	var cerca := 0.0 if toca.is_empty() else clampf(1.0 - ojo.distance_to(toca.position) / largo + 0.25, 0.0, 1.0)
 	_pared = lerpf(_pared, cerca, 1.0 - exp(-12.0 * delta))
-	var apunta := smoothstep(0.0, 1.0, j._apunta) * (1.0 - _pared)
+	# Con algo delante, sin apuntar el arma baja; apuntando sigue en la cara, solo un poco más cerca
+	var apunta := smoothstep(0.0, 1.0, j._apunta)
+	var recoge := _pared * (1.0 - apunta)
 	var baja := 1.0 - smoothstep(0.0, 1.0, _saque)
 	var mete := sin(PI * clampf(recarga, 0.0, 1.0))
 	var hace_sena := _mover_sena(delta) if recarga <= 0.0 else 0.0
@@ -306,7 +323,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	lugar += Vector3(-0.02, -0.055, 0.02) * mete
 	lugar += Vector3(0.0, -0.30, 0.06) * maxf(baja, gesto.arriba * 1.3)
 	lugar += Vector3(0.012, -0.022, 0.01) * hace_sena
-	lugar += Vector3(0.02, -0.04, 0.16) * _pared
+	lugar += Vector3(0.0, -0.13, 0.10) * recoge
 	if j.saltando:
 		lugar.y -= clampf(j.velocity.y * 0.006, -0.03, 0.03)
 	# Desde la cadera la boca mira al centro de la pantalla
@@ -316,7 +333,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	giro += Vector3(-0.28, 0.75, 0.20) * _corre * (1.0 - apunta)
 	giro += Vector3(0.22, 0.10, -0.42) * mete
 	giro += Vector3(-0.75, 0.15, 0.2) * maxf(baja, gesto.arriba)
-	giro += Vector3(0.85, 0.35, 0.0) * _pared
+	giro += Vector3(-0.62, 0.45, 0.10) * recoge
 	nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
 	# La izquierda va por el cargador y vuelve
 	var ida := smoothstep(0.15, 0.6, mete)

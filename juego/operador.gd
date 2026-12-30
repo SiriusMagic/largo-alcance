@@ -276,9 +276,10 @@ func _piernas(c: Transform3D, r: Array[Transform3D], de_pie: float) -> void:
 ## Dónde va cada arma y cómo la toman las manos.
 func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 	var al_frente := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
-	var lista: StringName = arma if _de_apoyo.has(arma) else &"rifle"
+	var hay_rifle: bool = traje.get(&"rifle", &"rifle") != &""
+	var lista: StringName = arma if _de_apoyo.has(arma) else (&"rifle" if arma != &"manos" and hay_rifle else &"manos")
 	if _posado:
-		lista = &"rifle"
+		lista = &"rifle" if hay_rifle else (&"larga" if _de_apoyo.has(&"larga") else &"manos")
 	var ocupado := usando > 0.02 and not _posado and not _come.is_empty()
 	var con_el_largo := lista == &"rifle" and not solo_apoyo and not ocupado
 	# En la espalda
@@ -303,6 +304,9 @@ func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 		var h := _cuerpo.transform * _brazos_usa.transform
 		_brazo(0, c, r, h * (_come[0] as Vector3))
 		_brazo(1, c, r, h * (_come[1] as Vector3))
+		return
+	if lista == &"manos" and (not _posado or _pose == Manos.CRUZADO):
+		_manos_libres(c, r)
 		return
 	if _posado and _pose != Manos.CRUZADO:
 		if _pose == Manos.SENTADO:
@@ -352,6 +356,17 @@ func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 	# La izquierda se acerca por el guardamanos si el brazo no llega
 	var corrida := w * Transform3D(Basis(), Vector3(0, 0.10 * k + corre, 0)) * Soldado.RIFLE.affine_inverse()
 	_brazo(0, c, r, corrida * r[Soldado.MANO_I].origin, Vector3.INF, corrida.basis)
+
+
+## Las dos armas a la espalda: los brazos se balancean al caminar; agachado van sobre la rodilla y acostado, delante para arrastrarse.
+func _manos_libres(c: Transform3D, r: Array[Transform3D]) -> void:
+	for i in 2:
+		var va := sin(_fase + PI * i) * minf(_marcha, 1.2)
+		var de_pie := Vector3(LADOS[i] * 0.315, 0.940 + 0.16 * maxf(0.0, va) + 0.05 * _marcha, -0.075 - 0.30 * va)
+		var agachado := Vector3(LADOS[i] * 0.235, 1.080, -0.330 - 0.06 * va)
+		var echado := Vector3(LADOS[i] * 0.270, 1.560, -0.300 - 0.10 * va)
+		var p := de_pie.lerp(agachado, _agachado).lerp(echado, _acostado)
+		_brazo(i, c, r, c * p, Vector3(LADOS[i] * 0.55, -0.35 * (_agachado + _acostado), 1.0))
 
 
 ## Dos huesos hasta la muñeca. `codo`: hacia dónde dobla (en el cuerpo). Sin `mano`, sigue al antebrazo.

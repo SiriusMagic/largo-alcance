@@ -294,8 +294,7 @@ func vaciar_equipo() -> int:
 	deposito.juntar()
 	var quedan := 0
 	for c: Contenedor in inventario.propios() + inventario.ranuras():
-		if c == inventario.arnes:
-			continue                  # el arma principal se cambia, no se quita
+
 		if c in [inventario.torso, inventario.espaldar] and not (inventario.chaleco if c == inventario.torso else inventario.mochila).objetos.is_empty():
 			quedan += c.objetos.size()     # lo que lleva dentro no cupo: no se quita
 			continue
@@ -351,14 +350,13 @@ func equipar_kit(kit: Dictionary) -> Array:
 		var a: Contenedor = sitios[p[0]]
 		if a == inventario.torso or a == inventario.espaldar:
 			continue
-		if a == inventario.arnes:
-			if inventario.arnes.objetos[0].id != quiere.id:
-				for o: Objeto in deposito.objetos.duplicate():
-					if o.id == quiere.id and inventario.arnes.objetos[0].id != quiere.id:
-						inventario.cambiar_pieza(o, a)
-			continue
 		var quedan := quiere.cantidad
-		for o: Objeto in deposito.objetos.duplicate():
+		var hay := deposito.objetos.duplicate()
+		if quiere.es_arma():
+			# De dos armas iguales, la que tenga lo mismo montado y la misma pintura
+			var parecido := func(o: Objeto) -> int: return 0 if o.id != quiere.id else (4 if o.acabado == quiere.acabado else 0) + (2 if o.mira == quiere.mira else 0) + (1 if o.montado == quiere.montado else 0) + (1 if o.boca == quiere.boca else 0)
+			hay.sort_custom(func(p1: Objeto, p2: Objeto) -> bool: return parecido.call(p1) > parecido.call(p2))
+		for o: Objeto in hay:
 			if quedan == 0 or o.id != quiere.id:
 				continue
 			var va := o
@@ -407,8 +405,11 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-var estreno := 18                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "estreno"]
+var elegidos := {}                ## rueda -> lo que hace su toque corto
+var dificultad := 1               ## 0 fácil, 1 media, 2 difícil, 3 Ranger: ver Dificultad
+var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
+var estreno := 19                 ## la versión con la que se guardó por última vez
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "estreno"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -467,7 +468,7 @@ static func de_texto(texto: String) -> Campana:
 		for par: Array in [[&"bufanda", &"sin_bufanda", &"bufanda_verde"], [&"accesorio", &"sin_accesorio", &"gafas_claras"]]:
 			if c.vestuario.puesto[par[0]] == par[1]:
 				c.vestuario.puesto[par[0]] = par[2]
-	c.estreno = 18
+	c.estreno = 19
 	return c
 
 

@@ -362,18 +362,18 @@ func tactil() -> void:
 	dedo(0, en_boton(&"disparar"), true)
 	dedo(0, en_boton(&"disparar"), false)
 	revisar(juego.recarga > 1.0, "FUEGO dispara y recarga")
-	dedo(0, en_boton(&"telemetro"), true)
-	dedo(0, en_boton(&"telemetro"), false)
+	dedo(0, en_boton(&"telemetro_caja"), true)
+	dedo(0, en_boton(&"telemetro_caja"), false)
 	await esperar(0.1)
 	revisar(j.vista == Jugador.Vista.TELEMETRO, "TELÉMETRO cambia desde la mira")
 	dedo(0, en_boton(&"mira_caja"), true)
 	dedo(0, en_boton(&"mira_caja"), false)
 	await esperar(0.1)
 	revisar(j.vista == Jugador.Vista.MIRA, "y MIRA vuelve")
-	dedo(0, en_boton(&"salir"), true)
-	dedo(0, en_boton(&"salir"), false)
+	dedo(0, en_boton(&"mira"), true)
+	dedo(0, en_boton(&"mira"), false)
 	await esperar(0.1)
-	revisar(j.vista == Jugador.Vista.VALLE, "SALIR vuelve al valle")
+	revisar(j.vista == Jugador.Vista.VALLE, "la X vuelve al valle")
 	dedo(0, en_boton(&"acostarse"), true)
 	dedo(0, en_boton(&"acostarse"), false)
 	revisar(j.postura == Jugador.Postura.ACOSTADO, "ACOSTARSE acuesta")
@@ -388,12 +388,8 @@ func tactil() -> void:
 			j.vista = vista as Jugador.Vista
 			juego.hud.size = tam
 			juego.hud._ubicar_botones()
-			var cajas: Array = juego.hud._botones.values() + juego.hud._pasivos.values()
-			var limpio := true
-			for a in cajas.size():
-				limpio = limpio and Rect2(Vector2.ZERO, tam).encloses(cajas[a])
-				for c in range(a + 1, cajas.size()):
-					limpio = limpio and not (cajas[a] as Rect2).intersects(cajas[c])
+			var todas: Dictionary = juego.hud._botones.merged(juego.hud._pasivos)
+			var limpio := sin_encimar(todas, [], Rect2(Vector2.ZERO, tam))
 			revisar(limpio, "botones sin encimarse, vista %d en %dx%d" % [vista, tam.x, tam.y])
 	j.vista = Jugador.Vista.VALLE
 	j.vista = Jugador.Vista.VALLE
@@ -436,16 +432,16 @@ func modos_de_mira() -> void:
 	dedo(0, donde, true)
 	await esperar(0.1)
 	await process_frame
-	dedo(1, en_boton(&"salir"), true)
-	dedo(1, en_boton(&"salir"), false)
+	dedo(1, en_boton(&"fijar_mira"), true)
+	dedo(1, en_boton(&"fijar_mira"), false)
 	dedo(0, donde, false)
 	await esperar(0.1)
 	revisar(j.vista == Jugador.Vista.MIRA, "FIJAR la deja puesta al soltar")
 	await process_frame
-	dedo(1, en_boton(&"salir"), true)
-	dedo(1, en_boton(&"salir"), false)
+	dedo(1, en_boton(&"mira"), true)
+	dedo(1, en_boton(&"mira"), false)
 	await esperar(0.1)
-	revisar(j.vista == Jugador.Vista.VALLE, "y SALIR la quita")
+	revisar(j.vista == Jugador.Vista.VALLE, "y la X la quita")
 	# Con un arma de apoyo sube a la cara
 	juego.empunar(&"pistola")
 	await esperar(0.6)
@@ -496,7 +492,7 @@ func modos_de_mira() -> void:
 	await esperar(0.6)
 	juego.cargador = 5
 	juego.recarga = 0.0
-	dedo(0, en_boton(&"fuego_izq"), true)
+	dedo(0, en_boton(&"fuego"), true)
 	await esperar(0.4)
 	var mira := j.vista == Jugador.Vista.MIRA and juego.cargador == 5
 	dedo(0, donde, false)
@@ -514,7 +510,7 @@ func modos_de_mira() -> void:
 	await tocar(&"arma_2")
 	revisar(juego.arma == &"pistola" and juego._cambio > 0.3, "tocar la otra tarjeta cambia de arma")
 	await esperar(0.6)
-	await tocar(&"pistola")
+	juego._al_tocar(&"pistola")
 	revisar(juego.arma == &"rifle", "el botón de la pistola vuelve a la que tenías")
 	await esperar(0.6)
 	await tocar(&"arma_1")
@@ -630,14 +626,17 @@ func editor() -> void:
 
 func sin_encimar(botones: Dictionary, _nada: Array, marco: Rect2) -> bool:
 	var cajas: Array = botones.values()
+	var ids: Array = botones.keys()
+	var bien := true
 	for a in cajas.size():
 		if not marco.encloses(cajas[a]):
-			return false
+			print("        se sale: ", ids[a], " ", cajas[a])
+			bien = false
 		for c in range(a + 1, cajas.size()):
-			if (cajas[a] as Rect2).intersects(cajas[c]):
-				print("        se enciman: ", botones.keys()[a], " y ", botones.keys()[c])
-				return false
-	return true
+			if Mando.chocan(ids[a], cajas[a], ids[c], cajas[c]):
+				print("        se enciman: ", ids[a], " y ", ids[c])
+				bien = false
+	return bien
 
 
 func tocar(id: StringName) -> void:
@@ -1226,9 +1225,11 @@ func tienda() -> void:
 		if Inventario.en_ranura(par[1]) != par[0]:
 			mal.append(par[0])
 	revisar(mal.is_empty() and inv.chaleco.alto == 5, "rifle, escopeta, pistola, machete, telémetro, casco, chaleco y placa se cambian %s" % [mal])
-	revisar(not b.al_deposito(inv.puesto) and inv.puesto.id == &"rifle_50", "el rifle no se puede quitar sin otro")
+	var el50 := inv.puesto
 	var copia := Campana.de_texto(c.a_texto())
 	revisar(copia.inventario.puesto.id == &"rifle_50" and copia.inventario.chaleco.alto == 5, "y se guarda con la partida")
+	revisar(b.al_deposito(el50) and inv.arnes.objetos.is_empty() and Campana.de_texto(c.a_texto()).inventario.arnes.objetos.is_empty(), "el rifle se puede quitar, y la ranura vacía se guarda")
+	b.ponerse(el50)
 	# Volver al chaleco chico con el grande lleno
 	for o: Objeto in c.deposito.objetos.duplicate():
 		if o.id == &"chaleco":
@@ -1551,7 +1552,7 @@ func camioneta() -> void:
 		x.estado = Guardia.Estado.ALERTA
 		x.te_ve = true
 	p._repartir_turnos(j.global_position)
-	revisar(p.guardias.filter(func(x: Guardia) -> bool: return x.turno).size() == Patrullas.TIRAN, "si te ven diez, disparan cuatro a la vez")
+	revisar(p.guardias.filter(func(x: Guardia) -> bool: return x.turno).size() == 4, "si te ven diez, disparan cuatro a la vez")
 	DirAccess.remove_absolute(Campana.ARCHIVO)
 
 
@@ -2644,7 +2645,9 @@ func equipar() -> void:
 	await _pulsar(&"saltar_primaria")
 	await esperar(0.25)
 	await _pulsar(&"tengo_0")
-	revisar(inv.puesto != null and "cambia por otro" in b._aviso, "el rifle no se quita")
+	revisar(inv.arnes.objetos.is_empty(), "un toque quita también el rifle")
+	await _pulsar(&"tengo_0")
+	revisar(not inv.arnes.objetos.is_empty(), "y otro lo vuelve a poner")
 	await _pulsar(&"saltar_armadura")
 	await esperar(0.25)
 	inv.frente.objetos[0].estado = 20.0

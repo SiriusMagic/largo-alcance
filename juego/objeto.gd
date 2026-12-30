@@ -14,7 +14,7 @@ const PROPIOS := {
 	&"mochila_simple": {"nombre": "Mochila simple", "categoria": &"mochila", "kilos": 0.85, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"mochila_verde": {"nombre": "Mochila abandonada", "categoria": &"mochila", "kilos": 0.95, "w": 2, "h": 3, "max": 1, "plegado": Vector2i(3, 1), "rejilla": Vector2i(4, 4), "litros": 20},
 	&"abrigo": {"nombre": "Abrigo enrollable", "categoria": &"chaleco", "kilos": 1.10, "w": 2, "h": 2, "max": 1, "plegado": Vector2i(2, 1), "hace": "Abriga 10 minutos"},
-	&"manta": {"nombre": "Manta térmica de campo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Te quita el frío"},
+	&"manta": {"nombre": "Manta de abrigo", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1, "hace": "Te quita el frío"},
 	&"pila_aa": {"nombre": "Pilas AA", "categoria": &"tactico", "kilos": 0.025, "w": 1, "h": 1, "max": 4, "hace": "Radio o gafas nocturnas al 100 %"},
 	&"libreta": {"nombre": "Libreta de tiro DOPE", "categoria": &"tactico", "kilos": 0.12, "w": 1, "h": 1, "max": 1},
 	&"kit_limpieza": {"nombre": "Kit de limpieza", "categoria": &"tactico", "kilos": 0.35, "w": 2, "h": 1, "max": 1},
@@ -171,6 +171,21 @@ func _tabla() -> Dictionary:
 
 func entra_en(arma: StringName) -> bool:
 	return es_cargador() and arma in _tabla().armas
+
+
+## Un cargador o una caja de balas: en qué armas sirve, con su nombre.
+func sirve_en(breve := false) -> String:
+	var ids: Array = []
+	if es_cargador():
+		ids = _tabla().armas
+	elif tipo_de_caja() != &"":
+		ids = Armeria.ARMAS.keys().filter(func(a: StringName) -> bool: return tipo_de_caja() in Armeria.ARMAS[a].get("tipos", []))
+	return ", ".join(ids.map(func(a: StringName) -> String: return Armeria.ARMAS[a].breve if breve else Armeria.ARMAS[a].nombre))
+
+
+## Un arma: los cargadores que le entran, con las balas que caben en cada uno.
+func usa_cargadores() -> String:
+	return ", ".join(Armeria.cargadores_de(id).map(func(c: StringName) -> String: return "%s (%d)" % [Armeria.CARGADORES[c].nombre, Armeria.CARGADORES[c].caben]))
 
 
 static func peso_bala(tipo: StringName) -> float:

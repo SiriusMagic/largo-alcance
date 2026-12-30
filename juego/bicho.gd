@@ -6,6 +6,12 @@ extends RefCounted
 const ESPECIES := {
 	&"cabra": {"cuerpo": Vector3(0.95, 0.40, 0.32), "lomo": 0.62, "cuello": Vector2(0.28, 0.20), "cabeza": Vector3(0.12, 0.14, 0.28), "pata": 0.040, "color": Color("a08c72"), "vientre": Color("cdbda4"), "oscuro": Color("332a24"),
 		"tonos": [Color(1, 1, 1), Color(0.50, 0.44, 0.40), Color(1.45, 1.5, 1.55), Color(0.78, 0.68, 0.58), Color(1.2, 1.05, 0.9)], "cuernos": 0.26, "orejas": 0.10, "cola": 0.12, "corre": 7.6, "anda": 0.9, "zancada": 5.4},
+	&"reno": {"cuerpo": Vector3(1.45, 0.56, 0.44), "lomo": 0.98, "cuello": Vector2(0.44, 0.26), "cabeza": Vector3(0.15, 0.18, 0.40), "pata": 0.046, "color": Color("8a7866"), "vientre": Color("d3cabd"), "oscuro": Color("4a3e34"),
+		"tonos": [Color(1, 1, 1), Color(0.78, 0.74, 0.72), Color(1.25, 1.22, 1.2)], "cuernos": 0.46, "orejas": 0.12, "cola": 0.10, "corre": 9.0, "anda": 1.0, "zancada": 3.8},
+	&"lobo": {"cuerpo": Vector3(0.95, 0.38, 0.28), "lomo": 0.62, "cuello": Vector2(0.18, 0.18), "cabeza": Vector3(0.15, 0.16, 0.34), "pata": 0.036, "color": Color("8d9094"), "vientre": Color("cfd2d4"), "oscuro": Color("4a4c50"),
+		"tonos": [Color(1, 1, 1), Color(0.62, 0.62, 0.64), Color(1.35, 1.35, 1.35)], "cuernos": 0.0, "orejas": 0.11, "cola": 0.36, "corre": 9.5, "anda": 1.3, "zancada": 5.6},
+	&"liebre": {"cuerpo": Vector3(0.36, 0.20, 0.17), "lomo": 0.17, "cuello": Vector2(0.06, 0.05), "cabeza": Vector3(0.08, 0.09, 0.12), "pata": 0.018, "color": Color("d9dde0"), "vientre": Color("f0f2f4"), "oscuro": Color("6a6d72"),
+		"tonos": [Color(1, 1, 1), Color(0.86, 0.84, 0.80)], "cuernos": 0.0, "orejas": 0.13, "cola": 0.04, "corre": 8.5, "anda": 0.8, "zancada": 13.0},
 	&"perro": {"cuerpo": Vector3(0.70, 0.27, 0.21), "lomo": 0.46, "cuello": Vector2(0.17, 0.13), "cabeza": Vector3(0.11, 0.12, 0.25), "pata": 0.028, "color": Color("9a7d55"), "vientre": Color("c4ab82"), "oscuro": Color("4d3b28"),
 		"tonos": [Color(1, 1, 1)], "cuernos": 0.0, "orejas": 0.10, "cola": 0.32, "corre": 6.5, "anda": 1.2, "zancada": 7.0},
 	&"capibara": {"cuerpo": Vector3(0.98, 0.50, 0.44), "lomo": 0.42, "cuello": Vector2(0.10, 0.15), "cabeza": Vector3(0.19, 0.22, 0.34), "pata": 0.052, "color": Color("80603f"), "vientre": Color("9b7a52"), "oscuro": Color("4a3625"),

@@ -16,6 +16,8 @@ enum Sangra { NO, LEVE, GRAVE }
 
 var zonas := _enteras()
 var sangra := {}                 ## zona -> Sangra; lo que no está, no sangra
+var coagula := {}                ## zona -> segundos hasta que una herida leve se cierra sola
+const TARDA_EN_CERRAR := 60.0
 ## La vida entera, de 0 a 100. Al cambiarla se reparte entre las zonas.
 var salud: float:
 	get:
@@ -91,6 +93,14 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	var doble := 2.0 if aliento > 0.0 else 1.0
 	var frio: float = 0.9 * humedad + 0.035 * ambiente.viento + 0.0009 * maxf(0.0, ambiente.cota - 1400.0) + 0.02 * maxf(0.0, 20.0 - ambiente.grados)
 	frio *= ropa_frio
+	# La nieve bajo el cuerpo se lleva el calor; la manta térmica lo guarda
+	frio += 0.75 * (ambiente.get("suelo", 0.0) as float) * ropa_frio
+	if ambiente.get("manta", false):
+		frio *= 0.18
+	elif ambiente.get("fuego", false):
+		frio *= 0.10
+	elif (ambiente.get("techo", 0.0) as float) > 0.5:
+		frio *= 0.55
 	if abrigo > 0.0:
 		frio *= 0.25
 	var meta := 36.75 - frio + 1.9 * esfuerzo + (0.4 if agua < 20.0 and esfuerzo > 0.4 else 0.0)
@@ -137,7 +147,7 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		salud = maxf(minf(salud, 5.0), salud - dano * delta)
 	elif not sangra.is_empty():
 		_desangrar(delta)
-	elif sucia < 1.0 and agua > 40.0 and comida > 40.0:
+	elif sucia < 1.0 and agua > 40.0 and comida > 40.0 and Dificultad.de("sana"):
 		salud = minf(100.0, salud + 0.05 * delta)
 	# Ruido propio menos lo que tapan la lluvia y el viento
 	var pasos: float = clampf(rapidez / 13.0, 0.0, 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
@@ -160,11 +170,41 @@ func alcance_ruido() -> float:
 
 
 ## Pierdes puntos en la zona que sangra y, si ya no le quedan, en el tórax.
+## Una herida leve gotea poco y se cierra sola en un minuto; la grave no para hasta que la aprietas.
 func _desangrar(delta: float) -> void:
-	for z: StringName in sangra:
-		var va := delta * (1.1 if sangra[z] == Sangra.GRAVE else 0.22)
+	for z: StringName in sangra.keys():
+		if sangra[z] == Sangra.LEVE:
+			coagula[z] = (coagula.get(z, TARDA_EN_CERRAR) as float) - delta
+			if coagula[z] <= 0.0:
+				sangra.erase(z)
+				coagula.erase(z)
+				continue
+		var va := delta * (1.1 if sangra[z] == Sangra.GRAVE else 0.07)
 		var de: StringName = z if zonas[z] > 0.5 else &"torax"
 		zonas[de] = maxf(0.0 if sangra[z] == Sangra.GRAVE else minf(zonas[de], 6.0), zonas[de] - va)
+
+
+## Por qué baja la vida ahora mismo, o está por bajar, de lo más urgente a lo menos. Cada uno: {id, texto, icono, baja, cura}.
+## `baja`: ya está quitando vida. `cura`: lo que lo arregla, de lo que más conviene a lo que menos.
+func motivos() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	var grave := sangra.values().has(Sangra.GRAVE)
+	if grave:
+		lista.append({"id": &"sangre", "texto": "HEMORRAGIA", "icono": "gota", "baja": true, "color": COLOR_MAL, "cura": [&"torniquete", &"gasa", &"inyector_coagulante", &"botiquin", &"primeros_auxilios", &"kit_medico"]})
+	if agua < 15.0:
+		lista.append({"id": &"sed", "texto": "SIN AGUA" if agua <= 0.0 else "SED", "icono": "botella", "baja": agua <= 0.0, "color": COLOR_FRIO, "cura": [&"botella", &"agua", &"sales"]})
+	if temperatura < 35.6:
+		lista.append({"id": &"frio", "texto": "CONGELÁNDOTE" if temperatura < 35.0 else "FRÍO", "icono": "termometro", "baja": temperatura < 35.0, "color": COLOR_FRIO, "cura": [&"manta_termica", &"abrigo", &"manta"]})
+	elif temperatura > 38.3:
+		lista.append({"id": &"calor", "texto": "GOLPE DE CALOR" if temperatura > 38.8 else "CALOR", "icono": "termometro", "baja": temperatura > 38.8, "color": COLOR_MAL, "cura": [&"sales", &"botella", &"agua"]})
+	if comida < 15.0:
+		lista.append({"id": &"hambre", "texto": "SIN COMER" if comida <= 0.0 else "HAMBRE", "icono": "muslo", "baja": comida <= 0.0, "color": COLOR_AVISO, "cura": [&"racion", &"lata", &"carne_seca", &"barrita", &"galletas", &"chocolate", &"snack"]})
+	if sucia > 60.0:
+		lista.append({"id": &"infeccion", "texto": "HERIDA SUCIA", "icono": "cruz", "baja": true, "color": COLOR_AVISO, "cura": [&"desinfectante", &"antibiotico", &"primeros_auxilios", &"kit_medico"]})
+	if not grave and not sangra.is_empty():
+		lista.append({"id": &"sangre", "texto": "SANGRAS UN POCO", "icono": "gota", "baja": true, "color": COLOR_AVISO, "cura": [&"venda", &"gasa", &"botiquin", &"primeros_auxilios", &"kit_medico"]})
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.baja and not b.baja)
+	return lista
 
 
 ## Fuera de combate: sin vida, o sin puntos en la cabeza o el tórax.
@@ -196,6 +236,7 @@ func herir(dano: float, zona := &"torax") -> bool:
 			sangra[zona] = Sangra.GRAVE
 		elif suerte < 0.62:
 			sangra[zona] = maxi(sangra.get(zona, 0), Sangra.LEVE)
+			coagula.erase(zona)
 	if abatido():
 		salud = 0.0
 	if dano > 2.0:

@@ -36,12 +36,29 @@ var ropa: Vestuario                         ## para sumar lo que pesa de más
 var almacen: Contenedor                     ## el depósito, solo en la base
 var en_uso := &"rifle"                      ## la ranura del arma que tienes en las manos: rifle, larga o pistola
 ## El arma con la que se apunta por la mira: la que tienes en las manos si es de esas, y si no, la del arnés.
-## En el arnés siempre hay un arma, la que sea: se cambia por otra, no se quita
+## Cualquier ranura puede ir vacía. Sin ningún arma devuelve una de mentira, descargada, que no está en ningún lado
 var puesto: Objeto:
 	get:
-		return cargado(en_uso) if en_uso != &"rifle" and de_mira(en_uso) else arnes.objetos[0]
+		var o := cargado(la_de_mira())
+		if o == null:
+			o = cargado(primera())
+		return o if o != null else _de_mentira()
 var bultos: Array[Bulto] = []        ## cosas en el suelo
 var rapido := &"agua"                ## lo que está en el acceso rápido
+
+
+static func _de_mentira() -> Objeto:
+	var o := Objeto.nuevo(&"rifle")
+	o.tiros.clear()
+	return o
+
+
+## La primera arma que llevas: rifle, larga o pistola. Sin ninguna, las manos.
+func primera() -> StringName:
+	for cual: StringName in [&"rifle", &"larga", &"pistola"]:
+		if cargado(cual) != null:
+			return cual
+	return &"manos"
 
 
 ## Algo tirado en el valle: una mochila ajena o lo que soltaste.
@@ -266,11 +283,11 @@ func tipos_de(arma: StringName) -> Array:
 	return [] if cargado(arma) == null else cargado(arma).acepta()
 
 
-## El arma de esa ranura (rifle, larga o pistola), que guarda sus propias balas. Nada si no la llevas.
+## El arma de esa ranura (rifle, larga o pistola), que guarda sus propias balas. Nada si no la llevas o vas con las manos libres.
 func cargado(arma: StringName) -> Objeto:
-	if arma == &"rifle":
-		return arnes.objetos[0]
-	var c := pistolera if arma == &"pistola" else colgada
+	if arma == &"manos":
+		return null
+	var c := pistolera if arma == &"pistola" else (arnes if arma == &"rifle" else colgada)
 	return null if c.objetos.is_empty() else c.objetos[0]
 
 
@@ -280,9 +297,12 @@ func de_mira(arma: StringName) -> bool:
 	return o != null and Armeria.ARMAS[o.id].ranura == &"principal"
 
 
-## La ranura de `puesto`.
+## La ranura de `puesto`: la que tienes en las manos si es de mira, y si no, la primera que lo sea.
 func la_de_mira() -> StringName:
-	return en_uso if de_mira(en_uso) else &"rifle"
+	for cual: StringName in [en_uso, &"rifle", &"larga"]:
+		if de_mira(cual):
+			return cual
+	return &"rifle"
 
 
 ## Las sueltas de un tipo.
@@ -366,6 +386,8 @@ func vaciar_cargador(o: Objeto) -> int:
 ## El cargador con más balas de los que llevas para esa arma, si trae más que el que tiene puesto.
 func mejor_cargador(arma := la_de_mira()) -> Objeto:
 	var mejor: Objeto = null
+	if cargado(arma) == null:
+		return null
 	for o in todo():
 		if o.entra_en(cargado(arma).id) and o.balas > (cargado(arma).balas if mejor == null else mejor.balas):
 			mejor = o
@@ -536,7 +558,7 @@ func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 
 # --- Mover de un sitio a otro ----------------------------------------------------
 
-const ARNES_LLENO := "El arma principal se cambia por otra: suéltala sobre un arma"
+
 const NO_CABE := "No hay espacio suficiente"
 ## Cuántas cosas y balas hay en todos lados: ningún movimiento puede cambiarlo.
 func censo(mas: Array = []) -> Dictionary:
@@ -591,8 +613,7 @@ func _trasladar(o: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i, ba
 	if a.ranura != &"":
 		if not a.es_para(o.dato("ranura")):
 			return _asi(false, &"nada", "Eso no va ahí")
-		if desde == arnes and a.objetos.is_empty():
-			return _asi(false, &"nada", ARNES_LLENO)
+
 		if a.ranura == &"placa":
 			return _asi(true, &"placa", "", Vector2i.ZERO, o.medida(), o)
 		var bien := cambiar_pieza(o, a)
@@ -692,15 +713,13 @@ func _intercambiar(pieza: Objeto, o: Objeto, otro: Objeto, desde: Contenedor, a:
 	return false
 
 
-## Lo que sale de una ranura: se cambia por otro igual, o se guarda. El arma principal solo se cambia.
+## Lo que sale de una ranura: se cambia por otro igual, o se guarda.
 func _desvestir(o: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i, otro: Objeto) -> Dictionary:
 	if otro != null and desde.es_para(otro.dato("ranura")):
 		if desde.ranura == &"placa":
 			return _asi(true, &"placa", "", otro.celda, otro.medida(), otro)
 		var sale := cambiar_pieza(otro, desde)
 		return _asi(sale, &"ranura", "" if sale else (_estorban() if faltan > 0 else NO_CABE), otro.celda, otro.medida(), otro)
-	if desde == arnes:
-		return _asi(false, &"nada", ARNES_LLENO)
 	if desde in [torso, espaldar]:
 		var bien := quitar_pieza(desde, a, celda) or quitar_pieza(desde, a, Vector2i(-1, -1))
 		return _asi(bien, &"mover", "" if bien else (_estorban() if faltan > 0 else NO_CABE), o.celda, o.medida())
@@ -736,7 +755,7 @@ func _estorban() -> String:
 ## `n`: cuántos como mucho. Devuelve cuántos pasaron.
 func pasar(o: Objeto, a: Contenedor = null, n := -1) -> int:
 	var desde := contenedor_de(o)
-	if desde == null or desde == a or (desde.ranura != &"" and desde in [arnes, torso, espaldar]):
+	if desde == null or desde == a or (desde.ranura != &"" and desde in [torso, espaldar]):
 		return 0
 	var habia := o.cantidad
 	var va := o

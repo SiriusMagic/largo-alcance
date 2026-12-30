@@ -314,12 +314,8 @@ func _ubicar() -> void:
 			lista.erase(&"girar")
 			lista.erase(&"al_frente")
 			lista.erase(&"a_la_espalda")
-			if en == juego.inventario.arnes:
-				lista.erase(&"soltar")
-				lista.erase(&"abrir")
-			else:
-				lista.erase(&"abrir")
-				lista.append(&"guardar")
+			lista.erase(&"abrir")
+			lista.append(&"guardar")
 	if elegido == null:
 		_botones[&"hacer_ordenar"] = Rect2(_izquierda(), size.y - 80, 170, 62)
 	else:
@@ -795,7 +791,7 @@ func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bo
 		if desde.ranura != &"":
 			vestir()
 	else:
-		avisar(r.por, AMBAR if desde == inv.arnes else LED)
+		avisar(r.por, LED)
 	_limpiar_bultos()
 	return r.bien
 
@@ -1423,6 +1419,7 @@ func _dibujar_cargador() -> void:
 			_texto_en(filas[i], caja.position + Vector2(12, 66 + i * 23), 20, APAGADO)
 	_texto_en("Toca un tipo para meter una bala.", marco.position + Vector2(24, 548), 22, APAGADO)
 	_texto_en("Sale primero la última que entró.", marco.position + Vector2(24, 574), 22, APAGADO)
+	_texto_max_izq(("Sirve en: %s" % cargando.sirve_en()) if cargando.es_cargador() else "Usa: %s" % cargando.usa_cargadores(), marco.position + Vector2(24, 602), 22, DORADO, marco.size.x - 48)
 	if not tarea.is_empty():
 		draw_rect(Rect2(marco.position + Vector2(270, 480), Vector2(330 * (1.0 - tarea.falta / tarea.total), 6)), NARANJA)
 	for b: Array in [[&"cargador_sacar", "SACAR UNA"], [&"cargador_vaciar", "VACIAR"], [&"cargador_llenar", "LLENAR"]]:
@@ -1530,9 +1527,15 @@ func _ficha() -> void:
 	elif o.caben() > 0:
 		if o.es_arma():
 			lineas.append(["Dispara: %s" % Armeria.modos(o.id).to_lower(), VERDE])
+			if not Armeria.cargadores_de(o.id).is_empty():
+				lineas.append(["Usa: %s" % o.usa_cargadores(), HUESO])
+		if o.es_cargador():
+			lineas.append(["Sirve en: %s" % o.sirve_en(), VERDE])
+			lineas.append(_lo_uso(o))
 		lineas.append(["Balas: %d de %d%s" % [o.balas, o.caben(), " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre if o.balas > 0 else ""], APAGADO])
 	elif o.tipo_de_caja() != &"":
 		lineas.append([Objeto.BALAS[o.tipo_de_caja()].hace, VERDE])
+		lineas.append(["Sirve en: %s" % o.sirve_en(true), HUESO])
 	elif o.dato("ranura") != null and o.dato("ranura") != &"placa":
 		lineas.append([o.dato("hace_ver"), VERDE])
 	elif o.dato("ranura") == &"placa":
@@ -1555,6 +1558,15 @@ func _ficha() -> void:
 			_texto_en(fila, Vector2(marco.position.x + 24, y), 23, l[1])
 			y += 30
 	_texto_en("Vale aprox. %s" % dolares(roundi(Campana.valor(o))), Vector2(marco.position.x + 24, y), 23, DORADO)
+
+
+## Si entra en alguna de las armas que llevas encima.
+func _lo_uso(o: Objeto) -> Array:
+	for ranura: StringName in [&"rifle", &"larga", &"pistola"]:
+		var a := juego.inventario.cargado(ranura)
+		if a != null and o.entra_en(a.id):
+			return ["Entra en tu %s" % a.nombre(), DORADO]
+	return ["No entra en ninguna de las armas que llevas", AMBAR]
 
 
 const NOMBRES_CORTOS := {&"mochila_simple": "Mochila plegada", &"mochila_verde": "Mochila plegada", &"abrigo": "Abrigo enrollado"}
@@ -1712,7 +1724,7 @@ func _dibujar_encargo(d: Dictionary, x: float) -> void:
 	_texto_en("%s • paga %s" % [d.tipo, dolares(d.pago)], Vector2(x, 186), 27, NARANJA)
 	var ancho := minf(1240.0, size.x - x - _margen.x - 40)
 	parrafo(d.texto, Vector2(x, 236), ancho, 27, APAGADO)
-	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al %s y llama con la RADIO" % ("claro" if juego.mundo.selva != null else "Mirador"), is_instance_valid(juego.recogida)], ["Aguanta hasta que aterrice y sube", false]]
+	var pasos: Array = [["Cumple el objetivo: %d de %d %s" % a, hecho], ["Vuelve al %s y llama con la RADIO" % ("Mirador" if juego.mundo.mapa == &"valle" else "claro"), is_instance_valid(juego.recogida)], ["Aguanta hasta que aterrice y sube", false]]
 	if juego.de_noche():
 		var falta := juego.falta_al_objetivo()
 		var hasta := Vector2(juego.jugador.position.x, juego.jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
@@ -1772,13 +1784,17 @@ func _dibujar_mapa() -> void:
 	var largo := TerrenoDatos.LARGO * TerrenoDatos.CELDA if todo else (2500.0 if selva else (TerrenoDatos.MITAD + 2500.0 if encargo else TerrenoDatos.MITAD * 2.0))
 	var por_metro := lado / largo
 	# Lo que se ve: el valle entero o, en la selva, solo donde se juega
-	var esquina := Vector2(-600, 100) if selva else Vector2.ONE * -TerrenoDatos.MITAD
-	var a_lo_ancho := 1200.0 if selva else TerrenoDatos.MITAD * 2.0
+	var nieve := juego.mundo.nevado
+	if nieve:
+		largo = 2500.0
+		por_metro = lado / largo
+	var esquina := Vector2(-600, 100) if selva else (Vector2(-800, 50) if nieve else Vector2.ONE * -TerrenoDatos.MITAD)
+	var a_lo_ancho := 1200.0 if selva else (1600.0 if nieve else TerrenoDatos.MITAD * 2.0)
 	var marco := Rect2(size.x * 0.5 - a_lo_ancho * 0.5 * por_metro - 150, 92, a_lo_ancho * por_metro, lado)
 	var pixel := _mapa.get_width() / (TerrenoDatos.MITAD * 2.0)
 	draw_texture_rect_region(_mapa, marco, Rect2((esquina + Vector2.ONE * TerrenoDatos.MITAD) * pixel, Vector2(a_lo_ancho, largo) * pixel))
 	var a_mapa := func(p: Vector3) -> Vector2: return marco.position + (Vector2(p.x, p.z) - esquina) * por_metro
-	var cuadro := 200.0 if selva else 500.0
+	var cuadro := 200.0 if selva or nieve else 500.0
 	for k in range(1, int(largo / cuadro) + 1):
 		var t := k * cuadro * por_metro
 		if t < marco.size.x:
@@ -1798,7 +1814,7 @@ func _dibujar_mapa() -> void:
 		draw_circle(p, 7, LETRA)
 		_texto_en("Aterrizaje", p + Vector2(15, 0), 22, LETRA, true)
 		if not selva:
-			for d: Array in [[Vector2(0, 1078), "Mirador", VERDE], [Vector2(-190, 120), "Aldea", LED]]:
+			for d: Array in [[Nieve.CLARO, "Claro de extracción", VERDE], [Nieve.CAMPO, "Puesto", LED], [Nieve.ASERRADERO, "Aserradero", LED], [Nieve.LAGO, "Lago", Color("7fb6d6")], [Nieve.REFUGIO, "Refugio", LETRA]] if nieve else [[Vector2(0, 1078), "Mirador", VERDE], [Vector2(-190, 120), "Aldea", LED]]:
 				p = a_mapa.call(Vector3(d[0].x, 0, d[0].y))
 				draw_circle(p, 9, NEGRO)
 				draw_circle(p, 7, d[2])
@@ -1838,7 +1854,7 @@ func _dibujar_mapa() -> void:
 	# Leyenda
 	var x := marco.end.x + 46
 	var y := 150.0
-	_texto_en("Amazonas" if selva else "Valle", Vector2(x, y), 36, LETRA)
+	_texto_en("Amazonas" if selva else ("Paso helado" if nieve else "Valle"), Vector2(x, y), 36, LETRA)
 	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Placa marcada"], [VERDE, "Placa derribada"], [AMBAR, Operaciones.nombrar("Talibán marcado con el láser")], [HUESO, "Visto por el observador"], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
 		y += 50
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
@@ -1850,4 +1866,4 @@ func _dibujar_mapa() -> void:
 
 
 func _hacer_mapa() -> ImageTexture:
-	return Mundo.hacer_mapa(juego.mundo.datos, juego.mundo.selva != null)
+	return Mundo.hacer_mapa(juego.mundo.datos, juego.mundo.mapa)

@@ -24,9 +24,9 @@ func mis_armas() -> Array[Objeto]:
 	for o in inv.todo() + _c.deposito.todo():
 		if _es_de_fuego(o):
 			lista_a.append(o)
-	# Si marcaste armas con la estrella celeste, solo esas y las puestas
-	if marcados(lista_a.map(func(o: Objeto) -> StringName: return o.id)):
-		return lista_a.filter(func(o: Objeto) -> bool: return o.id in _c.vitrina or puesta_en_mi(o))
+	# Solo las marcadas con cualquiera de las dos estrellas y, siempre, las puestas
+	if not ver_todo:
+		return lista_a.filter(func(o: Objeto) -> bool: return o.id in _c.vitrina or o.id in _c.favoritos or puesta_en_mi(o))
 	return lista_a
 
 
@@ -229,7 +229,9 @@ func comprar_opcion() -> void:
 
 
 func _limpiar() -> void:
-	var o := arma_vista if arma_vista != null else juego.inventario.puesto
+	var o: Objeto = arma_vista if arma_vista != null else juego.inventario.cargado(juego.inventario.primera())
+	if o == null:
+		return
 	if o.canon > 97.0 and o.cerrojo > 97.0:
 		avisar("Esa arma ya está limpia")
 		return
@@ -258,7 +260,9 @@ func ranura_de(o: Objeto) -> StringName:
 func _taller() -> void:
 	var camp := juego.campamento
 	var armas := mis_armas()
-	if arma_vista == null or not arma_vista in armas:
+	if armas.is_empty():
+		arma_vista = null
+	elif arma_vista == null or not arma_vista in armas:
 		ver_arma(armas[0])
 	var m := _margen.x
 	var izq := 316.0
@@ -285,9 +289,14 @@ func _taller() -> void:
 	draw_rect(Rect2(0, 84, m + izq + 14, 62), Color(0.05, 0.06, 0.07, 1))
 	draw_rect(Rect2(0, dentro.end.y + 2, m + izq + 14, 200), Color(0.05, 0.06, 0.07, 1))
 	_texto_en("Mis armas", Vector2(m, 118), 28, LETRA)
-	if _c.vitrina.any(func(id: StringName) -> bool: return Armeria.ARMAS.has(id)):
-		boton(&"ver_todo", Rect2(m + izq - 14 - 140, 96, 140, 44), "Marcadas" if ver_todo else "Ver todas", ver_todo, 21)
+	boton(&"ver_todo", Rect2(m + izq - 14 - 140, 96, 140, 44), "Con estrella" if ver_todo else "Ver todas", ver_todo, 21)
+	if not ver_todo and not armas.any(func(a: Objeto) -> bool: return not puesta_en_mi(a)):
+		var y := dentro.position.y + armas.size() * (h + 8) + 26
+		parrafo("Aquí salen las que llevas puestas y las que marques con una estrella. Toca «Ver todas» para marcar otras.", Vector2(m + 6, y), izq - 30, 21)
 	boton(&"comprar_arma", Rect2(m, size.y - 36 - 68, izq - 14, 68), "Comprar otra", false, 25)
+	if arma_vista == null:
+		_texto("No llevas armas puestas: toca «Ver todas» y elige una", Vector2((m + izq + size.x) * 0.5, size.y * 0.5), 28, APAGADO)
+		return
 	# Las piezas, arriba y abajo del arma
 	var o := arma_vista
 	var medio := Rect2(m + izq + 34, 104, size.x - m * 2 - izq - der - 62, size.y - 140)

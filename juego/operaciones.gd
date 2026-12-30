@@ -15,6 +15,10 @@ const LISTA := {
 		"texto": "Amazonas. El helicóptero te deja en un claro a 2 km. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
 	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 11000, "por_uno": false,
 		"texto": "Amazonas. El helicóptero te deja en un claro a 2 km. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
+	&"nieve_puesto": {"nombre": "Paso helado", "meta": 10, "mapa": &"nieve", "clase": &"despejar", "tipo": "Interdicción en la nieve", "guardias": true, "pago": 16000, "por_uno": false,
+		"texto": "El helicóptero te deja a 2 km. Abate a diez milicianos del puesto del lago helado. Hace bajo cero: lleva ropa térmica y extiende la manta para tirar acostado."},
+	&"nieve_radio": {"nombre": "Última señal", "mapa": &"nieve", "clase": &"recuperar", "tipo": "Recuperación en la nieve", "guardias": true, "pago": 12500, "por_uno": false,
+		"texto": "El helicóptero te deja a 2 km. La radio de un equipo perdido está en el puesto, al otro lado del lago helado. Tráela al claro. Cuidado: dejas huellas."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
@@ -31,6 +35,8 @@ const BAJADAS := {
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
+	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
+	&"nieve_radio": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 }
 const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
 
@@ -64,15 +70,40 @@ static func en_una_bajada(p: Vector2, metros: float) -> bool:
 
 ## Cómo se llama a los enemigos de ese mapa.
 static func enemigo(varios := false) -> String:
-	var en_selva := Principal.campana != null and mapa(Principal.campana.operacion) == &"selva" and not Principal.en_base
-	return ("contrabandistas" if varios else "contrabandista") if en_selva else ("talibanes" if varios else "talibán")
+	var donde := &"valle" if Principal.campana == null or Principal.en_base else mapa(Principal.campana.operacion)
+	return ENEMIGOS[donde][1 if varios else 0]
+
+
+const ENEMIGOS := {&"valle": ["talibán", "talibanes"], &"selva": ["contrabandista", "contrabandistas"], &"nieve": ["miliciano", "milicianos"]}
+
+
+## La temperatura de allá: la selva es más caliente que la base y el paso está siempre bajo cero, más todavía de noche.
+static func grados(cual: StringName, c: Campana) -> int:
+	match mapa(cual):
+		&"selva": return c.grados + 9
+		&"nieve": return -11 + (c.grados - 14) / 2 - (5 if c.es_noche() else 0)
+	return c.grados
+
+
+## Dónde se recupera la radio y dónde dejan el alijo, en cada mapa.
+static func donde_esta_la_radio(cual: StringName) -> Vector3:
+	return {&"valle": Vector3(-118.0, 0, 262.0), &"selva": Vector3(Selva.CAMPO.x + 6.0, 0, Selva.CAMPO.y - 6.0), &"nieve": Vector3(Nieve.CAMPO.x + 9.0, 0, Nieve.CAMPO.y - 10.0)}[mapa(cual)]
+
+
+static func donde_esta_el_alijo(cual: StringName) -> Vector3:
+	return {&"valle": Vector3(Mundo.camino(700.0) - 14.0, 0, 700.0), &"selva": Vector3(182.0, 0, 768.0), &"nieve": Vector3(88.0, 0, 1690.0)}[mapa(cual)]
+
+
+## Cómo se llama a donde te recogen.
+static func salida(cual: StringName) -> String:
+	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
 
 
 ## Cambia «talibán» por como se llame en ese mapa.
 static func nombrar(texto: String) -> String:
 	if enemigo() == "talibán":
 		return texto
-	return texto.replace("talibanes", "contrabandistas").replace("Talibanes", "Contrabandistas").replace("TALIBANES", "ENEMIGOS").replace("talibán", "contrabandista").replace("Talibán", "Contrabandista")
+	return texto.replace("talibanes", enemigo(true)).replace("Talibanes", enemigo(true).capitalize()).replace("TALIBANES", "ENEMIGOS").replace("talibán", enemigo()).replace("Talibán", enemigo().capitalize())
 
 
 ## [cuántos van, cuántos son, qué se cuenta]
@@ -102,10 +133,15 @@ static func pago_urgente(cual: StringName, juego: Principal) -> int:
 	if cumplida(cual, juego):
 		return roundi(pago(cual, juego) * 0.75)
 	var a := avance(cual, juego)
-	return roundi(LISTA[cual].pago * 0.35 * a[0] / maxi(1, a[1]))
+	return roundi(LISTA[cual].pago * 0.35 * a[0] / maxi(1, a[1]) * Dificultad.de("paga"))
 
 
+## La dificultad sube o baja lo que pagan, menos en el campo de tiro.
 static func pago(cual: StringName, juego: Principal) -> int:
+	return roundi(_pago(cual, juego) * (Dificultad.de("paga") if LISTA[cual].guardias else 1.0))
+
+
+static func _pago(cual: StringName, juego: Principal) -> int:
 	var datos: Dictionary = LISTA[cual]
 	if datos.por_uno:
 		return datos.pago * mini(avance(cual, juego)[0], 10)

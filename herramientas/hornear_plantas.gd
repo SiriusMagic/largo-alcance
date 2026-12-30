@@ -1,6 +1,6 @@
 extends SceneTree
 ## Retrata de lado cada árbol y arbusto y los pone en una sola hoja: mundo/plantas.png. Hace falta pantalla (o xvfb):
-##   godot --path . -s herramientas/hornear_plantas.gd
+##   godot --path . -s herramientas/hornear_plantas.gd            (y con «-- nieve», mundo/plantas_nieve.png)
 ## De lejos el juego dibuja esas fotos (cuatro triángulos por planta) en vez de la malla entera.
 
 const LADO := 512
@@ -31,8 +31,11 @@ func hornear() -> void:
 	nodo.material_override = sombra
 	v.add_child(nodo)
 	var hoja := Image.create_empty(LADO * Tarjetas.COLUMNAS, LADO * 2, false, Image.FORMAT_RGBA8)
+	var nieve := "nieve" in OS.get_cmdline_user_args()
 	for i in Tarjetas.CUALES.size():
-		nodo.mesh = Tarjetas.malla(i)
+		nodo.mesh = Tarjetas.malla_nevada(i) if nieve else Tarjetas.malla(i)
+		if nodo.mesh == null:
+			continue
 		var t: float = Tarjetas.CUALES[i][1]
 		nodo.scale = Vector3(1.0 / t, 1.0, 1.0 / t)     # las anchas se guardan apretadas
 		for k in 3:
@@ -44,5 +47,5 @@ func hornear() -> void:
 		foto.resize(LADO, LADO, Image.INTERPOLATE_LANCZOS)
 		hoja.blit_rect(foto, Rect2i(0, 0, LADO, LADO), Vector2i(i % Tarjetas.COLUMNAS, i / Tarjetas.COLUMNAS) * LADO)
 		print(i, " ", foto.get_used_rect())
-	hoja.save_png("res://mundo/plantas.png")
+	hoja.save_png("res://mundo/plantas_nieve.png" if nieve else "res://mundo/plantas.png")
 	quit()

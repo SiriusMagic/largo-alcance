@@ -16,6 +16,7 @@ const MUEBLES := {
 	&"cajon_municion": [Vector3(-2.9, 0, 1.75), 0.35, Vector3(0.95, 0.45, 0.55)]}
 
 var de_madera := false                  ## cabaña de la selva
+var nevada := false                     ## con un palmo de nieve en el techo
 var semilla := 1
 var lleva: Array[StringName] = [&"cajones", &"cama", &"despensa"]
 var con_gas := true
@@ -105,7 +106,7 @@ func _chocar(medida: Vector3, lugar: Transform3D) -> void:
 
 ## Dos aguas de palma seca.
 func _techo_de_palma(w: float, f: float, h: float) -> void:
-	var palma := Colores.tela(Color("8a7a4c"), 2.0)
+	var palma: Material = Colores.tela(Color("8a7a4c"), 2.0) if not nevada else Colores.madera()
 	for lado: float in [-1.0, 1.0]:
 		var giro := Basis(Vector3.RIGHT, lado * 0.50)
 		var lugar := Transform3D(giro, Vector3(0, h + 0.75, lado * (f * 0.5 + 0.25)))
@@ -113,6 +114,10 @@ func _techo_de_palma(w: float, f: float, h: float) -> void:
 		caja.size = Vector3(MEDIDA.x + 1.3, 0.20, f * 1.14 + 1.0)
 		_molde.poner(caja, palma, lugar)
 		_chocar(caja.size, lugar)
+		if nevada:
+			# Nieve gruesa sobre las tablas, con un alero que asoma
+			_molde.poner(Molde.bloque(Vector3(MEDIDA.x + 1.5, 0.26, f * 1.14 + 1.05), 5.0), Colores.liso(Color("dfe7ef"), 0.95), lugar * Transform3D(Basis(), Vector3(0, 0.20, 0)))
+			continue
 		for k in 5:
 			var tira := BoxMesh.new()
 			tira.size = Vector3(MEDIDA.x + 1.4, 0.07, 0.30)

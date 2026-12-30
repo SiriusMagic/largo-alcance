@@ -636,7 +636,9 @@ func equipo() -> void:
 			if not inv.cambiar_pieza(o, en) or Inventario.en_ranura(en) != id or inv.censo() != cuenta:
 				malos.append("%s en %s" % [id, en.nombre])
 	t.revisar(malos.is_empty() and clases.size() >= 7, "cualquier arma larga va en la mano o en la espalda %s %s" % [clases, malos])
-	t.revisar(not inv.quitar_pieza(inv.arnes) and not inv.arnes.objetos.is_empty(), "y siempre queda una en la mano")
+	c.deposito.objetos.clear()
+	t.revisar(inv.quitar_pieza(inv.arnes) and inv.arnes.objetos.is_empty() and inv.puesto != null, "y se puede ir sin ninguna en la mano")
+	inv.cambiar_pieza(c.deposito.objetos[0], inv.arnes)
 	# Chalecos y mochilas: todos distintos, y lo de adentro no se pierde al cambiarlos
 	var medidas := {}
 	for id: StringName in Objeto.CATALOGO:

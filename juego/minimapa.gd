@@ -24,7 +24,7 @@ func _draw() -> void:
 	var por_metro := size.x / ANCHO
 	var medio := size * 0.5
 	var foto := juego.mapa()
-	draw_rect(Rect2(Vector2.ZERO, size), Color("4a5a3a") if juego.mundo.selva != null else Color("8a7a5c"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("4a5a3a") if juego.mundo.selva != null else (Color("aab4bf") if juego.mundo.nevado else Color("8a7a5c")))
 	if foto != null:
 		var pixel := foto.get_width() / (TerrenoDatos.MITAD * 2.0)
 		var esquina := yo + Vector2.ONE * TerrenoDatos.MITAD - medio / por_metro
@@ -35,10 +35,12 @@ func _draw() -> void:
 	var otra := PackedVector2Array()
 	for k in 15:
 		var z := yo.y + (k - 7) * 45.0
-		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else Mundo.camino(z), z)))
+		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else (Nieve.senda(z) if juego.mundo.nevado else Mundo.camino(z)), z)))
 		otra.append(en.call(Vector2(Mundo.pista(z), z)))
 	if juego.mundo.selva != null:
 		draw_polyline(linea, Color("5f8a92"), 2.0 * Selva.ANCHO * por_metro, true)
+	elif juego.mundo.nevado:
+		draw_polyline(linea, Color("6d6f74", 0.85), 4, true)
 	else:
 		draw_polyline(linea, Color("8fa5a0", 0.7), 7, true)
 		draw_polyline(otra, Color("e0d2ab"), 4, true)

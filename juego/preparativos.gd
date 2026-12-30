@@ -51,7 +51,7 @@ func faltas() -> Array[Dictionary]:
 	if hay.call(alimento) == 0:
 		lista.append(_falta(&"comida", "Sin comida", 1, &"barrita", alimento))
 	if inv.visor.objetos.is_empty():
-		lista.append(_falta(&"telemetro", "Sin telémetro", 1, &"telemetro_2000" if Operaciones.mapa(c.operacion) == &"valle" else &"telemetro_500", _de_ranura(&"telemetro"), inv.visor))
+		lista.append(_falta(&"telemetro", "Sin telémetro", 1, &"telemetro_2000" if Operaciones.mapa(c.operacion) != &"selva" else &"telemetro_500", _de_ranura(&"telemetro"), inv.visor))
 	elif inv.cuantos(&"pila") == 0:
 		lista.append(_falta(&"pilas", "Sin pilas para el telémetro", 1, &"pila", _es(&"pila")))
 	if d.has("noche"):

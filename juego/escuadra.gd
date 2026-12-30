@@ -56,7 +56,7 @@ var _antes := {}                    ## guardia -> a cuántos metros estaba
 var _avisado := {}                  ## guardia -> cuándo se avisó de él
 
 
-static func traje_de(rol: StringName, noche: bool) -> Dictionary:
+static func traje_de(rol: StringName, noche: bool, nevado := false) -> Dictionary:
 	var t := Operador.TRAJE.duplicate()
 	t[&"larga"] = &"carabina" if rol != &"francotirador" else &"fusil_762"
 	t[&"gafas"] = &"puestas" if noche else &"arriba"
@@ -64,6 +64,9 @@ static func traje_de(rol: StringName, noche: bool) -> Dictionary:
 	for c: Dictionary in Retratos.CONTACTOS:
 		if c.id == rol:
 			t.merge(c.cara, true)
+	if nevado:
+		# Al paso helado van de blanco y abrigados
+		t.merge({&"patron": &"nieve", &"torso": &"parka", &"pantalon": &"termico", &"guantes": &"nieve_g", &"botas": &"nieve"}, true)
 	return t
 
 
@@ -346,6 +349,11 @@ func tira(c: Companero, g: Guardia) -> void:
 	if randf() < clampf(0.48 * (1.0 - d / (c.alcance() * 1.2)), 0.05, 0.45) * tino:
 		if g.recibir_bala(false, 0.5):
 			decir(c.rol, "Cayó uno, al %s" % rumbo_a(g, juego.jugador))
+
+
+## Se le rompió una placa: lo dice, y la lista lo marca.
+func sin_placa(c: Companero) -> void:
+	decir(c.rol, "Me rompieron la placa" if c.placas[1] > 0.0 else "¡Me quedé sin placas!", c.placas[1] <= 0.0)
 
 
 ## Un tiro que no te dio a ti puede darle a uno de ellos.

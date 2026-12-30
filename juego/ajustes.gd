@@ -29,6 +29,12 @@ static var sensibilidad := 65
 static var seguir_zoom := false
 static var graficos := 1
 static var fps := 30                          ## 30 calienta menos el teléfono
+static var distribucion := 0                  ## 0 la nueva, 1 la clásica
+static var opacidad_general := 0.75           ## de todos los botones a la vez
+static var ocultos: Array = Mando.ESCONDIDOS.duplicate()       ## los que no se dibujan
+static var perfil := 0                        ## cuál de las tres distribuciones guardadas está puesta
+static var perfiles := {}                     ## las otras: número -> {distribucion, botones, opacidad_general, ocultos}
+static var ofrecer := false                   ## avisar una vez que hay una distribución nueva
 static var botones := {}                      ## id -> [x, y, tamaño, opacidad], con x e y de 0 a 1
 
 # Sensibilidad fina: cada una rinde como siempre en su valor de fábrica
@@ -71,7 +77,7 @@ static var _leido := false
 
 static var _de_fabrica := {}                  ## se llena sola la primera vez con lo de arriba
 
-const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones",
+const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones", "distribucion", "opacidad_general", "ocultos", "perfil", "perfiles", "ofrecer",
 	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "por_modo",
 	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "oye_observador", "oye_base", "inicio_mudo",
 	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos"]
@@ -152,8 +158,50 @@ static func leer() -> void:
 		var valor: Variant = c.get_value("ajustes", cual, guion.get(cual))
 		if typeof(valor) == typeof(guion.get(cual)):
 			guion.set(cual, valor)
+	if not c.has_section_key("ajustes", "distribucion"):
+		_a_perfiles()
 	graficos = clampi(graficos, 0, GRAFICOS.size() - 1)
 	fps = fps if fps in FPS else 60
+
+
+# --- Distribuciones guardadas -----------------------------------------------------------
+
+const DE_DISTRIBUCION: Array[String] = ["distribucion", "botones", "opacidad_general", "ocultos"]
+
+## Como viene de fábrica: 0 la nueva, 1 la clásica.
+static func distribucion_limpia(cual: int) -> Dictionary:
+	return {"distribucion": cual, "botones": {}, "opacidad_general": 0.75 if cual == 0 else 1.0, "ocultos": Mando.ESCONDIDOS.duplicate() if cual == 0 else []}
+
+
+static func _poner_distribucion(d: Dictionary) -> void:
+	for cual in DE_DISTRIBUCION:
+		var v: Variant = d[cual]
+		_guion().set(cual, v.duplicate(true) if v is Dictionary or v is Array else v)
+
+
+## La que está puesta, para guardarla o para volver a ella.
+static func foto_distribucion() -> Dictionary:
+	return {"distribucion": distribucion, "botones": botones.duplicate(true), "opacidad_general": opacidad_general, "ocultos": ocultos.duplicate()}
+
+
+static func cambiar_perfil(i: int) -> void:
+	if i == perfil:
+		return
+	perfiles[perfil] = foto_distribucion()
+	perfil = i
+	_poner_distribucion(perfiles.get(i, distribucion_limpia(1 if i == 1 else 0)))
+
+
+## Quien ya movió sus botones se queda con ellos en la primera, y la nueva lo espera en la segunda.
+static func _a_perfiles() -> void:
+	if botones.is_empty():
+		return
+	var suyos := botones.duplicate(true)
+	_poner_distribucion(distribucion_limpia(1))
+	botones = suyos
+	perfil = 0
+	perfiles = {1: distribucion_limpia(0), 2: distribucion_limpia(1)}
+	ofrecer = true
 
 
 ## Quien ya jugaba sigue sintiendo y oyendo lo mismo: lo nuevo parte de lo que tenía, no de los valores de fábrica.
@@ -252,7 +300,7 @@ static func poner(id: StringName, v: Variant, donde := &"campana") -> void:
 static func restaurar(categoria := &"") -> void:
 	leer()
 	for cual: String in _de_fabrica:
-		if cual in ["botones", "favoritos", "inicio_mudo"]:
+		if cual in ["botones", "favoritos", "inicio_mudo", "perfil", "perfiles", "ofrecer", "distribucion", "opacidad_general", "ocultos"]:
 			continue
 		var f := fila(StringName(cual))
 		if categoria == &"" or (not f.is_empty() and f[1] == categoria) or (categoria == &"sensibilidad" and (cual.begins_with("usa_") or cual == "por_modo")) or (categoria == &"controles" and cual == "al_tiro"):

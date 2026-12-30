@@ -5,6 +5,7 @@ extends Node3D
 
 const PUESTO := 120.0                    ## z del camino donde está estacionada
 const HASTA := 868.0                     ## z del camino donde se bajan, a unos 240 m del helicóptero
+const EN_LA_NIEVE := 385.0               ## y en el paso helado, junto al puesto
 const RAPIDEZ := 14.0
 const ACELERA := 2.6
 const FRENA := 5.0
@@ -66,6 +67,8 @@ func _ready() -> void:
 	_voz.bus = &"Ambiente"
 	add_child(_voz)
 	_faros.visible = false
+	if juego.mundo.nevado:
+		_z = EN_LA_NIEVE
 	_posar()
 
 
@@ -118,7 +121,7 @@ func _andar(delta: float) -> void:
 	if motor <= 0.0 or (delante.z < 0.0 and delante.z > -16.0 and absf(delante.x) < 2.6):
 		tope = 0.0
 	rapidez = move_toward(rapidez, tope, (ACELERA if tope > rapidez else FRENA) * delta)
-	var curva := (Mundo.pista(_z + 1.0) - Mundo.pista(_z - 1.0)) * 0.5
+	var curva := (juego.mundo.via(_z + 1.0) - juego.mundo.via(_z - 1.0)) * 0.5
 	_z = minf(HASTA, _z + rapidez * delta / sqrt(1.0 + curva * curva))
 	_posar()
 	for r in _ruedas:
@@ -136,8 +139,8 @@ func _andar(delta: float) -> void:
 
 ## Sobre el camino, inclinada como el terreno.
 func _posar() -> void:
-	var x := Mundo.pista(_z)
-	var va := Vector3(Mundo.pista(_z + 1.0) - Mundo.pista(_z - 1.0), 0, 2.0).normalized()
+	var x := juego.mundo.via(_z)
+	var va := Vector3(juego.mundo.via(_z + 1.0) - juego.mundo.via(_z - 1.0), 0, 2.0).normalized()
 	var lado := Vector3(-va.z, 0, va.x)
 	var alto := func(p: Vector3) -> float: return juego.mundo.altura(p.x, p.z)
 	var c := Vector3(x, 0, _z)

@@ -4,7 +4,7 @@ extends Node3D
 
 const TOTAL := 46                ## con los cuatro de la camioneta son 50
 const ESCONDIDOS := 12           ## esperan tras las rocas
-const TIRAN := 4                 ## cuántos te disparan a la vez; los demás se cubren
+
 const OIDO_TIRO := 620.0         ## metros a los que se oye el rifle con silenciador, sin lluvia
 const OIDO_HELICOPTERO := 1100.0
 const OIDO_IMPACTO := 45.0       ## metros a los que alarma una bala que pega
@@ -22,6 +22,9 @@ var jefe: Guardia                ## el objetivo de la salida de noche
 
 
 func desplegar(juego: Principal) -> void:
+	if juego.mundo.nevado:
+		_en_la_nieve()
+		return
 	if juego.mundo.selva != null:
 		_en_la_selva()
 		return
@@ -68,6 +71,61 @@ func desplegar(juego: Principal) -> void:
 		camioneta = Camioneta.new()
 		camioneta.juego = juego
 		add_child(camioneta)
+
+
+const EN_LA_NIEVE := 32
+
+## Milicianos: rondas en el puesto y el aserradero, parejas por la senda, centinelas en los parapetos y otros tras las rocas y los pinos.
+func _en_la_nieve() -> void:
+	var rutas: Array[PackedVector2Array] = []
+	for r: Array in [[Nieve.CAMPO, 26.0, 4], [Nieve.CAMPO, 66.0, 4], [Nieve.ASERRADERO, 30.0, 4], [Vector2(150, 250), 24.0, 2], [Vector2(-260, 300), 24.0, 2]]:
+		for k: int in r[2]:
+			var vuelta := PackedVector2Array()
+			for q in 7:
+				var a := TAU * (q / 7.0 + float(k) / (r[2] as int)) * (1.0 if k % 2 == 0 else -1.0)
+				vuelta.append((r[0] as Vector2) + Vector2(cos(a), sin(a)) * ((r[1] as float) + (k % 3) * 3.0))
+			rutas.append(vuelta)
+	for t: Array in [[520.0, 790.0, 3], [330.0, 80.0, 2]]:
+		for k: int in t[2]:
+			var tramo := PackedVector2Array()
+			for f: float in [0.0, 0.33, 0.66, 1.0, 0.66, 0.33]:
+				var z := lerpf(t[0], t[1], f)
+				tramo.append(Vector2(Nieve.senda(z) + 1.5 + k * 1.2, z))
+			for giro in k * 2:
+				tramo.append(tramo[0])
+				tramo.remove_at(0)
+			rutas.append(tramo)
+	for i in rutas.size():
+		var g := _nuevo(rutas[i], 31 + i)
+		g.placa = i % 7 == 3
+		g.rol = &"lider" if i in [1, 9] else (&"tirador" if i % 6 == 5 else &"fusilero")
+		add_child(g)
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 23
+	var sitios := principal.mundo.guaridas.duplicate()
+	var puestos: Array[Vector2] = []
+	while guardias.size() < EN_LA_NIEVE and not sitios.is_empty():
+		var k := azar.randi_range(0, sitios.size() - 1)
+		var c := Vector2(sitios[k].x, sitios[k].y)
+		var radio: float = sitios[k].z * 1.35 + 0.35
+		sitios.remove_at(k)
+		if c.distance_to(Nieve.CLARO) < 210.0 or c.distance_to(Nieve.CAMPO) > 420.0 or c.y > 900.0 or puestos.any(func(p: Vector2) -> bool: return p.distance_to(c) < 60.0):
+			continue
+		var fuera := (c - Nieve.CLARO).normalized()
+		var ruta := PackedVector2Array()
+		for giro: float in [0.0, 0.8, 1.5, 0.8]:
+			ruta.append(c + fuera.rotated(giro) * radio)
+		if not _cabe(ruta):
+			continue
+		puestos.append(c)
+		var g := _nuevo(ruta, 80 + puestos.size())
+		g.escondido = true
+		g.vigila = Nieve.CLARO
+		g.rol = &"tirador" if puestos.size() % 3 == 0 else &"fusilero"
+		add_child(g)
+	camioneta = Camioneta.new()
+	camioneta.juego = principal
+	add_child(camioneta)
 
 
 const EN_LA_SELVA := 30
@@ -215,6 +273,7 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	g.companeros = guardias
 	g.preparar(ruta, semilla)
 	g.variante = semilla
+	g.de_nieve = principal.mundo.nevado
 	guardias.append(g)
 	g.vio.connect(func(quien: Guardia) -> void:
 		_desde_que_vieron = 0.0
@@ -292,7 +351,7 @@ func peor() -> Guardia:
 ## Los que están lejos y tranquilos se actualizan uno de cada cuatro cuadros, para no cargar al teléfono.
 func avanzar(delta: float) -> void:
 	var tapa := 1.0 if principal.clima.lluvia != Clima.Lluvia.NADA else 0.0
-	var oido := principal.vida.alcance_ruido()
+	var oido: float = principal.vida.alcance_ruido() * Dificultad.de("oido")
 	var yo := principal.jugador.global_position
 	_cuadro += 1
 	for i in guardias.size():
@@ -319,7 +378,7 @@ func _repartir_turnos(yo: Vector3) -> void:
 	var tiran := guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.te_ve and g.estado == Guardia.Estado.ALERTA)
 	tiran.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(yo) < b.global_position.distance_squared_to(yo))
 	for i in tiran.size():
-		tiran[i].turno = i < TIRAN
+		tiran[i].turno = i < Dificultad.de("tiran")
 
 
 ## Cuánto detalle necesita cada uno según lo grande que se ve.
@@ -371,7 +430,7 @@ func mandar_camioneta(lugar: Vector3) -> void:
 	if camioneta.arrancar(lugar):
 		principal.hud.avisar("Se oye un motor: viene una camioneta por el camino", Hud.AMBAR, 5.0)
 	else:
-		principal.hud.avisar("La camioneta de la aldea no arranca", Colores.VERDE, 5.0)
+		principal.hud.avisar("La camioneta no arranca", Colores.VERDE, 5.0)
 
 
 ## Una bala que pega cerca los pone a cubierto, mirando más o menos hacia ti.

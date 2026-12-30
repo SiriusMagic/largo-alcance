@@ -3,18 +3,22 @@ extends RefCounted
 ## El tiempo del valle: cambia cada ocho minutos. Mueve la lluvia, la niebla, la hierba y el polvo, no la bala.
 
 enum Lluvia { NADA, LIGERA }
-enum Cielo { DESPEJADO, NUBLADO, LLUVIA, TORMENTA, NIEBLA, ARENA }
+enum Cielo { DESPEJADO, NUBLADO, LLUVIA, TORMENTA, NIEBLA, ARENA, NEVADA, VENTISCA }
 
 const RUMBO := deg_to_rad(135.0)     ## hacia dónde va el aire: viene del noroeste
 const DURA := 480.0                  ## segundos de cada tiempo
-const NOMBRE := {Cielo.DESPEJADO: "DESPEJADO", Cielo.NUBLADO: "NUBLADO", Cielo.LLUVIA: "LLUVIA", Cielo.TORMENTA: "TORMENTA", Cielo.NIEBLA: "NIEBLA", Cielo.ARENA: "ARENA"}
+const NOMBRE := {Cielo.DESPEJADO: "DESPEJADO", Cielo.NUBLADO: "NUBLADO", Cielo.LLUVIA: "LLUVIA", Cielo.TORMENTA: "TORMENTA", Cielo.NIEBLA: "NIEBLA", Cielo.ARENA: "ARENA", Cielo.NEVADA: "NIEVE", Cielo.VENTISCA: "VENTISCA"}
 ## Metros por segundo, cuánto multiplica la niebla, cuánto se ve (1 = todo) y cuánta luz llega al panel.
 const DATOS := {
 	Cielo.DESPEJADO: [4.6, 1.0, 1.0, 1.0], Cielo.NUBLADO: [5.8, 1.3, 1.0, 0.55], Cielo.LLUVIA: [6.2, 1.7, 0.85, 0.25],
-	Cielo.TORMENTA: [10.5, 3.2, 0.60, 0.05], Cielo.NIEBLA: [1.8, 9.0, 0.45, 0.25], Cielo.ARENA: [12.5, 13.0, 0.35, 0.10]}
+	Cielo.TORMENTA: [10.5, 3.2, 0.60, 0.05], Cielo.NIEBLA: [1.8, 9.0, 0.45, 0.25], Cielo.ARENA: [12.5, 13.0, 0.35, 0.10],
+	Cielo.NEVADA: [4.2, 3.4, 0.80, 0.45], Cielo.VENTISCA: [14.0, 13.0, 0.36, 0.10]}
 ## Qué suele venir después, según el mapa.
 const SIGUE := {&"valle": [Cielo.DESPEJADO, Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA, Cielo.ARENA],
-	&"selva": [Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA]}
+	&"selva": [Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA],
+	&"nieve": [Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.NEVADA, Cielo.NEVADA, Cielo.NEVADA, Cielo.VENTISCA, Cielo.NIEBLA]}
+## Cuánta nieve cae con cada tiempo.
+const CAE := {Cielo.NEVADA: 0.55, Cielo.VENTISCA: 1.0}
 
 var cielo := Cielo.LLUVIA
 var mapa := &"valle"
@@ -74,6 +78,16 @@ func luz() -> float:
 ## Arena en el aire, de 0 a 1.
 func arena() -> float:
 	return mezcla if cielo == Cielo.ARENA else (1.0 - mezcla if antes == Cielo.ARENA else 0.0)
+
+
+## Cuánta nieve cae, de 0 a 1.
+func nieve() -> float:
+	return lerpf(CAE.get(antes, 0.0), CAE.get(cielo, 0.0), mezcla)
+
+
+## Cuánta ventisca hay, de 0 a 1: blanquea el aire, enfría y borra las huellas.
+func ventisca() -> float:
+	return (mezcla if cielo == Cielo.VENTISCA else 0.0) + (1.0 - mezcla if antes == Cielo.VENTISCA and cielo != Cielo.VENTISCA else 0.0)
 
 
 ## Cuánta agua cae: 0, 1 o 1,7.

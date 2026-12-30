@@ -792,3 +792,89 @@ static func puerta(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_polyline(PackedVector2Array([c + Vector2(0.10, -0.42) * t, c + Vector2(0.10, -0.85) * t, c + Vector2(-0.85, -0.85) * t, c + Vector2(-0.85, 0.85) * t, c + Vector2(0.10, 0.85) * t, c + Vector2(0.10, 0.42) * t]), color, t * 0.24)
 	d.draw_line(c + Vector2(-0.35, 0) * t, c + Vector2(0.62, 0) * t, color, t * 0.26)
 	d.draw_colored_polygon(PackedVector2Array([c + Vector2(0.48, -0.46) * t, c + Vector2(1.02, 0) * t, c + Vector2(0.48, 0.46) * t]), color)
+
+
+# --- 0.19.0: ruedas y botones nuevos -----------------------------------------------
+
+## Placa balística: cuerpo con las esquinas de arriba cortadas y sus dos remaches.
+static func placa(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var p := PackedVector2Array()
+	for q: Vector2 in [Vector2(-0.40, -0.88), Vector2(0.40, -0.88), Vector2(0.68, -0.50), Vector2(0.68, 0.72), Vector2(0.52, 0.88), Vector2(-0.52, 0.88), Vector2(-0.68, 0.72), Vector2(-0.68, -0.50)]:
+		p.append(c + q * t)
+	d.draw_colored_polygon(p, Color(color, color.a * 0.30))
+	p.append(p[0])
+	d.draw_polyline(p, color, t * 0.13, true)
+	d.draw_line(c + Vector2(-0.38, -0.30) * t, c + Vector2(0.38, -0.30) * t, color, t * 0.10)
+	d.draw_line(c + Vector2(-0.38, 0.45) * t, c + Vector2(0.38, 0.45) * t, color, t * 0.10)
+
+
+## Jeringa en diagonal: émbolo, cuerpo con marcas y aguja.
+static func jeringa(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var va := Vector2(-1, 1).normalized()
+	var lado := va.orthogonal()
+	d.draw_line(c + va * t * 0.52, c + va * t * 1.12, color, t * 0.07, true)
+	d.draw_colored_polygon(PackedVector2Array([c - va * t * 0.42 + lado * t * 0.25, c + va * t * 0.52 + lado * t * 0.25, c + va * t * 0.52 - lado * t * 0.25, c - va * t * 0.42 - lado * t * 0.25]), Color(color, color.a * 0.35))
+	d.draw_polyline(PackedVector2Array([c - va * t * 0.42 + lado * t * 0.25, c + va * t * 0.52 + lado * t * 0.25, c + va * t * 0.52 - lado * t * 0.25, c - va * t * 0.42 - lado * t * 0.25, c - va * t * 0.42 + lado * t * 0.25]), color, t * 0.09, true)
+	d.draw_line(c - va * t * 0.42, c - va * t * 0.90, color, t * 0.11, true)
+	d.draw_line(c - va * t * 0.90 + lado * t * 0.24, c - va * t * 0.90 - lado * t * 0.24, color, t * 0.13, true)
+	for k in 3:
+		var p := c + va * t * (0.30 - k * 0.24)
+		d.draw_line(p + lado * t * 0.25, p + lado * t * 0.06, color, t * 0.06)
+
+
+static func gafas_nocturnas(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for lado: float in [-1.0, 1.0]:
+		var p := c + Vector2(lado * 0.42, 0.12) * t
+		d.draw_circle(p, t * 0.36, Color(color, color.a * 0.28), true, -1.0, true)
+		d.draw_arc(p, t * 0.36, 0, TAU, 28, color, t * 0.12, true)
+		d.draw_circle(p, t * 0.12, color, true, -1.0, true)
+	d.draw_line(c + Vector2(-0.10, 0.02) * t, c + Vector2(0.10, 0.02) * t, color, t * 0.14)
+	d.draw_line(c + Vector2(-0.55, -0.42) * t, c + Vector2(0.55, -0.42) * t, color, t * 0.15)
+	d.draw_line(c + Vector2(0, -0.42) * t, c + Vector2(0, -0.02) * t, color, t * 0.15)
+
+
+## Calor: una persona dentro de ondas.
+static func calor(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	persona(d, c + Vector2(0, t * 0.06), t * 0.62, color)
+	for lado: float in [-1.0, 1.0]:
+		for k in 2:
+			var x := lado * t * (0.66 + k * 0.28)
+			var p := PackedVector2Array()
+			for i in 9:
+				p.append(c + Vector2(x + sin(i * 0.9 + k) * t * 0.08, t * (-0.62 + i * 0.155)))
+			d.draw_polyline(p, Color(color, color.a * (0.9 - k * 0.4)), t * 0.10, true)
+
+
+static func brujula(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_arc(c, t * 0.88, 0, TAU, 40, color, t * 0.11, true)
+	var va := Vector2(0.42, -0.62) * t
+	var lado := va.orthogonal().normalized() * t * 0.20
+	d.draw_colored_polygon(PackedVector2Array([c + va, c + lado, c - lado]), color)
+	d.draw_colored_polygon(PackedVector2Array([c - va, c - lado, c + lado]), Color(color, color.a * 0.45))
+
+
+static func linterna(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.95, -0.20) * t, c + Vector2(-0.05, -0.20) * t, c + Vector2(0.18, -0.38) * t, c + Vector2(0.34, -0.38) * t, c + Vector2(0.34, 0.38) * t, c + Vector2(0.18, 0.38) * t, c + Vector2(-0.05, 0.20) * t, c + Vector2(-0.95, 0.20) * t]), color)
+	for y: float in [-0.42, 0.0, 0.42]:
+		d.draw_line(c + Vector2(0.50, y * 0.6) * t, c + Vector2(0.98, y * 1.25) * t, color, t * 0.10, true)
+
+
+static func mano(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_palma(d, c - Vector2(0, t * 0.05), t * 0.86, color)
+
+
+## Copo de seis puntas.
+static func copo(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for k in 6:
+		var va := Vector2.from_angle(TAU * k / 6.0 - PI * 0.5)
+		d.draw_line(c, c + va * t * 0.95, color, t * 0.10, true)
+		for lado: float in [-0.75, 0.75]:
+			d.draw_line(c + va * t * 0.55, c + va * t * 0.55 + va.rotated(lado) * t * 0.30, color, t * 0.08, true)
+
+
+static func cuaderno(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(-0.62, -0.85) * t, Vector2(1.30, 1.70) * t), color, false, t * 0.12)
+	for k in 5:
+		d.draw_line(c + Vector2(-0.80, -0.62 + k * 0.31) * t, c + Vector2(-0.46, -0.62 + k * 0.31) * t, color, t * 0.09)
+	for k in 3:
+		d.draw_line(c + Vector2(-0.22, -0.40 + k * 0.38) * t, c + Vector2(0.44, -0.40 + k * 0.38) * t, color, t * 0.09)

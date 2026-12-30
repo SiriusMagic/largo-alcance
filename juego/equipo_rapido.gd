@@ -22,7 +22,11 @@ const CONVIENE := {
 	&"selva": {&"casco": [&"casco_ligero", &"boonie"], &"armadura": [&"placa_ligera", &"placa_chica"], &"auricular": [&"auricular"], &"mascara": [&"buff"],
 		&"primaria": [&"rifle_308"], &"trasera": [&"escopeta", &"subfusil"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"machete"],
 		&"pecho": [&"chaleco_ligero", &"chaleco"], &"mochila": [&"mochila_media", &"pila_aa", &"purificador", &"torniquete"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"clip": [&"clip_blanco", &"clip_verde"], &"laser": [&"laser_rojo", &"laser_ir"], &"telemetro": [&"telemetro_500", &"telemetro_2000"],
-		&"ghillie": [&"ghillie_selva"], &"panel": [&"panel_chico", &"panel_solar"]}}
+		&"ghillie": [&"ghillie_selva"], &"panel": [&"panel_chico", &"panel_solar"]},
+	&"nieve": {&"casco": [&"casco_pesado", &"casco"], &"armadura": [&"placa_compuesta", &"placa_ceramica"], &"auricular": [&"auricular"], &"mascara": [&"buff", &"shemagh"],
+		&"primaria": [&"rifle", &"rifle_300"], &"trasera": [&"carabina", &"fusil_762"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"bayoneta", &"cuchillo"],
+		&"pecho": [&"chaleco"], &"mochila": [&"mochila_grande", &"mochila_media"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"clip": [&"clip_blanco", &"clip_termico"], &"laser": [&"laser_ir", &"laser_rojo"], &"telemetro": [&"telemetro_3000", &"telemetro_2000"],
+		&"ghillie": [&"ghillie_nieve"], &"panel": [&"panel_solar"]}}
 const ABRE := 0.22
 const CIERRA := 0.18
 const SE_VA := 0.07
@@ -53,8 +57,8 @@ func contenedores_de(cual: StringName) -> Array[Contenedor]:
 	return lista_c
 
 
-func conviene(cual: StringName) -> Array:
-	var lista_c: Array = (CONVIENE[Operaciones.mapa(_c.operacion)][cual] as Array).duplicate()
+func conviene(cual: StringName, mapa := Operaciones.mapa(_c.operacion)) -> Array:
+	var lista_c: Array = (CONVIENE[mapa][cual] as Array).duplicate()
 	# De noche, un casco donde se puedan montar las gafas
 	if cual == &"casco" and Operaciones.LISTA[_c.operacion].has("noche"):
 		lista_c = [&"casco", &"casco_ligero"]
@@ -183,12 +187,32 @@ func llevar(id: StringName) -> bool:
 	return false
 
 
-## Pone de una vez lo que conviene en ese mapa, con lo que ya tienes. Las armas solo si falta una.
-func equipar_lo_que_conviene() -> void:
+## Sin estas ranuras se sale igual de bien: no se compran solas.
+const SOBRAN: Array[StringName] = [&"auricular", &"mascara", &"nocturna", &"clip", &"laser", &"ghillie", &"panel", &"cuchillo", &"pistola"]
+var _otra_vez := []                   ## lo que se pide confirmar con un segundo toque: [qué, objeto]
+var _por_comprar: Array = []          ## lo que le faltó al último Equipar rápido: [[id, cuántos]]
+
+
+
+## Pone de una vez lo que conviene en ese mapa, con lo que ya tienes, y mete comida, agua, medicinas y cargadores llenos sin pasar del
+## peso. Las armas solo si falta una. Lo que no hay se compra con otro toque.
+func equipar_lo_que_conviene(mapa := Operaciones.mapa(_c.operacion)) -> void:
+	if _otra_vez == [&"dotacion", mapa] and not _por_comprar.is_empty():
+		var vale: int = Dotacion.cuesta(_c, _por_comprar)
+		if not Dotacion.comprar(_c, _por_comprar):
+			avisar("No alcanza el presupuesto o no hay sitio en el depósito", LED)
+			return
+		_por_comprar = []
+		_otra_vez = []
+		equipar_lo_que_conviene(mapa)
+		if _por_comprar.is_empty():
+			avisar("Comprado por %s y equipado" % dolares(vale), VERDE)
+		return
 	var puestas := 0
 	var falta: Array[String] = []
+	_por_comprar = []
 	for r: Array in RANURAS:
-		var ids := conviene(r[0])
+		var ids := conviene(r[0], mapa)
 		var suyos := contenedores_de(r[0])
 		var trae: Array = suyos.map(func(c: Contenedor) -> StringName: return Inventario.en_ranura(c))
 		var de_ranura := ids.filter(func(id: StringName) -> bool: return suyos[0].es_para(Objeto.CATALOGO[id].get("ranura")))
@@ -201,20 +225,58 @@ func equipar_lo_que_conviene() -> void:
 						if not hubo and o.id == id and equipar(o, r[0]):
 							hubo = true
 							puestas += 1
+				if not hubo and vacia and r[0] in [&"primaria", &"trasera"]:
+					# Cualquier arma larga guardada vale antes que ir con una sola; mejor la que tenga estrella
+					var otras := _c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.es_arma() and o.dato("ranura") in [&"principal", &"larga"])
+					otras.sort_custom(func(a: Objeto, b: Objeto) -> bool: return (a.id in _c.favoritos or a.id in _c.vitrina) and not (b.id in _c.favoritos or b.id in _c.vitrina))
+					if not otras.is_empty() and equipar(otras[0], r[0]):
+						hubo = true
+						puestas += 1
 				if not hubo and vacia:
 					falta.append((r[1] as String).to_lower())
+					if not r[0] in SOBRAN and not de_ranura.is_empty():
+						_por_comprar.append([de_ranura.back(), 1])
 		for id: StringName in ids:
 			if not id in de_ranura and juego.inventario.cuantos(id) == 0:
 				if llevar(id):
 					puestas += 1
 				else:
 					falta.append((Objeto.CATALOGO[id].nombre as String).to_lower())
+	var trae_mas := Dotacion.surtir(_c, mapa)
+	puestas += trae_mas.puestas
+	_por_comprar.append_array(trae_mas.faltan)
+	_c.guardar()
+	if not _por_comprar.is_empty():
+		_otra_vez = [&"dotacion", mapa]
+		avisar("Te falta: %s. Toca otra vez para comprarlo por %s" % [Dotacion.nombrar(_por_comprar), dolares(Dotacion.cuesta(_c, _por_comprar))], AMBAR)
+		return
+	if trae_mas.sin_sitio:
+		avisar("Equipado hasta donde aguanta tu mochila: %s de %s kg" % [decimal(juego.inventario.kilos()), decimal(juego.inventario.limite())], AMBAR)
+		return
 	var texto := "Ya llevas lo recomendado" if puestas == 0 else "Equipado: %d cosa%s" % [puestas, "" if puestas == 1 else "s"]
 	if puestas == 0 and not falta.is_empty():
 		texto = "No tienes: %s" % ", ".join(falta.slice(0, 3))
 	elif not falta.is_empty():
 		texto += " • Te falta: %s" % ", ".join(falta.slice(0, 2))
 	avisar(texto, VERDE if falta.is_empty() else AMBAR)
+
+
+## El paquete que ya viene hecho para la nieve: manta y ropa térmicas, telémetro, comida y agua, además de lo recomendado.
+func equipar_nieve() -> void:
+	var faltan := Dotacion.ROPA_NIEVE.values().filter(func(id: StringName) -> bool: return not _c.vestuario.es_mia(id))
+	var vale: int = faltan.reduce(func(n: int, id: StringName) -> int: return n + Vestuario.precio(id), 0)
+	if vale > 0 and _otra_vez != [&"ropa_nieve"]:
+		_otra_vez = [&"ropa_nieve"]
+		avisar("La ropa térmica cuesta %s: toca otra vez para comprarla y ponértela" % dolares(vale), AMBAR)
+		return
+	for id: StringName in faltan:
+		if not _c.comprar_ropa(id):
+			avisar("No alcanza el presupuesto para la ropa", LED)
+			return
+	for ranura: StringName in Dotacion.ROPA_NIEVE:
+		_c.vestuario.puesto[ranura] = Dotacion.ROPA_NIEVE[ranura]
+	vestir()
+	equipar_lo_que_conviene(&"nieve")
 
 
 func equipar_lo_anterior() -> void:
@@ -301,14 +363,13 @@ func _rapido() -> void:
 	if _otro_panel():
 		return
 	var der := size.x - _margen.x
-	var selva := Operaciones.mapa(_c.operacion) == &"selva"
 	if ranura_abierta == &"":
 		_cuadros_de_ropa()
 		var medio_l := (z.end.x + 22 + der) * 0.5
 		var letrero := Rect2(medio_l - 210, 92, 420, 76)
 		panel(letrero, 0.8)
 		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 25), 27, NARANJA, 380)
-		_texto_en("Amazonas" if selva else "Afganistán", letrero.position + Vector2(20, 54), 21, APAGADO)
+		_texto_en({&"valle": "Afganistán", &"selva": "Amazonas", &"nieve": "Paso helado"}[Operaciones.mapa(_c.operacion)], letrero.position + Vector2(20, 54), 21, APAGADO)
 		var marca := Rect2(der - 640, size.y - 208, 640, 60)
 		_botones[&"auto_equipar"] = marca
 		draw_style_box(_borde(Color(0.05, 0.06, 0.07, 0.86), LINEA, 1, 4), marca)
@@ -480,7 +541,7 @@ func favoritos_primero(ids: Array) -> Array:
 
 func _recomendados(cuerpo: Rect2, r: Array, y: float, columnas: int, w: float, h: float) -> float:
 	_texto_en("Recomendados", Vector2(cuerpo.position.x, y + 20), 27, LETRA)
-	_texto_en("para %s" % ("el Amazonas" if Operaciones.mapa(_c.operacion) == &"selva" else "Afganistán"), Vector2(cuerpo.position.x + _ancho("Recomendados", 27) + 14, y + 21), 22, APAGADO)
+	_texto_en("para %s" % {&"valle": "Afganistán", &"selva": "el Amazonas", &"nieve": "el paso helado"}[Operaciones.mapa(_c.operacion)], Vector2(cuerpo.position.x + _ancho("Recomendados", 27) + 14, y + 21), 22, APAGADO)
 	y += 44
 	var ids := conviene(r[0])
 	for i in ids.size():

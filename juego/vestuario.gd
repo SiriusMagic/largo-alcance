@@ -130,8 +130,8 @@ static func de_ocasion(cual: StringName) -> Array[StringName]:
 
 
 ## Lo que pide el día: el frío manda, luego la lluvia y la noche.
-static func ocasion_de(grados: int, lluvia: bool, noche: bool, selva: bool) -> StringName:
-	if grados <= 0:
+static func ocasion_de(grados: int, lluvia: bool, noche: bool, selva: bool, nieve := false) -> StringName:
+	if grados <= 0 or nieve:
 		return &"nieve"
 	if selva:
 		return &"calor"

@@ -14,6 +14,7 @@ var escuadra: Escuadra
 var jugador: Jugador
 var estado := Estado.SIGUE
 var vida := 100.0
+var placas: Array[float] = [100.0, 100.0]     ## lo que le queda a la de delante y a la de atrás
 var postura := 0
 var blanco: Guardia                 ## a quién le está tirando
 var paciente: Companero             ## solo el médico; nada = eres tú
@@ -26,13 +27,15 @@ var _curando := 0.0
 var _gatillo := 0.0
 var _busca := 0.0                   ## turno para buscar blanco
 var _sombra := MeshInstance3D.new()
+var manta: Tendido                  ## su manta térmica: en la nieve la extiende cuando se acuesta
+var _acostado := 0.0
 
 
 func _ready() -> void:
 	_azar.seed = hash(rol)
 	cosas = (Escuadra.LLEVA[rol] as Dictionary).duplicate()
 	_lado = 1.0 if _azar.randf() < 0.5 else -1.0
-	figura.traje = Escuadra.traje_de(rol, escuadra.de_noche)
+	figura.traje = Escuadra.traje_de(rol, escuadra.de_noche, mundo.nevado)
 	add_child(figura)
 	figura.solo_apoyo = true
 	figura.empunar(&"larga")
@@ -44,7 +47,7 @@ func _ready() -> void:
 
 ## Con la orden de francotirar todos sacan su rifle de precisión; después vuelven al fusil.
 func armar(precision: bool) -> void:
-	var t := Escuadra.traje_de(rol, escuadra.de_noche)
+	var t := Escuadra.traje_de(rol, escuadra.de_noche, mundo.nevado)
 	if precision:
 		t[&"larga"] = &"rifle_308"
 	figura.rehacer(t)
@@ -79,7 +82,32 @@ func poner(donde: Vector3) -> void:
 	_rodeo = 0.0
 
 
+## En la nieve, si se queda acostado saca su manta y se echa encima; al levantarse la recoge.
+func _usar_manta(delta: float) -> void:
+	_acostado = _acostado + delta if postura == 2 and not _andando and estado != Estado.HERIDO else 0.0
+	if _acostado > 1.2:
+		if manta == null:
+			manta = Tendido.new([Objeto.nuevo(&"manta_termica")] as Array[Objeto])
+			manta.top_level = true
+			add_child(manta)
+		if manta.abierto <= 0.0:
+			var p := global_position + global_basis.z * Tendido.LARGO * 0.40
+			p.y = mundo.altura(p.x, p.z)
+			var punta := p - global_basis.z * Tendido.LARGO
+			punta.y = mundo.altura(punta.x, punta.z)
+			var fondo := (p - punta).normalized()
+			var arriba := fondo.cross(global_basis.x).normalized()
+			manta.global_transform = Transform3D(Basis(arriba.cross(fondo).normalized(), arriba, fondo), p + arriba * 0.03)
+		manta.visible = true
+		manta.abierto = minf(1.0, manta.abierto + delta / 1.6)
+	elif manta != null and manta.visible and _acostado <= 0.0:
+		manta.abierto = maxf(0.0, manta.abierto - delta / 0.8)
+		manta.visible = manta.abierto > 0.0
+
+
 func avanzar(delta: float) -> void:
+	if mundo.nevado:
+		_usar_manta(delta)
 	match estado:
 		Estado.HERIDO:
 			postura = 2
@@ -185,6 +213,13 @@ func _atender(delta: float) -> void:
 func herir(dano: float) -> bool:
 	if not en_forma():
 		return false
+	# Mientras la placa aguante, para tres cuartas partes del golpe
+	var k := 0 if placas[0] > 0.0 else 1
+	if placas[k] > 0.0:
+		placas[k] = maxf(0.0, placas[k] - dano * 2.6)
+		dano *= 0.25
+		if placas[k] <= 0.0:
+			escuadra.sin_placa(self)
 	vida = maxf(0.0, vida - dano)
 	if vida > 0.0:
 		return false

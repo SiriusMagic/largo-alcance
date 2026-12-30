@@ -23,6 +23,14 @@ func _ready() -> void:
 	_fotos = juego.pantalla_mochila._fotos
 
 
+## En la base no hay apuro ni nadie mirando: meter balas, cambiar placas o limpiar es al instante. Solo dormir se ve pasar.
+func empezar(texto: String, segundos: float, hacer: Callable) -> void:
+	if texto == "Durmiendo":
+		super(texto, segundos, hacer)
+	else:
+		hacer.call()
+
+
 # --- Piezas de dibujo ------------------------------------------------------------
 
 func boton(id: StringName, caja: Rect2, texto := "", activo := false, tam := 26, fondo := Color(0.115, 0.135, 0.15, 0.94)) -> void:
@@ -363,9 +371,7 @@ func al_deposito(o: Objeto) -> bool:
 	var d := Principal.campana.deposito
 	if c == d:
 		return true
-	if c == juego.inventario.arnes:
-		avisar("El rifle se cambia por otro, no se quita", AMBAR)
-		return false
+
 	if c in [juego.inventario.torso, juego.inventario.espaldar]:
 		if not juego.inventario.quitar_pieza(c, d, Vector2i(-1, -1)):
 			avisar(SIN_SITIO + " en el depósito", LED)
