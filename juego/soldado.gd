@@ -185,7 +185,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 					return tela(Color.WHITE, patron, {"escala": 2.6, "hilos": 17.0, "relieve": 1.1})
 			return tela(Color("6b6549").darkened(apaga), &"", {"hilos": 17.0, "relieve": 1.1})
 		&"sombrero":
-			return tela(Color.WHITE, patron, {"escala": 2.4})
+			return tela(Color.WHITE, patron, {"escala": 2.4, "encoge": -0.008 if t.get(&"cabeza", &"") == &"gorra" else 0.0})
 		&"casco":
 			match t.get(&"cabeza", &"casco"):
 				&"casco_ligero":
@@ -237,7 +237,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 		&"lente":
 			return lente()
 		&"pelo":
-			return tela(t.get(&"pelo", Color("2c211a")), &"", {"hilos": 9.0, "relieve": 1.6, "aspereza": 0.7, "brillo": 0.35})
+			return tela(t.get(&"pelo", Color("2c211a")), &"", {"hilos": 9.0, "relieve": 1.6, "aspereza": 0.7, "brillo": 0.35, "encoge": 0.002 if t.get(&"cabeza", &"") == &"gorra" else 0.0})
 		&"reloj_correa":
 			return tela({&"digital": Color("9a8760"), &"altimetro": Color("20262b"), &"acero_r": Color("aeb4b8")}.get(t.get(&"reloj", &"tactico"), Color("26272a")), &"", {"hilos": 40.0})
 		&"reloj_caja":

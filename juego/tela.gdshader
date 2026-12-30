@@ -16,6 +16,11 @@ uniform float relieve = 0.75;
 uniform float aspereza = 0.92;
 uniform float brillo = 0.22;
 uniform float sombrero = 0.0;
+uniform float encoge = 0.0;      // metros hacia adentro, o hacia afuera si es negativo: la gorra sobre el pelo
+
+void vertex() {
+	VERTEX -= NORMAL * encoge;
+}
 
 void fragment() {
 	vec4 m = texture(manchas, UV * escala);

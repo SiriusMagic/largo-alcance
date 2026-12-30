@@ -83,8 +83,10 @@ func _lo_que_lleva() -> Array[StringName]:
 	match cabeza:
 		&"boonie", &"gorra":
 			va.append(cabeza)
+			va.append(&"pelo")       # la nuca
 		&"casco", &"casco_ligero", &"casco_pesado":
 			va.append(&"casco")
+			va.append(&"pelo")
 		&"":
 			if traje.get(&"bajo_casco", &"") in [&"", &"nada_bajo"]:
 				va.append(&"pelo")
