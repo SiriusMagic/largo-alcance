@@ -59,6 +59,8 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	seccion = donde
 	sub = pestana_nueva
 	elegido = null
+	abierta = null
+	_otra_vez = []
 	cargando = null
 	tarea = {}
 	modal = &""
@@ -167,25 +169,28 @@ func _draw() -> void:
 
 
 func _arrastre_base() -> void:
-	var o := _agarrado
 	var directo := _celda_en(_donde)
-	if not directo.is_empty() and not _es_vista(directo[0]):
+	if not directo.is_empty():
 		var a: Contenedor = directo[0]
-		if a.ranura != &"":
-			for z: Array in _zonas:
-				if z[0] == a:
-					draw_rect(z[3], VERDE if o.dato("ranura") == a.ranura else LED, false, 3)
+		if _es_vista(a):
+			# Filtrado no hay huecos de verdad: el borde va en lo que toques, o en todo el depósito
+			var bajo := _objeto_en(directo)
+			if bajo != null and bajo != _agarrado:
+				var r := pasaria(_agarrado, a, bajo.celda, bajo.celda)
+				var caja := Rect2((directo[2] as Vector2) + Vector2(_celda_vista(bajo)) * _celda, Vector2(bajo.medida()) * _celda)
+				draw_rect(caja, NARANJA if r.bien else LED, false, 4)
+			else:
+				for z: Array in _zonas:
+					if z[0] == a:
+						draw_rect(z[3], NARANJA, false, 4)
 		else:
-			var sitio := _celda_en(_donde - _agarre + Vector2.ONE * _celda * 0.5)
-			if not sitio.is_empty() and sitio[0] == a:
-				var otro := a.en(directo[1])
-				var va := a.cabe(o, sitio[1]) or (otro != null and otro != o and (otro.id == o.id and otro.cantidad < (o.dato("max") as int) or (otro.dentro != null and not otro.plegado) or (otro.caben() > 0 and o.tipo_de_caja() in otro.acepta())))
-				var destino := Rect2((sitio[2] as Vector2) + Vector2(sitio[1] as Vector2i) * _celda, Vector2(o.medida()) * _celda)
-				draw_rect(destino, Color(VERDE if va else LED, 0.24))
-				draw_rect(destino, VERDE if va else LED, false, 3)
-	var caja := Rect2(_donde - _agarre, Vector2(o.medida()) * _celda)
-	draw_rect(caja, Color(0.2, 0.22, 0.23, 0.55))
-	_foto(o, caja, 0.92)
+			var sitio := directo
+			if a.ranura == &"":
+				var esquina := _celda_en(_donde - _agarre + Vector2.ONE * _celda * 0.5)
+				if not esquina.is_empty() and esquina[0] == a:
+					sitio = esquina
+			_borde_de_destino(sitio, directo)
+	_en_el_dedo()
 
 
 # --- Entrada -------------------------------------------------------------------------------
@@ -298,19 +303,49 @@ func _equipamiento() -> void:
 	_celda = celda
 	var caja := Rect2(m, 104, ancho, abajo - 104 - 8)
 	draw_rect(caja, LISO)
+	var inv := juego.inventario
+	if abierta != null and inv.contenedor_de(abierta) == null:
+		abierta = null
+	if abierta != null:
+		_contenedor_abierto(caja)
+		cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
+		_acciones_abajo(abajo)
+		return
 	_armar_lista(Rect2(caja.position.x + 92, caja.position.y + 70, celda * 7, caja.size.y - 78), celda)
 	_areas.append([&"equipo", _caja_lista, _alto_lista])
 	_dibujar_lista(LISO)
 	draw_rect(caja, LINEA, false, 1)
 	_riel(Rect2(caja.position.x + 8, caja.position.y + 72, 70, caja.size.y - 76))
 	_dibujar_riel()
-	var inv := juego.inventario
 	var kilos := inv.kilos()
 	_texto_en("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], caja.position + Vector2(16, 34), 30, VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= inv.limite() else LED))
-	boton(&"guardar_kit", Rect2(caja.end.x - 8 - 190 - 200, caja.position.y + 10, 190, 50), "Guardar paquete", false, 23)
-	boton(&"vaciar", Rect2(caja.end.x - 8 - 190, caja.position.y + 10, 190, 50), "Vaciar equipo", false, 23)
+	var bw := (caja.size.x - 250 - 24) / 3.0
+	boton(&"rellenar", Rect2(caja.end.x - 8 - bw * 3 - 16, caja.position.y + 10, bw, 50), "Rellenar", true, 23)
+	boton(&"guardar_kit", Rect2(caja.end.x - 8 - bw * 2 - 8, caja.position.y + 10, bw, 50), "Guardar paquete", false, 23)
+	boton(&"vaciar", Rect2(caja.end.x - 8 - bw, caja.position.y + 10, bw, 50), "Vaciar equipo", false, 23)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
 	_acciones_abajo(abajo)
+
+
+var abierta: Objeto                  ## la mochila, el chaleco o la caja que se está llenando junto al depósito
+var _otra_vez := []                  ## lo que se pide confirmar con un segundo toque: [qué, objeto]
+
+## Lo de adentro de una mochila guardada, un chaleco o una caja, en lugar del equipo.
+func _contenedor_abierto(caja: Rect2) -> void:
+	var c := abierta.dentro
+	var antes := _celda
+	_celda = minf((caja.size.x - 40) / maxf(c.ancho, 5.0), (caja.size.y - 250) / c.alto)
+	draw_rect(caja, LINEA, false, 1)
+	_foto_en(Maquetas.clave(abierta), Rect2(caja.position + Vector2(20, 12), Vector2(110, 100)))
+	_texto_max_izq(abierta.nombre(), caja.position + Vector2(148, 40), 30, LETRA, caja.size.x - 330)
+	var cuantas := "%d cosa%s" % [c.objetos.size(), "" if c.objetos.size() == 1 else "s"]
+	_texto_en("%s • %s kg" % [cuantas if c.maximo == 0 else "%d de %d" % [c.objetos.size(), c.maximo], _centesimas(abierta.kilos())], caja.position + Vector2(148, 82), 25, APAGADO)
+	boton(&"cerrar_abierta", Rect2(caja.end.x - 166, caja.position.y + 22, 150, 64), "CERRAR", true, 25)
+	var esquina := Vector2(caja.get_center().x - c.ancho * _celda * 0.5, caja.position.y + 136)
+	_zonas.append([c, esquina, _celda, Rect2(esquina, Vector2(c.ancho, c.alto) * _celda)])
+	_dibujar_contenedor(c, esquina, false)
+	boton(&"sacar_abierta", Rect2(caja.position.x + 16, caja.end.y - 76, caja.size.x - 32, 60), "SACAR TODO AL DEPÓSITO", false, 25)
+	_celda = antes
 
 
 ## Franja de abajo: qué es lo elegido y qué se puede hacer con ello.
@@ -339,13 +374,17 @@ func _acciones_abajo(y: float) -> void:
 		x += ancho + 10
 
 
-const ACCIONES_BASE := {&"llevar": "LLEVAR", &"dejar": "AL DEPÓSITO", &"separar": "SEPARAR", &"favorito": "FAVORITO"}
+const ACCIONES_BASE := {&"llevar": "LLEVAR", &"dejar": "AL DEPÓSITO", &"separar": "SEPARAR", &"favorito": "FAVORITO", &"sacar_1": "SACAR 1", &"vender_1": "VENDER 1", &"vender_todo": "VENDER TODO"}
 
 func _acciones_de(o: Objeto) -> Array[StringName]:
 	var en := juego.inventario.contenedor_de(o)
 	var a := o.acciones()
-	for sobra: StringName in [&"soltar", &"guardar", &"abrir", &"fijar"]:
+	for sobra: StringName in [&"soltar", &"guardar", &"fijar"]:
 		a.erase(sobra)
+	if o.dentro == null or o.plegado or o == abierta or (en != null and en.ranura != &""):
+		a.erase(&"abrir")
+	if en == _c.deposito and o.cantidad > 1 and o.sin_estado():
+		return [&"llevar", &"sacar_1", &"vender_1", &"vender_todo"]
 	if en == _c.deposito:
 		if a.size() < 4:
 			a.push_front(&"llevar")
@@ -358,6 +397,8 @@ func _acciones_de(o: Objeto) -> Array[StringName]:
 			a.append(&"dejar")
 	if o.cantidad > 1:
 		a.append(&"separar")
+	if en == _c.deposito and a.size() < 6:
+		a.append(&"vender_todo")
 	return a
 
 
@@ -368,16 +409,29 @@ func hacer(accion: StringName) -> void:
 		return
 	match accion:
 		&"llevar":
-			var de := inv.contenedor_de(o)
-			if inv.guardar(o):
-				de.quitar(o)
-				elegido = null
-				avisar("Va en tu equipo", VERDE)
+			var iban := o.cantidad
+			var van := inv.pasar(o, null, mini(o.cantidad, o.dato("max")))
+			if van > 0:
+				if van == iban:
+					elegido = null
+				avisar("Va en tu equipo" if van == iban else "Llevas %d; quedan %d en el depósito" % [van, o.cantidad], VERDE)
 			else:
 				avisar(SIN_SITIO + " en tu equipo", LED)
 		&"dejar":
 			if al_deposito(o):
 				elegido = null
+		&"abrir":
+			abierta = o
+			elegido = null
+		&"sacar_1":
+			if inv.pasar(o, null, 1) > 0:
+				avisar("Llevas 1; quedan %d" % o.cantidad, VERDE)
+				if inv.contenedor_de(o) != _c.deposito:
+					elegido = null
+			else:
+				avisar(SIN_SITIO + " en tu equipo", LED)
+		&"vender_1", &"vender_todo":
+			_vender(o, 1 if accion == &"vender_1" else -1)
 		&"separar":
 			_separar(o)
 		&"cargar":
@@ -392,16 +446,33 @@ func hacer(accion: StringName) -> void:
 			super(accion)
 
 
+## Una se vende de un toque. Todo, o algo que lleva cosas adentro, pide un segundo toque y dice cuánto dan.
+func _vender(o: Objeto, n: int) -> void:
+	if n < 0 and _otra_vez != [&"vender", o]:
+		_otra_vez = [&"vender", o]
+		if o.vacio():
+			avisar("Toca otra vez para vender %s por %s" % ["las %d" % o.cantidad if o.cantidad > 1 else "esto", dolares(Campana.reembolso(o))], AMBAR)
+		else:
+			avisar("Lleva %d cosas adentro: toca otra vez para venderlo todo por %s" % [o.dentro.objetos.size(), dolares(Campana.reembolso(o))], LED)
+		return
+	_otra_vez = []
+	if abierta == o:
+		abierta = null
+	avisar("Vendido: +%s" % dolares(_c.vender(o, n)), VERDE)
+	if juego.inventario.contenedor_de(o) == null:
+		elegido = null
+	_c.guardar()
+
+
 ## Parte la pila en dos: la mitad queda aparte.
 func _separar(o: Objeto) -> void:
 	var c := juego.inventario.contenedor_de(o)
-	var mitad := Objeto.nuevo(o.id, o.cantidad / 2)
-	mitad.estado = o.estado
+	var mitad := o.partir(o.cantidad / 2)
 	var donde := c.hueco(mitad)
 	if donde.x < 0:
+		o.cantidad += mitad.cantidad
 		avisar(SIN_SITIO + " para separarlo", LED)
 		return
-	o.cantidad -= mitad.cantidad
 	c.poner(mitad, donde)
 	avisar("Separado: %d y %d" % [o.cantidad, mitad.cantidad], VERDE)
 
@@ -813,49 +884,38 @@ func _mapa_mision(caja: Rect2) -> void:
 	_texto("N", Vector2(caja.get_center().x, caja.position.y + 22), 28, LETRA, true)
 
 
-## Lo que de verdad te puede arruinar la salida.
+## Lo que de verdad te puede arruinar la salida: primero lo que se arregla con el depósito o la tienda.
 func _alertas() -> Array[String]:
+	var a: Array[String] = []
+	for f in Preparativos.new(_c).faltas():
+		a.append(f.texto)
+	a.append_array(_otras_alertas())
+	return a
+
+
+## Lo que no se compra: el peso, el cuerpo y lo que se hace en ARMERÍA.
+func _otras_alertas() -> Array[String]:
 	var inv := juego.inventario
 	var v := juego.vida
 	var a: Array[String] = []
 	var kilos := inv.kilos()
-	if inv.puesto.mira == &"":
+	if inv.puesto.dato("ranura") == &"principal" and inv.puesto.mira == &"":
 		a.append("Tu rifle no tiene mira: ponla en ARMERÍA")
-	if juego.cargador == 0 and inv.balas() == 0:
-		a.append("Rifle sin munición")
-	elif juego.cargador == 0:
-		a.append("El cargador del rifle está vacío")
-	for arma: StringName in [&"pistola", &"larga"]:
-		var o := inv.cargado(arma)
-		if o != null and o.balas + inv.balas(arma) == 0:
-			a.append("%s sin balas" % o.nombre())
-	if inv.cuantos(&"agua") + inv.cuantos(&"botella") == 0:
-		a.append("Sin agua")
-	if inv.visor.objetos.is_empty():
-		a.append("Sin telémetro")
-	elif v.pila < 20.0 and inv.cuantos(&"pila") == 0:
-		a.append("Sin pilas para el telémetro")
-	if Operaciones.LISTA[_c.operacion].has("noche"):
-		if inv.nocturnas.objetos.is_empty():
-			a.append("Sin gafas nocturnas")
-		elif not Inventario.en_ranura(inv.cabeza) in Inventario.CON_MONTURA:
-			a.append("Tu casco no tiene montura para las gafas nocturnas")
-	if kilos > juego.inventario.limite():
+	if kilos > inv.limite():
 		a.append("Pasas de %s kg: puedes salir, pero no correrás" % decimal(inv.limite()))
 	elif kilos > inv.limite() * 0.85:
 		a.append("Vas pesado: %s kg" % decimal(kilos))
-	if Operaciones.LISTA[_c.operacion].guardias:
-		for c: Contenedor in [inv.frente, inv.espalda]:
-			if c.objetos.is_empty():
-				a.append("Sin %s" % c.nombre.to_lower())
-			elif c.objetos[0].estado <= 0.0:
-				a.append("%s rota" % c.nombre)
+	if not Operaciones.LISTA[_c.operacion].guardias:
+		return a
+	if Operaciones.LISTA[_c.operacion].has("noche") and not inv.nocturnas.objetos.is_empty() and not Inventario.en_ranura(inv.cabeza) in Inventario.CON_MONTURA \
+			and not Objeto.CATALOGO[Inventario.en_ranura(inv.nocturnas)].has("de_mano"):
+		a.append("Tu casco no tiene montura para las gafas nocturnas")
 	if v.salud < 60.0:
 		a.append("Estás herido: vida al %d %%" % roundi(v.salud))
 	if v.descanso < 30.0:
 		a.append("Te falta sueño")
-	if _c.canon < 30.0:
-		a.append("El cañón está sucio y se puede trabar")
+	if _c.canon < 30.0 and inv.cuantos(&"kit_limpieza") > 0:
+		a.append("El cañón está sucio: límpialo en ARMERÍA")
 	return a
 
 
@@ -867,29 +927,167 @@ func _marco_modal(medida: Vector2, titulo: String) -> Rect2:
 	return marco
 
 
+var _sin_marcar := {}                 ## faltas que se decidió no comprar
+var _plan := {}                       ## lo que se calculó para el resumen: se rehace con cada toque
+
+## Todo lo del resumen de una vez. Es caro para cada cuadro: solo se recalcula al abrirlo y después de cada toque.
+func _planear() -> void:
+	var p := Preparativos.new(_c)
+	var faltas := p.faltas()
+	var marcadas := faltas.filter(func(f: Dictionary) -> bool: return not _sin_marcar.has(f.clave))
+	var filas: Array = []
+	var total := 0
+	var kilos := 0.0
+	var guardado := 0
+	var tiendas := {}
+	for f in faltas:
+		var hay := p.en_deposito(f)
+		var n := p.pedidos(f)
+		var va: bool = not _sin_marcar.has(f.clave)
+		filas.append({"clave": f.clave, "texto": f.texto, "hay": hay, "pide": n, "nombre": Objeto.CATALOGO[f.compra].nombre, "unidades": n * Campana.lote(f.compra), "cuesta": p.cuesta(f), "kilos": p.pesa(f), "marcada": va})
+		if va and n > 0:
+			total += p.cuesta(f)
+			kilos += p.pesa(f)
+			tiendas[f.tienda] = true
+		if va and hay > 0:
+			guardado += 1
+	_plan = {"filas": filas, "total": total, "kilos": kilos, "guardado": guardado, "equipar": p.equipar(marcadas, true).puestos if guardado > 0 else 0,
+		"compra": p.comprar(marcadas, true), "tiendas": tiendas, "otras": _otras_alertas()}
+
+
+## Qué dice el botón de comprar y si se puede tocar.
+func _boton_comprar() -> Array:
+	var compra: Dictionary = _plan.compra
+	if compra.completo:
+		return ["%s • %s" % ["COMPRAR FALTANTE" if _plan.guardado > 0 else "COMPRAR TODO", dolares(_plan.total)], true]
+	if compra.gasto > 0:
+		return ["COMPRAR LO POSIBLE • %s" % dolares(compra.gasto), true]
+	if compra.sin_plata:
+		return ["FALTAN %s" % dolares((_plan.total as int) - _c.presupuesto), false]
+	return ["SIN ESPACIO / PESO", false]
+
+
+## A dónde manda el otro botón: el apartado exacto de lo que falta comprar, o el equipo si no cabe.
+func _boton_ir() -> String:
+	if _plan.compra.sin_sitio:
+		return "ABRIR EQUIPO"
+	if _plan.tiendas.size() > 1:
+		return "IR A TIENDA"
+	return "IR A ARMERÍA" if _plan.tiendas.has(&"armeria") else "IR A SUMINISTROS"
+
+
 func _salida() -> void:
-	var alertas := _alertas()
-	var marco := _marco_modal(Vector2(1120, 640), "RESUMEN DE SALIDA")
+	if _plan.is_empty():
+		_planear()
+	var marco := _marco_modal(Vector2(minf(size.x - _margen.x * 2, 1640), minf(size.y - 40, 960)), "RESUMEN DE SALIDA")
 	var d: Dictionary = Operaciones.LISTA[_c.operacion]
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
-	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el rifle, %d de reserva" % [juego.cargador, inv.balas()]],
-			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.escuadra.size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)]]:
+	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
+			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.escuadra.size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
-		_texto_en(f[1], Vector2(x + 150, y), 27, LETRA)
+		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, 400)
 		y += 50
-	x = marco.position.x + 600
-	y = marco.position.y + 126
-	_texto_en("Antes de salir" if not alertas.is_empty() else "Todo en orden", Vector2(x, y), 28, AMBAR if not alertas.is_empty() else VERDE)
-	y += 48
-	for a in alertas.slice(0, 7):
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y + 9), Vector2(x + 22, y + 9), Vector2(x + 11, y - 11)]), AMBAR)
-		_texto_max_izq(a, Vector2(x + 36, y), 25, LETRA, 450)
-		y += 44
-	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 118, 260, 86), "VOLVER", false, 28)
-	boton(&"ir_personaje", Rect2(marco.position.x + 312, marco.end.y - 118, 320, 86), "EQUIPAMIENTO", false, 28)
-	_boton_desplegar(Rect2(marco.end.x - 36 - 400, marco.end.y - 118, 400, 86), &"confirmar", "DESPLEGAR" if alertas.is_empty() else "SALIR IGUAL")
+	x = marco.position.x + 620
+	y = marco.position.y + 122
+	var ancho := marco.end.x - 36 - x
+	var filas: Array = _plan.filas
+	var otras: Array = _plan.otras
+	var abajo := marco.end.y - 142.0
+	var nada := filas.is_empty() and otras.is_empty()
+	if nada:
+		Iconos.visto(self, Vector2(x + 18, y), 18, VERDE)
+		_texto_en("Todo listo para salir", Vector2(x + 50, y), 32, VERDE)
+	else:
+		_texto_en("Antes de salir", Vector2(x, y), 30, AMBAR)
+		var comprable: bool = filas.any(func(f: Dictionary) -> bool: return f.pide > 0)
+		var pie := 0.0
+		if not filas.is_empty():
+			pie = 92.0 + (90.0 if comprable else 0.0) + (90.0 if _plan.guardado > 0 else 0.0)
+		var dentro := Rect2(x, y + 30, ancho, abajo - pie - y - 34)
+		var sube := lista(&"salida", dentro, filas.size() * 84.0 + otras.size() * 46.0)
+		var fy := dentro.position.y - sube
+		for f: Dictionary in filas:
+			var caja := Rect2(x, fy, ancho, 76)
+			fy += 84
+			if caja.position.y < dentro.position.y - 60 or caja.position.y > dentro.end.y:
+				continue
+			boton(StringName("marcar_" + f.clave), caja)
+			_recortes[StringName("marcar_" + f.clave)] = dentro
+			var cuadro := Rect2(caja.position + Vector2(16, 21), Vector2(34, 34))
+			draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if f.marcada else Color(0.08, 0.09, 0.10, 1), NARANJA if f.marcada else HUESO, 2, 4), cuadro)
+			if f.marcada:
+				Iconos.visto(self, cuadro.get_center(), 14, NARANJA)
+			_texto_max_izq(f.texto, caja.position + Vector2(68, 24), 26, LETRA, ancho - 260)
+			var hay: String = "En depósito ×%d" % f.hay if f.hay > 0 else "Falta en bodega"
+			_texto_en(hay, caja.position + Vector2(68, 55), 22, VERDE if f.hay > 0 else AMBAR)
+			if f.pide > 0:
+				_texto_max_izq("• %s ×%d, %s kg" % [f.nombre, f.unidades, _centesimas(f.kilos)], caja.position + Vector2(78 + _ancho(hay, 22), 55), 22, APAGADO, ancho - 270 - _ancho(hay, 22))
+				_texto_der(dolares(f.cuesta), Vector2(caja.end.x - 20, caja.get_center().y), 29, LETRA if f.marcada else APAGADO)
+			else:
+				_texto_der("Gratis", Vector2(caja.end.x - 20, caja.get_center().y), 27, VERDE)
+		for a: String in otras:
+			if fy > dentro.position.y - 20 and fy < dentro.end.y - 16:
+				draw_colored_polygon(PackedVector2Array([Vector2(x + 16, fy + 29), Vector2(x + 38, fy + 29), Vector2(x + 27, fy + 9)]), AMBAR)
+				_texto_max_izq(a, Vector2(x + 54, fy + 20), 25, LETRA, ancho - 70)
+			fy += 46
+		var tono := Color(0.075, 0.09, 0.105, 1)
+		draw_rect(Rect2(x - 4, dentro.position.y - 62, ancho + 12, 62), tono)
+		draw_rect(Rect2(x - 4, dentro.end.y, ancho + 12, abajo - dentro.end.y), tono)
+		_texto_en("Antes de salir", Vector2(x, y), 30, AMBAR)
+		if pie > 0.0:
+			var py := dentro.end.y + 34
+			draw_line(Vector2(x, py - 24), Vector2(x + ancho, py - 24), LINEA, 1)
+			_texto_en("Total: %s" % dolares(_plan.total), Vector2(x, py + 10), 30, LETRA)
+			_texto_en("%s kg más" % _centesimas(_plan.kilos), Vector2(x + 40 + _ancho("Total: %s" % dolares(_plan.total), 30), py + 10), 24, APAGADO)
+			if comprable and not _plan.compra.completo:
+				var queda := "Faltan %s" % dolares((_plan.total as int) - _c.presupuesto) if _plan.compra.sin_plata else "No todo cabe en tu equipo"
+				_texto_der(queda, Vector2(x + ancho, py + 10), 27, LED)
+			py += 48
+			if _plan.guardado > 0:
+				var puede: bool = _plan.equipar > 0
+				boton(&"equipar_faltas", Rect2(x, py, ancho, 76), "EQUIPAR RÁPIDO • Gratis (%d)" % _plan.equipar if puede else "NO CABE LO DEL DEPÓSITO", puede, 29)
+				if not puede:
+					_botones.erase(&"equipar_faltas")
+				py += 90
+			if comprable:
+				var texto := _boton_comprar()
+				boton(&"comprar_faltas", Rect2(x, py, ancho * 0.6 - 8, 76), texto[0], texto[1], 28)
+				if not texto[1]:
+					_botones.erase(&"comprar_faltas")
+				boton(&"ir_a_comprar", Rect2(x + ancho * 0.6 + 8, py, ancho * 0.4 - 8, 76), _boton_ir(), false, 27)
+	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 118, 230, 86), "VOLVER", false, 28)
+	boton(&"ir_personaje", Rect2(marco.position.x + 282, marco.end.y - 118, 300, 86), "EQUIPAMIENTO", false, 28)
+	_boton_desplegar(Rect2(marco.end.x - 36 - 420, marco.end.y - 118, 420, 86), &"confirmar", "DESPLEGAR" if nada else "SALIR IGUAL")
+
+
+func _equipar_faltas() -> void:
+	var p := Preparativos.new(_c)
+	var sale := p.equipar(p.faltas().filter(func(f: Dictionary) -> bool: return not _sin_marcar.has(f.clave)))
+	_contar_equipado(sale)
+
+
+func _contar_equipado(r_e: Dictionary) -> void:
+	vestir()
+	_c.guardar()
+	elegido = null
+	if r_e.puestos == 0 and r_e.quedan.is_empty():
+		avisar("No falta nada, o no hay con qué en el depósito")
+	else:
+		avisar(("Equipado del depósito: %d cosa%s" % [r_e.puestos, "" if r_e.puestos == 1 else "s"]) + ("" if r_e.quedan.is_empty() else " • No cabe: %s" % ", ".join(r_e.quedan.slice(0, 2))), VERDE if r_e.quedan.is_empty() else AMBAR)
+
+
+func _comprar_faltas() -> void:
+	var p := Preparativos.new(_c)
+	var r_c := p.comprar(p.faltas().filter(func(f: Dictionary) -> bool: return not _sin_marcar.has(f.clave)))
+	if r_c.compradas == 0:
+		avisar("No se compró nada", LED)
+		return
+	juego.sonar(&"recarga", -10.0)
+	vestir()
+	_c.guardar()
+	avisar("Comprado por %s: va en tu equipo%s" % [dolares(r_c.gasto), "" if r_c.al_deposito == 0 else ", y lo que sobró al depósito"], VERDE)
 
 
 func _informe() -> void:
@@ -1309,7 +1507,14 @@ func atras() -> bool:
 	return true
 
 
+func _ir_a_estante(cual: StringName) -> void:
+	ir(&"suministros")
+	categoria = cual
+	corrido[&"catalogo"] = 0.0
+
+
 func _tocar(id: StringName) -> void:
+	_plan = {}
 	juego.sonar(&"clic", -14.0)
 	var t := String(id)
 	var corte := t.find("_")
@@ -1329,10 +1534,23 @@ func _tocar(id: StringName) -> void:
 			if modal == &"informe":
 				_c.guardar()
 			modal = &""
-		&"desplegar": modal = &"salida"
+		&"desplegar":
+			_sin_marcar.clear()
+			modal = &"salida"
+		&"equipar_faltas": _equipar_faltas()
+		&"comprar_faltas": _comprar_faltas()
+		&"ir_a_comprar":
+			_planear()
+			match _boton_ir():
+				"ABRIR EQUIPO": ir(&"personaje", &"equipamiento")
+				"IR A ARMERÍA": _ir_a_estante(&"municion")
+				"IR A SUMINISTROS": _ir_a_estante(&"medicina" if _plan.filas.any(func(f: Dictionary) -> bool: return f.clave == &"vendas" and f.pide > 0 and f.marcada) else (&"comida" if _plan.filas.any(func(f: Dictionary) -> bool: return f.clave in [&"agua", &"comida"] and f.pide > 0 and f.marcada) else &"herramientas"))
+				_: _ir_a_estante(&"todo")
+		&"rellenar": _contar_equipado(Preparativos.new(_c).rellenar())
 		&"confirmar": juego.desplegar()
 		&"ir_campo":
 			_c.operacion = &"practica"
+			_sin_marcar.clear()
 			modal = &"salida"
 		&"cerrar_ranura", &"listo_ranura": cerrar_ranura()
 		&"rapido_conviene": equipar_lo_que_conviene()
@@ -1350,10 +1568,32 @@ func _tocar(id: StringName) -> void:
 			super(id)
 		&"guardar_kit": _guardar_kit()
 		&"vaciar":
-			_c.vaciar_equipo()
+			var quedan := _c.vaciar_equipo()
 			vestir()
 			elegido = null
-			avisar("Todo volvió al depósito")
+			avisar("Todo volvió al depósito" if quedan == 0 else "El depósito está lleno: %d cosa%s se quedan contigo" % [quedan, "" if quedan == 1 else "s"], LETRA if quedan == 0 else LED)
+		&"cerrar_abierta":
+			abierta = null
+			_c.guardar()
+		&"sacar_abierta":
+			var n := 0
+			for o: Objeto in abierta.dentro.objetos.duplicate():
+				juego.inventario.pasar(o, _c.deposito)
+				n += int(abierta.dentro.objetos.has(o))
+			avisar("Todo quedó en el depósito" if n == 0 else SIN_SITIO + " en el depósito para %d cosas" % n, VERDE if n == 0 else LED)
+		&"mas_filas", &"mas_filas_abajo":
+			if _c.filas_deposito >= Campana.FILAS_TOPE:
+				avisar("El depósito ya tiene el máximo: %d filas" % Campana.FILAS_TOPE)
+			elif _c.presupuesto < Campana.PRECIO_FILAS:
+				avisar("No alcanza el presupuesto: cuestan %s" % dolares(Campana.PRECIO_FILAS), LED)
+			elif _otra_vez != [&"filas"]:
+				_otra_vez = [&"filas"]
+				avisar("Toca otra vez para agregar %d filas por %s" % [Campana.FILAS_POR_COMPRA, dolares(Campana.PRECIO_FILAS)], AMBAR)
+			elif _c.comprar_filas():
+				_otra_vez = []
+				juego.sonar(&"recarga", -10.0)
+				avisar("El depósito ahora tiene %d filas" % _c.filas_deposito, VERDE)
+				_c.guardar()
 		&"ordenar_deposito":
 			_c.deposito.ordenar()
 			avisar("Depósito ordenado", VERDE)
@@ -1415,6 +1655,12 @@ func _tocar(id: StringName) -> void:
 		&"confirmar_devolver":
 			var lista_o: Array[Objeto] = []
 			lista_o.assign(para_devolver)
+			var llenos := lista_o.filter(func(o: Objeto) -> bool: return not o.vacio())
+			if not llenos.is_empty() and _otra_vez != [&"devolver", para_devolver.duplicate()]:
+				_otra_vez = [&"devolver", para_devolver.duplicate()]
+				avisar("%s lleva %d cosas adentro: confirma otra vez para devolverlo con todo" % [llenos[0].nombre(), llenos[0].dentro.objetos.size()], LED)
+				return
+			_otra_vez = []
 			avisar("Reembolso: +%s" % dolares(_c.devolver(lista_o)), VERDE)
 			para_devolver.clear()
 			_c.guardar()
@@ -1452,6 +1698,11 @@ func _tocar(id: StringName) -> void:
 			super(id)
 		_:
 			match tipo:
+				"marcar":
+					if _sin_marcar.has(cual):
+						_sin_marcar.erase(cual)
+					else:
+						_sin_marcar[cual] = true
 				"ir":
 					ir(cual)
 				"sub":

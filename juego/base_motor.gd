@@ -119,7 +119,7 @@ func _filtrar() -> void:
 			continue
 		var m := o.medida()
 		var puesto := false
-		for y in 50:
+		for y in c.alto:
 			for x in 9 - m.x:
 				var libre := true
 				for dy in m.y:
@@ -152,7 +152,8 @@ func deposito(caja: Rect2, marcados: Array = []) -> void:
 		if filtro == &"todo" or _vista.has(o):
 			filas = maxi(filas, _celda_vista(o).y + o.medida().y)
 	filas = mini(c.alto, maxi(filas + 3, ceili(dentro.size.y / _celda)))
-	var sube := lista(&"deposito", dentro, filas * _celda)
+	var crece := filtro == &"todo" and c.alto < Campana.FILAS_TOPE
+	var sube := lista(&"deposito", dentro, filas * _celda + (124.0 if crece else 0.0))
 	var esquina := dentro.position - Vector2(0, sube)
 	_zonas.append([c, esquina, _celda, dentro])
 	for y in range(int(sube / _celda), mini(filas, ceili((sube + dentro.size.y) / _celda))):
@@ -170,11 +171,22 @@ func deposito(caja: Rect2, marcados: Array = []) -> void:
 		if o in marcados:
 			draw_rect(suyo, Color(NARANJA, 0.20))
 			draw_rect(suyo, NARANJA, false, 3)
+	if crece:
+		# Al final de todo, la tarjeta para agrandarlo
+		var mas := Rect2(dentro.position.x + 4, esquina.y + filas * _celda + 14, dentro.size.x - 8, 96)
+		if mas.position.y < dentro.end.y:
+			boton(&"mas_filas_abajo", mas, "", false)
+			_recortes[&"mas_filas_abajo"] = dentro
+			_texto_en("+%d filas" % Campana.FILAS_POR_COMPRA, mas.position + Vector2(24, 34), 30, NARANJA)
+			_texto_en("Tienes %d de %d" % [c.alto, Campana.FILAS_TOPE], mas.position + Vector2(24, 70), 23, APAGADO)
+			_texto_der(dolares(Campana.PRECIO_FILAS), Vector2(mas.end.x - 24, mas.get_center().y), 31, LETRA if Principal.campana.presupuesto >= Campana.PRECIO_FILAS else LED)
 	tapar(dentro)
 	draw_rect(caja, LINEA, false, 1)
 	_texto_en("Depósito", caja.position + Vector2(20, 34), 30, LETRA)
 	_texto_en("%d filas" % c.alto, caja.position + Vector2(36 + _ancho("Depósito", 30), 34), 26, APAGADO)
 	boton(&"ordenar_deposito", Rect2(caja.position + Vector2(caja.size.x - 98 - 162, 8), Vector2(150, 46)), "Ordenar", false, 24)
+	if c.alto < Campana.FILAS_TOPE:
+		boton(&"mas_filas", Rect2(caja.position + Vector2(caja.size.x - 98 - 162 - 136, 8), Vector2(126, 46)), "+ Filas", false, 24)
 	var paso := (caja.size.y - 8) / FILTROS.size()
 	for i in FILTROS.size():
 		var f: Array = FILTROS[i]
@@ -360,10 +372,10 @@ func al_deposito(o: Objeto) -> bool:
 			return false
 		vestir()
 		return true
-	if not d.guardar(o):
+	juego.inventario.pasar(o, d)
+	if c.objetos.has(o):
 		avisar(SIN_SITIO + " en el depósito", LED)
 		return false
-	c.quitar(o)
 	if c.ranura != &"" and c.ranura != &"placa":
 		vestir()
 	return true

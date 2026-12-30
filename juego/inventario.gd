@@ -306,9 +306,15 @@ func poner_balas(n: int) -> void:
 			break
 
 
-## Mete una bala en el cargador. Verdadero si había una suelta y cabía.
-func meter_bala(o: Objeto, tipo: StringName) -> bool:
-	if o.balas >= o.caben() or not tipo in o.acepta() or not gastar(Objeto.BALAS[tipo].caja):
+## Mete una bala en el cargador. Verdadero si había una suelta y cabía. `de`: la caja de donde sale, aunque sea ajena.
+func meter_bala(o: Objeto, tipo: StringName, de: Objeto = null) -> bool:
+	if o.balas >= o.caben() or not tipo in o.acepta():
+		return false
+	if de != null:
+		if de.tipo_de_caja() != tipo or contenedor_de(de) == null:
+			return false
+		gastar_de(de)
+	elif not gastar(Objeto.BALAS[tipo].caja):
 		return false
 	o.tiros.append(tipo)
 	return true
@@ -396,8 +402,12 @@ func _ajustar(cual: Contenedor, bolsas: Vector2i, otro: Contenedor) -> bool:
 
 ## Cómo está cada contenedor, para poder dejarlo igual.
 func _foto(cuales: Array) -> Array:
-	return cuales.filter(func(c: Contenedor) -> bool: return c != null).map(func(c: Contenedor) -> Array:
-		return [c, c.ancho, c.alto, c.objetos.duplicate(), c.objetos.map(func(o: Objeto) -> Array: return [o.celda, o.girado, o.cantidad]), c.bloques])
+	var unicos: Array = []
+	for c: Contenedor in cuales:
+		if c != null and not unicos.has(c):
+			unicos.append(c)
+	return unicos.map(func(c: Contenedor) -> Array:
+		return [c, c.ancho, c.alto, c.objetos.duplicate(), c.objetos.map(func(o: Objeto) -> Array: return [o.celda, o.girado, o.cantidad, o.hallado]), c.bloques, c.ocultos.duplicate(), c.nombre])
 
 
 func _volver(foto: Array) -> void:
@@ -411,6 +421,9 @@ func _volver(foto: Array) -> void:
 			c.objetos[k].celda = f[4][k][0]
 			c.objetos[k].girado = f[4][k][1]
 			c.objetos[k].cantidad = f[4][k][2]
+			c.objetos[k].hallado = f[4][k][3]
+		c.ocultos.assign(f[6])
+		c.nombre = f[7]
 
 
 ## Se quita el chaleco o la mochila y lo pone en esa celda, o donde quepa si no se dice o es negativa. Falso, y todo igual, si lo que
@@ -422,6 +435,8 @@ func quitar_pieza(en: Contenedor, a: Contenedor = null, celda := Vector2i.ZERO, 
 	faltan = 0
 	if ajustar_chaleco() and (al_suelo or ((a.poner(o, celda) if celda.x >= 0 else a.guardar(o)) if a != null else guardar(o))):
 		return true
+	if faltan == 0 and a != null and celda.x >= 0 and a.guardar(o):
+		return true
 	_volver(antes)
 	return false
 
@@ -431,13 +446,21 @@ func quitar_pieza(en: Contenedor, a: Contenedor = null, celda := Vector2i.ZERO, 
 ## Pone esa pieza en su ranura y guarda la que había. Falso si la vieja, o lo que llevaba dentro, no cabe en ningún lado.
 func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 	var de := contenedor_de(o)
-	if de == en:
-		return true
+	if de == en or de == null:
+		return de == en
 	faltan = 0
-	var antes := _foto([de, en, chaleco, mochila, bolsillos, almacen])
+	var antes := _foto([de, en, chaleco, mochila, bolsillos, almacen, o.dentro])
 	var vieja: Objeto = null if en.objetos.is_empty() else en.objetos[0]
 	var celda := o.celda
-	de.quitar(o)
+	if o.cantidad > 1:
+		o = o.partir(1)          # de una pila del depósito sale una sola
+	else:
+		de.quitar(o)
+	# Lo que venía guardado en un chaleco o una mochila pasa a lo que llevas
+	var traia: Array[Objeto] = []
+	if o.dentro != null and (en == torso or en == espaldar):
+		traia.assign(o.dentro.objetos)
+		o.dentro.objetos.clear()
 	if vieja != null:
 		en.quitar(vieja)
 		if not de.poner(vieja, celda) and not de.guardar(vieja) and not guardar(vieja):
@@ -448,7 +471,230 @@ func cambiar_pieza(o: Objeto, en: Contenedor) -> bool:
 	if (en == torso or en == espaldar) and not ajustar_chaleco():
 		_volver(antes)            # lo del chaleco viejo no cabe en el nuevo: vuelve todo atrás
 		return false
+	traia.sort_custom(Contenedor._mas_grande)
+	for t in traia:
+		if not (chaleco if en == torso else mochila).guardar(t) and not guardar(t) and not (almacen != null and almacen.guardar(t)):
+			faltan += 1
+	if faltan > 0:
+		_volver(antes)
+		return false
 	return true
+
+
+# --- Mover de un sitio a otro ----------------------------------------------------
+
+const NO_CABE := "No hay espacio suficiente"
+## Cuántas cosas y balas hay en todos lados: ningún movimiento puede cambiarlo.
+func censo(mas: Array = []) -> Dictionary:
+	var hay := {}
+	var vistos := {}
+	var lista: Array = sitios() + bultos.map(func(b: Bulto) -> Contenedor: return b.dentro)
+	if almacen != null:
+		lista.append(almacen)
+	for k in lista.size() + mas.size():
+		var c: Contenedor = lista[k] if k < lista.size() else mas[k - lista.size()]
+		if c == null:
+			continue
+		for o in c.todo():
+			if vistos.has(o):
+				if k < lista.size():
+					hay[&"repetido"] = hay.get(&"repetido", 0) + 1
+				continue
+			vistos[o] = true
+			hay[o.id] = hay.get(o.id, 0) + o.cantidad
+			for t in o.tiros:
+				hay[t] = hay.get(t, 0) + 1
+	return hay
+
+
+## Lleva `o` a esa celda. Primero comprueba los dos lados y solo entonces toca algo: o sale todo bien, o todo queda igual.
+## `bajo`: la celda que toca el dedo. Con `probar`, dice qué pasaría y lo deja como estaba: con eso se pinta el borde.
+## Devuelve {bien, que, por, celda, medida, otro}. `que`: igual, ranura, placa, recargar, apilar, meter, cambiar o mover.
+func trasladar(o: Objeto, a: Contenedor, celda: Vector2i, bajo: Vector2i, probar := false) -> Dictionary:
+	var desde := contenedor_de(o)
+	if desde == null or a == null:
+		return _asi(false, &"nada", "Eso ya no está ahí")
+	var foto := _foto(sitios() + [almacen, desde, a] + a.objetos.map(func(p: Objeto) -> Contenedor: return p.dentro) + [o.dentro])
+	var antes := {} if probar else censo([desde, a])
+	var r := _trasladar(o, desde, a, celda, bajo)
+	if r.bien and not probar and not r.que in [&"placa", &"recargar"] and censo([desde, a]) != antes:
+		push_error("Al mover %s no cuadra la cuenta: vuelve a su sitio" % o.nombre())
+		r = _asi(false, r.que, NO_CABE)
+	if probar or not r.bien:
+		_volver(foto)
+	return r
+
+
+static func _asi(bien: bool, que: StringName, por := "", celda := Vector2i(-1, -1), medida := Vector2i.ONE, otro: Objeto = null) -> Dictionary:
+	return {"bien": bien, "que": que, "por": por, "celda": celda, "medida": medida, "otro": otro}
+
+
+func _trasladar(o: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i, bajo: Vector2i) -> Dictionary:
+	if a == desde and a.ranura == &"" and celda == o.celda:
+		return _asi(true, &"igual", "", celda, o.medida())
+	if not a.buscado and a != desde:
+		return _asi(false, &"nada", "Primero termina de registrar")
+	if a.ranura != &"":
+		if o.dato("ranura") != a.ranura:
+			return _asi(false, &"nada", "Eso no va ahí")
+		if a.ranura == &"placa":
+			return _asi(true, &"placa", "", Vector2i.ZERO, o.medida(), o)
+		var bien := cambiar_pieza(o, a)
+		return _asi(bien, &"ranura", "" if bien else (_estorban() if faltan > 0 else NO_CABE + " para lo que llevas puesto"), Vector2i.ZERO, o.medida(), o)
+	var otro := a.en(bajo)
+	if otro == null or otro == o:
+		otro = _unico_debajo(o, a, celda)
+	if otro != null and not a.a_la_vista(otro):
+		return _asi(false, &"nada", "Primero termina de registrar")
+	if desde.ranura != &"":
+		return _desvestir(o, desde, a, celda, otro)
+	if otro != null:
+		if otro.caben() > 0 and o.tipo_de_caja() in otro.acepta() and otro.balas < otro.caben():
+			return _asi(true, &"recargar", "", otro.celda, otro.medida(), otro)
+		var tenia := o.cantidad
+		if a._apilar(o, otro):
+			desde.quitar(o)
+		if o.cantidad < tenia:
+			return _asi(true, &"apilar", "", otro.celda, otro.medida(), otro)
+		if otro.dentro != null and not otro.plegado and otro.dentro != desde and not otro.dentro._se_contiene(o):
+			if otro.dentro.guardar(o):
+				desde.quitar(o)
+				return _asi(true, &"meter", "", otro.celda, otro.medida(), otro)
+			if o.cantidad < tenia:
+				return _asi(true, &"meter", "", otro.celda, otro.medida(), otro)
+	# Una pila del depósito que no cabe entera en una de las tuyas: va lo que entra y el resto se queda
+	var pieza := o
+	if o.cantidad > a.tope(o):
+		pieza = o.partir(a.tope(o))
+	if a.cabe(pieza, celda) or _girada(pieza, a, celda):
+		_sacar(pieza, o, desde, a)
+		a.poner(pieza, celda)
+		return _asi(true, &"mover", "", celda, pieza.medida())
+	if otro != null and _intercambiar(pieza, o, otro, desde, a, celda):
+		return _asi(true, &"cambiar", "", pieza.celda, pieza.medida(), otro)
+	# Ahí no, pero quizá en otro hueco de lo mismo. Si solo se movía dentro de lo suyo, se queda donde está
+	if a != desde:
+		var hay := a.hueco(pieza)
+		if hay.x >= 0:
+			_sacar(pieza, o, desde, a)
+			a.poner(pieza, hay)
+			return _asi(true, &"mover", "", hay, pieza.medida())
+	if pieza != o:
+		o.cantidad += pieza.cantidad
+	return _asi(false, &"nada", _por_que(o, a, celda), celda, o.medida())
+
+
+## La única cosa que quedaría debajo, aunque el dedo no la toque. Con dos o más, ninguna.
+func _unico_debajo(o: Objeto, a: Contenedor, celda: Vector2i) -> Objeto:
+	var sitio := Rect2i(celda, o.medida())
+	var hay := a.objetos.filter(func(p: Objeto) -> bool: return p != o and sitio.intersects(Rect2i(p.celda, p.medida())))
+	return hay[0] if hay.size() == 1 else null
+
+
+func _girada(o: Objeto, a: Contenedor, celda: Vector2i) -> bool:
+	if o.medida().x == o.medida().y:
+		return false
+	o.girado = not o.girado
+	if a.cabe(o, celda):
+		return true
+	o.girado = not o.girado
+	return false
+
+
+func _sacar(pieza: Objeto, o: Objeto, desde: Contenedor, a: Contenedor) -> void:
+	if pieza == o and desde != a:
+		desde.quitar(o)
+
+
+## Cada uno al sitio del otro. Se quitan los dos primero, así el que sale ya no estorba, y cada pieza se prueba con su forma:
+## en el lugar exacto, girada, y si no en otro hueco de lo mismo. Falso si alguno no cabe, y entonces nada cambió.
+func _intercambiar(pieza: Objeto, o: Objeto, otro: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i) -> bool:
+	var foto := _foto([desde, a])
+	var suya := o.celda
+	var de_otro := otro.celda
+	var gira := [pieza.girado, otro.girado]
+	if pieza == o:
+		desde.quitar(o)
+	a.quitar(otro)
+	for donde: Vector2i in [celda, de_otro, Vector2i(-1, -1)]:
+		if donde.x < 0:
+			donde = a.hueco(pieza)
+		if donde.x < 0 or not (a.cabe(pieza, donde) or _girada(pieza, a, donde)):
+			continue
+		a.poner(pieza, donde)
+		if desde.cabe(otro, suya) or _girada(otro, desde, suya):
+			desde.poner(otro, suya)
+			return true
+		if desde.guardar(otro):
+			return true
+		a.quitar(pieza)
+		pieza.girado = gira[0]
+		otro.girado = gira[1]
+	_volver(foto)
+	pieza.girado = gira[0]
+	otro.girado = gira[1]
+	return false
+
+
+## Lo que sale de una ranura: se cambia por otro igual, o se guarda. El arma principal solo se cambia.
+func _desvestir(o: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i, otro: Objeto) -> Dictionary:
+	if otro != null and otro.dato("ranura") == desde.ranura:
+		if desde.ranura == &"placa":
+			return _asi(true, &"placa", "", otro.celda, otro.medida(), otro)
+		var sale := cambiar_pieza(otro, desde)
+		return _asi(sale, &"ranura", "" if sale else (_estorban() if faltan > 0 else NO_CABE), otro.celda, otro.medida(), otro)
+	if desde == arnes:
+		return _asi(false, &"nada", "El arma principal se cambia por otra: suéltala sobre un arma")
+	if desde in [torso, espaldar]:
+		var bien := quitar_pieza(desde, a, celda) or quitar_pieza(desde, a, Vector2i(-1, -1))
+		return _asi(bien, &"mover", "" if bien else (_estorban() if faltan > 0 else NO_CABE), o.celda, o.medida())
+	desde.quitar(o)
+	if a.cabe(o, celda) or _girada(o, a, celda):
+		a.poner(o, celda)
+	elif not a.guardar(o):
+		return _asi(false, &"nada", _por_que(o, a, celda), celda, o.medida())
+	return _asi(true, &"mover", "", o.celda, o.medida())
+
+
+func _por_que(o: Objeto, a: Contenedor, celda: Vector2i) -> String:
+	if a.maximo > 0 and a.objetos.size() >= a.maximo:
+		return "%s: ya van %d" % [a.nombre, a.maximo]
+	if a.solo == "optica":
+		return "Ahí solo van telémetros y miras"
+	if a.solo == "herramienta":
+		return "Ahí solo van kits de limpieza y pilas"
+	if a.solo != "":
+		return "Ahí solo van llaves"
+	if a.interior and o.dentro != null and not o.plegado:
+		return "Una cosa con bolsas no entra en otra"
+	if a.bolsa_en(celda) == &"cargador" and not Contenedor.va_en(o, &"cargador"):
+		return "Ahí solo van cargadores, munición o granadas"
+	return NO_CABE
+
+
+func _estorban() -> String:
+	return "Libera o mueve %d objeto%s primero" % [faltan, "" if faltan == 1 else "s"]
+
+
+## Pasa algo a lo que llevas, o a `a`. Si es una pila más grande de lo que cabe, va lo que entre y el resto no se mueve.
+## `n`: cuántos como mucho. Devuelve cuántos pasaron.
+func pasar(o: Objeto, a: Contenedor = null, n := -1) -> int:
+	var desde := contenedor_de(o)
+	if desde == null or desde == a or (desde.ranura != &"" and desde in [arnes, torso, espaldar]):
+		return 0
+	var habia := o.cantidad
+	var va := o
+	if n > 0 and n < o.cantidad:
+		va = o.partir(n)
+	var tenia := va.cantidad
+	if a.guardar(va) if a != null else guardar(va):
+		if va == o:
+			desde.quitar(o)
+		return tenia
+	if va == o:
+		return habia - o.cantidad        # una parte pudo juntarse con otras
+	o.cantidad += va.cantidad
+	return tenia - va.cantidad
 
 
 ## Un tiro de un guardia. `de_frente` va de 1 (al pecho) a -1 (a la espalda); de costado solo está la tela del chaleco.

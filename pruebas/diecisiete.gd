@@ -1,0 +1,453 @@
+class_name Diecisiete
+extends RefCounted
+## Lo que estrena la 0.17.0. Lo llama probar.gd con  -- mover | deposito | salida | ...
+
+var t                     ## probar.gd: revisar, esperar, juego
+var juego: Principal
+
+
+func _init(quien) -> void:
+	t = quien
+	juego = quien.juego
+
+
+func _cuerpo(k: int) -> Inventario.Bulto:
+	var b := Inventario.Bulto.new()
+	b.lugar = juego.jugador.global_position
+	b.cuerpo = &"fusilero"
+	b.dentro = Contenedor.new("Fusilero caído", 6, 5)
+	var arma := Objeto.nuevo(&"fusil_viejo")
+	arma.tiros.resize(13)
+	b.dentro.guardar(arma)
+	for d: Array in [[&"cargador_39", 1, 5], [&"cargador_39", 1, 13], [&"caja_39", 11, -1], [&"pan", 2, -1], [&"venda", 1, -1], [&"botella", 1, -1]].slice(0, 3 + k % 4):
+		var o := Objeto.nuevo(d[0], d[1])
+		if d[2] >= 0:
+			o.tiros.resize(d[2])
+		b.dentro.guardar(o)
+	for o in b.dentro.todo():
+		o.hallado = true
+	juego.inventario.bultos.append(b)
+	return b
+
+
+## Nada encimado ni fuera de su cuadrícula.
+func _en_orden(c: Contenedor) -> bool:
+	return c.objetos.all(func(o: Objeto) -> bool: return o.cantidad > 0 and c.cabe(o, o.celda))
+
+
+# --- A a E: mover sin perder nada ------------------------------------------------------------------
+
+func mover() -> void:
+	var inv := juego.inventario
+	var p := juego.pantalla_mochila
+	# E. Las cuentas se ven desde que se abre
+	var g: Guardia = juego.patrullas.guardias[0] if not juego.patrullas.guardias.is_empty() else null
+	if g != null:
+		var suyo := Botin.de_enemigo(g, 3)
+		t.revisar(not suyo.buscado and suyo.objetos.all(func(o: Objeto) -> bool: return o.caben() == 0 or suyo.a_la_vista(o)), "el arma y los cargadores de un caído se ven con sus balas sin buscar")
+	# A. El cargador 5/30 del video: del cuerpo a la mochila, con el dedo
+	var b := _cuerpo(0)
+	p.abrir(b)
+	var cinco: Objeto = b.dentro.objetos.filter(func(o: Objeto) -> bool: return o.balas == 5)[0]
+	var antes := inv.censo()
+	var kilos := inv.kilos()
+	var valor := p.valor_del_botin()
+	var hueco := inv.mochila.hueco(cinco, false)
+	if hueco.x < 0:
+		inv.mochila.quitar(inv.mochila.objetos.back())
+		antes = inv.censo()
+		kilos = inv.kilos()
+		hueco = inv.mochila.hueco(cinco, false)
+	t.arrastrar_celda(p, b.dentro, cinco.celda, inv.mochila, hueco)
+	t.revisar(inv.contenedor_de(cinco) == inv.mochila and cinco.balas == 5 and inv.censo() == antes, "el cargador 5/30 pasa del cuerpo a la mochila con sus balas")
+	t.revisar(inv.kilos() > kilos and p.valor_del_botin() > valor, "y al soltarlo cambian el peso y el valor (%.2f a %.2f kg)" % [kilos, inv.kilos()])
+	# B. Cambio con la mochila llena
+	inv.mochila.objetos.clear()
+	while inv.mochila.guardar(Objeto.nuevo(&"kit_medico")):
+		pass
+	while inv.mochila.guardar(_llena(&"venda")):
+		pass
+	var vacia := Objeto.nuevo(&"agua_vacia")
+	inv.mochila.quitar(inv.mochila.objetos[0])
+	inv.mochila.poner(vacia, Vector2i.ZERO)
+	t.revisar(inv.mochila.hueco(cinco).x < 0, "mochila llena")
+	var cama := Objeto.nuevo(&"kit_medico")
+	b.dentro.guardar(cama)
+	antes = inv.censo()
+	var r := p.pasaria(cama, inv.mochila, vacia.celda, vacia.celda)
+	t.revisar(r.bien and r.que == &"cambiar" and inv.contenedor_de(vacia) == inv.mochila, "el borde dice que se puede cambiar, y sin tocar nada")
+	t.arrastrar_celda(p, b.dentro, cama.celda, inv.mochila, vacia.celda)
+	t.revisar(inv.contenedor_de(cama) == inv.mochila and inv.contenedor_de(vacia) == b.dentro and inv.censo() == antes, "una cosa sobre la cantimplora vacía, con todo lleno: se cambian")
+	t.revisar(_en_orden(inv.mochila) and _en_orden(b.dentro), "y cada una entró con su forma")
+	var grande := Objeto.nuevo(&"rifle_308")
+	b.dentro.objetos.clear()
+	b.dentro.guardar(grande)
+	antes = inv.censo()
+	r = p.pasaria(grande, inv.mochila, Vector2i.ZERO, Vector2i.ZERO)
+	t.revisar(not r.bien and not p.mover(grande, inv.mochila, Vector2i.ZERO, Vector2i.ZERO) and inv.contenedor_de(grande) == b.dentro and inv.censo() == antes and p._aviso == Inventario.NO_CABE,
+		"un rifle de 6×2 no cabe donde había 2×2, aunque sobren celdas sueltas: rojo, y vuelve a su sitio")
+	# D. Balas sobre un cargador
+	inv.mochila.objetos.clear()
+	b.dentro.objetos.clear()
+	var mio := Objeto.nuevo(&"cargador_39")
+	mio.tiros.resize(4)
+	inv.mochila.poner(mio, Vector2i.ZERO)
+	var suyas := Objeto.nuevo(&"caja_39", 9)
+	b.dentro.poner(suyas, Vector2i(0, 0))
+	antes = inv.censo()
+	p.mover(suyas, inv.mochila, Vector2i.ZERO, Vector2i.ZERO)
+	await t.esperar(3.0)
+	t.revisar(mio.balas == 13 and inv.contenedor_de(suyas) == null, "balas del mismo calibre sobre un cargador: lo llenan, también las del cuerpo (%d/30)" % mio.balas)
+	var otras := Objeto.nuevo(&"caja_pistola", 9)
+	b = _cuerpo(0)                       # el de antes quedó vacío y se cerró
+	b.dentro.objetos.clear()
+	p.abrir(b)
+	b.dentro.poner(otras, Vector2i(2, 1))
+	antes = inv.censo()
+	t.revisar(p.pasaria(otras, inv.mochila, Vector2i.ZERO, Vector2i.ZERO).que == &"cambiar" and p.mover(otras, inv.mochila, Vector2i.ZERO, Vector2i.ZERO), "de otro calibre: cambian de lugar")
+	t.revisar(inv.contenedor_de(mio) == b.dentro and inv.contenedor_de(otras) == inv.mochila and mio.balas == 13 and inv.censo() == antes, "sin perder ninguna")
+	p.cerrar()
+	# Cinco mil movimientos al azar, de todo a todo: nunca cambia la cuenta ni se encima nada, y el borde nunca miente
+	var azar := RandomNumberGenerator.new()
+	var malos: Array[String] = []
+	var hechos := {}
+	inv.bultos.clear()
+	juego.inventario.almacen = Contenedor.new("Depósito", 8, 12)
+	inv.almacen.amontona = true
+	for d: Array in [[&"kit_limpieza", 7], [&"venda", 21], [&"telemetro_500", 3], [&"mochila_ligera", 1], [&"chaleco_pesado", 1], [&"estuche_optica", 1], [&"caja_herramientas", 1], [&"carabina", 1], [&"rifle_308", 1], [&"casco_ligero", 1], [&"caja_39", 30], [&"agua", 2]]:
+		var o := Objeto.nuevo(d[0])
+		o.cantidad = d[1]
+		inv.almacen.poner(o, inv.almacen.hueco(o))
+	for k in 5000:
+		azar.seed = k
+		if k % 100 == 0:
+			inv.bultos.clear()
+			_cuerpo(k / 100)
+			_cuerpo(k / 100 + 3)
+		var sitios := inv.sitios() + ([inv.almacen, inv.almacen, inv.almacen] as Array[Contenedor])
+		for bulto in inv.bultos:
+			sitios.append_array([bulto.dentro, bulto.dentro, bulto.dentro])
+		for o in inv.almacen.objetos:
+			if o.dentro != null and not o.plegado:
+				sitios.append(o.dentro)
+		var de: Contenedor = sitios[azar.randi() % sitios.size()]
+		var a: Contenedor = sitios[azar.randi() % sitios.size()]
+		if de.objetos.is_empty() or a.ancho * a.alto == 0:
+			continue
+		var o: Objeto = de.objetos[azar.randi() % de.objetos.size()]
+		var celda := Vector2i(azar.randi() % a.ancho, azar.randi() % a.alto)
+		var bajo := celda + Vector2i(azar.randi() % 2, azar.randi() % 2)
+		var cuenta := inv.censo()
+		var promete := inv.trasladar(o, a, celda, bajo, true)
+		var limpio: bool = inv.censo() == cuenta and inv.contenedor_de(o) == de
+		var sale := inv.trasladar(o, a, celda, bajo)
+		var texto := "%d: %s de %s a %s %s" % [k, o.nombre(), de.nombre, a.nombre, celda]
+		if not limpio:
+			malos.append("probar tocó algo, " + texto)
+		if promete.bien != sale.bien or promete.que != sale.que or promete.celda != sale.celda:
+			malos.append("el borde mintió, " + texto)
+		if inv.censo() != cuenta:
+			malos.append("no cuadra, " + texto)
+		if not sale.bien and inv.contenedor_de(o) != de:
+			malos.append("no volvió a su sitio, " + texto)
+		if not sitios.all(func(c: Contenedor) -> bool: return c == inv.almacen or _en_orden(c)) or not inv.almacen.objetos.all(func(x: Objeto) -> bool: return inv.almacen.cabe(x, x.celda)):
+			malos.append("encimado, " + texto)
+		if sale.bien:
+			hechos[sale.que] = hechos.get(sale.que, 0) + 1
+		if malos.size() > 5:
+			break
+	for m in malos.slice(0, 6):
+		print("        ", m)
+	t.revisar(malos.is_empty() and hechos.size() >= 6 and hechos.get(&"cambiar", 0) > 100, "5000 intentos al azar entre 25 sitios: nada se pierde ni se encima, y el borde nunca miente %s" % hechos)
+	inv.almacen = null
+
+
+func _llena(id: StringName) -> Objeto:
+	return Objeto.nuevo(id, Objeto.CATALOGO[id].max)
+
+
+# --- F a I: el depósito ----------------------------------------------------------------------------
+
+func deposito() -> void:
+	var base := juego.base
+	var c := Principal.campana
+	var d := c.deposito
+	base.ir(&"personaje", &"equipamiento")
+	for i in 3:
+		await t.process_frame
+	# F. Filas
+	c.presupuesto = 60000
+	t.revisar(c.filas_deposito == 50 and base._botones.has(&"mas_filas"), "50 filas y el botón + Filas en la cabecera")
+	base._tocar(&"mas_filas")
+	t.revisar(c.filas_deposito == 50 and "otra vez" in base._aviso, "un toque pregunta: «%s»" % base._aviso)
+	base._tocar(&"mas_filas")
+	t.revisar(c.filas_deposito == 60 and c.presupuesto == 35000, "el segundo agrega 10 filas por $25 000")
+	c.presupuesto = 24999
+	t.revisar(not c.comprar_filas() and c.filas_deposito == 60, "sin plata no crece")
+	c.presupuesto = 999999
+	for i in 12:
+		c.comprar_filas()
+	t.revisar(c.filas_deposito == 150 and c.presupuesto == 999999 - 9 * 25000, "y el tope son 150, sin cobrar de más")
+	var leida := Campana.de_texto(c.a_texto())
+	t.revisar(leida.filas_deposito == 150 and leida.deposito.alto == 150, "las filas quedan guardadas en la partida")
+	# G. Pilas
+	d.objetos.clear()
+	for i in 9:
+		c.comprar(&"kit_limpieza")
+	for i in 3:
+		c.comprar(&"telemetro_500")
+	c.comprar(&"telemetro_2000")
+	for i in 5:
+		c.comprar(&"venda")
+		c.comprar(&"racion")
+	var de := func(id: StringName) -> Array: return d.objetos.filter(func(o: Objeto) -> bool: return o.id == id).map(func(o: Objeto) -> int: return o.cantidad)
+	t.revisar(de.call(&"kit_limpieza") == [9] and de.call(&"telemetro_500") == [3] and de.call(&"telemetro_2000") == [1] and de.call(&"venda") == [5] and de.call(&"racion") == [5], "kits, telémetros de cada modelo, vendas y raciones se apilan ×N")
+	for i in 2:
+		c.comprar(&"cargador_39")
+		c.comprar(&"carabina")
+		c.comprar(&"purificador")
+	var gastado := Objeto.nuevo(&"purificador")
+	gastado.estado = 40.0
+	d.guardar(gastado)
+	t.revisar(de.call(&"cargador_39") == [1, 1] and de.call(&"carabina") == [1, 1] and de.call(&"purificador") == [1, 1, 1], "armas, cargadores y lo que se gasta van separados")
+	var pila: Objeto = d.objetos.filter(func(o: Objeto) -> bool: return o.id == &"kit_limpieza")[0]
+	base.elegido = pila
+	t.revisar(base._acciones_de(pila) == ([&"llevar", &"sacar_1", &"vender_1", &"vender_todo"] as Array[StringName]), "la pila ofrece Llevar, Sacar 1, Vender 1 y Vender todo")
+	juego.inventario.mochila.objetos.clear()
+	base.hacer(&"sacar_1")
+	t.revisar(pila.cantidad == 8 and juego.inventario.cuantos(&"kit_limpieza") == 1, "Sacar 1 pasa uno al equipo")
+	var plata := c.presupuesto
+	base.elegido = pila
+	base.hacer(&"vender_1")
+	t.revisar(pila.cantidad == 7 and c.presupuesto == plata + 60, "Vender 1 da la mitad del precio de uno")
+	base.hacer(&"vender_todo")
+	t.revisar(pila.cantidad == 7 and "otra vez" in base._aviso, "Vender todo pide confirmar: «%s»" % base._aviso)
+	base.hacer(&"vender_todo")
+	t.revisar(not d.objetos.has(pila) and c.presupuesto == plata + 60 * 8, "y vende las siete")
+	var tel: Objeto = d.objetos.filter(func(o: Objeto) -> bool: return o.id == &"telemetro_500")[0]
+	base.equipar(tel)
+	t.revisar(Inventario.en_ranura(juego.inventario.visor) == &"telemetro_500" and juego.inventario.visor.objetos[0].cantidad == 1 and tel.cantidad == 2, "de una pila de telémetros se equipa uno solo")
+	# H. Ordenar un depósito revuelto y lleno
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 5
+	var ids := Campana.PRECIO.keys()
+	for i in 260:
+		var o := Objeto.nuevo(ids[azar.randi() % ids.size()])
+		var donde := Vector2i(azar.randi() % 8, azar.randi() % 150)
+		if d.cabe(o, donde):
+			d.poner(o, donde)
+	var filas_de := func() -> int: return d.objetos.reduce(func(n: int, o: Objeto) -> int: return maxi(n, o.celda.y + o.medida().y), 0)
+	var cuenta := juego.inventario.censo()
+	var cosas := d.objetos.size()
+	var celdas := func() -> int: return d.objetos.reduce(func(n: int, o: Objeto) -> int: return n + o.medida().x * o.medida().y, 0)
+	var reloj := Time.get_ticks_msec()
+	var usaba: int = filas_de.call()
+	base._tocar(&"ordenar_deposito")
+	reloj = Time.get_ticks_msec() - reloj
+	t.revisar(juego.inventario.censo() == cuenta and d.objetos.all(func(o: Objeto) -> bool: return d.cabe(o, o.celda)), "ordenar %d cosas no pierde ni encima ninguna (quedan %d casillas ocupadas por %d cosas)" % [cosas, celdas.call(), d.objetos.size()])
+	t.revisar(filas_de.call() < usaba and filas_de.call() * 8 < celdas.call() * 1.12 and reloj < 1500, "de %d filas pasa a %d, casi sin huecos, en %d ms" % [usaba, filas_de.call(), reloj])
+	# Dibujar solo lo que se ve
+	await t.process_frame
+	await t.process_frame
+	# Vaciar equipo: junta antes de abrir casillas, y si no cabe avisa y no mueve
+	cuenta = juego.inventario.censo()
+	base._tocar(&"vaciar")
+	t.revisar(juego.inventario.censo() == cuenta and juego.inventario.mochila.objetos.is_empty(), "vaciar equipo no pierde nada")
+	d.objetos.clear()
+	d.alto = 2
+	for i in 4:
+		d.guardar(Objeto.nuevo(&"casco"))
+	juego.inventario.guardar(Objeto.nuevo(&"torniquete", 2))
+	juego.inventario.bolsillos.guardar(Objeto.nuevo(&"torniquete", 2))
+	cuenta = juego.inventario.censo()
+	base._tocar(&"vaciar")
+	t.revisar(juego.inventario.censo() == cuenta and "lleno" in base._aviso, "con el depósito lleno: «%s»" % base._aviso)
+	c.filas_deposito = 60
+	# I. Lo que guarda cosas
+	d.objetos.clear()
+	for id: StringName in [&"mochila_grande", &"chaleco_ligero", &"estuche_optica", &"caja_herramientas"]:
+		c.comprar(id)
+	var uno := func(id: StringName) -> Objeto: return d.objetos.filter(func(o: Objeto) -> bool: return o.id == id)[0]
+	var estuche: Objeto = uno.call(&"estuche_optica")
+	base.elegido = estuche
+	t.revisar(&"abrir" in base._acciones_de(estuche), "el estuche se abre desde el depósito")
+	base.hacer(&"abrir")
+	await t.process_frame
+	t.revisar(base._zonas.any(func(z: Array) -> bool: return z[0] == estuche.dentro), "y se ve por dentro, junto al depósito")
+	for i in 14:
+		var tel_i := Objeto.nuevo([&"telemetro_3000", &"mira_525", &"telemetro_500"][i % 3])
+		tel_i.estado = 100.0 - i          # con distinto desgaste no se apilan
+		d.guardar(tel_i)
+	for o: Objeto in d.objetos.duplicate():
+		if o.seccion() == &"telemetros" or o.dato("pieza") == &"mira":
+			juego.inventario.pasar(o, estuche.dentro)
+	t.revisar(estuche.dentro.objetos.size() == 12, "entran 12 ópticas en 2×2, y la 13 no")
+	var kit := Objeto.nuevo(&"kit_limpieza")
+	d.guardar(kit)
+	t.revisar(not juego.inventario.trasladar(kit, estuche.dentro, Vector2i.ZERO, Vector2i.ZERO).bien and juego.inventario.trasladar(kit, d, estuche.celda, estuche.celda, true).que != &"meter", "un kit de limpieza no va con las ópticas")
+	var caja: Objeto = uno.call(&"caja_herramientas")
+	t.revisar(juego.inventario.trasladar(kit, d, caja.celda, caja.celda).que == &"meter" and caja.dentro.objetos.size() == 1, "soltarlo sobre la caja de herramientas lo guarda ahí")
+	var mochila: Objeto = uno.call(&"mochila_grande")
+	t.revisar(not mochila.dentro.cabe(caja, Vector2i.ZERO) and not mochila.dentro.cabe(uno.call(&"chaleco_ligero"), Vector2i.ZERO), "un solo nivel: una caja no entra en una mochila guardada")
+	var abrigo := Objeto.nuevo(&"agua", 2)
+	d.guardar(abrigo)
+	juego.inventario.pasar(abrigo, mochila.dentro)
+	leida = Campana.de_texto(c.a_texto())
+	t.revisar(leida.deposito.todo().size() == d.todo().size() and leida.deposito.objetos.any(func(o: Objeto) -> bool: return o.id == &"estuche_optica" and o.dentro.objetos.size() == 12), "lo guardado adentro vuelve al abrir la partida")
+	base.elegido = estuche
+	plata = c.presupuesto
+	base.hacer(&"vender_todo")
+	t.revisar(d.objetos.has(estuche) and "adentro" in base._aviso and c.presupuesto == plata, "vender un estuche lleno avisa: «%s»" % base._aviso)
+	base.para_devolver = [estuche]
+	base._tocar(&"confirmar_devolver")
+	t.revisar(d.objetos.has(estuche) and "adentro" in base._aviso, "y devolverlo también")
+	cuenta = juego.inventario.censo()
+	juego.inventario.mochila.objetos.clear()
+	cuenta = juego.inventario.censo()
+	t.revisar(juego.inventario.cambiar_pieza(mochila, juego.inventario.espaldar) and mochila.vacio() and juego.inventario.cuantos(&"agua") == 2 and juego.inventario.censo() == cuenta, "ponerse una mochila con cosas las trae puestas")
+
+
+# --- J y K: el resumen de salida ------------------------------------------------------------------------
+
+func _textos(b: PantallaBase) -> Array:
+	b._planear()
+	return b._plan.filas.map(func(f: Dictionary) -> String: return f.texto)
+
+
+func _pelar(c: Campana) -> void:
+	for x: Contenedor in c.inventario.propios():
+		x.objetos.clear()
+	c.deposito.objetos.clear()
+
+
+func salida() -> void:
+	var b := juego.base
+	var c := Principal.campana
+	var inv := c.inventario
+	c.inventario.almacen = c.deposito
+	juego.vida.salud = 100.0
+	juego.vida.descanso = 100.0
+	c.canon = 90.0
+	# Campo de tiro: solo balas
+	_pelar(c)
+	c.operacion = &"practica"
+	inv.puesto.llenar_de(&"match", 2)
+	t.revisar(_textos(b).size() == 1 and "balas" in _textos(b)[0], "el campo de tiro solo pide munición: %s" % [_textos(b)])
+	inv.puesto.llenar_de(&"match")
+	inv.mochila.guardar(Objeto.nuevo(&"caja_balas", 20))
+	t.revisar(_textos(b).is_empty(), "y con lo mínimo no avisa nada, ni del agua")
+	b._tocar(&"desplegar")
+	await t.process_frame
+	await t.process_frame
+	t.revisar(b._botones.has(&"confirmar") and not b._botones.has(&"comprar_faltas") and not b._botones.has(&"equipar_faltas") and b._plan.otras.is_empty(), "todo listo: sin botones de compra, solo DESPLEGAR")
+	b._tocar(&"cerrar_modal")
+	# Una salida larga con todo vacío y nada en el depósito
+	_pelar(c)
+	c.operacion = &"despejar"
+	c.presupuesto = 20000
+	var hay := _textos(b)
+	t.revisar(["Sin agua", "Sin vendas ni botiquín", "Sin comida", "Sin pilas para el telémetro"].all(func(x: String) -> bool: return x in hay), "una misión larga avisa de agua, vendas, comida, pilas y balas: %s" % [hay])
+	b._tocar(&"desplegar")
+	await t.process_frame
+	await t.process_frame
+	var texto := b._boton_comprar()
+	t.revisar((texto[0] as String).begins_with("COMPRAR TODO") and texto[1] and b._boton_ir() == "IR A TIENDA" and not b._botones.has(&"equipar_faltas"), "nada guardado: «%s», «%s» y sin EQUIPAR RÁPIDO" % [texto[0], b._boton_ir()])
+	var total: int = b._plan.total
+	# Desmarcar una
+	b._tocar(&"marcar_comida")
+	b._planear()
+	t.revisar(b._plan.total == total - c.precio(&"barrita"), "desmarcar algo lo saca del total")
+	b._tocar(&"marcar_comida")
+	b._planear()
+	var plata := c.presupuesto
+	b._tocar(&"comprar_faltas")
+	t.revisar(c.presupuesto == plata - total and _textos(b).is_empty(), "COMPRAR TODO cobra justo %d y no queda nada pendiente" % total)
+	t.revisar(inv.cuantos(&"venda") == 2 and c.deposito.objetos.is_empty() and inv.propios().all(_en_orden), "lo comprado va al equipo, no al depósito")
+	t.revisar(inv.chaleco.objetos.size() > 0 and inv.kilos() <= inv.limite(), "primero al chaleco")
+	# Con poca plata: por prioridad
+	_pelar(c)
+	c.presupuesto = 45
+	b._planear()
+	texto = b._boton_comprar()
+	t.revisar((texto[0] as String).begins_with("COMPRAR LO POSIBLE") and texto[1], "si no alcanza: «%s»" % texto[0])
+	b._tocar(&"comprar_faltas")
+	t.revisar(inv.cuantos(&"botella") == 2 and c.presupuesto >= 0 and inv.cuantos(&"caja_balas") == 0, "el agua y las vendas van antes que las balas (quedan $%d)" % c.presupuesto)
+	c.presupuesto = 2
+	b._planear()
+	texto = b._boton_comprar()
+	t.revisar((texto[0] as String).begins_with("FALTAN") and not texto[1], "sin nada: «%s», apagado" % texto[0])
+	# Sin sitio
+	_pelar(c)
+	c.presupuesto = 20000
+	for x: Contenedor in inv.propios():
+		while x.guardar(Objeto.nuevo(&"cargador_pistola")):
+			pass
+	b._planear()
+	texto = b._boton_comprar()
+	plata = c.presupuesto
+	t.revisar(texto[0] == "SIN ESPACIO / PESO" and not texto[1] and b._boton_ir() == "ABRIR EQUIPO", "sin un hueco: «%s» y «%s»" % [texto[0], b._boton_ir()])
+	b._tocar(&"comprar_faltas")
+	t.revisar(c.presupuesto == plata, "y no cobra")
+	# Qué apartado abre
+	_pelar(c)
+	for d: Array in [[&"agua", 2], [&"venda", 4], [&"barrita", 2], [&"pila", 2]]:
+		inv.guardar(Objeto.nuevo(d[0], d[1]))
+	b._planear()
+	t.revisar(b._boton_ir() == "IR A ARMERÍA", "solo faltan balas: IR A ARMERÍA")
+	b._tocar(&"ir_a_comprar")
+	t.revisar(b.seccion == &"suministros" and b.categoria == &"municion", "y abre el estante de munición")
+	inv.gastar(&"agua")
+	inv.gastar(&"agua")
+	inv.mochila.guardar(Objeto.nuevo(&"caja_balas", 40))
+	for x in 2:
+		var carg := Objeto.nuevo(Armeria.cargador_de(inv.puesto.id)) if Armeria.cargador_de(inv.puesto.id) != &"" else null
+		if carg != null:
+			inv.guardar(carg)
+	b._planear()
+	t.revisar(b._boton_ir() == "IR A SUMINISTROS", "solo falta agua: IR A SUMINISTROS %s" % [_textos(b)])
+	# K. Del depósito
+	_pelar(c)
+	for d: Array in [[&"agua", 2], [&"venda", 9], [&"barrita", 4], [&"pila", 3], [&"caja_balas", 40]]:
+		var o := Objeto.nuevo(d[0])
+		o.cantidad = d[1]
+		c.deposito.poner(o, c.deposito.hueco(o))
+	for n in [0, 5, 3]:
+		var carg := Objeto.nuevo(&"cargador")
+		carg.tiros.clear()
+		carg.llenar_de(&"match", n)
+		c.deposito.guardar(carg)
+	b._tocar(&"desplegar")
+	await t.process_frame
+	await t.process_frame
+	t.revisar(b._botones.has(&"equipar_faltas") and not b._botones.has(&"comprar_faltas") and b._plan.total == 0, "todo guardado: solo EQUIPAR RÁPIDO, y gratis")
+	var cuenta := inv.censo()
+	plata = c.presupuesto
+	b._tocar(&"equipar_faltas")
+	t.revisar(_textos(b).is_empty() and inv.censo() == cuenta and c.presupuesto == plata, "saca del depósito lo que falta, sin cobrar ni perder nada")
+	t.revisar(inv.cuantos(&"venda") == 2 and inv.cuantos(&"pila") == 1, "solo lo que faltaba de cada pila")
+	var carg_puesto: Array = inv.todo().filter(func(o: Objeto) -> bool: return o.id == &"cargador")
+	t.revisar(carg_puesto.size() == 1 and carg_puesto[0].balas == 5, "y el cargador más lleno")
+	# Mitad y mitad
+	_pelar(c)
+	c.deposito.guardar(Objeto.nuevo(&"venda", 4))
+	c.deposito.guardar(Objeto.nuevo(&"botella", 1))
+	b._planear()
+	texto = b._boton_comprar()
+	t.revisar(b._plan.equipar == 2 and (texto[0] as String).begins_with("COMPRAR FALTANTE"), "mitad y mitad: EQUIPAR RÁPIDO (%d) y «%s»" % [b._plan.equipar, texto[0]])
+	total = b._plan.total
+	plata = c.presupuesto
+	var del_agua: Dictionary = b._plan.filas.filter(func(f: Dictionary) -> bool: return f.clave == &"agua")[0]
+	t.revisar(del_agua.pide == 1 and del_agua.hay == 1, "de dos botellas, una está guardada: solo cobra la otra")
+	b._tocar(&"comprar_faltas")
+	b._tocar(&"equipar_faltas")
+	t.revisar(_textos(b).is_empty() and c.presupuesto == plata - total, "con los dos botones queda completo por %d" % total)
+	# Rellenar con el paquete guardado
+	c.guardar_kit("Montaña alta")
+	inv.gastar(&"venda")
+	inv.gastar(&"venda")
+	c.deposito.guardar(Objeto.nuevo(&"venda", 3))
+	b._tocar(&"cerrar_modal")
+	b.ir(&"personaje", &"equipamiento")
+	cuenta = inv.censo()
+	b._tocar(&"rellenar")
+	t.revisar(inv.cuantos(&"venda") == 2 and inv.censo() == cuenta, "RELLENAR repone el paquete guardado: «%s»" % b._aviso)

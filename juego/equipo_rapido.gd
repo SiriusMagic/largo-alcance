@@ -145,20 +145,10 @@ func equipar(o: Objeto) -> bool:
 func llevar(id: StringName) -> bool:
 	for o in _c.deposito.objetos:
 		if o.id == id:
-			var uno := o
-			if o.cantidad > 1 and o.dato("max") > 1:
-				uno = Objeto.nuevo(id, mini(o.cantidad, 2))
-				uno.estado = o.estado
-			if not juego.inventario.guardar(uno):
-				return false
-			if uno == o:
-				_c.deposito.quitar(o)
-			else:
-				o.cantidad -= mini(o.cantidad, 2)
-				if o.cantidad <= 0:
-					_c.deposito.quitar(o)
-			_c.guardar()
-			return true
+			var pasan := juego.inventario.pasar(o, null, mini(o.cantidad, 2) if o.dato("max") > 1 else 1)
+			if pasan > 0:
+				_c.guardar()
+			return pasan > 0
 	return false
 
 

@@ -5,7 +5,7 @@ extends RefCounted
 const ARCHIVO := "user://campana.dat"
 const PRECIOS := {&"brujula": 90, &"pila": 25, &"venda": 18, &"torniquete": 45, &"linterna": 110, 
 	&"botiquin": 184, &"kit_medico": 620,
-	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120}
+	&"mochila_simple": 260, &"abrigo": 340, &"manta": 75, &"pila_aa": 8, &"gorra": 45, &"boonie": 60, &"auricular": 460, &"buff": 30, &"kit_limpieza": 120, &"estuche_optica": 480, &"caja_herramientas": 190}
 ## Todo lo que se vende y su precio: lo de aquí y lo que trae Armeria.
 static var PRECIO := _precios()
 const NOMBRES_KIT: Array[String] = ["Montaña alta", "Reconocimiento ligero", "Lluvia y viento", "Noche", "Tiro largo", "Reserva"]
@@ -15,7 +15,15 @@ const DINERO_DE_PRUEBA := 999999
 
 var presupuesto := 18500
 var minutos := 14 * 60 + 30         ## desde la medianoche del día 1
-var deposito := Contenedor.new("Depósito", 8, 50)
+const FILAS_DE_ENTRADA := 50
+const FILAS_TOPE := 150
+const FILAS_POR_COMPRA := 10
+const PRECIO_FILAS := 25000
+var deposito := Contenedor.new("Depósito", 8, FILAS_DE_ENTRADA)
+## Cuántas filas tiene el depósito: se compran de diez en diez
+var filas_deposito: int:
+	get: return deposito.alto
+	set(n): deposito.alto = clampi(n, FILAS_DE_ENTRADA, FILAS_TOPE)
 var inventario := Inventario.new()
 var vida := Supervivencia.new()
 var vestuario := Vestuario.new()
@@ -49,6 +57,7 @@ var informe := {}                   ## el de la última salida, hasta que se lee
 const NUEVO_13: Array = [[&"clip_termico", 1], [&"clip_verde", 1], [&"clip_blanco", 1], [&"visor_mano", 1], [&"visor_mano_blanco", 1], [&"laser_rojo", 1], [&"laser_ir", 1]]
 
 func _init() -> void:
+	deposito.amontona = true
 	canon = 76.0
 	cerrojo = 84.0
 	supresor = 8.0
@@ -164,6 +173,16 @@ func comprar(id: StringName) -> bool:
 	return true
 
 
+## Diez filas más de depósito, hasta el tope.
+func comprar_filas() -> bool:
+	if presupuesto < PRECIO_FILAS or filas_deposito >= FILAS_TOPE:
+		return false
+	presupuesto -= PRECIO_FILAS
+	filas_deposito += FILAS_POR_COMPRA
+	anotar("Ampliaste el depósito a %d filas" % filas_deposito, -PRECIO_FILAS)
+	return true
+
+
 ## Ropa, patrones y acabados: se compran una vez y quedan en tu ropero.
 func comprar_ropa(id: StringName) -> bool:
 	if vestuario.es_mia(id):
@@ -183,7 +202,21 @@ static func reembolso(o: Objeto) -> int:
 		n += PRECIO[que] * 0.5
 	for t in o.tiros:
 		n += PRECIO[Objeto.BALAS[t].caja] * 0.5
+	if o.dentro != null:
+		for hijo in o.dentro.objetos:
+			n += reembolso(hijo)
 	return roundi(n)
+
+
+## Vende `n` de una pila del depósito, o todo. Devuelve cuánto te dan.
+func vender(o: Objeto, n := -1) -> int:
+	var va := o if n < 0 or n >= o.cantidad else o.partir(n)
+	var da := reembolso(va)
+	if va == o:
+		deposito.quitar(o)
+	presupuesto += da
+	anotar("Vendiste %s%s" % [va.nombre(), " ×%d" % va.cantidad if va.cantidad > 1 else ""], da)
+	return da
 
 
 func devolver(lista: Array[Objeto]) -> int:
@@ -228,13 +261,26 @@ func elegir_personaje(cual: StringName) -> void:
 	personaje = cual
 
 
-func vaciar_equipo() -> void:
+## Todo al depósito: primero junta lo que ya hay, para no abrir casillas de más. Devuelve cuántas cosas no cupieron,
+## que se quedan donde estaban.
+func vaciar_equipo() -> int:
+	deposito.juntar()
+	var quedan := 0
 	for c: Contenedor in inventario.propios() + inventario.ranuras():
 		if c == inventario.arnes:
-			continue                  # el rifle se cambia, no se quita
-		for o: Objeto in c.objetos.duplicate():
+			continue                  # el arma principal se cambia, no se quita
+		if c in [inventario.torso, inventario.espaldar] and not (inventario.chaleco if c == inventario.torso else inventario.mochila).objetos.is_empty():
+			quedan += c.objetos.size()     # lo que lleva dentro no cupo: no se quita
+			continue
+		var suyos := c.objetos.duplicate()
+		suyos.sort_custom(Contenedor._mas_grande)
+		for o: Objeto in suyos:
 			if deposito.guardar(o):
 				c.quitar(o)
+			else:
+				quedan += 1
+	inventario.ajustar_chaleco()
+	return quedan
 
 
 ## Qué le falta a un paquete con lo que hay en el depósito y lo que llevas. [[id, cuántos]]
@@ -268,7 +314,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 		for a: Contenedor in [inventario.torso, inventario.espaldar]:
 			if Objeto.CATALOGO[p[1].id].get("ranura") == a.ranura:
 				for o: Objeto in deposito.objetos.duplicate():
-					if o.id == p[1].id and a.objetos.is_empty():
+					if o.id == p[1].id and a.objetos.is_empty() and o.vacio():
 						deposito.quitar(o)
 						a.poner(o, Vector2i.ZERO)
 	inventario.ajustar_chaleco()
@@ -290,9 +336,7 @@ func equipar_kit(kit: Dictionary) -> Array:
 				continue
 			var va := o
 			if o.cantidad > quedan:
-				va = Objeto.nuevo(o.id, quedan)
-				va.estado = o.estado
-				o.cantidad -= quedan
+				va = o.partir(quedan)
 			else:
 				deposito.quitar(o)
 			quedan -= va.cantidad
@@ -336,7 +380,7 @@ static func _de_datos(d: Dictionary) -> Objeto:
 	return o
 
 
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:

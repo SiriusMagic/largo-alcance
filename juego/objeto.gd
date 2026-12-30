@@ -25,6 +25,8 @@ const PROPIOS := {
 	&"llave_bodega": {"nombre": "Llave de la bodega", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "la bodega", "hace_ver": "Abre sin ruido la casa que hace de bodega"},
 	&"llave_cuartel": {"nombre": "Llave del cuartel", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el cuartel", "hace_ver": "Abre sin ruido la casa que hace de cuartel"},
 	&"llave_taller": {"nombre": "Llave del taller", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 1, "abre": "el taller", "hace_ver": "Abre sin ruido la casa que hace de taller"},
+	&"estuche_optica": {"nombre": "Estuche de ópticas", "categoria": &"tactico", "kilos": 0.90, "w": 2, "h": 2, "max": 1, "rejilla": Vector2i(8, 6), "solo": "optica", "cosas": 12, "hace_ver": "Guarda hasta 12 telémetros y miras en 2×2 celdas"},
+	&"caja_herramientas": {"nombre": "Caja de herramientas", "categoria": &"tactico", "kilos": 1.40, "w": 2, "h": 2, "max": 1, "rejilla": Vector2i(6, 4), "solo": "herramienta", "hace_ver": "Guarda kits de limpieza, pilas y baterías en 2×2 celdas"},
 	&"radio": {"nombre": "Radio", "categoria": &"tactico", "kilos": 0.60, "w": 1, "h": 2, "max": 1},
 }
 ## Lo de arriba más todo lo de Armeria.
@@ -34,6 +36,9 @@ const BALAS := Armeria.BALAS
 const NOMBRE_CATEGORIA := {&"arma": "Arma", &"municion": "Munición", &"chaleco": "Ropa y chaleco", &"mochila": "Mochila", &"comida": "Comida y agua", &"medicina": "Medicina", &"tactico": "Equipo táctico"}
 ## Al ordenar: armas, munición, ropa, mochilas, comida, medicinas y equipo.
 const PRIORIDAD: Array[StringName] = [&"arma", &"municion", &"chaleco", &"mochila", &"comida", &"medicina", &"tactico"]
+
+## Lo que se guarda en la caja de herramientas.
+const EN_LA_CAJA: Array[StringName] = [&"kit_limpieza", &"pila", &"pila_aa", &"bateria_externa", &"bateria_chica", &"linterna", &"bengala"]
 
 static func _juntar() -> Dictionary:
 	var c := Armeria.catalogo()
@@ -77,9 +82,34 @@ static func nuevo(cual: StringName, cuantos := 1) -> Objeto:
 	if o.caben() > 0:
 		o.cantidad = 1
 		o.llenar_de(o.acepta()[0])
-	if CATALOGO[cual].has("rejilla"):
-		var r: Vector2i = CATALOGO[cual].rejilla
+	# Lo que guarda cosas: las mochilas y chalecos también, mientras no estén puestos
+	var r: Vector2i = CATALOGO[cual].get("rejilla", CATALOGO[cual].get("bolsas", Vector2i.ZERO))
+	if r != Vector2i.ZERO:
 		o.dentro = Contenedor.new(CATALOGO[cual].nombre, r.x, r.y)
+		o.dentro.interior = true
+		o.dentro.bloques = Armeria.BOLSAS.get(cual, [])
+		o.dentro.solo = CATALOGO[cual].get("solo", "")
+		o.dentro.maximo = CATALOGO[cual].get("cosas", 0)
+	return o
+
+
+## Si una es igual a otra: ni balas, ni desgaste, ni carga, ni usos, ni cosas dentro. Eso es lo que se amontona en el depósito.
+func sin_estado() -> bool:
+	return caben() == 0 and dentro == null and not es_arma() and tipo_de_caja() == &"" and dato("aguanta") == null and dato("protege") == null \
+		and dato("wh") == null and dato("usos") == null and id != &"purificador" and estado >= 100.0
+
+
+## Saca `n` de la pila y las devuelve aparte.
+func partir(n: int) -> Objeto:
+	var o := Objeto.nuevo(id)
+	o.cantidad = n
+	o.estado = estado
+	o.hallado = hallado
+	o.mirado = mirado
+	o.girado = girado
+	o.plegado = plegado
+	o.acabado = acabado
+	cantidad -= n
 	return o
 
 

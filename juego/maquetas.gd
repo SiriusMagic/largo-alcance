@@ -284,6 +284,28 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 				var cepillo := Molde.barra(Vector3(0.15, 0.156 - k * 0.27, 0.1 * k), Vector3(0.62, 0.10 - k * 0.26, 0.1 * k), 0.11, 0.09)
 				m.poner(cepillo[0], [Colores.cobre(), Colores.tela(Color("2c2a26"), 9.0), Colores.tela(Color("cfc6ae"), 9.0)][k], cepillo[1])
 			angulo = Vector3(14, -14, 0)
+		&"estuche_optica", &"caja_herramientas":
+			# Dos valijas propias: la de las ópticas es negra y acolchada; la de herramientas, de chapa roja con bandeja
+			var optica := id == &"estuche_optica"
+			var piel := Colores.liso(Color("2b2f33"), 0.7) if optica else Colores.liso(Color("8c3324"), 0.45, 0.35)
+			m.poner(Molde.bloque(Vector3(2.0, 0.62, 1.35), 7.0), piel, Transform3D(Basis(), Vector3(0, -0.34, 0)))
+			m.poner(Molde.bloque(Vector3(2.0, 0.30, 1.35), 7.0), piel, Transform3D(Basis(), Vector3(0, 0.16, 0)))
+			m.poner(Molde.bloque(Vector3(2.04, 0.05, 1.39), 6.0), negro)
+			for x: float in [-0.62, 0.62]:
+				m.poner(Molde.bloque(Vector3(0.20, 0.26, 0.08), 5.0), Colores.liso(Color("c9ccd0"), 0.3, 0.7), Transform3D(Basis(), Vector3(x, 0.0, 0.70)))
+			for k in 5:
+				m.poner(Molde.bloque(Vector3(0.07, 0.5, 0.04), 5.0), negro, Transform3D(Basis(), Vector3(-0.36 + k * 0.18, -0.34, 0.68)))
+			var asa := Molde.barra(Vector3(-0.42, 0.46, 0), Vector3(0.42, 0.46, 0), 0.07, 0.07)
+			m.poner(asa[0], negro, asa[1])
+			for x: float in [-0.42, 0.42]:
+				var pie := Molde.barra(Vector3(x, 0.28, 0), Vector3(x, 0.47, 0), 0.06, 0.06)
+				m.poner(pie[0], negro, pie[1])
+			if optica:
+				m.poner(Molde.tubo([[0, 0.30, 0.30], [0.05, 0.30, 0.30]], 2.0, 24), Colores.liso(Color("c98d2e"), 0.5), Transform3D(Basis(), Vector3(0.0, 0.30, 0.42)))
+				m.poner(Molde.tubo([[0.05, 0.21, 0.21], [0.06, 0.21, 0.21]], 2.0, 24), Colores.liso(Color("1b2a33"), 0.1, 0.4), Transform3D(Basis(), Vector3(0.0, 0.30, 0.42)))
+			else:
+				m.poner(Molde.bloque(Vector3(0.70, 0.16, 0.03), 5.0), Colores.liso(Color("e3dac2"), 0.7), Transform3D(Basis(), Vector3(0, 0.17, 0.69)))
+			angulo = Vector3(24, -26, 0)
 		&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"auricular", &"buff":
 			_de_operador(id, en)
 			return Vector3(-8, 142, 0)

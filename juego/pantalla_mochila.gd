@@ -18,7 +18,7 @@ const FONDO := Color("14181b")
 const LINEA := Color(0.55, 0.60, 0.62, 0.30)
 const SEGUNDOS_BALA := 0.38         ## meter o sacar una bala del cargador
 const SEGUNDOS_PLACA := 2.4
-const SIN_SITIO := "No hay espacio suficiente"
+const SIN_SITIO := Inventario.NO_CABE
 
 var juego: Principal
 var pestana := &"mochila"
@@ -112,6 +112,8 @@ func abrir(bulto: Inventario.Bulto = null) -> void:
 	elegido = null
 	_dedo = -1
 	_agarrado = null
+	_moviendo = false
+	_previo = []
 	corrido[&"equipo"] = 0.0
 	_viaje = {}
 	_parte = &""
@@ -181,19 +183,24 @@ func _avanzar_tarea(delta: float) -> void:
 
 
 ## Bala por bala hasta llenar, vaciar o quedarse sin sueltas. `cuantas` 1 es un solo toque.
-func meter_balas(o: Objeto, tipo: StringName, cuantas := 99) -> void:
+func meter_balas(o: Objeto, tipo: StringName, cuantas := 99, de: Objeto = null) -> void:
+	# `de`: la caja que se soltó encima, aunque esté en el suelo o en un cuerpo
+	if de != null and juego.inventario.contenedor_de(de) == null:
+		de = null
 	if not tipo in o.acepta():
 		avisar("Esas balas no son para eso", LED)
 	elif o.balas >= o.caben():
 		avisar("El cargador ya está lleno")
-	elif juego.inventario.sueltas(tipo) == 0:
+	elif de == null and juego.inventario.sueltas(tipo) == 0:
 		avisar("No te quedan balas %s sueltas" % Objeto.BALAS[tipo].nombre, AMBAR)
 	else:
 		empezar("Metiendo balas", minf(SEGUNDOS_BALA, 6.0 / o.caben()), func() -> void:
-			if juego.inventario.meter_bala(o, tipo):
+			if juego.inventario.meter_bala(o, tipo, de):
 				juego.sonar(&"clic", -8.0, 0.9 + o.balas * 0.06)
-			if cuantas > 1 and o.balas < o.caben() and juego.inventario.sueltas(tipo) > 0:
-				meter_balas(o, tipo, cuantas - 1))
+			var queda: bool = juego.inventario.contenedor_de(de) != null if de != null else juego.inventario.sueltas(tipo) > 0
+			if cuantas > 1 and o.balas < o.caben() and queda:
+				meter_balas(o, tipo, cuantas - 1, de)
+			_limpiar_bultos())
 
 
 func sacar_balas(o: Objeto, cuantas := 99) -> void:
@@ -309,7 +316,9 @@ func _ubicar() -> void:
 			lista.erase(&"a_la_espalda")
 			if en == juego.inventario.arnes:
 				lista.erase(&"soltar")
+				lista.erase(&"abrir")
 			else:
+				lista.erase(&"abrir")
 				lista.append(&"guardar")
 	if elegido == null:
 		_botones[&"hacer_ordenar"] = Rect2(_izquierda(), size.y - 80, 170, 62)
@@ -679,13 +688,10 @@ func _soltar(p: Vector2) -> void:
 	elif _corriendo:
 		pass
 	elif _moviendo and _agarrado != null:
-		var esquina := p - _agarre + Vector2.ONE * _celda * 0.5
-		var sitio := _celda_en(esquina)
 		var directo := _celda_en(p)
-		if not directo.is_empty() and (directo[0] as Contenedor).ranura != &"":
+		var sitio := _celda_en(p - _agarre + Vector2.ONE * _celda * 0.5)
+		if not directo.is_empty() and (sitio.is_empty() or sitio[0] != directo[0] or (directo[0] as Contenedor).ranura != &""):
 			sitio = directo
-		if sitio.is_empty():
-			sitio = _celda_en(p)
 		if sitio.is_empty() and ventana == null and _centro_libre().has_point(p) and _agarrado.dato("ranura") != null:
 			# Sobre el operador: se lo pone
 			if _agarrado.dato("ranura") == &"placa":
@@ -695,7 +701,7 @@ func _soltar(p: Vector2) -> void:
 		elif sitio.is_empty():
 			avisar("Suéltalo sobre una cuadrícula")
 		else:
-			mover(_agarrado, sitio[0], sitio[1], (_celda_en(p) if not _celda_en(p).is_empty() else sitio)[1])
+			mover(_agarrado, sitio[0], sitio[1], directo[1] if not directo.is_empty() and directo[0] == sitio[0] else sitio[1])
 	elif _agarrado != null:
 		# Dos toques seguidos en algo ajeno lo guardan
 		if elegido == _agarrado and _es_ajeno(_agarrado) and Time.get_ticks_msec() - _toque < 420:
@@ -731,73 +737,52 @@ func _celda_en(p: Vector2) -> Array:
 	return []
 
 
-## Lo lleva a esa celda: lo pone, lo apila, lo mete en una mochila abierta o lo gira si solo así entra.
+## Lo lleva a esa celda: lo pone, lo apila, lo mete en algo abierto, lo cambia por lo que hay ahí o lo gira si solo así entra.
+## Todo se decide en Inventario.trasladar, que o lo hace completo o no toca nada.
 func mover(o: Objeto, a: Contenedor, celda: Vector2i, bajo_dedo: Vector2i) -> bool:
-	var desde := juego.inventario.contenedor_de(o)
-	var bien := false
-	var otro := a.en(bajo_dedo)
-	if not a.buscado:
-		avisar("Primero termina de registrar")
-		return false
-	if desde == juego.inventario.arnes and a != desde and (otro == null or otro.dato("ranura") != desde.ranura):
-		avisar("El rifle se cambia por otro, no se quita", AMBAR)
-		return false
-	if a.ranura != &"":
-		if o.dato("ranura") != a.ranura:
-			avisar("Eso no va ahí", LED)
-			return false
-		if a.ranura != &"placa":
-			ponerse(o)
+	var inv := juego.inventario
+	var desde := inv.contenedor_de(o)
+	var r := inv.trasladar(o, a, celda, bajo_dedo)
+	_previo = []
+	match r.que:
+		&"placa":
+			poner_placa(o if a.ranura == &"placa" else r.otro, a if a.ranura == &"placa" else desde)
 			return true
-		poner_placa(o, a)
-		return true
-	if otro != null and otro != o and otro.caben() > 0 and o.tipo_de_caja() != &"":
-		elegido = otro
-		tipo_bala = o.tipo_de_caja()
-		meter_balas(otro, tipo_bala)
-		return true
-	if desde.ranura != &"" and otro != null and otro != o and otro.dato("ranura") == desde.ranura:
-		if desde.ranura != &"placa":
-			ponerse(otro)
+		&"recargar":
+			elegido = r.otro
+			tipo_bala = o.tipo_de_caja()
+			meter_balas(r.otro, tipo_bala, 99, o)
 			return true
-		poner_placa(otro, desde)
-		return true
-	if desde in [juego.inventario.torso, juego.inventario.espaldar]:
-		bien = juego.inventario.quitar_pieza(desde, a, celda)
-		juego.sonar(&"clic", -10.0, 0.9 if bien else 0.6)
-		if bien:
+		&"ranura":
+			juego.sonar(&"clic", -8.0 if r.bien else -10.0, 0.8 if r.bien else 0.6)
+			if r.bien:
+				var en := a if a.ranura != &"" else desde
+				avisar("%s: %s" % [en.nombre, r.otro.dato("nombre")], VERDE)
+				vestir()
+				elegido = null
+			else:
+				avisar(r.por, LED)
+			_limpiar_bultos()
+			return r.bien
+	juego.sonar(&"clic", -10.0, 0.9 if r.bien else 0.6)
+	if r.bien:
+		if r.que in [&"apilar", &"meter"]:
+			elegido = r.otro
+		if desde.ranura != &"":
 			vestir()
-		else:
-			avisar(_estorban() if juego.inventario.faltan > 0 else SIN_SITIO, LED)
-		return bien
-	if otro != null and otro != o and Contenedor._apilar(o, otro):
-		desde.quitar(o)
-		elegido = otro
-		bien = true
-	elif otro != null and otro != o and otro.dentro != null and not otro.plegado and not otro.dentro._se_contiene(o):
-		bien = otro.dentro.hueco(o).x >= 0 and otro.dentro.guardar(o)
-		if bien:
-			desde.quitar(o)
-			elegido = otro
 	else:
-		bien = a.cabe(o, celda)
-		if not bien and o.medida().x != o.medida().y:
-			o.girado = not o.girado
-			bien = a.cabe(o, celda)
-			if not bien:
-				o.girado = not o.girado
-		if bien:
-			if desde != a:
-				desde.quitar(o)
-			a.poner(o, celda)
-	if bien and desde.ranura != &"" and desde.ranura != &"placa":
-		vestir()
-	juego.sonar(&"clic", -10.0, 0.9 if bien else 0.6)
-	if not bien:
-		var solo_cargadores := a.bolsa_en(celda) == &"cargador" and not Contenedor.va_en(o, &"cargador")
-		avisar("Ahí solo van cargadores, munición o granadas" if solo_cargadores else SIN_SITIO, LED)
+		avisar(r.por, AMBAR if desde == inv.arnes else LED)
 	_limpiar_bultos()
-	return bien
+	return r.bien
+
+
+var _previo: Array = []             ## [qué, a dónde, celda, celda del dedo, resultado]: para no probar lo mismo en cada cuadro
+
+## Qué pasaría si lo sueltas ahí: la misma comprobación que al soltar, sin tocar nada.
+func pasaria(o: Objeto, a: Contenedor, celda: Vector2i, bajo: Vector2i) -> Dictionary:
+	if _previo.is_empty() or _previo[0] != o or _previo[1] != a or _previo[2] != celda or _previo[3] != bajo:
+		_previo = [o, a, celda, bajo, juego.inventario.trasladar(o, a, celda, bajo, true)]
+	return _previo[4]
 
 
 func _tocar(id: StringName) -> void:
@@ -860,16 +845,17 @@ func elegir_rapido(i: int) -> void:
 
 func _tomar_todo() -> void:
 	var quedan := 0
+	var inv := juego.inventario
+	var propia := inv.todo().any(func(p: Objeto) -> bool: return p.dentro == ventana)
 	for o: Objeto in ventana.objetos.duplicate():
-		if juego.inventario.todo().any(func(p: Objeto) -> bool: return p.dentro == ventana):
+		if propia:
 			# Es una mochila propia: vaciarla en el resto
-			if juego.inventario.mochila.guardar(o) or juego.inventario.chaleco.guardar(o) or juego.inventario.bolsillos.guardar(o):
-				ventana.quitar(o)
-			else:
-				quedan += 1
-		elif juego.inventario.guardar(o):
-			ventana.quitar(o)
+			for c: Contenedor in [inv.mochila, inv.chaleco, inv.bolsillos]:
+				if ventana.objetos.has(o):
+					inv.pasar(o, c)
 		else:
+			inv.pasar(o)
+		if ventana.objetos.has(o):
 			quedan += 1
 	avisar("Todo guardado" if quedan == 0 else "%s para %d cosas" % [SIN_SITIO, quedan], VERDE if quedan == 0 else LED)
 	_limpiar_bultos()
@@ -964,8 +950,7 @@ func hacer(accion: StringName) -> void:
 					vestir()
 				else:
 					avisar(_estorban() if inv.faltan > 0 else SIN_SITIO, LED)
-			elif inv.guardar(o):
-				c.quitar(o)
+			elif inv.pasar(o) > 0 and not c.objetos.has(o):
 				elegido = null
 				_limpiar_bultos()
 				if c.ranura != &"":
@@ -1215,6 +1200,8 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 				abajo = "%d/%d" % [o.balas, o.caben()]
 			elif o.dato("protege") != null or o.id == &"purificador":
 				abajo = "%d %%" % ceili(o.estado) if o.estado > 0.0 else ("ROTA" if o.id != &"purificador" else "GASTADO")
+				if not o.vacio():
+					abajo = "%d cosa%s" % [o.dentro.objetos.size(), "" if o.dentro.objetos.size() == 1 else "s"]
 			elif o.tipo_de_caja() != &"":
 				abajo = "%d balas" % o.cantidad
 			elif o.plegado:
@@ -1269,7 +1256,7 @@ func _dibujar_oculto(c: Contenedor, o: Objeto, caja: Rect2) -> void:
 		var a := Vector2(minf(k, caja.size.x), maxf(0, k - caja.size.x))
 		var b := Vector2(maxf(0, k - caja.size.y), minf(k, caja.size.y))
 		draw_line(caja.position + a, caja.position + b, Color(0, 0, 0, 0.22), 3)
-	if c.objetos.find(o) == c.vistos and buscando:
+	if not c.ocultos.is_empty() and c.ocultos[0] == o and buscando:
 		Iconos.lupa(self, caja.get_center(), 15, LETRA)
 		draw_arc(caja.get_center(), 30, -PI * 0.5, -PI * 0.5 + TAU * c.segundos / Contenedor.SEGUNDOS_POR_COSA, 32, NARANJA, 5, true)
 	else:
@@ -1306,26 +1293,43 @@ static func _centesimas(n: float) -> String:
 
 
 func _dibujar_arrastre() -> void:
+	var directo := _celda_en(_donde)
+	var sitio := _celda_en(_donde - _agarre + Vector2.ONE * _celda * 0.5)
+	if not directo.is_empty() and (sitio.is_empty() or sitio[0] != directo[0] or (directo[0] as Contenedor).ranura != &""):
+		sitio = directo
+	_borde_de_destino(sitio, directo)
+	_en_el_dedo()
+
+
+## Naranja donde va a quedar, rojo si no se puede. Es la misma cuenta que se hace al soltar.
+func _borde_de_destino(sitio: Array, directo: Array) -> void:
+	if sitio.is_empty():
+		return
 	var o := _agarrado
-	var arriba := _donde - _agarre
-	var sitio := _celda_en(arriba + Vector2.ONE * _celda * 0.5)
-	if not sitio.is_empty():
-		var c: Contenedor = sitio[0]
-		if c.ranura != &"":
-			for z: Array in _zonas:
-				if z[0] == c:
-					draw_rect(z[3], VERDE if o.dato("ranura") == c.ranura else LED, false, 3)
-			_foto(o, Rect2(arriba, Vector2(o.medida()) * _celda), 0.92)
-			return
-		var destino := Rect2((sitio[2] as Vector2) + Vector2(sitio[1] as Vector2i) * _celda, Vector2(o.medida()) * _celda)
-		var bajo := _celda_en(_donde)
-		var otro: Objeto = c.en(bajo[1]) if not bajo.is_empty() and bajo[0] == c else null
-		var va := c.cabe(o, sitio[1]) or (otro != null and otro != o and (otro.id == o.id and otro.cantidad < (o.dato("max") as int) or (otro.dentro != null and not otro.plegado)))
-		draw_rect(destino, Color(VERDE if va else LED, 0.24))
-		draw_rect(destino, VERDE if va else LED, false, 3)
-	var caja := Rect2(arriba, Vector2(o.medida()) * _celda)
+	var c: Contenedor = sitio[0]
+	var r := pasaria(o, c, sitio[1], directo[1] if not directo.is_empty() and directo[0] == c else sitio[1])
+	var color := NARANJA if r.bien else LED
+	if c.ranura != &"":
+		for z: Array in _zonas:
+			if z[0] == c:
+				draw_rect(z[3], color, false, 4)
+		return
+	var celda: Vector2i = r.celda if r.bien and (r.celda as Vector2i).x >= 0 else sitio[1]
+	var destino := Rect2((sitio[2] as Vector2) + Vector2(celda) * _celda, Vector2(r.medida if r.bien else o.medida()) * _celda)
+	for z: Array in _zonas:
+		if z[0] == c:
+			destino = destino.intersection(z[3])
+	draw_rect(destino, Color(color, 0.24))
+	draw_rect(destino, color, false, 4)
+
+
+func _en_el_dedo() -> void:
+	var o := _agarrado
+	var caja := Rect2(_donde - _agarre, Vector2(o.medida()) * _celda)
 	draw_rect(caja, Color(0.2, 0.22, 0.23, 0.55))
 	_foto(o, caja, 0.92)
+	if o.cantidad > 1:
+		_texto_der("×%d" % o.cantidad, caja.end - Vector2(6, 12), 18, LETRA, true)
 
 
 ## Mochila abierta o cosas del suelo. Va sobre el operador y nunca sobre el panel vital.
@@ -1342,7 +1346,7 @@ func _dibujar_ventana() -> void:
 			draw_style_box(_borde(Color(0.14, 0.16, 0.175, 1), LINEA, 2), _botones[id])
 	if _botones.has(&"ventana_buscar"):
 		_texto("PAUSA" if buscando else "BUSCAR", (_botones[&"ventana_buscar"] as Rect2).get_center(), 25, NARANJA)
-		var falta := (ventana.objetos.size() - ventana.vistos) * Contenedor.SEGUNDOS_POR_COSA - ventana.segundos
+		var falta := ventana.ocultos.size() * Contenedor.SEGUNDOS_POR_COSA - ventana.segundos
 		_texto_der("Buscar %s s" % _centesimas(maxf(0.0, falta)), Vector2(x.position.x - 8, marco.position.y + 32), 24, NARANJA)
 	_texto("TOMAR TODO", (_botones[&"ventana_todo"] as Rect2).get_center(), 25, LETRA if ventana.buscado else Color(LETRA, 0.35))
 

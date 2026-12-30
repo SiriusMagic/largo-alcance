@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,13 +25,13 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
 	Principal.con_guardias = false    # solo salen en su parte
 	Principal.campana = Campana.new()
-	Principal.en_base = "base" in partes or "tienda" in partes
+	Principal.en_base = "base" in partes or "tienda" in partes or "deposito" in partes or "salida" in partes
 	juego = (load("res://juego/principal.tscn") as PackedScene).instantiate()
 	root.add_child(juego)
 	await esperar(1.0)
@@ -58,6 +58,7 @@ func correr() -> void:
 			"heridas": await heridas()
 			"casas": await casas()
 			"selva": await selva()
+			"mover", "deposito", "salida": await Diecisiete.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -767,7 +768,9 @@ func mochila() -> void:
 	tocar_en(p, celda_de(p, caja, Vector2i(3, 2)))
 	revisar(rollo.celda == Vector2i(3, 2), "y tocar un hueco la lleva")
 	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(0, 0))
-	revisar(rollo.celda == Vector2i(3, 2) and p._aviso == PantallaMochila.SIN_SITIO, "encima de otra cosa: «%s»" % p._aviso)
+	print("        ", rollo.celda, rollo.girado, p._aviso)
+	revisar(ver_todo(caja) and caja.objetos.has(rollo), "encima de otra cosa se cambian de lugar si caben, sin encimarse")
+	arrastrar_celda(p, caja, rollo.celda, caja, Vector2i(3, 3))
 	# Plegar
 	var pesa := rollo.kilos()
 	var linterna: Objeto = inv.chaleco.objetos.filter(func(o: Objeto) -> bool: return o.id == &"linterna")[0]

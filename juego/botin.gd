@@ -54,7 +54,9 @@ static func de_enemigo(quien: Guardia, semilla: int) -> Contenedor:
 		var p := Objeto.nuevo(&"placa_ligera" if azar.randf() < 0.6 else &"placa_ceramica")
 		p.estado = 90.0 if quien.placa and quien.a_la_cabeza else (float(azar.randi_range(8, 25)) if quien.placa_rota else float(azar.randi_range(35, 55)))
 		c.guardar(p)
-	return _listo(c)
+	_listo(c)
+	c.a_simple_vista()
+	return c
 
 
 static func de_mueble(cual: StringName, semilla: int) -> Contenedor:
