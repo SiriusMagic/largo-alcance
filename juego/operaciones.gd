@@ -25,6 +25,8 @@ const LISTA := {
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 100000, "por_uno": false, "gente": "500 hombres, de 20 en 20",
 		"texto": "Doce civiles en un hospital rodeado. Aguanta un día entero: el reloj corre rápido. Cobras según cuántos queden a salvo. Adentro hay suministros."},
+	&"hospital_noche": {"nombre": "Última guardia", "clase": &"asedio", "tipo": "El hospital, de noche", "guardias": true, "noche": true, "pago": 130000, "por_uno": false, "gente": "68 hombres, de 8 a 12 a la vez",
+		"texto": "Cubre la evacuación de doce personas, aguanta el apagón y termina a oscuras, con la munición contada. Lleva visión nocturna y cuchillo."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
 const ATERRIZAJE := Vector2(-48, 572)
@@ -39,6 +41,7 @@ const BAJADAS := {
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
 	&"caceria": [Caceria.CAMPAMENTO, ATERRIZAJE, 1580.0],
 	&"protector": [Hospital.LUGAR, Hospital.LUGAR + Vector2(26, 46), 99999.0],
+	&"hospital_noche": [Hospital.LUGAR, Asedio.LZ, 99999.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
@@ -102,14 +105,14 @@ static func donde_esta_el_alijo(cual: StringName) -> Vector3:
 
 ## Dónde baja a recogerte: en el Mirador, salvo en los encargos que tienen su propio sitio.
 static func recogida(cual: StringName) -> Vector2:
-	return bajada(cual) if clase(cual) in [&"caceria", &"protector"] else Recogida.LUGAR
+	return bajada(cual) if clase(cual) == &"caceria" or clase(cual) in Hospital.EN else Recogida.LUGAR
 
 
 ## Cómo se llama a donde te recogen.
 static func salida(cual: StringName) -> String:
 	if clase(cual) == &"caceria":
 		return "sitio donde bajaste"
-	if clase(cual) == &"protector":
+	if clase(cual) in Hospital.EN:
 		return "frente del hospital"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
 

@@ -91,3 +91,130 @@ func toma_mochila_campo() -> void:
 	for k in 8:
 		await process_frame
 	await guardar("20-mochila")
+
+
+## La noche del hospital, momento por momento.
+func _en_la_noche(nombre: String, prepara: Callable) -> void:
+	await llegar(&"hospital_noche", 38.0, 700.0, 23 * 60)
+	Ajustes.primera = true
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(1.0)
+	await prepara.call(juego.encargo as Asedio)
+	juego.vida.salud = 100.0
+	juego.vida.sangra.clear()
+	juego.hud.aviso = ""
+	await esperar(0.2)
+	await guardar(nombre)
+
+
+func _parar(donde: Vector3, hacia: Vector3) -> void:
+	var j := juego.jugador
+	j.global_position = donde
+	j.velocity = Vector3.ZERO
+	var v := hacia - (donde + Vector3(0, 1.6, 0))
+	j.guinada = atan2(-v.x, -v.z)
+	j.cabeceo = atan2(v.y, Vector2(v.x, v.z).length())
+
+
+func _tierra(l: Vector2) -> Vector3:
+	return Vector3(l.x, juego.mundo.altura(l.x, l.y), l.y)
+
+
+func toma_noche_evacua() -> void:
+	await _en_la_noche("20-noche-1-evacuacion", func(e: Asedio) -> void:
+		e.decidido = true
+		e._contada = true
+		juego.escuadra.metas[&"medico_campo"] = e._pie_de_rampa() if is_instance_valid(juego.escuadra) else Vector3.ZERO
+		e._pasar(Asedio.Fase.EVACUA)
+		var p := _tierra(Asedio.LZ + Vector2(-17, -9))
+		_parar(p + Vector3(0, 0.1, 0), _tierra(Asedio.LZ) + Vector3(0, 2.0, 0))
+		await esperar(28.0)
+		juego.vida.salud = 100.0
+		_parar(p + Vector3(0, 0.1, 0), _tierra(Asedio.LZ) + Vector3(-3, 2.0, 0)))
+
+
+func toma_noche_radio() -> void:
+	await llegar(&"hospital_noche", 38.0, 700.0, 23 * 60)
+	Ajustes.primera = true
+	juego.campana.escuadra = [&"observador", &"medico_campo", &"operador_radio"]
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(1.0)
+	var e := juego.encargo as Asedio
+	e.reloj = 7.0
+	e.decidido = false
+	await esperar(0.6)
+	await guardar("20-noche-0-radio")
+
+
+func _con_gente(e: Asedio, n: int, r: float) -> void:
+	for g: Guardia in juego.patrullas.guardias.duplicate():
+		juego.patrullas._borrar(g)
+	var yo := juego.jugador.global_position
+	for i in n:
+		var a := juego.jugador.guinada + (i - (n - 1) * 0.5) * 0.17
+		var p := yo + Vector3(-sin(a), 0, -cos(a)) * (r + (i % 3) * 6.0)
+		e._quedan = n
+		var g := e._nace(Vector2(p.x, p.z))
+		g.linterna = i % 2 == 0
+		g.set_physics_process(false)
+		g.rotation.y = atan2(yo.x - p.x, yo.z - p.z) + PI + (0.35 if i % 4 == 0 else -0.25)
+
+
+func toma_noche_apagon() -> void:
+	await _en_la_noche("20-noche-2-linternas", func(e: Asedio) -> void:
+		e.decidido = true
+		e._pasar(Asedio.Fase.APAGON)
+		e._quedan = 0
+		var p := _tierra(Hospital.LUGAR + Vector2(-8, 24))
+		_parar(p + Vector3(0, 0.1, 0), _tierra(Hospital.LUGAR + Vector2(-20, 70)) + Vector3(0, 1.0, 0))
+		e._bengala = 99.0
+		_con_gente(e, 5, 30.0)
+		juego.patrullas.set_physics_process(false)
+		await esperar(0.8))
+
+
+func toma_noche_bengala() -> void:
+	await _en_la_noche("20-noche-3-bengala", func(e: Asedio) -> void:
+		e.decidido = true
+		e._pasar(Asedio.Fase.APAGON)
+		e._quedan = 0
+		var p := _tierra(Hospital.LUGAR + Vector2(-8, 24))
+		_parar(p + Vector3(0, 0.1, 0), _tierra(Hospital.LUGAR + Vector2(-20, 70)) + Vector3(0, 1.0, 0))
+		e._bengala = 99.0
+		_con_gente(e, 4, 44.0)
+		juego.patrullas.set_physics_process(false)
+		juego.patrullas.lanzar_bengala(p + Vector3(-9, 0, 26))
+		juego.patrullas.bengala.process_mode = Node.PROCESS_MODE_ALWAYS
+		juego.vida.sangra.clear()
+		await esperar(3.2))
+
+
+func toma_noche_escondido() -> void:
+	await _en_la_noche("20-noche-4-escondido", func(e: Asedio) -> void:
+		e.decidido = true
+		e._pasar(Asedio.Fase.SILENCIO)
+		e._quedan = 9
+		e._saldra = 99.0
+		var p: Vector3 = e.escondites[5][0]
+		_parar(p + Vector3(0, 0.3, 0), _tierra(Hospital.LUGAR) + Vector3(0, 2.0, 0))
+		juego.jugador.postura = Jugador.Postura.ACOSTADO
+		e._bengala = 99.0
+		await esperar(0.5)
+		_con_gente(e, 3, 12.0)
+		juego.hud._bajar_dedo(5, juego.hud._centro(&"acostarse"))
+		await esperar(4.0)
+		juego.hud._levantar_dedo(5)
+		await esperar(0.4))
+
+
+func toma_noche_adentro() -> void:
+	await _en_la_noche("20-noche-5-adentro", func(e: Asedio) -> void:
+		e.decidido = true
+		_parar(e.hospital.to_global(Vector3(-1.0, 0.1, 4.6)), e.hospital.to_global(Vector3(-9.0, 0.6, -3.0)))
+		await esperar(0.5)
+		await guardar("20-noche-5-con-luz")
+		e._pasar(Asedio.Fase.APAGON)
+		e._quedan = 0
+		await esperar(1.0))

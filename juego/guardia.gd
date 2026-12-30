@@ -641,7 +641,10 @@ func huir(de: Vector3, segundos: float) -> void:
 
 func _huir(delta: float) -> void:
 	_postura = 0
-	if _ir(_refugio, 5.4, delta, 6.0) or _reloj > _dura:
+	if _ir(_refugio, 6.0 if en_panico else 5.4, delta, 6.0) or _reloj > _dura:
+		if en_panico:
+			huir(jugador.global_position, 240.0)     # ya no vuelve
+			return
 		moral = 0.65
 		sospecha = 25.0
 		_pasar(Estado.PATRULLA)
@@ -695,6 +698,7 @@ func _mostrar(rapidez: float, delta: float) -> void:
 		_fina.animar(rapidez, delta, _postura)
 	elif _figura != null and _figura.visible:
 		_figura.apunta = estado == Estado.ALERTA
+		_figura.sin_fusil = en_panico
 		_figura.animar(rapidez, delta, _postura)
 	else:
 		_vaiven += rapidez * delta * 1.45

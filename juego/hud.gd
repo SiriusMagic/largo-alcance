@@ -582,8 +582,9 @@ func _ubicar_hoja() -> void:
 		return
 	if hoja == &"pastores":
 		var u := minf(1.0, size.y / 1080.0)
-		for i in 3:
-			_botones[juego.encargo.hoja_texto[2][i][0]] = Rect2(size.x * 0.5 + (i - 1.5) * 560 * u + 10 * u, size.y - _margen.y - 210 * u, 540 * u, 170 * u)
+		var n: int = juego.encargo.hoja_texto[2].size()
+		for i in n:
+			_botones[juego.encargo.hoja_texto[2][i][0]] = Rect2(size.x * 0.5 + (i - n * 0.5) * 560 * u + 10 * u, size.y - _margen.y - 210 * u, 540 * u, 170 * u)
 		return
 	if hoja == &"dejar":
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(40, 290), Vector2(330, 100))
@@ -883,7 +884,7 @@ func _draw() -> void:
 	var con_mira := jugador.vista == Jugador.Vista.MIRA
 	if guia != "" and jugador.con_lente() and not (con_mira and voz_texto != ""):
 		_cartel(guia, Vector2(size.x * 0.5, size.y - 40.0 if con_mira else _margen.y + 154.0), 28 if con_mira else 32, LETRA)
-	if aviso != "" and hoja != &"":
+	if aviso != "" and not hoja in [&"", &"pastores"]:
 		_cartel(aviso, Vector2(size.x * 0.5, _marco_hoja().end.y + 58), 34, aviso_color)
 	_voz()
 	if aviso != "" and hoja == &"":

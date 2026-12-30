@@ -284,7 +284,7 @@ static func _armas(j: Principal) -> Array[Dictionary]:
 	# Las que van en la mochila también se pueden sacar aquí mismo
 	var guardadas := armas_guardadas(j)
 	for i in mini(guardadas.size(), 3):
-		lista.append({"id": StringName("guardada_%d" % i), "texto": (Armeria.ARMAS[guardadas[i].id].breve as String), "dato": "en la mochila", "foto": guardadas[i].id, "viva": true})
+		lista.append({"id": StringName("guardada_%d" % i), "texto": (Armeria.ARMAS[guardadas[i].id].breve as String), "dato": "en la mochila" if guardadas[i] in j.inventario.todo() else "del caído", "foto": guardadas[i].id, "viva": true})
 	return lista
 
 
@@ -293,6 +293,12 @@ static func armas_guardadas(j: Principal) -> Array[Objeto]:
 	for o in j.inventario.todo():
 		if o.es_arma() and Armeria.ARMAS[o.id].ranura != &"filo":
 			lista.append(o)
+	# Y la del caído que tienes al lado
+	var b := j.inventario.bulto_cerca(j.jugador.global_position)
+	if b != null and b.cuerpo != &"":
+		for o in b.dentro.objetos:
+			if o.es_arma() and Armeria.ARMAS[o.id].ranura != &"filo":
+				lista.push_front(o)
 	return lista
 
 

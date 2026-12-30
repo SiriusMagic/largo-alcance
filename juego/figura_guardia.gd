@@ -32,6 +32,7 @@ var de_nieve := false      ## miliciano: parka y gorro de piel
 var apunta := false        ## con el fusil al hombro; si no, lo lleva bajo
 var con_placa := false     ## chaleco con placa, para reconocerlo con el telémetro
 var es_jefe := false       ## ropa clara y turbante blanco: se lo reconoce de lejos
+var sin_fusil := false     ## lo soltó y corre
 var _alzado := 0.0
 
 
@@ -233,7 +234,7 @@ static func hacer_carabina() -> Node3D:
 
 func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada := Vector2.ZERO) -> void:
 	super(rapidez, delta, postura, ladear, mirada)
-	_rifle_manos.visible = true
+	_rifle_manos.visible = not sin_fusil
 	_rifle_espalda.visible = false
 	_aparato.visible = false
 	_alzado = lerpf(_alzado, 1.0 if apunta else 0.0, 1.0 - exp(-6.0 * delta))

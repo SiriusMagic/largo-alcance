@@ -9,7 +9,8 @@ var juego: Principal
 
 func _init(de: Object) -> void:
 	t = de
-	juego = t.juego
+	if is_instance_valid(t.juego):
+		juego = t.juego
 
 
 func _abrir(operacion: StringName, base := false, cambia := Callable()) -> void:

@@ -217,7 +217,7 @@ func _ready() -> void:
 	if en_encargo() and not campana.escuadra.is_empty():
 		escuadra = Escuadra.new()
 		escuadra.juego = self
-		escuadra.de_noche = de_noche()
+		escuadra.de_noche = de_noche() or encargo is Asedio
 		add_child(escuadra)
 	hud.juego = self
 	hud.blancos = blancos
@@ -997,6 +997,11 @@ func volver_a_base(a_salvo: bool) -> void:
 			campana.confianza[quien] = mini(5, campana.confianza.get(quien, 0) + 1)
 	while inventario.gastar(&"radio"):
 		pass
+	if datos.guardias:
+		campana.temor = false             # el miedo dura una misión
+	if encargo != null:
+		encargo.al_volver(cumplio)
+		campana.informe["insignia"] = "Leyenda Fantasma" if campana.temor else ""
 	campana.anotar("%s: %s" % [datos.nombre, "cumplida" if cumplio else ("abortada" if urgente else "de vuelta" if a_salvo else "abandonada")], pago + por_reportes)
 	campana.guardar()
 	foto = ""
@@ -2525,7 +2530,7 @@ func _al_tocar(id: StringName) -> void:
 		&"armamento":
 			_abrir(&"")
 			_abrir_mochila(null)
-		&"soltar", &"atar", &"abatir":
+		&"soltar", &"atar", &"abatir", &"escolta_medico", &"escolta_radio", &"escolta_nadie":
 			if hud.hoja == &"pastores" and encargo != null:
 				encargo.responder(id)
 		&"dejar":
@@ -3345,6 +3350,7 @@ func sacar_guardada(i: int) -> void:
 	if i >= hay.size():
 		return
 	var o := hay[i]
+	var de_un_caido := not o in inventario.todo()
 	var en := inventario.pistolera
 	if Armeria.ARMAS[o.id].ranura != &"pistola":
 		en = inventario.arnes if inventario.arnes.objetos.is_empty() else inventario.colgada
@@ -3356,7 +3362,7 @@ func sacar_guardada(i: int) -> void:
 	arma = &"manos"
 	empunar(&"pistola" if en == inventario.pistolera else (&"rifle" if en == inventario.arnes else &"larga"))
 	_cambio = 1.6                        # abrir la mochila toma su tiempo
-	hud.avisar("%s: la sacaste de la mochila" % (Armeria.ARMAS[o.id].breve as String), Hud.LETRA, 2.5)
+	hud.avisar("%s: %s. Tiene %d balas" % [Armeria.ARMAS[o.id].breve, "la tomaste del caído" if de_un_caido else "la sacaste de la mochila", o.balas], Hud.LETRA, 3.0)
 
 
 ## Las armas a la espalda y a la funda: las manos quedan libres.

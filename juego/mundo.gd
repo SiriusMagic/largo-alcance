@@ -106,7 +106,7 @@ const CASAS: Array = [
 func _casas_abiertas() -> void:
 	for i in CASAS.size():
 		abrir_casa(_sitio_llano(CASAS[i][0], 64.0 if i == 0 else 26.0), CASAS[i][1], CASAS[i][2], CASAS[i][3], i + 1)
-	if encargo == &"protector":
+	if encargo in Hospital.EN:
 		var h := Hospital.new()
 		h.asentar(self)
 		add_child(h)
@@ -476,7 +476,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo == &"protector" and p.distance_to(Hospital.LUGAR) < 62.0):
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 62.0):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []

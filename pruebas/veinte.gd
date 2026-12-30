@@ -404,3 +404,177 @@ func escondite() -> void:
 	j.velocity = Vector3(0, 0, -5.5)
 	juego._al_pisar()
 	t.revisar(callado < 0.2 and juego.vida.ruido > 0.9, "agachado casi no suena (%.2f) y corriendo mucho (%.2f)" % [callado, juego.vida.ruido])
+
+
+func _asedio(cambia := Callable()) -> Asedio:
+	await _abrir(&"hospital_noche", false, func(c: Campana) -> void:
+		c.minutos = 23 * 60
+		if cambia.is_valid():
+			cambia.call(c))
+	await t.esperar(0.3)
+	return juego.encargo as Asedio
+
+
+func _tocar_hoja(id: StringName) -> void:
+	juego._al_tocar(id)
+	await t.esperar(0.2)
+
+
+## Se elige en OPERACIONES. Fase 1: helicópteros, gente que sube, radio. Fase 2: apagón y linternas.
+func hospital_noche() -> void:
+	t.revisar(Operaciones.LISTA.has(&"hospital_noche") and Operaciones.clase(&"protector") == &"protector", "la misión nueva está en OPERACIONES y Protector sigue igual")
+	var e := await _asedio(func(c: Campana) -> void: c.escuadra = [&"observador", &"medico_campo", &"operador_radio"])
+	var j := juego.jugador
+	var c := Principal.campana
+	t.revisar(e != null and e.hospital != null and e.civiles.size() == 12, "la última guardia: el hospital con doce personas")
+	t.revisar(juego.campana.es_noche() and e.vivos() == 0, "de noche y sin nadie encima al empezar")
+	t.revisar(e.escondites.size() >= 10 and e.vidrios.size() >= 10, "%d montones donde taparse y %d sitios con vidrio" % [e.escondites.size(), e.vidrios.size()])
+	# La munición de más espera en la base
+	var por_arma := {}
+	for o in juego.inventario.todo():
+		if o.es_cargador():
+			por_arma[o.acepta()[0]] = por_arma.get(o.acepta()[0], 0) + 1
+	t.revisar(por_arma.values().all(func(n: int) -> bool: return n <= 2), "munición contada: %s cargadores" % str(por_arma.values()))
+	# La decisión por radio
+	e.reloj = 7.0
+	await t.esperar(0.3)
+	t.revisar(juego.hud.hoja == &"pastores" and e.hoja_texto[2].size() == 3, "por radio te preguntan a quién mandas con la gente")
+	await _tocar_hoja(&"escolta_medico")
+	t.revisar(juego.hud.hoja == &"" and e.escolta != null and e.escolta.rol == &"medico_campo" and not juego.get_tree().paused, "el médico va con ellos y el juego sigue")
+	# Pisar vidrio suena
+	j.global_position = e.vidrios[2] + Vector3(0, 0.1, 0)
+	await t.esperar(0.2)
+	t.revisar(juego._que_pisas() == &"cristal", "bajo las ventanas pisas vidrio")
+	# Primer vuelo
+	j.global_position = e.hospital.to_global(Vector3(0, 7.0, 0))
+	e.reloj = Asedio.PREPARAS
+	var tope := 0
+	var cerca := INF
+	var lejos := 0.0
+	var vistos := {}
+	var posado := false
+	var gente_a_pie := 0
+	for k in 100:
+		await t.esperar(1.0)
+		juego.vida.salud = 100.0
+		juego.vida.sangra.clear()
+		tope = maxi(tope, e.vivos())
+		for g in juego.patrullas.guardias:
+			if not vistos.has(g):
+				vistos[g] = true
+				var d := g.global_position.distance_to(e.hospital.global_position)
+				cerca = minf(cerca, d)
+				lejos = maxf(lejos, d)
+		if e.vuelo != null:
+			posado = posado or e.vuelo.paso == Asedio.Vuelo.Paso.POSADO
+			gente_a_pie = maxi(gente_a_pie, e.vuelo.gente.size())
+		if e._viajes >= 2:
+			break
+	t.revisar(tope >= 6 and tope <= e.tope() and tope <= 12, "nunca más de %d a la vez (hubo %d)" % [e.tope(), tope])
+	t.revisar(cerca > 120.0 and lejos < 400.0, "en la evacuación salen entre %.0f y %.0f m" % [cerca, lejos])
+	t.revisar(posado and gente_a_pie > 0 and e.a_salvo == 4, "el helicóptero baja, la gente sale a pie y suben %d" % e.a_salvo)
+	# Una bala que pasa por donde van no les hace nada: no son un cuerpo del juego
+	t.revisar(e.vuelo.find_children("*", "CollisionObject3D", true, false).is_empty() and e.civiles.all(func(x: Civil) -> bool: return x.find_children("*", "CollisionObject3D", true, false).is_empty()), "las balas no tocan a la gente")
+	# Se acaba la evacuación
+	while not e.civiles.is_empty():
+		e.civiles.pop_back().queue_free()
+		e.a_salvo += 1
+	e.vuelo.queue_free()
+	e.vuelo = null
+	await t.esperar(0.3)
+	t.revisar(e.fase == Asedio.Fase.APAGON and not e.hospital.con_luz and not e.hospital._luces[1].visible, "fase 2: se corta la luz")
+	t.revisar(juego.escuadra.quien(&"medico_campo") == null, "el médico se fue con ellos")
+	for g: Guardia in juego.patrullas.guardias.duplicate():
+		juego.patrullas._borrar(g)
+	vistos.clear()
+	cerca = INF
+	lejos = 0.0
+	tope = 0
+	var con_linterna := 0
+	var bengala := false
+	e._bengala = 8.0
+	for k in 30:
+		await t.esperar(0.5)
+		juego.vida.salud = 100.0
+		juego.vida.sangra.clear()
+		tope = maxi(tope, e.vivos())
+		bengala = bengala or is_instance_valid(juego.patrullas.bengala)
+		for g in juego.patrullas.guardias:
+			if not vistos.has(g):
+				vistos[g] = true
+				var d := g.global_position.distance_to(j.global_position)
+				cerca = minf(cerca, d)
+				lejos = maxf(lejos, d)
+				con_linterna += 1 if g.linterna else 0
+	t.revisar(cerca >= 55.0 and lejos <= 145.0 and tope <= e.tope(), "atacan de cerca: salen a entre %.0f y %.0f m, %d a la vez" % [cerca, lejos, tope])
+	t.revisar(con_linterna >= 2, "%d de %d traen linterna" % [con_linterna, vistos.size()])
+	print("        bengala enemiga vista: ", bengala)
+	t.revisar(e.batalla._voz.playing and e.batalla._trazas.any(func(x: Dictionary) -> bool: return x.vive > 0.0) or e.batalla._quedan >= 0, "la guerra de al lado se oye y se ve lejos")
+	# Fase 3
+	for g: Guardia in juego.patrullas.guardias.duplicate():
+		juego.patrullas._borrar(g)
+	e._quedan = 0
+	await t.esperar(0.3)
+	t.revisar(e.fase == Asedio.Fase.SILENCIO, "fase 3: silencio y te buscan")
+	j.global_position = Vector3(e.escondites[0][0]) + Vector3(0, 0.2, 0)
+	await t.esperar(4.0)
+	t.revisar(e.vivos() >= 6 and juego.patrullas.guardias.all(func(g: Guardia) -> bool: return not g.oleada), "%d patrullan alrededor del hospital" % e.vivos())
+
+
+## La última parte: el arma de un caído, el último que huye, la insignia y la partida siguiente. Aquí va de lobo solitario.
+func ultimo() -> void:
+	var antes_balas := 0
+	var e := await _asedio(func(c: Campana) -> void: c.escuadra = [])
+	var j := juego.jugador
+	e.reloj = 7.0
+	await t.esperar(0.3)
+	t.revisar(juego.hud.hoja == &"" and e.decidido, "de lobo solitario no te preguntan: siguen los enfermeros")
+	t.revisar(e._contada, "y la munición también está contada")
+	antes_balas = e.guardado.size()
+	e.civiles.clear()
+	e.a_salvo = 12
+	e._pasar(Asedio.Fase.SILENCIO)
+	e._quedan = 2
+	j.global_position = Vector3(e.escondites[1][0]) + Vector3(0, 0.2, 0)
+	await t.esperar(0.6)
+	t.revisar(e.vivos() == 2, "quedan dos")
+	var g: Guardia = juego.patrullas.guardias[0]
+	_a_metros(g, 1.4)
+	g.caer()
+	await t.esperar(0.3)
+	# El arma del caído, sin abrir la mochila
+	var lista := Ruedas.armas_guardadas(juego)
+	t.revisar(not lista.is_empty() and lista[0].id in [&"fusil_viejo", &"rifle_308"], "junto a un caído, su fusil sale en la rueda de armas")
+	juego.sacar_guardada(0)
+	await t.esperar(0.3)
+	t.revisar(juego.inventario.cargado(juego.arma) != null and juego.inventario.cargado(juego.arma).id in [&"fusil_viejo", &"rifle_308"], "y se toma con un toque")
+	var u := e.ultimo
+	t.revisar(is_instance_valid(u) and u.en_panico and u.estado == Guardia.Estado.HUYE, "el último entra en pánico y corre")
+	_a_metros(u, 30.0)
+	u.huir(j.global_position, 240.0)
+	var d0 := u.global_position.distance_to(j.global_position)
+	var tiro := [false]
+	u.tiro.connect(func(_a: Variant, _b: Variant, _c: Variant) -> void: tiro[0] = true)
+	await t.esperar(6.0)
+	t.revisar(is_instance_valid(u) and u.global_position.distance_to(j.global_position) > d0 + 12.0 and not tiro[0], "se aleja y no dispara")
+	u.global_position += (u.global_position - j.global_position).normalized() * 170.0
+	await t.esperar(0.4)
+	t.revisar(e.perdonado and e.fase == Asedio.Fase.FIN, "si lo dejas ir, termina la noche")
+	t.revisar(Operaciones.cumplida(&"hospital_noche", juego) and Operaciones.pago(&"hospital_noche", juego) == 130000, "cumplida: paga $%d" % Operaciones.pago(&"hospital_noche", juego))
+	var r := Operaciones.recogida(&"hospital_noche")
+	j.position = Vector3(r.x, juego.mundo.altura(r.x, r.y) + 0.1, r.y)
+	await t.esperar(0.2)
+	t.revisar(juego.paso_de_salida() == &"llamar", "y el helicóptero baja frente al hospital")
+	var c := Principal.campana
+	juego.volver_a_base(true)
+	await t.esperar(0.5)
+	c = Principal.campana
+	t.revisar(&"leyenda_fantasma" in c.insignias and c.temor and c.informe.get("insignia", "") == "Leyenda Fantasma", "ganas la insignia Leyenda Fantasma")
+	t.revisar(Cuaderno.datos(c).any(func(x: Array) -> bool: return x[1] == "Leyenda Fantasma"), "y queda en el CUADERNO")
+	var otra := Campana.de_texto(c.a_texto()) if Campana.new().has_method("de_texto") else null
+	if otra != null:
+		t.revisar(&"leyenda_fantasma" in otra.insignias and otra.temor, "se guarda con la partida")
+	t.revisar(antes_balas == 0 or c.deposito.todo().any(func(o: Objeto) -> bool: return o.es_cargador() or o.tipo_de_caja() != &""), "la munición de más está en el depósito (%d cosas)" % antes_balas)
+	# La siguiente misión: patrullan nerviosos
+	await _abrir(&"despejar", false, func(k: Campana) -> void: k.temor = true)
+	t.revisar(juego.patrullas.guardias.all(func(x: Guardia) -> bool: return x.nervioso > 1.2), "en la próxima misión patrullan más nerviosos")

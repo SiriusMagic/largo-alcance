@@ -277,10 +277,14 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	g.preparar(ruta, semilla)
 	g.variante = semilla
 	g.de_nieve = principal.mundo.nevado
+	if principal.campana.temor:
+		# Oyeron hablar de ti: caminan más rápido, paran menos y miran más
+		g.nervioso = 1.4
+		g.vista = 1.12
 	guardias.append(g)
 	g.vio.connect(func(quien: Guardia) -> void:
 		_desde_que_vieron = 0.0
-		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
+		if quien.oleada and (principal.descubierto or principal.encargo is Protector or principal.encargo is Asedio):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
 		principal.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)
@@ -683,6 +687,8 @@ func _pedir_bengala(oyeron: Array[Guardia], lugar: Vector3) -> void:
 
 
 func lanzar_bengala(donde: Vector3) -> void:
+	if is_instance_valid(bengala):
+		return                            # ya hay una arriba
 	_encender(donde, Bengala.DE_ELLOS)
 	principal.sonar(&"bengala", -9.0, 0.9)
 	principal.hud.avisar("¡Bengala! Quieto o fuera de la luz", Hud.AMBAR, 4.0)

@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -66,7 +66,7 @@ func correr() -> void:
 			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca": await Diecisiete.new(self).call(parte)
 			"panel", "sentir", "lluvia", "pausa", "bajada", "soldado": await Dieciocho.new(self).call(parte)
 			"ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector": await Diecinueve.new(self).call(parte)
-			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite": await Veinte.new(self).call(parte)
+			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo": await Veinte.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()

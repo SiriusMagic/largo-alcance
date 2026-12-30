@@ -916,7 +916,7 @@ func _mapa_mision(caja: Rect2) -> void:
 		marcas.append([Vector2(-190, 120), "Aldea", LED])
 		if _c.operacion == &"caceria":
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje y salida", LETRA], [Caceria.CAMPAMENTO, "Jefe", LED]])
-		elif _c.operacion == &"protector":
+		elif Operaciones.clase(_c.operacion) in Hospital.EN:
 			marcas.append([Hospital.LUGAR, "Hospital", VERDE])
 		elif noche:
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro, 2 km", NARANJA], [Operaciones.JEFE, "Objetivo", LED]])
@@ -925,7 +925,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
-	if hay and not noche and not _c.operacion in [&"caceria", &"protector"]:
+	if hay and not noche and _c.operacion != &"caceria" and not Operaciones.clase(_c.operacion) in Hospital.EN:
 		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])
@@ -1157,7 +1157,7 @@ func _informe() -> void:
 		_texto_en(i.nombre, marco.position + Vector2(36, 128), 34, LETRA)
 		_texto_der("CUMPLIDA" if bien else ("ABORTADA, A SALVO" if i.get("abortada", false) else "DE VUELTA" if i.salvo else "ABANDONADA"), marco.position + Vector2(marco.size.x - 36, 128), 30, VERDE if bien else (AMBAR if i.salvo else LED))
 		var y := marco.position.y + 186
-		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), dolares(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % dolares(i.pago)], ["Perdiste", "%d cosa%s que recogiste" % [i.get("perdido", 0), "" if i.get("perdido", 0) == 1 else "s"]]].filter(func(f: Array) -> bool: return f[0] != "Perdiste" or i.get("perdido", 0) > 0):
+		for f: Array in [["Objetivo", i.avance], ["Disparos", "%d, con %d impactos" % [i.disparos, i.impactos]], ["Te descubrieron", "Sí" if i.descubierto else "No"], ["Confirmó Charlie Bravo", "%d abatidos  •  +%s" % [i.get("reportados", 0), dolares(i.get("por_reportes", 0))]], ["En el valle", "%d min" % i.minutos], ["Pago", "+%s" % dolares(i.pago)], ["Perdiste", "%d cosa%s que recogiste" % [i.get("perdido", 0), "" if i.get("perdido", 0) == 1 else "s"]], ["Insignia", i.get("insignia", "")]].filter(func(f: Array) -> bool: return f[1] != "" and (f[0] != "Perdiste" or i.get("perdido", 0) > 0)):
 			_texto_en(f[0], Vector2(marco.position.x + 36, y), 27, APAGADO)
 			_texto_der(f[1], Vector2(marco.end.x - 36, y), 28, VERDE if f[0] == "Pago" and i.pago > 0 else LETRA)
 			y += 48

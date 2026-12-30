@@ -7,6 +7,7 @@ const CABEN_BAJAS := 400
 const CABEN_OPERACIONES := 120
 const LUGAR := {&"valle": "Afganistán", &"selva": "Amazonas", &"nieve": "Paso helado"}
 const DONDE: Array[String] = ["Al cuerpo", "A la cabeza", "Por la espalda", "Explosión"]
+const INSIGNIAS := {&"leyenda_fantasma": "Leyenda Fantasma"}
 enum En { CUERPO, CABEZA, FILO, EXPLOSION }
 
 
@@ -87,4 +88,5 @@ static func datos(c: Campana) -> Array:
 		["Arma con más bajas", "%s • %d" % [arma(preferida), por[preferida]] if preferida != &"" else "—"],
 		["Disparos", Hud.miles(tiros)], ["Puntería", "%d %%" % roundi(100.0 * minf(1.0, (k.get("aciertos", 0) as float) / tiros)) if tiros > 0 else "—"],
 		["Operaciones cumplidas", Hud.miles(maxi(k.get("cumplidas", 0), c.cuentas.get(&"cumplidas", 0)))], ["De ellas, como lobo solitario", Hud.miles(k.get("solo", 0))],
+		["Insignias", ", ".join(c.insignias.map(func(i: StringName) -> String: return INSIGNIAS.get(i, "")))  if not c.insignias.is_empty() else "—"],
 		["Ganado en encargos", "$%s" % Hud.miles(k.get("ganado", 0))], ["Tiempo en misión", "%d h %02d min" % [k.get("minutos", 0) / 60, k.get("minutos", 0) % 60]], ["Días desde que empezaste", str(c.dia())]]

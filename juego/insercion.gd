@@ -93,7 +93,7 @@ func _entregar() -> void:
 	juego.hud.visible = true
 	juego.hud.soltar_todo()
 	juego.jugador.camara_activa().make_current()
-	juego.hud.avisar("Entra al hospital y sube a la azotea por la escalera de afuera" if juego.encargo is Protector else "El objetivo está al norte, a %s km: busca desde dónde verlo" % Hud.decimal(juego.falta_al_objetivo() / 1000.0), Hud.LETRA, 6.0)
+	juego.hud.avisar(juego.encargo.bienvenida() if juego.encargo != null and juego.encargo.bienvenida() != "" else "El objetivo está al norte, a %s km: busca desde dónde verlo" % Hud.decimal(juego.falta_al_objetivo() / 1000.0), Hud.LETRA, 6.0)
 
 
 func _input(evento: InputEvent) -> void:

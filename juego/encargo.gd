@@ -30,6 +30,7 @@ static func de(j: Principal) -> Encargo:
 	match Operaciones.clase(j.campana.operacion):
 		&"caceria": return Caceria.new()
 		&"protector": return Protector.new()
+		&"asedio": return Asedio.new()
 	return null
 
 
@@ -44,6 +45,16 @@ func avance() -> Array:
 
 func guia() -> String:
 	return ""
+
+
+## Lo primero que se lee al bajar del helicóptero. Vacío: lo de siempre.
+func bienvenida() -> String:
+	return ""
+
+
+## Al volver a la base, termine como termine.
+func al_volver(_cumplio: bool) -> void:
+	pass
 
 
 ## Cuánto se cobra, de 0 a 1.

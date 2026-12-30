@@ -1,14 +1,18 @@
 class_name Hospital
 extends Casa
-## El hospital del encargo Protector: planta baja con camas y gente, un piso cerrado encima y la azotea con parapeto, a la que se
+## El hospital de los encargos Protector y Última guardia: planta baja con camas y gente, un piso cerrado encima y la azotea con parapeto, a la que se
 ## sube por la escalera de afuera. El frente mira hacia +Z. Todo cuelga de una losa a nivel.
 
 const LUGAR := Vector2(172, 852)
+const EN: Array[StringName] = [&"protector", &"asedio"]      ## las clases de encargo que lo ponen en el valle
 const TAMANO := Vector3(24.0, 6.9, 14.0)
 const PLANTA := 3.4                       ## alto de cada piso
 const CIVILES := 12
 const ESCALERA := 1.7                     ## ancho
 
+var con_luz := true
+var _luces: Array[OmniLight3D] = []
+var _tubos := StandardMaterial3D.new()
 var losa := 0.0                           ## alto del piso en el mundo
 var suministros := Vector3.ZERO
 var camas: Array[Transform3D] = []
@@ -192,7 +196,7 @@ func _sala(w: float, f: float) -> void:
 	# Columnas y luces
 	for x: float in [-6.0, 0.0, 6.0]:
 		_muro(Vector3(x - 0.2, 0, -0.2), Vector3(x + 0.2, PLANTA, 0.2), Colores.liso(_color, 0.9), &"hormigon", true)
-	var blanca := StandardMaterial3D.new()
+	var blanca := _tubos
 	blanca.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	blanca.albedo_color = Color("fff3d6")
 	for x: float in [-8.0, 3.0]:
@@ -203,6 +207,7 @@ func _sala(w: float, f: float) -> void:
 		luz.omni_range = 11.0
 		luz.position = Vector3(x, PLANTA - 0.6, 0)
 		add_child(luz)
+		_luces.append(luz)
 	# La caja de suministros, a la izquierda de la puerta
 	var caja := Vector3(-w + 2.4, 0, 2.6)
 	_chocar(Vector3(1.6, 0.8, 0.9), Transform3D(Basis(), caja + Vector3(0, 0.4, 0)))
@@ -210,6 +215,17 @@ func _sala(w: float, f: float) -> void:
 	_molde.poner(Molde.bloque(Vector3(1.66, 0.08, 0.96), 14.0), Colores.liso(Color("3f472e"), 0.7), Transform3D(Basis(), caja + Vector3(0, 0.76, 0)))
 	_bloque(Vector3(0.7, 0.16, 0.02), caja + Vector3(0, 0.40, 0.46), Colores.liso(Color("d0c27a"), 0.7))
 	suministros = to_global(caja + Vector3(0, 0.5, 0))
+
+
+## Se corta la luz: queda una sola, roja y débil, para no chocar con las camas.
+func apagar() -> void:
+	con_luz = false
+	_tubos.albedo_color = Color("2c2a26")
+	for i in _luces.size():
+		_luces[i].visible = i == 0
+	_luces[0].light_color = Color(1.0, 0.20, 0.12)
+	_luces[0].light_energy = 0.7
+	_luces[0].omni_range = 9.0
 
 
 ## Un letrero propio: una H y una franja verde.

@@ -73,6 +73,10 @@ func _surtir() -> void:
 	c.buscado = true
 
 
+func bienvenida() -> String:
+	return "Entra al hospital y sube a la azotea por la escalera de afuera"
+
+
 func a_salvo() -> int:
 	return civiles.filter(func(c: Civil) -> bool: return c.visible).size()
 
