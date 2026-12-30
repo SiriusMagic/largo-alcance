@@ -38,6 +38,7 @@ func toma_curar() -> void:
 
 func toma_cama() -> void:
 	await _listo()
+	poner(Vector2(0, 1088), Vector2(0, 1070))
 	juego.jugador.cabeceo = -0.5
 	juego.inventario.guardar(Objeto.nuevo(&"saco"))
 	await _con(&"colchoneta")
@@ -72,21 +73,27 @@ func toma_campo() -> void:
 	juego._al_tocar(&"mira")
 	await esperar(0.5)
 	# Un tiro a una roca
-	var piedra := Vector4.ZERO
+	j.position = Vector3(0, juego.mundo.altura(0, 1040) + 0.2, 1040)
+	await esperar(0.5)
+	var meta := Vector3.INF
 	for c: Vector2i in juego.mundo._piedras:
 		for r: Vector4 in juego.mundo._piedras[c]:
-			var d := Vector3(r.x, r.y, r.z).distance_to(j.ojos())
-			if r.w > 1.6 and d > 60.0 and d < 160.0 and r.w > piedra.w:
-				var g := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(j.ojos(), Vector3(r.x, r.y + r.w * 0.3, r.z), 1))
-				if not g.is_empty() and (g.position as Vector3).distance_to(Vector3(r.x, r.y, r.z)) < r.w + 0.3:
-					piedra = r
-	if piedra != Vector4.ZERO:
-		j.mirar_a(Vector3(piedra.x, piedra.y + piedra.w * 0.3, piedra.z))
-		await esperar(0.6)
+			var p := Vector3(r.x, r.y + r.w * 0.35, r.z)
+			var d := p.distance_to(j.ojos())
+			if r.w < 1.0 or d < 40.0 or d > 330.0:
+				continue
+			var g := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(j.ojos(), p, 1))
+			if not g.is_empty() and juego.mundo.es_roca(g.position, g.normal, g.collider) and d < meta.distance_to(j.ojos()):
+				meta = p
+	print("roca a ", meta.distance_to(j.ojos()))
+	if meta != Vector3.INF:
+		j.mirar_a(meta)
+		await esperar(0.4)
 		juego._al_tocar(&"mira")
 		await esperar(0.8)
+		j.mirar_a(meta)
 		juego.disparar()
-		await esperar(2.2)
+		await esperar(2.4)
 
 
 func toma_base() -> void:

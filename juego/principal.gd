@@ -1500,7 +1500,7 @@ func tender(o: Objeto) -> bool:
 	var fondo := (pie - punta).normalized()
 	var ancho := hacia.x
 	ancho.y = ((piso.call(pie + hacia.x * 0.3) as float) - (piso.call(pie - hacia.x * 0.3) as float)) / 0.6
-	if absf(pie.y - punta.y) > 0.75 or absf(ancho.y) > 0.5 or absf(pie.y - jugador.global_position.y) > 0.8:
+	if absf(pie.y - punta.y) > 1.05 or absf(ancho.y) > 0.6 or absf(pie.y - jugador.global_position.y) > 0.8:
 		hud.avisar("Aquí no: busca un sitio más plano", Hud.AMBAR, 2.5)
 		return false
 	var lleva: Array[Objeto] = []
