@@ -1768,7 +1768,8 @@ func _dibujar_mapa() -> void:
 	var selva := juego.mundo.selva != null
 	# De noche se llega desde el sur: ahí se ve el valle entero
 	var todo := juego.campana.operacion == &"infiltrar"
-	var largo := TerrenoDatos.LARGO * TerrenoDatos.CELDA if todo else (1200.0 if selva else TerrenoDatos.MITAD * 2.0)
+	var encargo := juego.en_encargo()
+	var largo := TerrenoDatos.LARGO * TerrenoDatos.CELDA if todo else (2500.0 if selva else (TerrenoDatos.MITAD + 2500.0 if encargo else TerrenoDatos.MITAD * 2.0))
 	var por_metro := lado / largo
 	# Lo que se ve: el valle entero o, en la selva, solo donde se juega
 	var esquina := Vector2(-600, 100) if selva else Vector2.ONE * -TerrenoDatos.MITAD
@@ -1790,6 +1791,18 @@ func _dibujar_mapa() -> void:
 			draw_circle(p, 9, NEGRO)
 			draw_circle(p, 7, d[2])
 			_texto_en(d[1], p + Vector2(15, 0), 22, LETRA, true)
+	if encargo and not todo:
+		var baja := Operaciones.bajada(juego.campana.operacion)
+		var p: Vector2 = a_mapa.call(Vector3(baja.x, 0, baja.y))
+		draw_circle(p, 9, NEGRO)
+		draw_circle(p, 7, LETRA)
+		_texto_en("Aterrizaje", p + Vector2(15, 0), 22, LETRA, true)
+		if not selva:
+			for d: Array in [[Vector2(0, 1078), "Mirador", VERDE], [Vector2(-190, 120), "Aldea", LED]]:
+				p = a_mapa.call(Vector3(d[0].x, 0, d[0].y))
+				draw_circle(p, 9, NEGRO)
+				draw_circle(p, 7, d[2])
+				_texto_en(d[1], p + Vector2(15, 0), 22, LETRA, true)
 	if selva:
 		for d: Array in [[Selva.CLARO, "Claro de extracción", VERDE], [Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]]:
 			var p: Vector2 = a_mapa.call(Vector3(d[0].x, 0, d[0].y))

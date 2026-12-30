@@ -164,7 +164,7 @@ func _esconder(de_noche: bool, semilla: int) -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 5 if de_noche else 6
 	var desde := Operaciones.PUNTO_DE_TIRO if de_noche else Vector2(0, 1078)
-	var lejos_de: Array[Vector2] = [Vector2(0, 1078), Operaciones.PUNTO_DE_TIRO, Operaciones.ATERRIZAJE]
+	var lejos_de: Array[Vector2] = [Vector2(0, 1078), Operaciones.PUNTO_DE_TIRO, Operaciones.ATERRIZAJE]   # de día se baja al sur del Mirador: allá no hay nadie
 	var elegidas: Array[Vector2] = []
 	var rocas := principal.mundo.guaridas.duplicate()
 	var faltan := ESCONDIDOS

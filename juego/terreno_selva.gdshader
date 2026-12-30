@@ -4,7 +4,7 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 
 uniform float mojado = 0.0;
 uniform sampler2D grano : repeat_enable, filter_linear_mipmap;
-uniform vec3 claros[6];   // x, z y radio
+uniform vec3 claros[7];   // x, z y radio
 varying vec3 mundo;
 varying vec3 normal_mundo;
 

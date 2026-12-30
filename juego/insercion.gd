@@ -1,6 +1,6 @@
 class_name Insercion
 extends Node3D
-## La entrada de noche: el helicóptero baja, te deja y se va. Un toque la salta.
+## La entrada, de noche o de día: el helicóptero baja, te deja y se va. Un toque la salta.
 
 const BAJA := 7.0           ## segundos hasta posarse
 const SUELTA := 9.6         ## segundos hasta que tomas el control
@@ -50,6 +50,8 @@ func _poner(delta: float) -> void:
 		heli.rotation = Vector3.ZERO
 	if tiempo > SUELTA + 2.0:
 		aqui.y = maxf(aqui.y, juego.mundo.altura(aqui.x, aqui.z) + minf(22.0, (tiempo - SUELTA - 2.0) * 9.0))   # pasa por encima de la loma
+	if juego.mundo.selva != null:
+		aqui.y += 16.0 * smoothstep(18.0, 60.0, Vector2(aqui.x - lugar.x, aqui.z - lugar.z).length())   # por encima de las copas
 	heli.position = aqui
 	heli.girar(delta, juego.mundo.altura(aqui.x, aqui.z))
 

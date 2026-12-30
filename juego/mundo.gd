@@ -441,7 +441,7 @@ func _bosque() -> void:
 	azar.seed = SEMILLA + 21
 	var libre := func(x: float, z: float, tam: float) -> bool:
 		var p := Vector2(x, z)
-		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or p.distance_to(Operaciones.ATERRIZAJE) < 32.0:
+		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
 		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam):
 			return false
@@ -593,7 +593,7 @@ func _sur() -> void:
 	var arboles: Array[Transform3D] = []
 	var arbustos: Array[Transform3D] = []
 	var hierba: Array[Transform3D] = []
-	var libre := func(x: float, z: float, r: float) -> bool: return Vector2(x, z).distance_to(Operaciones.ATERRIZAJE) > 17.0 + r
+	var libre := func(x: float, z: float, r: float) -> bool: return not Operaciones.en_una_bajada(Vector2(x, z), 17.0 + r)
 	for i in 620:
 		var z := azar.randf_range(1700, 3950)
 		var x := camino(z) + azar.randfn(0.0, 330.0)

@@ -266,7 +266,10 @@ func _entrada() -> void:
 
 	# La fogata se toca: se sienta un rato, o se levanta
 	var fuego := juego.campamento.en_fogata()
-	_botones[&"fogata"] = Rect2(fuego - Vector2(105, 100) * u, Vector2(210, 170) * u)
+	var toca := Rect2(fuego - Vector2(105, 100) * u, Vector2(210, 170) * u)
+	toca.end.x = minf(toca.end.x, size.x - m - 462.0 * u)
+	if toca.size.x > 60.0 * u:
+		_botones[&"fogata"] = toca
 
 	# Las cuatro tarjetas de la izquierda
 	var alto := 112.0 * u
@@ -955,8 +958,8 @@ func _mapa_mision(caja: Rect2) -> void:
 	var dibujo := _mapa_selva if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion == &"infiltrar"
-	var medio := 2750.0 if noche else (560.0 if selva else 1250.0)
-	var medio_z := 1060.0 if noche else (700.0 if selva else 0.0)
+	var medio := 2750.0 if noche else (1240.0 if selva else (1700.0 if Operaciones.LISTA[_c.operacion].guardias else 1250.0))
+	var medio_z := 1060.0 if noche else (1360.0 if selva else (820.0 if Operaciones.LISTA[_c.operacion].guardias else 0.0))
 	var por_pixel := TerrenoDatos.MITAD * 2.0 / _mapa.get_width()
 	var parte := Rect2(Vector2(TerrenoDatos.MITAD - medio, TerrenoDatos.MITAD + medio_z - medio) / por_pixel, Vector2.ONE * medio * 2.0 / por_pixel)
 	var aire := caja.size.x / caja.size.y
@@ -983,6 +986,8 @@ func _mapa_mision(caja: Rect2) -> void:
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
+	if hay and not noche:
+		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])
 	if _c.alijo:

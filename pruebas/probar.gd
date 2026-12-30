@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar | panel | sentir | lluvia | pausa | bajada | soldado  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -22,10 +22,15 @@ func esperar(segundos: float) -> void:
 		await physics_frame
 
 
+func cuadros(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -59,6 +64,7 @@ func correr() -> void:
 			"casas": await casas()
 			"selva": await selva()
 			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca": await Diecisiete.new(self).call(parte)
+			"panel", "sentir", "lluvia", "pausa", "bajada", "soldado": await Dieciocho.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -235,7 +241,15 @@ func dedo(indice: int, donde: Vector2, abajo: bool) -> void:
 	e.index = indice
 	e.position = donde
 	e.pressed = abajo
-	juego.hud._input(e)
+	_llega(e)
+
+
+## Con AJUSTES abierto, el toque se queda ahí.
+func _llega(e: InputEvent) -> void:
+	if juego.panel_ajustes.visible:
+		juego.panel_ajustes._input(e)
+	else:
+		juego.hud._input(e)
 
 
 func arrastrar(indice: int, donde: Vector2, cuanto: Vector2) -> void:
@@ -243,7 +257,7 @@ func arrastrar(indice: int, donde: Vector2, cuanto: Vector2) -> void:
 	e.index = indice
 	e.position = donde
 	e.relative = cuanto
-	juego.hud._input(e)
+	_llega(e)
 
 
 func en_boton(id: StringName) -> Vector2:
@@ -390,12 +404,12 @@ func tactil() -> void:
 	juego.hud.eligiendo = false
 	juego.hud.hoja = &"menu"
 	juego.hud._ubicar_botones()
-	revisar(juego.hud._botones.size() == Hud.MENU.size() and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
-	for hoja: StringName in [&"config", &"editor"]:
+	revisar(juego.hud._botones.size() == Hud.MENU.size() + Hud.MENU_CHICO.size() and sin_encimar(juego.hud._botones, [], juego.hud._marco_hoja()), "menú: botones dentro y sin encimarse")
+	for hoja: StringName in [&"dejar", &"editor"]:
 		juego.hud.hoja = hoja
 		juego.hud._ubicar_botones()
-		var botones: Dictionary = juego.hud._botones if hoja == &"config" else juego.hud._ed
-		revisar(botones.size() >= 5 and sin_encimar(botones, [], juego.hud._marco_hoja() if hoja == &"config" else juego.hud._marco_editor()), "%s: botones dentro y sin encimarse" % hoja)
+		var botones: Dictionary = juego.hud._botones if hoja == &"dejar" else juego.hud._ed
+		revisar(botones.size() >= (2 if hoja == &"dejar" else 7) and sin_encimar(botones, [], juego.hud._marco_hoja() if hoja == &"dejar" else juego.hud._marco_editor()), "%s: botones dentro y sin encimarse" % hoja)
 	juego.hud.hoja = &""
 	await editor()
 
@@ -595,14 +609,21 @@ func editor() -> void:
 	dedo(0, (hud._ed[&"ed_salir"] as Rect2).get_center(), false)
 	revisar(Ajustes.botones.has(&"saltar"), "y CANCELAR deja lo que había")
 	Ajustes.botones = {}
+	juego._al_tocar(&"menu")
 	juego._al_tocar(&"config")
-	hud._ubicar_botones()
-	dedo(0, en_boton(&"cfg_sens"), true)
-	arrastrar(0, Vector2((hud._botones[&"cfg_sens"] as Rect2).end.x - 18, en_boton(&"cfg_sens").y), Vector2(50, 0))
-	dedo(0, en_boton(&"cfg_sens"), false)
-	revisar(Ajustes.sensibilidad == 100, "la barra de sensibilidad llega a 100")
+	await cuadros(3)
+	var panel := juego.panel_ajustes
+	panel.tocar(&"pes_campana")
+	panel._ubicar()
+	var barra := panel._barra_de(panel._filas[1][1], panel._filas[1][0][4])
+	dedo(0, Vector2(barra.position.x + barra.size.x * 0.5, barra.get_center().y), true)
+	arrastrar(0, barra.end - Vector2(0, barra.size.y * 0.5), Vector2(50, 0))
+	dedo(0, barra.end - Vector2(0, barra.size.y * 0.5), false)
+	await cuadros(2)
+	revisar(panel.visible and Ajustes.sensibilidad == 100, "la barra de sensibilidad llega a 100")
 	Ajustes.sensibilidad = 65
-	await tocar(&"cfg_volver")
+	panel.tocar(&"guardar")
+	revisar(not panel.visible and hud.hoja == &"menu" and paused, "GUARDAR Y SALIR vuelve a la pausa")
 	await tocar(&"seguir")
 	Ajustes.guardar()
 
@@ -657,7 +678,9 @@ func inicio() -> void:
 	for i in 6:
 		await tocar(&"lluvia")
 		cielos[juego.clima.cielo] = true
-		calla = calla and juego._voces[&"lluvia"].playing == (juego.clima.lluvia != Clima.Lluvia.NADA)
+		juego._llueve = juego.clima.agua()
+		juego._oir_lluvia(0.5)
+		calla = calla and (juego._lluvia_fuera.volume_db > -45.0) == (juego.clima.lluvia != Clima.Lluvia.NADA)
 	revisar(cielos.size() == 6 and calla and juego.clima.fijo, "CIELO pasa por los seis y la lluvia suena solo cuando llueve")
 	juego.clima.fijo = false
 	juego.clima.poner(Clima.Cielo.LLUVIA)
@@ -1075,8 +1098,17 @@ func _otra_escena() -> void:
 	while current_scene == null or not current_scene is Principal or not (current_scene as Principal).is_node_ready():
 		await process_frame
 	juego = current_scene
+	if desde_el_mirador and juego.insercion != null and Principal.campana.operacion != &"infiltrar":
+		# Casi todas las pruebas de día parten del Mirador; la bajada a 2 km tiene la suya
+		juego.insercion.tiempo = Insercion.FIN + 1.0
+		juego.jugador.global_position = juego._inicio
+		juego.jugador.guinada = 0.0
+		if is_instance_valid(juego.escuadra):
+			juego.escuadra.formar()
 	await esperar(0.5)
 
+
+var desde_el_mirador := true
 
 func _hay(id: StringName) -> int:
 	var n := 0
@@ -1761,12 +1793,12 @@ func nocturna() -> void:
 	print("        dentro %d tapados %d asomados %d" % [dentro, tapados, asomados])
 	revisar(dentro == 0 and tapados > asomados and fuera.size() >= 8, "agachados tras la roca, se asoman %d de %d en 45 s" % [fuera.size(), ocultos.size()])
 	# Ajustes de imagen
-	Ajustes.fps = 120
-	juego._al_tocar(&"cfg_fps")
+	Ajustes.poner(&"fps", 0)
+	juego.aplicar_ajustes()
 	revisar(Engine.max_fps == 30, "FPS baja a 30")
-	juego._al_tocar(&"cfg_fps")
-	Ajustes.graficos = 3
-	juego._al_tocar(&"cfg_graficos")
+	Ajustes.poner(&"fps", 2)
+	Ajustes.poner(&"graficos", 0)
+	juego.aplicar_ajustes()
 	revisar(is_equal_approx(juego.get_viewport().scaling_3d_scale, 0.6) and not juego.mundo.cesped.visible, "gráficos en BAJA: menos resolución y sin hierba")
 	Ajustes.graficos = 2
 	juego.aplicar_ajustes()

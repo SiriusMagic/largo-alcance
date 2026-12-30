@@ -136,7 +136,7 @@ static func _llano(t: String) -> String:
 
 
 func _ubicar() -> void:
-	u = size.y / 756.0
+	u = minf(size.y / 756.0, size.x / 1230.0)   # en una tableta cuadrada manda el ancho
 	_zonas.clear()
 	_filas.clear()
 	var m := _margen.x - 10.0
@@ -154,9 +154,9 @@ func _ubicar() -> void:
 		var w := letra(true).get_string_size(p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u)).x + 26 * u
 		_zonas[StringName("pes_" + p[0])] = Rect2(x, 94 * u, w, 34 * u)
 		x += w + 7 * u
-	_zonas[&"restaurar"] = Rect2(m, 689 * u, 190 * u, 40 * u)
-	_zonas[&"guardar"] = Rect2(der - 214 * u, 689 * u, 214 * u, 40 * u)
-	_zonas[&"probar"] = Rect2(der - 463 * u, 689 * u, 236 * u, 40 * u)
+	_zonas[&"restaurar"] = Rect2(m, size.y - 67 * u, 190 * u, 40 * u)
+	_zonas[&"guardar"] = Rect2(der - 214 * u, size.y - 67 * u, 214 * u, 40 * u)
+	_zonas[&"probar"] = Rect2(der - 463 * u, size.y - 67 * u, 236 * u, 40 * u)
 	var lista := _caja_lista()
 	var van := filas()
 	var alto := 50.0 * u
@@ -167,7 +167,7 @@ func _ubicar() -> void:
 
 func _caja_lista() -> Rect2:
 	var m := _margen.x - 10.0
-	return Rect2(m + 224 * u, 187 * u, size.x - 2.0 * m - 224 * u - 14 * u, 484 * u)
+	return Rect2(m + 224 * u, 187 * u, size.x - 2.0 * m - 224 * u - 14 * u, size.y - 272 * u)
 
 
 func _barra_de(caja: Rect2, datos: Dictionary) -> Rect2:
@@ -194,7 +194,7 @@ func _opciones() -> Array:
 			var de: Array = q[0][4].de
 			var alto := de.size() * 38.0 * u
 			var y := caja.end.y + 3 * u
-			if y + alto > 676 * u:
+			if y + alto > size.y - 80 * u:
 				y = caja.position.y - 3 * u - alto
 			return de.map(func(o: String) -> Array: return [o, Rect2(caja.position.x, y + de.find(o) * 38.0 * u, caja.size.x, 38 * u)])
 	return []
@@ -513,7 +513,7 @@ func _draw() -> void:
 		_globo()
 	if _aviso_queda > 0.0:
 		var ancho := _ancho(_aviso, int(20 * u)) + 48 * u
-		z = Rect2(size.x * 0.5 - ancho * 0.5, 622 * u, ancho, 42 * u)
+		z = Rect2(size.x * 0.5 - ancho * 0.5, size.y - 134 * u, ancho, 42 * u)
 		draw_style_box(_borde(Color(0.05, 0.055, 0.06, minf(0.96, _aviso_queda * 3.0)), Color(ORO, minf(1.0, _aviso_queda * 3.0)), 2, int(6 * u)), z)
 		_texto(_aviso, z.get_center(), int(20 * u), Color(LETRA, minf(1.0, _aviso_queda * 3.0)))
 
@@ -579,7 +579,7 @@ func _globo() -> void:
 		var a := _ayuda_de(q[1], q[0])
 		var ancho := minf(_ancho(q[0][5], int(16 * u)) + 28 * u, 620 * u)
 		var caja := Rect2(clampf(a.get_center().x - 30 * u, 0, size.x - ancho - 20), a.end.y + 7 * u, ancho, 36 * u)
-		if caja.end.y > 676 * u:
+		if caja.end.y > size.y - 80 * u:
 			caja.position.y = a.position.y - 43 * u
 		draw_style_box(_borde(Color(0.05, 0.055, 0.06, 0.98), ORO, 1, int(4 * u)), caja)
 		_texto_max(q[0][5], caja.get_center(), int(16 * u), LETRA, ancho - 20 * u)

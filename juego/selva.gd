@@ -7,12 +7,13 @@ const SEMILLA := 404
 const CLARO := Vector2(0, 1088)             ## donde empiezas y te recogen
 const CAMPO := Vector2(-20, 470)            ## el campamento de los contrabandistas
 const MUELLE := Vector2(-150, 700)          ## unas cabañas junto al río
-const CLAROS: Array = [[CLARO, 46.0], [CAMPO, 52.0], [MUELLE, 30.0], [Vector2(190, 760), 26.0], [Vector2(150, 330), 28.0], [Vector2(-300, 420), 22.0]]
+const BAJADA := Vector2(60, 2468)           ## donde te deja el helicóptero: a 2 km del campamento
+const CLAROS: Array = [[CLARO, 46.0], [CAMPO, 52.0], [MUELLE, 30.0], [Vector2(190, 760), 26.0], [Vector2(150, 330), 28.0], [Vector2(-300, 420), 22.0], [BAJADA, 40.0]]
 const AGUA := -1.0                          ## a qué altura está el río
 const ANCHO := 13.0                         ## medio ancho del cauce
 const MEDIO := 768.0                        ## se dibuja hasta aquí a cada lado, y de NORTE a SUR
 const NORTE := -256.0
-const SUR := 1536.0
+const SUR := 2816.0
 
 static var _datos: TerrenoDatos
 var mundo: Mundo
@@ -141,7 +142,7 @@ func _agua() -> void:
 		for v: Array in [[a - w, z, 0.0], [a + w, z, 1.0], [b - w, z + 16.0, 0.0], [a + w, z, 1.0], [b + w, z + 16.0, 1.0], [b - w, z + 16.0, 0.0]]:
 			st.set_uv(Vector2(v[2], v[1] * 0.02))
 			st.add_vertex(Vector3(v[0], AGUA, v[1]))
-		if z > 0.0 and z < 1300.0:
+		if z > 0.0 and z < 2600.0:
 			mundo.fuentes.append(Vector3(rio(z + 8.0), ANCHO + 4.0, z + 8.0))
 		z += 16.0
 	var cinta := MeshInstance3D.new()
@@ -179,9 +180,15 @@ func _plantas() -> void:
 		return not CLAROS.any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
 	# Una cuadrícula movida al azar: tupido sin que dos troncos queden pegados
 	var z := 40.0
-	while z < 1400.0:
-		var x := -620.0
-		while x < 620.0:
+	var orden := azar
+	while z < SUR - 150.0:
+		# El sur, por donde llegas, se siembra aparte: así el resto queda donde siempre estuvo
+		if z >= 1400.0 and azar == orden:
+			azar = RandomNumberGenerator.new()
+			azar.seed = SEMILLA + 11
+		var borde := 620.0 if z < 1400.0 else 480.0
+		var x := -borde
+		while x < borde:
 			var px := x + azar.randf_range(-5.0, 5.0)
 			var pz := z + azar.randf_range(-5.0, 5.0)
 			x += 12.5
@@ -210,19 +217,26 @@ func _plantas() -> void:
 					m.guaridas.append(Vector3(px, pz, 0.55))
 					_troncos.append(Vector3(px, alto, pz))
 		z += 12.5
+	var del_sur := azar
+	azar = orden
 	for cuadro: Vector2i in cuerpos:
 		m.add_child(cuerpos[cuadro])
 	# Palmas jóvenes a media altura
-	for i in 1500:
-		var px := azar.randf_range(-430.0, 430.0)
-		var pz := azar.randf_range(150.0, 1240.0)
+	for i in 2500:
+		if i == 1500:
+			azar = del_sur
+		var px := azar.randf_range(-430.0, 430.0) if i < 1500 else azar.randf_range(-300.0, 300.0)
+		var pz := azar.randf_range(150.0, 1240.0) if i < 1500 else azar.randf_range(1240.0, SUR - 190.0)
 		if sitio.call(px, pz, 0.5):
 			var alto := azar.randf_range(3.2, 6.5)
 			(altos[2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * 1.25, alto, alto * 1.25)), Vector3(px, m.altura(px, pz) - 0.1, pz)))
 	# Sotobosque
-	for i in 26000:
-		var px := azar.randf_range(-430.0, 430.0)
-		var pz := azar.randf_range(150.0, 1240.0)
+	azar = orden
+	for i in 44000:
+		if i == 26000:
+			azar = del_sur
+		var px := azar.randf_range(-430.0, 430.0) if i < 26000 else azar.randf_range(-260.0, 260.0)
+		var pz := azar.randf_range(150.0, 1240.0) if i < 26000 else azar.randf_range(1240.0, SUR - 190.0)
 		if not sitio.call(px, pz, -3.0 if i % 3 > 0 else -9.0):
 			continue
 		var t := azar.randf_range(0.7, 1.5)
@@ -301,7 +315,7 @@ func _rocas() -> void:
 	tramos.seed = SEMILLA
 	tramos.frequency = 0.021
 	var z := 60.0
-	while z < 1320.0:
+	while z < SUR - 200.0:
 		for lado: float in [-1.0, 1.0]:
 			var hay := tramos.get_noise_2d(z, lado * 300.0)
 			if hay < 0.10:
@@ -318,7 +332,7 @@ func _rocas() -> void:
 			var r := t.y * 0.062 + azar.randf_range(0.4, 1.5)
 			poner.call(t.x + cos(a + i * 0.9) * r, t.z + sin(a + i * 0.9) * r, azar.randf_range(0.22, 0.78))
 	# Donde la ladera se quiebra
-	for gz in range(140, 1260, 16):
+	for gz in range(140, int(SUR) - 220, 16):
 		for gx in range(-416, 417, 16):
 			var y := mundo.altura(gx, gz)
 			var quiebre := absf(mundo.altura(gx + 16, gz) + mundo.altura(gx - 16, gz) + mundo.altura(gx, gz + 16) + mundo.altura(gx, gz - 16) - 4.0 * y)

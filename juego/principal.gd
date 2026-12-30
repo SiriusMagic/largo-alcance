@@ -166,10 +166,13 @@ func _ready() -> void:
 	mundo.construir(jugador.position, lugares)
 	mundo.calidad(Ajustes.graficos)
 	_cielo()
-	if de_noche():
-		var a := Operaciones.ATERRIZAJE
+	if en_encargo():
+		# Siempre te deja a 2 km de lo que buscas, y miras hacia allá
+		var a := Operaciones.bajada(campana.operacion)
+		var va := Operaciones.objetivo(campana.operacion) - a
 		jugador.position = Vector3(a.x + 3.2, mundo.altura(a.x + 3.2, a.y - 1.0) + 0.1, a.y - 1.0)
-		jugador.guinada = 0.0
+		jugador.guinada = atan2(-va.x, -va.y)
+	if de_noche():
 		_fogata = mundo.fogata(Operaciones.JEFE + Vector2(-2.4, -2.6))
 	# Las placas son solo del campo de tiro: en los encargos hay talibanes de verdad
 	if en_encargo():
@@ -277,10 +280,11 @@ func _ready() -> void:
 	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Pantalla.add_child(panel_ajustes)
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
-	if de_noche():
+	if en_encargo():
 		insercion = Insercion.new()
 		insercion.juego = self
-		insercion.lugar = Vector3(Operaciones.ATERRIZAJE.x, mundo.altura(Operaciones.ATERRIZAJE.x, Operaciones.ATERRIZAJE.y), Operaciones.ATERRIZAJE.y)
+		var baja := Operaciones.bajada(campana.operacion)
+		insercion.lugar = Vector3(baja.x, mundo.altura(baja.x, baja.y), baja.y)
 		add_child(insercion)
 
 
@@ -296,12 +300,12 @@ func en_encargo() -> bool:
 
 
 func falta_al_objetivo() -> float:
-	return Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.JEFE)
+	return Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.objetivo(campana.operacion))
 
 
 ## Se puede adelantar el tiempo si vas de pie, lejos del punto de tiro y nadie sospecha ni anda cerca.
 func puede_marchar() -> bool:
-	if not de_noche() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < 2080.0:
+	if not en_encargo() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
 		return false
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
 
@@ -831,12 +835,15 @@ func _marchar(delta: float) -> void:
 	hud.puede_marchar = puede_marchar()
 	if marcha and (not hud.puede_marchar or not hud.moviendose):
 		if not hud.puede_marchar:
-			hud.avisar("Hay alguien cerca: el tiempo vuelve a su ritmo" if falta_al_objetivo() > 2080.0 else "Ya estás a 2 km: busca desde dónde verlo", Hud.AMBAR, 4.0)
+			hud.avisar("Hay alguien cerca: el tiempo vuelve a su ritmo" if falta_al_objetivo() > Operaciones.cerca(campana.operacion) else ("Ya estás a 2 km: busca desde dónde verlo" if de_noche() else "Ya estás cerca: el tiempo vuelve a su ritmo"), Hud.AMBAR, 4.0)
 			hud.carrera = false
 		marcha = false
 	Engine.time_scale = 4.0 if marcha else 1.0
 	hud.marcha = marcha
-	hud.objetivo = falta_al_objetivo() if de_noche() and patrullas.jefe != null and patrullas.jefe.en_pie else -1.0
+	if de_noche():
+		hud.objetivo = falta_al_objetivo() if patrullas.jefe != null and patrullas.jefe.en_pie else -1.0
+	else:
+		hud.objetivo = falta_al_objetivo() if en_encargo() and falta_al_objetivo() > Operaciones.cerca(campana.operacion) and not Operaciones.cumplida(campana.operacion, self) else -1.0
 	if _fogata != null:
 		_fogata.light_energy = 9.0 + 1.2 * sin(clima.tiempo * 9.0) + 0.8 * sin(clima.tiempo * 23.0)
 
@@ -3247,10 +3254,12 @@ func _guia() -> String:
 				return "Aterriza en %d:%02d" % [recogida.falta() / 60, recogida.falta() % 60]
 			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.POSADO:
 				return "Sube al helicóptero: se va en %d s" % recogida.falta()
-			return "Objetivo cumplido: llama con la RADIO" if en_salida() else "Objetivo cumplido: vuelve al Mirador"
+			return "Objetivo cumplido: llama con la RADIO" if en_salida() else "Objetivo cumplido: vuelve al %s" % ("claro de extracción" if mundo.selva != null else "Mirador")
 		if de_noche():
 			var hasta := Vector2(jugador.position.x, jugador.position.z).distance_to(Operaciones.PUNTO_DE_TIRO)
 			return "Punto de tiro a %s m" % Hud.miles(roundi(hasta)) if hasta > 60.0 and falta_al_objetivo() > 2060.0 else "Busca la fogata al norte: el jefe lleva turbante blanco"
+		if falta_al_objetivo() > Operaciones.cerca(campana.operacion) and a[0] == 0:
+			return "%s al norte, a %s km" % ["El campamento está" if mundo.selva != null else ("La mochila está" if campana.operacion == &"recuperar" else "La aldea está"), Hud.decimal(falta_al_objetivo() / 1000.0)]
 		return "%s: %d de %d %s" % [Operaciones.LISTA[campana.operacion].nombre, a[0], a[1], a[2]]
 	if aciertos > 0:
 		return ""

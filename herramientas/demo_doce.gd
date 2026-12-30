@@ -99,7 +99,7 @@ func correr() -> void:
 			juego._al_tocar(&"config")
 			await esperar(1.6)
 			await foto("doce-13-config")
-			juego._al_tocar(&"cfg_volver")
+			juego.panel_ajustes.cerrar()
 			juego._al_tocar(&"editor")
 			var hud := juego.hud
 			hud._ubicar_botones()

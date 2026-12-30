@@ -6,15 +6,15 @@ const LISTA := {
 	&"practica": {"nombre": "Campo de tiro", "tipo": "Práctica", "guardias": false, "pago": 150, "por_uno": true,
 		"texto": "Cinco placas entre 400 y 2000 m, sin enemigos. Paga por cada placa y sales cuando quieras."},
 	&"reconocer": {"nombre": "Ojos en el valle", "meta": 12, "tipo": "Reconocimiento", "guardias": true, "pago": 9000, "por_uno": false,
-		"texto": "Marca con el láser a doce talibanes y vuelve al Mirador. Si te descubren, paga la mitad."},
+		"texto": "El helicóptero te deja a 2 km de la aldea. Marca con el láser a doce talibanes y vuelve al Mirador. Si te descubren, paga la mitad."},
 	&"recuperar": {"nombre": "Radio perdida", "tipo": "Recuperación", "guardias": true, "pago": 8000, "por_uno": false,
-		"texto": "Una mochila con la radio quedó junto a la aldea. Tráela al Mirador y llama al helicóptero."},
+		"texto": "El helicóptero te deja a 2 km. Una mochila con la radio quedó junto a la aldea: tráela al Mirador y llama al helicóptero."},
 	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 12500, "por_uno": false,
-		"texto": "Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
+		"texto": "El helicóptero te deja a 2 km de la aldea. Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
 	&"selva_rio": {"nombre": "Río negro", "meta": 10, "mapa": &"selva", "clase": &"despejar", "tipo": "Interdicción en la selva", "guardias": true, "pago": 14500, "por_uno": false,
-		"texto": "Amazonas. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
+		"texto": "Amazonas. El helicóptero te deja en un claro a 2 km. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
 	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 11000, "por_uno": false,
-		"texto": "Amazonas. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
+		"texto": "Amazonas. El helicóptero te deja en un claro a 2 km. La mochila con la radio de un equipo caído está en el campamento junto al río. Entra, tómala y sal sin ruido."},
 	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 }
@@ -23,6 +23,15 @@ const ATERRIZAJE := Vector2(-48, 572)
 const JEFE := Vector2(50, -1440)
 const PUNTO_DE_TIRO := Vector2(-195, 540)
 const LEJOS := 1500.0              ## metros desde los que paga completo
+## De día y en la selva también te deja a 2 km justos: [clase o encargo] -> [objetivo, dónde baja, hasta dónde se puede adelantar el tiempo]
+const BAJADAS := {
+	&"reconocer": [Vector2(-190, 120), Vector2(-40, 2114.4), 1130.0],
+	&"despejar": [Vector2(-190, 120), Vector2(-40, 2114.4), 1130.0],
+	&"recuperar": [Vector2(-118, 262), Vector2(-38, 2260.4), 990.0],
+	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
+	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
+	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
+}
 const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
 
 
@@ -33,6 +42,24 @@ static func clase(cual: StringName) -> StringName:
 
 static func mapa(cual: StringName) -> StringName:
 	return LISTA[cual].get("mapa", &"valle")
+
+
+## Dónde está lo que se busca y dónde te deja el helicóptero.
+static func objetivo(cual: StringName) -> Vector2:
+	return BAJADAS[cual][0] if BAJADAS.has(cual) else JEFE
+
+
+static func bajada(cual: StringName) -> Vector2:
+	return BAJADAS[cual][1] if BAJADAS.has(cual) else ATERRIZAJE
+
+
+static func cerca(cual: StringName) -> float:
+	return BAJADAS[cual][2] if BAJADAS.has(cual) else 2080.0
+
+
+## Cerca de donde baja un helicóptero no hay árboles ni piedras.
+static func en_una_bajada(p: Vector2, metros: float) -> bool:
+	return p.distance_to(ATERRIZAJE) < metros or p.distance_to(BAJADAS[&"despejar"][1]) < metros or p.distance_to(BAJADAS[&"recuperar"][1]) < metros
 
 
 ## Cómo se llama a los enemigos de ese mapa.
