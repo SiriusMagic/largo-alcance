@@ -946,7 +946,11 @@ func ver_detalle_lejano(si: bool) -> void:
 		_material_hierba.set_shader_parameter("lejos", 100000.0 if si else _lejos_hierba)
 	for nodo in _menudos:
 		var es_hierba := nodo.material_override == _material_hierba
-		nodo.visibility_range_end = menudo_hasta[1 if si else 0] if not es_hierba or si else _lejos_hierba + 98.0
+		var pocas := Ajustes.rocas / 100.0
+		nodo.visibility_range_end = menudo_hasta[1 if si else 0] * pocas if not es_hierba or si else _lejos_hierba + 98.0
+		if es_hierba:
+			var multi := (nodo as MultiMeshInstance3D).multimesh
+			multi.visible_instance_count = -1 if pocas >= 1.0 else ceili(multi.instance_count * pocas)
 
 
 var _lejos_hierba := 140.0
@@ -972,8 +976,8 @@ func calidad(cual: int) -> void:
 		cesped.radio = c.cesped if selva == null else (c.cesped as float) * 0.7
 		_material_cesped.set_shader_parameter("lejos", cesped.radio)
 	for m: ShaderMaterial in [_material_hierba, _material_cesped]:
-		m.set_shader_parameter("nivel", c.viento)
-	_se_mueve = c.viento > 0
+		m.set_shader_parameter("nivel", c.viento if Ajustes.pasto_vivo else 0)
+	_se_mueve = c.viento > 0 and Ajustes.pasto_vivo
 	_se_aplasta = c.viento > 1
 	ver_detalle_lejano(_con_lente)
 

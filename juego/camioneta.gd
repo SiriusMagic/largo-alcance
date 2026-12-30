@@ -63,6 +63,7 @@ func _ready() -> void:
 	sonido.loop_end = int(sonido.get_length() * sonido.mix_rate)
 	_voz.stream = sonido
 	_voz.volume_db = -60.0
+	_voz.bus = &"Ambiente"
 	add_child(_voz)
 	_faros.visible = false
 	_posar()

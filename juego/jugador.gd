@@ -15,7 +15,6 @@ const AUMENTOS := {
 	Vista.TELEMETRO: [4.0, 8.0, 16.0],
 }
 const CAMPO_BASE := 40.0       ## grados de campo vertical a 1 aumento
-const CAMPO_PRIMERA := 64.0    ## en primera persona, desde la cadera
 const CAMPO_ENCARADO := 46.0   ## con el arma de apoyo en la cara
 const SALTO := 4.6             ## metros por segundo al despegar
 const PESO_SALTO := 13.0       ## gravedad mientras dura el salto
@@ -33,6 +32,7 @@ var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
 var lente := true              ## si el arma en las manos se apunta por la mira
 var arma := &"rifle"           ## con la pistola o el fusil de apoyo se dispara desde el valle
 var apuntando := false
+var disparando := false        ## con el dedo en FUEGO
 var encarado := 0.0            ## segundos que el cuerpo sigue a la mirada después de disparar
 var _apunta := 0.0
 
@@ -164,6 +164,11 @@ func direccion(elevar := 0.0) -> Vector3:
 	return Basis.from_euler(Vector3(cabeceo + elevar, guinada, 0)) * Vector3.FORWARD
 
 
+## En primera persona, desde la cadera: lo que elijas en AJUSTES.
+static func campo_primera() -> float:
+	return Ajustes.en(&"campo_vista")
+
+
 func zoom() -> float:
 	return AUMENTOS[vista][aumento] if con_lente() else 1.0
 
@@ -217,13 +222,13 @@ func mirar_a(punto: Vector3) -> void:
 
 
 ## `giro` en píxeles de pantalla de 1080 de alto.
-func girar(giro: Vector2) -> void:
+func girar(giro: Vector2, delta := 1.0 / 60.0) -> void:
 	# Con lente, el dedo mueve la imagen lo mismo a cualquier aumento
-	var por_pixel := campo() / 1080.0 * (1.0 if Ajustes.seguir_zoom else 0.7) if con_lente() else lerpf(0.0032, 0.0016, _apunta)
-	por_pixel *= Ajustes.sensibilidad / 65.0
+	var por_pixel := campo() / 1080.0 * (1.0 if Ajustes.en(&"seguir_zoom") else 0.7) if con_lente() else lerpf(0.0032, 0.0016, _apunta)
+	por_pixel *= Ajustes.factor(_apunta, zoom() if con_lente() else 0.0, disparando, giro.length() / maxf(delta, 0.001))
 	en_mano.arrastre += giro
 	guinada = wrapf(guinada - giro.x * por_pixel, -PI, PI)
-	cabeceo = clampf(cabeceo - giro.y * por_pixel, -1.2, 1.0)
+	cabeceo = clampf(cabeceo - giro.y * por_pixel * (-1.0 if Ajustes.en(&"invertir_y") else 1.0), -1.2, 1.0)
 
 
 ## Giroscopio: girar el teléfono, en radianes.
@@ -396,7 +401,7 @@ func _camara_en_los_ojos() -> void:
 		if not pared.is_empty():
 			lugar = pared.position - hacia * 0.15
 	_camara.near = 0.05
-	_camara.fov = lerpf(CAMPO_PRIMERA, CAMPO_ENCARADO, _apunta)
+	_camara.fov = lerpf(campo_primera(), CAMPO_ENCARADO, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)
 
 

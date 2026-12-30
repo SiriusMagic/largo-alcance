@@ -119,6 +119,8 @@ func hablar(quien: String, texto: String, color: Color, urgente := false) -> voi
 	_voz_color = color
 	_voz_urge = urgente
 	_voz_tiempo = 2.4 + texto.length() * 0.055
+	if juego != null:
+		juego.oir_voz(quien)
 
 
 ## La única cuenta de balas de la pantalla: las del cargador, las que caben y las de reserva.
@@ -174,7 +176,37 @@ func _process(delta: float) -> void:
 	jugador.desvio = (centro_mira().y - size.y * 0.5) / size.y
 	_ubicar_botones()
 	_poner_minimapa()
+	_aclarar()
 	queue_redraw()
+
+
+## La opacidad que elegiste para cada botón, hecha en el material: así vale para todo lo que se dibuja en su caja.
+func _aclarar() -> void:
+	var cajas := PackedVector4Array()
+	var cuanto := PackedFloat32Array()
+	if hoja in [&"", &"editor"] and jugador.vista == Jugador.Vista.VALLE:
+		for id: StringName in Ajustes.botones:
+			var a := Mando.opacidad(id)
+			var caja := _lugar(id)
+			if a < 1.0 and caja.has_area() and cajas.size() < 24:
+				caja = caja.grow(4)
+				cajas.append(Vector4(caja.position.x, caja.position.y, caja.end.x, caja.end.y))
+				cuanto.append(a)
+	if cajas.is_empty():
+		material = null
+		return
+	if _claros == null:
+		_claros = ShaderMaterial.new()
+		_claros.shader = preload("res://juego/opacidad.gdshader")
+	material = _claros
+	_claros.set_shader_parameter("cuantas", cajas.size())
+	cajas.resize(24)
+	cuanto.resize(24)
+	_claros.set_shader_parameter("cajas", cajas)
+	_claros.set_shader_parameter("opaca", cuanto)
+
+
+var _claros: ShaderMaterial
 
 
 func _ubicar_botones() -> void:
@@ -590,8 +622,6 @@ func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
 			# Sin levantar el dedo del botón: manda la dirección en la que lo corres
 			var va := donde - _desde
 			_marcada = _sena_hacia(va) if va.length() > 42.0 else &""
-		&"cfg_sens":
-			_deslizar_sensibilidad(donde.x)
 		&"ed_mover":
 			Mando.mover(elegido, donde - _agarre, size, _margen)
 		&"rueda_elevacion", &"rueda_deriva":
@@ -641,6 +671,12 @@ func _sobre_la_voz() -> float:
 
 
 func _dibujar_valle() -> void:
+	if hoja in [&"menu", &"dejar"]:
+		if hoja == &"menu":
+			_hoja_menu()
+		else:
+			_hoja_dejar()
+		return
 	# Solo se marcan los blancos que ya encontró el láser. No dicen la distancia
 	var camara := jugador.camara_activa()
 	for i in blancos.size():
@@ -690,9 +726,7 @@ func _dibujar_valle() -> void:
 	if ordenes:
 		_rueda_ordenes()
 	match hoja:
-		&"menu": _hoja_menu()
 		&"abatido": _hoja_abatido()
-		&"dejar": _hoja_dejar()
 		&"editor": _dibujar_editor()
 
 
@@ -1145,7 +1179,7 @@ var _agarre := Vector2.ZERO
 
 
 func _marco_editor() -> Rect2:
-	return Rect2(Vector2(size.x * 0.5 + 30 - 310, size.y * 0.5 - 140), Vector2(620, 280))
+	return Rect2(Vector2(size.x * 0.5 + 30 - 310, size.y * 0.5 - 140), Vector2(620, 366))
 
 
 func _dibujar_editor() -> void:

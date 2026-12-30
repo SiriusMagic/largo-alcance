@@ -255,8 +255,8 @@ func _entrada() -> void:
 	_titulo(_clima(), Vector2(size.x * 0.5, 55 * u), int(27 * u), LETRA, true)
 	x = size.x - m
 	_botones[&"sonido"] = Rect2(x - 58 * u, 14 * u, 78 * u, 82 * u)
-	Iconos.parlante(self, Vector2(x - 18 * u, 55 * u), 21 * u, HUESO if juego.con_sonido else Color(HUESO, 0.45), 2 if juego.con_sonido else 0)
-	if not juego.con_sonido:
+	Iconos.parlante(self, Vector2(x - 18 * u, 55 * u), 21 * u, HUESO if not Ajustes.inicio_mudo else Color(HUESO, 0.45), 2 if not Ajustes.inicio_mudo else 0)
+	if Ajustes.inicio_mudo:
 		draw_line(Vector2(x - 40 * u, 36 * u), Vector2(x + 2 * u, 74 * u), ORO, 4 * u, true)
 	Iconos.bateria(self, Vector2(x - 82 * u, 55 * u), 18 * u, HUESO, pila_del_telefono())
 	caja = Rect2(x - 302 * u, 28 * u, 178 * u, 54 * u)
@@ -1728,7 +1728,12 @@ func _tocar(id: StringName) -> void:
 	var cual := StringName(t.substr(corte + 1))
 	match id:
 		&"volver": _volver()
-		&"sonido": juego._al_tocar(&"sonido")
+		&"sonido":
+			Ajustes.inicio_mudo = not Ajustes.inicio_mudo
+			Ajustes.aplicar_sonido()
+			Ajustes.guardar()
+			avisar("Sonido de inicio apagado" if Ajustes.inicio_mudo else "Sonido de inicio encendido")
+		&"ajustes": juego.panel_ajustes.abrir()
 		&"ir_elegir": ir(&"personaje", &"elegir")
 		&"fogata": juego.campamento.posar(true, not juego.campamento.sentado)
 		&"ir_deposito", &"ir_deposito_peso": ir(&"personaje", &"equipamiento")

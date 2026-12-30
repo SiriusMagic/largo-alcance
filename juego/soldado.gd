@@ -28,7 +28,7 @@ static func escena(cual: String) -> PackedScene:
 	return _escenas[cual]
 
 
-func _init(detallado := false) -> void:
+func _init(detallado := false, solo_brazos := false) -> void:
 	var todo := escena("soldado" if detallado else "soldado_ligero").instantiate()
 	hueso = todo.find_children("*", "Skeleton3D", true, false)[0]
 	hueso.get_parent().remove_child(hueso)
@@ -39,6 +39,14 @@ func _init(detallado := false) -> void:
 		reposo.append(hueso.get_bone_global_rest(i))
 		_antes.append(Transform3D.IDENTITY)
 	for malla: MeshInstance3D in hueso.get_children():
+		if solo_brazos:
+			# Los de la primera persona: ver herramientas/cortar_brazos.gd
+			var corte := "res://modelos/brazos_%s.res" % malla.name
+			if not ResourceLoader.exists(corte):
+				hueso.remove_child(malla)
+				malla.free()
+				continue
+			malla.mesh = load(corte)
 		malla.owner = null
 		piezas[StringName(malla.name)] = malla
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if detallado else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

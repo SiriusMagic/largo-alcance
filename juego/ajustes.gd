@@ -117,7 +117,7 @@ const FILAS: Array = [
 	[&"graficos", &"graficos", "CALIDAD GRÁFICA", &"lista", {"de": ["BAJA", "MEDIA", "ALTA", "MUY ALTA"]}, "Resolución del valle, bordes y cuánto paisaje se dibuja."],
 	[&"fps", &"graficos", "CUADROS POR SEGUNDO", &"lista", {"de": ["30", "45", "60", "90", "120"]}, "Con 30 el teléfono calienta menos y la pila dura más."],
 	[&"pasto_vivo", &"graficos", "PASTO ANIMADO", &"sino", {}, "El viento mueve el pasto. En NO se queda quieto."],
-	[&"rocas", &"graficos", "DENSIDAD DE ROCAS Y MATAS", &"barra", {"min": 30}, "Cuántas piedras y matas sueltas se dibujan."],
+	[&"rocas", &"graficos", "DENSIDAD DE ROCAS Y MATAS", &"barra", {"min": 30}, "Cuántas matas nacen y hasta dónde se dibujan las piedras sueltas."],
 	[&"bruma", &"graficos", "DENSIDAD DE NIEBLA", &"barra", {"min": 40, "max": 150}, "El aire de lejos. El clima sigue mandando sobre esto."],
 	[&"periferia", &"graficos", "PERIFERIA DE LA MIRA", &"lista", {"de": ["ESTÁTICA", "EN VIVO"]}, "Lo que se ve alrededor del tubo. Quieta gasta menos."],
 ]
@@ -294,7 +294,9 @@ static func aplicar_sonido() -> void:
 			AudioServer.set_bus_send(i, &"Master")
 		AudioServer.set_bus_volume_db(i, _db(_guion().get(BUSES[bus])))
 	AudioServer.set_bus_volume_db(0, _db(vol_maestro))
-	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Inicio"), inicio_mudo)
+	# El parlante de la base calla también la lluvia sobre la carpa; en la partida no
+	for bus: StringName in [&"Inicio", &"LluviaFuera", &"LluviaDentro"]:
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(bus), inicio_mudo and modo == &"inicio")
 
 
 static func _db(cien: int) -> float:

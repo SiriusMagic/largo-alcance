@@ -93,6 +93,7 @@ func _ready() -> void:
 	sonido.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	sonido.loop_end = int(sonido.get_length() * sonido.mix_rate)
 	_voz.stream = sonido
+	_voz.bus = &"Ambiente"
 	_voz.volume_db = -60.0
 	add_child(_voz)
 	_voz.play()

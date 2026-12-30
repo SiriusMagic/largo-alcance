@@ -92,6 +92,8 @@ func _hacer_insectos() -> void:
 	# Se oyen desde un sitio: al acercarte sabes dónde están, y al hacer ruido se callan
 	_croan = AudioStreamPlayer3D.new()
 	_croan.stream = _repetir("ranas" if _en_selva else "grillos")
+	for voz: Node in [_zumbido, _fondo, _croan]:
+		voz.set(&"bus", &"Ambiente")
 	_croan.unit_size = 9.0 if _en_selva else 3.0
 	_croan.max_distance = 75.0 if _en_selva else 28.0
 	_croan.volume_db = -60.0

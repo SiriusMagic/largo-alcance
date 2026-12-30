@@ -62,12 +62,17 @@ func abrir(cual := &"sensibilidad") -> void:
 	_dedo = -1
 	_aparece = 0.0
 	visible = true
+	# Detrás queda solo el campamento, a oscuras
+	if juego.base != null:
+		juego.base.visible = false
 	_ubicar()
 
 
 func cerrar() -> void:
 	_busca.release_focus()
 	visible = false
+	if juego.base != null:
+		juego.base.visible = true
 	_prueba.stop()
 	Ajustes.guardar()
 	cerrado.emit()

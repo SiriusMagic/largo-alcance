@@ -35,7 +35,8 @@ const CADERA_PISTOLA := Vector3(0.115, -0.150, -0.46)
 var arma := &"rifle"
 var arrastre := Vector2.ZERO      ## cuánto giró la vista: el arma llega un poco después
 var recarga := 0.0                ## 1 = empieza, 0 = lista
-var _armas := {}                  ## ranura -> {nodo, izquierda, agarre}
+var _armas := {}                  ## ranura -> {nodo, agarre}
+var _brazos: Brazos
 var _saque := 1.0
 var _corre := 0.0
 var _pared := 0.0
@@ -75,15 +76,11 @@ func rehacer(traje: Dictionary) -> void:
 		nodo.add_child(modelo)
 		for pieza in modelo.get_children():
 			_acercar(pieza as MeshInstance3D)
-		var derecha := Node3D.new()
-		_brazo(derecha, 1.0, agarre.der, ranura, traje)
-		nodo.add_child(derecha)
-		var izquierda := Node3D.new()
-		_brazo(izquierda, -1.0, agarre.izq, ranura, traje)
-		nodo.add_child(izquierda)
 		add_child(nodo)
-		_armas[ranura] = {"nodo": nodo, "izquierda": izquierda, "agarre": agarre, "boca": boca_de(id, traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "lente": Armeria.FORMAS.has(id)}
+		_armas[ranura] = {"nodo": nodo, "agarre": agarre, "boca": boca_de(id, traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "lente": Armeria.FORMAS.has(id)}
 	_hacer_manos_sena(traje)
+	_brazos = Brazos.new(traje)
+	add_child(_brazos)
 	_ver()
 
 
@@ -194,47 +191,6 @@ static func boca_de(id: StringName, con_supresor := false) -> float:
 	return BOCAS.get(id, -0.112)
 
 
-## Antebrazo con la manga arrugada, puño del guante y una mano que de verdad agarra.
-func _brazo(en: Node3D, lado: float, mano: Vector3, ranura: StringName, traje: Dictionary) -> void:
-	var m := Molde.new()
-	var manga := Operador.tela_torso(traje)
-	var guante := Operador.tela_guante(traje)
-	var oscuro := Colores.tela(Color("26272a"))
-	var corta := ranura == &"pistola"
-	var codo := mano + (Vector3(0.13, -0.20, 0.27) if lado > 0.0 else Vector3(-0.21, -0.24, 0.27))
-	var muneca := mano + (codo - mano).normalized() * 0.075 + Vector3(lado * 0.004, 0.006, 0)
-	var hacia := (codo - muneca).normalized()
-	# Manga: se ensancha hacia el codo y hace pliegues
-	var anillos := []
-	var largo := muneca.distance_to(codo) + 0.12
-	for k in 15:
-		var t := k / 14.0
-		var r := lerpf(0.034, 0.060, t) + 0.0028 * sin(k * 2.4) * (1.0 - t * 0.5)
-		anillos.append([0.028 + t * largo, r, r * 0.92, 0.0018 * sin(k * 1.3), 0.0018 * cos(k * 1.9)])
-	var eje := Transform3D(Basis(Quaternion(Vector3.UP, hacia)), muneca)
-	m.poner(Molde.tubo(anillos, 2.0, 18), manga, eje)
-	m.poner(Molde.tubo([[0.016, 0.0335, 0.031], [0.024, 0.0365, 0.034], [0.044, 0.0365, 0.034], [0.050, 0.034, 0.032]], 2.0, 18), guante, eje)
-	m.poner(Molde.tubo([[0.004, 0.0315, 0.0275], [0.022, 0.0325, 0.029]], 2.0, 18), oscuro, eje)
-	var reloj: StringName = traje.get(&"reloj", &"tactico")
-	if lado < 0.0 and reloj != &"sin_reloj":
-		# Reloj sobre la manga
-		var par := Operador.tela_reloj(reloj)
-		m.poner(Molde.tubo([[0.066, 0.0405, 0.0385], [0.086, 0.0415, 0.0395]], 2.0, 18), par[0], eje)
-		m.poner(Molde.tubo([[0.0, 0.017, 0.017], [0.008, 0.017, 0.017], [0.009, 0.014, 0.014]], 2.0, 18), par[1], Transform3D(Basis(Quaternion(Vector3.UP, (Vector3.UP * 0.8 + Vector3(-0.3, 0, 0.35)).normalized())), eje * Vector3(0, 0.076, 0) + Vector3(-0.010, 0.036, 0.010)))
-	if lado > 0.0:
-		_mano_derecha(m, mano, guante, oscuro)
-	elif corta:
-		_mano_de_apoyo(m, mano, guante, oscuro)
-	else:
-		_mano_izquierda(m, mano, guante, oscuro)
-	# Dorso hasta la muñeca
-	var dorso := Molde.barra(mano + Vector3(lado * 0.012, -0.004, 0.012), muneca + hacia * 0.02, 0.031, 0.0285, 14)
-	m.poner(dorso[0], guante, dorso[1])
-	m.en(en)
-	for hijo in en.get_children():
-		_acercar(hijo as MeshInstance3D)
-
-
 ## Un dedo de tres falanges por los puntos dados.
 func _dedo(m: Molde, tela: Material, puntos: Array, grueso := 0.0105) -> void:
 	_un_dedo(m, tela, puntos, grueso)
@@ -247,44 +203,20 @@ static func _un_dedo(m: Molde, tela: Material, puntos: Array, grueso := 0.0105) 
 		m.poner(Molde.bola(grueso * (0.99 - 0.07 * k), grueso * (0.99 - 0.07 * k), grueso * (0.99 - 0.07 * k)), tela, Transform3D(Basis(), puntos[k + 1]))
 
 
-## En la empuñadura: tres dedos la rodean, el índice va al gatillo y el pulgar cruza por detrás.
-func _mano_derecha(m: Molde, c: Vector3, guante: Material, oscuro: Material) -> void:
-	m.poner(Molde.bola(0.024, 0.042, 0.030), guante, Transform3D(Basis(Vector3.RIGHT, -0.35), c + Vector3(0.016, 0.004, 0.024)))
-	for k in 3:
-		var y := 0.016 - k * 0.022
-		_dedo(m, guante, [c + Vector3(0.030, y, 0.012), c + Vector3(0.026, y - 0.002, -0.026), c + Vector3(0.002, y - 0.004, -0.038), c + Vector3(-0.020, y - 0.004, -0.020)], 0.0112)
-	_dedo(m, guante, [c + Vector3(0.028, 0.034, 0.006), c + Vector3(0.026, 0.042, -0.034), c + Vector3(0.014, 0.043, -0.060)], 0.0105)
-	_dedo(m, guante, [c + Vector3(0.012, 0.040, 0.034), c + Vector3(-0.012, 0.046, 0.026), c + Vector3(-0.027, 0.040, 0.000)], 0.0118)
-	for k in 3:
-		m.poner(Molde.bola(0.0135, 0.008, 0.009), oscuro, Transform3D(Basis(), c + Vector3(0.035, 0.016 - k * 0.022, 0.002)))
-
-
-## Por debajo del guardamanos: la palma lo sostiene y los dedos suben por la derecha.
-func _mano_izquierda(m: Molde, c: Vector3, guante: Material, oscuro: Material) -> void:
-	m.poner(Molde.bola(0.032, 0.020, 0.046), guante, Transform3D(Basis(Vector3.BACK, -0.25), c + Vector3(-0.004, -0.018, 0.004)))
-	for k in 4:
-		var z := -0.036 + k * 0.0225
-		_dedo(m, guante, [c + Vector3(-0.006, -0.026, z), c + Vector3(0.024, -0.020, z - 0.002), c + Vector3(0.034, 0.008, z - 0.004), c + Vector3(0.024, 0.026, z - 0.004)], 0.0112)
-	_dedo(m, guante, [c + Vector3(-0.024, -0.014, 0.028), c + Vector3(-0.036, 0.008, 0.004), c + Vector3(-0.031, 0.022, -0.028)], 0.0122)
-	for k in 4:
-		m.poner(Molde.bola(0.010, 0.0075, 0.0095), oscuro, Transform3D(Basis(), c + Vector3(0.036, -0.004, -0.038 + k * 0.0225)))
-
-
-## Con la pistola: envuelve a la derecha por delante.
-func _mano_de_apoyo(m: Molde, c: Vector3, guante: Material, oscuro: Material) -> void:
-	m.poner(Molde.bola(0.020, 0.040, 0.032), guante, Transform3D(Basis(Vector3.RIGHT, -0.3), c + Vector3(-0.022, 0.0, 0.012)))
-	for k in 4:
-		var y := 0.022 - k * 0.020
-		_dedo(m, guante, [c + Vector3(-0.030, y, 0.004), c + Vector3(-0.022, y - 0.004, -0.040), c + Vector3(0.012, y - 0.006, -0.054), c + Vector3(0.036, y - 0.006, -0.036)], 0.0108)
-	_dedo(m, guante, [c + Vector3(-0.018, 0.036, 0.014), c + Vector3(-0.024, 0.052, -0.014), c + Vector3(-0.020, 0.054, -0.040)], 0.0115)
-	for k in 4:
-		m.poner(Molde.bola(0.009, 0.0075, 0.010), oscuro, Transform3D(Basis(), c + Vector3(-0.034, 0.022 - k * 0.020, -0.008)))
-
-
 ## De cerca no se borra con la neblina ni con el plano cercano.
 static func _acercar(pieza: MeshInstance3D) -> void:
 	var de := pieza.material_override as StandardMaterial3D
 	if de == null:
+		# El rifle nuevo: a un palmo del ojo, el metal negro necesita un poco de luz para que se le vea la forma
+		for k in pieza.mesh.get_surface_count():
+			var suyo := pieza.get_surface_override_material(k) as ShaderMaterial
+			if suyo == null:
+				continue
+			if not _de_cerca.has(suyo):
+				var claro := suyo.duplicate() as ShaderMaterial
+				claro.set_shader_parameter("aclara", 0.105)
+				_de_cerca[suyo] = claro
+			pieza.set_surface_override_material(k, _de_cerca[suyo])
 		return
 	if not _de_cerca.has(de):
 		var copia := de.duplicate() as StandardMaterial3D
@@ -387,6 +319,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	giro += Vector3(0.85, 0.35, 0.0) * _pared
 	nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
 	# La izquierda va por el cargador y vuelve
-	(a.izquierda as Node3D).position = Vector3(-0.03, -0.20, 0.10) * smoothstep(0.15, 0.6, mete) + Vector3(-0.08, -0.24, 0.12) * hace_sena
-	(a.izquierda as Node3D).visible = hace_sena < 0.55
-	(a.izquierda as Node3D).rotation = Vector3(-0.35, 0, 0.2) * smoothstep(0.15, 0.6, mete)
+	var ida := smoothstep(0.15, 0.6, mete)
+	_brazos.visible = nodo.visible
+	_brazos.agarrar(nodo.transform, agarre, corta, Transform3D(Basis.from_euler(Vector3(-0.35, 0, 0.2) * ida), Vector3(-0.03, -0.20, 0.10) * ida + Vector3(-0.08, -0.24, 0.12) * hace_sena))
+	_brazos.listo(hace_sena < 0.55)

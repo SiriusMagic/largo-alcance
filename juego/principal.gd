@@ -53,6 +53,11 @@ const _niebla_base := 0.00036      ## fija: el ambiente se comparte entre salida
 var vida := Supervivencia.new()
 var inventario := Inventario.new()
 var con_sonido := true
+var panel_ajustes: PanelAjustes
+var _techo := 0.0                ## 0 a cielo abierto, 1 bajo techo: mezcla las dos lluvias
+var _llueve := 0.0               ## cuánto se oyen
+var _lluvia_fuera: AudioStreamPlayer
+var _lluvia_dentro: AudioStreamPlayer
 var patrullas := Patrullas.new()
 var base: PantallaBase
 var campamento: Campamento
@@ -116,6 +121,8 @@ func _ready() -> void:
 	aplicar_ajustes()
 	if campana == null:
 		campana = Campana.cargar()
+	Ajustes.modo = &"inicio" if en_base else (&"campo" if campana.operacion == &"practica" else &"operaciones")
+	Ajustes.aplicar_sonido()
 	var en_selva := not en_base and Operaciones.mapa(campana.operacion) == &"selva"
 	if en_selva:
 		mundo.mapa = &"selva"
@@ -223,25 +230,31 @@ func _ready() -> void:
 	jugador.aterrizo.connect(func() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
-	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca"]:
+	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
 		voz.process_mode = Node.PROCESS_MODE_ALWAYS
+		voz.bus = _bus(StringName(nombre))
 		add_child(voz)
 		_voces[StringName(nombre)] = voz
 	for nombre: String in ["recarga_fusil", "recarga_escopeta", "bomba"]:
 		if ResourceLoader.exists(TUYOS % nombre):
 			var voz := AudioStreamPlayer.new()
 			voz.stream = sonido(nombre)
+			voz.bus = _bus(StringName(nombre))
 			add_child(voz)
 			_voces[StringName(nombre)] = voz
 	_bosque = _de_fondo("bosque")
 	_arroyo = _de_fondo("arroyo")
 	(_voces[&"ambiente"] as AudioStreamPlayer).finished.connect(func() -> void: sonar(&"ambiente", -20.0))
 	sonar(&"ambiente", -20.0)
-	(_voces[&"lluvia"] as AudioStreamPlayer).finished.connect(func() -> void: poner_lluvia(clima.lluvia))
+	_lluvia_fuera = _de_lazo(&"lluvia_fuera")
+	_lluvia_dentro = _de_lazo(&"lluvia_dentro")
+	if en_base:
+		_de_lazo(&"fogata", -15.0)
+	_techo = bajo_techo()
 	poner_lluvia(clima.lluvia)
 	var guardado := ConfigFile.new()
 	if guardado.load(ARCHIVO) == OK:
@@ -259,6 +272,11 @@ func _ready() -> void:
 		base.entrar()
 	elif foto == "":
 		foto = campana.a_texto()
+	panel_ajustes = PanelAjustes.new()
+	panel_ajustes.juego = self
+	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
+	$Pantalla.add_child(panel_ajustes)
+	panel_ajustes.cerrado.connect(aplicar_ajustes)
 	if de_noche():
 		insercion = Insercion.new()
 		insercion.juego = self
@@ -322,6 +340,19 @@ func usar_radio() -> void:
 
 func charlie_bravo(texto: String) -> void:
 	hud.hablar("Charlie Bravo", texto, Escuadra.VOZ[&"base"], true)
+
+
+var _calla_radio := 0.0
+
+## La voz de quien habla, sin palabras, por su canal. Cada una se puede callar en AJUSTES.
+func oir_voz(quien: String) -> void:
+	var de_base := quien == "Charlie Bravo"
+	if (de_base and not Ajustes.oye_base) or (quien == Escuadra.NOMBRE[&"observador"] and not Ajustes.oye_observador) or _reloj < _calla_radio or not _voces.has(&"voz_radio_1"):
+		return
+	_calla_radio = _reloj + 1.6
+	var cual := StringName("voz_radio_%d" % (1 if de_base else 2 + absi(quien.hash()) % 2))
+	(_voces[cual] as AudioStreamPlayer).bus = &"Radio" if de_base else &"Voz"
+	sonar(cual, -15.0, randf_range(0.95, 1.05))
 
 
 ## Con poca señal solo llega estática.
@@ -508,28 +539,6 @@ func aplicar_ajustes() -> void:
 	get_viewport().msaa_3d = g[2]
 	if mundo != null and mundo.cesped != null:
 		mundo.calidad(Ajustes.graficos)
-
-
-## Un toque en CONFIGURACIÓN: pasa a la siguiente opción.
-func cambiar_ajuste(cual: StringName) -> void:
-	var c := String(cual).trim_prefix("cfg_")
-	if c.begins_with("tiro_"):
-		var tipo := StringName(c.trim_prefix("tiro_"))
-		Ajustes.al_tiro[tipo] = not Ajustes.al_tiro.get(tipo, false)
-	match c:
-		"apuntar": Ajustes.apuntar = ((Ajustes.apuntar as int) + 1) % Ajustes.MODOS.size() as Ajustes.Apuntar
-		"fps": Ajustes.fps = Ajustes.FPS[(Ajustes.FPS.find(Ajustes.fps) + 1) % Ajustes.FPS.size()]
-		"graficos": Ajustes.graficos = (Ajustes.graficos + 1) % Ajustes.GRAFICOS.size()
-		"zoom": Ajustes.seguir_zoom = not Ajustes.seguir_zoom
-		"giro": Ajustes.giroscopio = not Ajustes.giroscopio
-		"carrera": Ajustes.auto_carrera = not Ajustes.auto_carrera
-		"suelo": Ajustes.carrera_suelo = not Ajustes.carrera_suelo
-		"acostarse": Ajustes.sin_acostarse = not Ajustes.sin_acostarse
-		"sens_menos": Ajustes.sensibilidad = maxi(1, Ajustes.sensibilidad - 5)
-		"sens_mas": Ajustes.sensibilidad = mini(100, Ajustes.sensibilidad + 5)
-	aplicar_ajustes()
-	Ajustes.guardar()
-	sonar(&"clic", -14.0)
 
 
 # --- Mapa --------------------------------------------------------------------------
@@ -971,7 +980,9 @@ func _notification(que: int) -> void:
 	if que == NOTIFICATION_APPLICATION_PAUSED and en_base:
 		campana.guardar()
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if en_base:
+		if panel_ajustes.visible:
+			panel_ajustes.atras()
+		elif en_base:
 			if not base.atras():
 				campana.guardar()
 				get_tree().quit()
@@ -981,6 +992,8 @@ func _notification(que: int) -> void:
 			_al_tocar(&"menu")
 		elif hud.hoja == &"menu":
 			_al_tocar(&"seguir")
+		elif hud.hoja == &"dejar":
+			_al_tocar(&"menu")
 
 
 func en_salida() -> bool:
@@ -1020,7 +1033,7 @@ func poner_hora(hora: float) -> void:
 			e.ambient_light_energy = maxf(e.ambient_light_energy, 0.70)
 		e.ambient_light_color = mezcla.call(2)
 		e.fog_light_color = (mezcla.call(5) as Color).lerp(Color("b08a5c") if not campana.es_noche() else Color("3a2e22"), 0.85 * clima.arena())
-		e.fog_density = _niebla_base * mundo.aire_espeso * clima.niebla() * (0.5 if e == limpio else 1.0)
+		e.fog_density = _niebla_base * Ajustes.bruma / 100.0 * mundo.aire_espeso * clima.niebla() * (0.5 if e == limpio else 1.0)
 		e.fog_sky_affect = clampf((clima.niebla() - 2.0) / 9.0, 0.0, 0.92)
 	var cielo := ($Ambiente as WorldEnvironment).environment.sky.sky_material as ShaderMaterial
 	cielo.set_shader_parameter("claro", mezcla.call(6))
@@ -1057,11 +1070,35 @@ func poner_lluvia(cual: Clima.Lluvia) -> void:
 	var llueve := cual != Clima.Lluvia.NADA
 	mundo.mojar(1.0 if llueve else 0.0)
 	mundo.hay_polvo(not llueve)
-	var voz: AudioStreamPlayer = _voces[&"lluvia"]
-	if llueve:
-		sonar(&"lluvia", -21.0)
-	else:
-		voz.stop()
+
+
+## Bajo una casa o la carpa de la base, la lluvia suena sorda sobre el techo.
+func bajo_techo() -> float:
+	return 1.0 if en_base or mundo.cielo_abierto(jugador.global_position) <= 0.0 else 0.0
+
+
+## Las dos lluvias suenan siempre a la vez; al cruzar la puerta una baja y la otra sube en 0,4 s.
+func _oir_lluvia(delta: float) -> void:
+	_techo = move_toward(_techo, bajo_techo(), delta / 0.4)
+	_llueve = move_toward(_llueve, clima.agua(), delta / 1.5)
+	_lluvia_fuera.volume_db = -13.0 + linear_to_db(maxf(_llueve * cos(_techo * PI * 0.5), 0.0001))
+	_lluvia_dentro.volume_db = -11.0 + linear_to_db(maxf(_llueve * sin(_techo * PI * 0.5), 0.0001))
+
+
+func _bus(cual: StringName) -> StringName:
+	var b := Ajustes.bus_de(cual)
+	return &"Inicio" if en_base and b == &"Ambiente" else b
+
+
+func _de_lazo(cual: StringName, volumen := -80.0) -> AudioStreamPlayer:
+	var voz := AudioStreamPlayer.new()
+	voz.stream = sonido(cual)
+	voz.volume_db = volumen
+	voz.bus = _bus(cual)
+	voz.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(voz)
+	voz.play()
+	return voz
 
 
 ## Grabaciones que git no lleva (ver sonidos/tuyos/LEEME.md). Si falta una, suena la sintetizada.
@@ -1079,6 +1116,7 @@ func _de_fondo(nombre: String) -> AudioStreamPlayer:
 	voz.stream = sonido(nombre)
 	(voz.stream as AudioStreamOggVorbis).loop = true
 	voz.volume_db = -60.0
+	voz.bus = _bus(StringName(nombre))
 	voz.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(voz)
 	voz.play()
@@ -1140,6 +1178,7 @@ func _physics_process(delta: float) -> void:
 	_reloj += delta
 	_oir_bosque(delta)
 	_oir_arroyo(delta)
+	_oir_lluvia(delta)
 	if _baja_en > 0.0:
 		_baja_en -= delta
 		if _baja_en <= 0.0:
@@ -1168,10 +1207,11 @@ func _physics_process(delta: float) -> void:
 		vida.humedad = minf(1.0, vida.humedad + delta / 12.0)
 		if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 0.8:
 			vida.ruido = maxf(vida.ruido, 0.45)
-	if Ajustes.giroscopio and not en_escena():
+	if Ajustes.en(&"giroscopio") and not en_escena():
 		var g := Input.get_gyroscope()
-		jugador.inclinar_telefono(Vector2(g.y, g.x) * delta)
-	jugador.girar(hud.giro)
+		jugador.inclinar_telefono(Vector2(g.y * Ajustes.en(&"giro_h") / 40.0, g.x * Ajustes.en(&"giro_v") / 40.0) * delta)
+	jugador.disparando = hud.disparando_en_mira()
+	jugador.girar(hud.giro, delta)
 	hud.giro = Vector2.ZERO
 	jugador.mirar_libre(hud.giro_libre, hud.tocando(&"mirar"))
 	hud.giro_libre = Vector2.ZERO
@@ -2092,9 +2132,6 @@ func _al_tocar(id: StringName) -> void:
 		escuadra.ordenar(id)
 		jugador.en_mano.senalar(id)
 		return
-	if String(id).begins_with("cfg_") and id != &"cfg_volver":
-		cambiar_ajuste(id)
-		return
 	# Apuntar, acostarse o disparar corta la carrera
 	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"menu_2", &"registrar"]:
 		hud.carrera = false
@@ -2176,13 +2213,26 @@ func _al_tocar(id: StringName) -> void:
 				sonar(&"clic", -10.0)
 			else:
 				_cambiar_vista(Jugador.Vista.VALLE)
-		&"menu", &"menu_2", &"config":
-			_abrir(&"config" if id == &"config" else &"menu")
+		&"menu", &"menu_2":
+			_abrir(&"menu")
+		&"config":
+			sonar(&"clic", -10.0)
+			hud.soltar_todo()
+			panel_ajustes.abrir()
+		&"armamento":
+			_abrir(&"")
+			_abrir_mochila(null)
+		&"dejar":
+			# En el campo de tiro no hay nada que perder
+			if Operaciones.LISTA[campana.operacion].guardias:
+				_abrir(&"dejar")
+			else:
+				_al_tocar(&"a_la_base")
 		&"editor":
 			_abrir(id)
 			hud.abrir_editor()
-		&"ed_listo", &"cfg_volver":
-			_abrir(&"menu" if id == &"cfg_volver" else &"")
+		&"ed_listo":
+			_abrir(&"")
 			Ajustes.guardar()
 		&"seguir":
 			_abrir(&"")

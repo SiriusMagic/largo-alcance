@@ -354,6 +354,11 @@ func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 
 ## Dos huesos hasta la muñeca. `codo`: hacia dónde dobla (en el cuerpo). Sin `mano`, sigue al antebrazo.
 func _brazo(i: int, c: Transform3D, r: Array[Transform3D], muneca: Vector3, codo := Vector3.INF, mano: Variant = null) -> void:
+	doblar(_g, i, c, r, muneca, codo, mano)
+
+
+## `estira`: cuántos metros puede acompañar el hombro si el brazo no llega.
+static func doblar(_g: Array[Transform3D], i: int, c: Transform3D, r: Array[Transform3D], muneca: Vector3, codo := Vector3.INF, mano: Variant = null, estira := 0.09) -> void:
 	var k := 1 + i * 3
 	var h0 := r[k].origin
 	var e0 := r[k + 1].origin
@@ -366,7 +371,7 @@ func _brazo(i: int, c: Transform3D, r: Array[Transform3D], muneca: Vector3, codo
 	var dir := va / maxf(largo, 0.001)
 	if largo > (a + b) * 0.985:
 		# El hombro acompaña unos centímetros
-		var falta := minf(largo - (a + b) * 0.985, 0.09)
+		var falta := minf(largo - (a + b) * 0.985, estira)
 		h += dir * falta
 		largo = minf(largo - falta, (a + b) * 0.985)
 		muneca = h + dir * largo
