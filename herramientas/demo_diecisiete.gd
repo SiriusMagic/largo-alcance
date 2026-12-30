@@ -1,5 +1,5 @@
 extends "res://herramientas/demo_paisaje.gd"
-## Tomas de la 0.17.0:  godot --path . --fixed-fps 30 --write-movie salida/x.avi -s herramientas/demo_diecisiete.gd -- manos|campo|base
+## Tomas de la 0.17.0:  godot --path . --fixed-fps 15 --write-movie salida/x.avi -s herramientas/demo_diecisiete.gd -- comer|curar|cama|campo|base
 
 func _con(id: StringName) -> void:
 	var v := juego.vida
@@ -15,30 +15,44 @@ func _con(id: StringName) -> void:
 	await esperar(0.5)
 
 
-func toma_manos() -> void:
+func _listo() -> void:
+	fps = 15.0
 	await llegar(&"despejar", 0.0, 1070.0)
 	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
 	juego.inventario.mochila.objetos.clear()
+	juego.vida.torcedura = 40.0
 	Ajustes.primera = true
-	for id: StringName in [&"lata", &"botella", &"analgesico", &"botiquin", &"inyector_fuerza"]:
-		juego.vida.torcedura = 40.0
+
+
+func toma_comer() -> void:
+	await _listo()
+	await _con(&"lata")
+	await _con(&"botella")
+
+
+func toma_curar() -> void:
+	await _listo()
+	for id: StringName in [&"analgesico", &"botiquin", &"inyector_fuerza"]:
 		await _con(id)
+
+
+func toma_cama() -> void:
+	await _listo()
 	juego.jugador.cabeceo = -0.5
 	juego.inventario.guardar(Objeto.nuevo(&"saco"))
 	await _con(&"colchoneta")
-	await esperar(0.6)
 	Ajustes.primera = false
 	juego.descansar_en_cama()
-	await esperar(4.6)
+	await esperar(4.4)
 	juego.recoger_cama()
 	juego.jugador.cambiar_postura(Jugador.Postura.DE_PIE)
 	juego.jugador.cabeceo = -0.05
-	await esperar(0.8)
+	await esperar(0.6)
 	await _con(&"botella")
-	Ajustes.primera = true
 
 
 func toma_campo() -> void:
+	fps = 15.0
 	await llegar(&"despejar", 0.0, 1070.0)
 	Ajustes.primera = true
 	juego._al_tocar(&"senas")
@@ -76,6 +90,7 @@ func toma_campo() -> void:
 
 
 func toma_base() -> void:
+	fps = 15.0
 	var c := Campana.de_texto(FileAccess.get_file_as_string("res://pruebas/partidas/0.16.0.txt"))
 	c.presupuesto = 340000
 	Principal.campana = c
