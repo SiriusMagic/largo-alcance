@@ -766,7 +766,7 @@ func sosteniendo_mira() -> bool:
 
 
 ## Lo que importa también al soltarlo, y que sigue vivo aunque cambie la vista.
-const SE_MANTIENEN: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"agacharse"]
+const SE_MANTIENEN: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"agacharse", &"acostarse"]
 
 func _levantar_dedo(dedo: int) -> void:
 	var que: StringName = _dedos.get(dedo, &"")
@@ -1366,10 +1366,38 @@ func _indicador_cuerpo() -> void:
 	var x := caja.position.x + caja.size.x * 0.62
 	Iconos.corazon(self, Vector2(x + 6 * e, y), (10.0 + 2.5 * maxf(0.0, Supervivencia.latido(vida.fase))) * e, vida.color_pulso())
 	_texto_en("%d lpm" % roundi(vida.pulso), Vector2(x + 24 * e, y), int(22 * e), LETRA)
-	if jugador.entre_matas:
-		var franja := Rect2(caja.position.x, caja.end.y + 7, caja.size.x * 0.76, 34 * e)
-		draw_style_box(_caja_estilo(Color(0.07, 0.10, 0.07, 0.6), 8), franja)
-		_texto("ENTRE LA MALEZA", franja.get_center(), int(20 * e), Colores.VERDE)
+	_luz_y_camuflaje(Rect2(caja.position.x, caja.end.y + 7, caja.size.x, 34 * e), e)
+
+
+## Debajo del pulso: cuánta luz te da, en cinco marcas, y cuánto te ocultas. Más abajo, con qué te estás tapando.
+func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
+	var x := juego.exposicion
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.42), 8), franja)
+	var y := franja.get_center().y
+	var tinte := Color("8fb8d8") if x.luz < 0.35 else (AMBAR if x.luz < 0.7 else Color("ffe08a"))
+	Iconos.sol(self, Vector2(franja.position.x + 19 * e, y), 10 * e, tinte)
+	var llenas := clampi(ceili(x.luz * 5.0 - 0.15), 0, 5)
+	for k in 5:
+		draw_rect(Rect2(franja.position.x + (38 + k * 13) * e, y - 7 * e, 9 * e, 14 * e), tinte if k < llenas else Color(1, 1, 1, 0.16))
+	var cuanto := roundi(x.camuflaje * 100.0)
+	Iconos.ojo(self, Vector2(franja.position.x + 128 * e, y), 11 * e, Colores.VERDE if cuanto >= 65 else (LETRA if cuanto >= 35 else AMBAR))
+	_texto_en("%d %% oculto" % cuanto, Vector2(franja.position.x + 146 * e, y), int(20 * e), Colores.VERDE if cuanto >= 65 else (LETRA if cuanto >= 35 else AMBAR))
+	var dice := ""
+	if x.escondido != &"":
+		dice = Exposicion.DICE[x.escondido]
+	elif x.tapandose > 0.0:
+		dice = "TAPÁNDOTE…"
+	elif jugador.postura == Jugador.Postura.ACOSTADO and x.hay_con_que != &"" and juego.en_encargo():
+		dice = "MANTÉN ACOSTARSE PARA TAPARTE"
+	elif jugador.entre_matas:
+		dice = "ENTRE LA MALEZA"
+	if dice == "":
+		return
+	var otra := Rect2(franja.position.x, franja.end.y + 5, maxf(franja.size.x, _ancho(dice, int(18 * e)) + 20), 30 * e)
+	draw_style_box(_caja_estilo(Color(0.07, 0.10, 0.07, 0.6), 8), otra)
+	if x.tapandose > 0.0:
+		draw_rect(Rect2(otra.position, Vector2(otra.size.x * x.tapandose, otra.size.y)), Color(Colores.VERDE, 0.35))
+	_texto(dice, otra.get_center(), int(18 * e), Colores.VERDE if x.escondido != &"" or jugador.entre_matas or x.tapandose > 0.0 else LETRA)
 
 
 func _boton_energia() -> void:

@@ -375,6 +375,36 @@ func avanzar(delta: float) -> void:
 		_reloj = 0.2
 		_repartir_turnos(yo)
 		detallar()
+	_linternas(yo)
+
+
+const FOCOS := 2                 ## luces de verdad para sus linternas: las demás son solo el haz dibujado
+var _focos: Array[SpotLight3D] = []
+
+## Las linternas de los dos más cercanos alumbran de verdad; las otras solo se ven.
+func _linternas(yo: Vector3) -> void:
+	var con: Array[Guardia] = []
+	for g in guardias:
+		if g.linterna and g.en_pie and g.global_position.distance_squared_to(yo) < 90.0 * 90.0:
+			con.append(g)
+	if con.is_empty() and _focos.is_empty():
+		return
+	con.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(yo) < b.global_position.distance_squared_to(yo))
+	while _focos.size() < FOCOS:
+		var f := SpotLight3D.new()
+		f.spot_range = Guardia.HAZ
+		f.spot_angle = 17.0
+		f.spot_attenuation = 0.9
+		f.light_energy = 5.5
+		f.light_color = Color(0.93, 0.96, 1.0)
+		f.shadow_enabled = false
+		add_child(f)
+		_focos.append(f)
+	for i in FOCOS:
+		_focos[i].visible = i < con.size()
+		if i < con.size():
+			var de := con[i].global_position + Vector3(0, 1.25, 0)
+			_focos[i].look_at_from_position(de, de + con[i].hacia_la_luz())
 
 
 func _repartir_turnos(yo: Vector3) -> void:
@@ -653,14 +683,16 @@ func _pedir_bengala(oyeron: Array[Guardia], lugar: Vector3) -> void:
 
 
 func lanzar_bengala(donde: Vector3) -> void:
-	_encender(donde)
+	_encender(donde, Bengala.DE_ELLOS)
+	principal.sonar(&"bengala", -9.0, 0.9)
 	principal.hud.avisar("¡Bengala! Quieto o fuera de la luz", Hud.AMBAR, 4.0)
 
 
-func _encender(donde: Vector3) -> void:
+func _encender(donde: Vector3, dura := Bengala.DURA) -> void:
 	if is_instance_valid(bengala):
 		bengala.queue_free()              # una sola a la vez: la luz cuesta
 	bengala = Bengala.new()
+	bengala.dura = dura
 	bengala.position = Vector3(donde.x, principal.mundo.altura(donde.x, donde.z), donde.z)
 	add_child(bengala)
 

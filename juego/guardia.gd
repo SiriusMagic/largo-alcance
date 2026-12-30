@@ -18,6 +18,8 @@ const CERCA := 35.0                      ## más cerca que esto, dispara rápido
 ## Con qué probabilidad te da a esa distancia, de pie y a la luz: [metros, probabilidad]. Números de juego.
 const TINO: Array = [[0.0, 0.68], [35.0, 0.58], [60.0, 0.44], [90.0, 0.29], [130.0, 0.13], [180.0, 0.045], [260.0, 0.012]]
 const OJOS := 1.55
+const HAZ := 34.0                        ## metros a los que llega su linterna
+const ABRE_HAZ := 0.27                   ## radianes a cada lado
 
 var en_pie := true
 var marcado := false                     ## lo marcó el telémetro
@@ -57,6 +59,13 @@ var a_bordo: Camioneta
 var variante := 0
 var debe := 0.0                          ## tiempo que le falta vivir, si se saltó cuadros
 var turno := false                       ## le toca disparar: no tiran todos a la vez
+var linterna := false:                   ## de noche, algunos buscan con una
+	set(si):
+		linterna = si
+		_ver_haz()
+var nervioso := 1.0                      ## camina más rápido y se queda menos en cada punto
+var vista := 1.0                         ## cuánto ve comparado con los demás
+var en_panico := false                   ## el último: suelta el fusil y corre
 var suprime := false                     ## le toca tirar a donde te vio por última vez
 var _pose := Node3D.new()                ## lo que cae al abatirlo
 var _figura: FiguraGuardia               ## la de cerca; se hace cuando hace falta
@@ -228,7 +237,9 @@ func _limite(tapa: float) -> float:
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
-	return limite * Dificultad.de("vista") * jugador.delata * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
+	limite *= Dificultad.de("vista") * jugador.delata * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
+	# Tapado en el suelo y sin que te haya visto taparte: hay que pasarte casi por encima
+	return minf(limite, jugador.tope_oculto) if _sin_verte > 1.2 or estado != Estado.ALERTA else limite
 
 
 func _lo_ve(d: float, tapa: float) -> bool:
@@ -240,6 +251,58 @@ func _lo_ve(d: float, tapa: float) -> bool:
 	if d > 4.0 and absf(Vector2(hacia.x, hacia.z).angle_to(Vector2(frente.x, frente.z))) > abierto:
 		return false
 	return not Nube.tapa(ojos(), jugador.ojos()) and hay_linea(jugador.ojos())
+
+
+static var _cono: ArrayMesh
+var _haz: MeshInstance3D
+var _barre := 0.0
+
+## Hacia dónde apunta su linterna: barre a los lados mientras camina, y a ti si te ve.
+func hacia_la_luz() -> Vector3:
+	if te_ve:
+		return ojos().direction_to(jugador.ojos())
+	return (-global_basis.z).rotated(Vector3.UP, sin(_barre + variante) * 0.38).rotated(global_basis.x, -0.10)
+
+
+func _ver_haz() -> void:
+	if linterna and _haz == null:
+		_haz = MeshInstance3D.new()
+		_haz.mesh = _malla_del_haz()
+		_haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_haz)
+	if _haz != null:
+		_haz.visible = linterna and en_pie
+
+
+## Un cono de aire alumbrado: brilla en la punta y se apaga a lo lejos. No es una luz, así que no cuesta.
+static func _malla_del_haz() -> ArrayMesh:
+	if _cono != null:
+		return _cono
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lejos := 15.0
+	for capa: Array in [[0.055, 0.34], [0.17, 0.13], [0.27, 0.06]]:
+		var r: float = lejos * tan(capa[0])
+		for k in 14:
+			var a := TAU * k / 14.0
+			var b := TAU * (k + 1) / 14.0
+			t.set_color(Color(0.86, 0.93, 1.0, capa[1]))
+			t.add_vertex(Vector3.ZERO)
+			t.set_color(Color(0.86, 0.93, 1.0, 0.0))
+			t.add_vertex(Vector3(cos(a) * r, sin(a) * r, -lejos))
+			t.set_color(Color(0.86, 0.93, 1.0, 0.0))
+			t.add_vertex(Vector3(cos(b) * r, sin(b) * r, -lejos))
+	_cono = t.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	m.no_depth_test = false
+	_cono.surface_set_material(0, m)
+	return _cono
 
 
 ## Nada del valle entre sus ojos y ese punto.
@@ -333,13 +396,13 @@ func _patrullar(delta: float) -> void:
 		_quieto(delta, rotation.y + sin(_reloj * 0.9) * 0.010)
 		return
 	var meta := ruta[_tramo]
-	if _ir(Vector3(meta.x, 0, meta.y), 1.35, delta, 0.5 if escondido else 1.5):
+	if _ir(Vector3(meta.x, 0, meta.y), 1.35 * nervioso, delta, 0.5 if escondido else 1.5):
 		_tramo = (_tramo + 1) % ruta.size()
 		if escondido:
 			# 0 es el escondite, 2 el sitio desde donde se asoma; los otros son de paso
 			_espera = _azar.randf_range(9.0, 20.0) if _tramo == 1 else (_azar.randf_range(4.0, 8.0) if _tramo == 3 else 0.0)
 		else:
-			_espera = _azar.randf_range(2.0, 6.0)
+			_espera = _azar.randf_range(2.0, 6.0) / nervioso
 
 
 ## Primero se queda mirando hacia el ruido; después va a ver.
@@ -622,6 +685,10 @@ func _disparar(d: float) -> void:
 # --- Cómo se ve ---------------------------------------------------------------
 
 func _mostrar(rapidez: float, delta: float) -> void:
+	if _haz != null and _haz.visible:
+		_barre += delta * 0.8 * nervioso
+		var va := hacia_la_luz()
+		_haz.global_transform = Transform3D(Basis.looking_at(va), global_position + Vector3(0, 1.25, 0) + va * 0.45)
 	moviendose = rapidez > 0.3
 	if _fina != null and _fina.visible:
 		_fina.apunta = estado == Estado.ALERTA
@@ -665,6 +732,7 @@ func caer() -> void:
 	sospecha = 0.0
 	te_ve = false
 	_cuerpo.collision_layer = 0
+	_ver_haz()
 	var t := create_tween().set_parallel()
 	t.tween_property(_pose, "rotation:x", PI * 0.47, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(_pose, "position:y", 0.16, 0.75)

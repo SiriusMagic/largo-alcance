@@ -260,3 +260,147 @@ func desde_la_mochila() -> void:
 	t.revisar(juego.arma == &"larga" and inv.cargado(&"larga").id == &"carabina", "y se saca ahí mismo")
 	t.revisar(Ruedas.granada_lista(juego) != &"" and not Ruedas.placas_guardadas(juego).is_empty(), "granadas y placas, listas desde la mochila")
 	t.revisar(inv.censo() == cuenta, "la cuenta sigue igual")
+
+
+# --- Puntería, luz y escondite ----------------------------------------------------------------------------
+
+func _solo_uno() -> Guardia:
+	for g in juego.patrullas.guardias:
+		g.set_physics_process(false)
+		g.position.y -= 500.0
+	juego.patrullas.set_physics_process(false)
+	return juego.patrullas.guardias[0]
+
+
+func _a_metros(g: Guardia, d: float) -> void:
+	var j := juego.jugador
+	g.global_position = Vector3(j.global_position.x, 0, j.global_position.z - d)
+	g.global_position.y = juego.mundo.altura(g.global_position.x, g.global_position.z)
+	g.look_at(Vector3(j.global_position.x, g.global_position.y, j.global_position.z))
+
+
+func punteria() -> void:
+	await _abrir(&"despejar", false, func(c: Campana) -> void: c.minutos = 12 * 60)
+	var g := _solo_uno()
+	var j := juego.jugador
+	await t.esperar(0.5)
+	var c := Principal.campana
+	var tabla: Array = []
+	for nivel in 4:
+		c.dificultad = nivel
+		tabla.append([20.0, 60.0, 130.0, 220.0].map(func(d: float) -> float: return g.punteria(d)))
+		print("        %s: a 20 m %.0f %%, a 60 m %.0f %%, a 130 m %.0f %%, a 220 m %.1f %%" % ([Dificultad.NOMBRE[nivel]] + tabla[-1].map(func(p: float) -> float: return p * 100.0)))
+	t.revisar(tabla.all(func(f: Array) -> bool: return f[0] > f[1] and f[1] > f[2] * 2.0 and f[2] > f[3] * 2.0), "cerca aciertan mucho más que lejos, en las cuatro dificultades")
+	t.revisar(tabla.all(func(f: Array) -> bool: return f[3] < 0.05), "a más de 180 m casi nunca aciertan")
+	t.revisar(range(1, 4).all(func(k: int) -> bool: return tabla[k][1] > tabla[k - 1][1]), "y cada dificultad acierta más que la anterior")
+	c.dificultad = 1
+	var base := g.punteria(60.0)
+	j.postura = Jugador.Postura.ACOSTADO
+	var echado := g.punteria(60.0)
+	j.postura = Jugador.Postura.DE_PIE
+	j.luz = 0.08
+	var oscuro := g.punteria(60.0)
+	j.luz = 1.0
+	g.moviendose = true
+	var andando := g.punteria(60.0)
+	g.moviendose = false
+	t.revisar(echado < base * 0.6 and oscuro < base * 0.7 and andando < base, "fallan más si estás acostado (%.0f %%), a oscuras (%.0f %%) o si vienen corriendo (%.0f %%); de pie y a la luz, %.0f %%" % [echado * 100, oscuro * 100, andando * 100, base * 100])
+	# Con los tiros de verdad: cuántos te dan de cien, en Ranger
+	c.dificultad = 3
+	j.set_physics_process(false)
+	var dan: Array = []
+	for d: float in [25.0, 70.0, 130.0, 220.0]:
+		_a_metros(g, d)
+		var n := 0
+		for k in 100:
+			if g._azar.randf() < g.punteria(d):
+				n += 1
+		dan.append(n)
+	t.revisar(dan[0] > dan[1] and dan[1] > dan[2] and dan[2] > dan[3] and dan[3] <= 8, "de cien tiros en Ranger te dan %d a 25 m, %d a 70, %d a 130 y %d a 220" % dan)
+	# De lejos, ráfaga y pausa larga; a media distancia, de a uno; de cerca, seguidos
+	t.revisar(g._de_corrido(220.0, 3) == 3 and g._de_corrido(130.0, 3) == 1 and g._de_corrido(20.0, 3) == 5 and g._espera_entre_tiros(220.0) > g._espera_entre_tiros(20.0), "lejos suprime, a media distancia tira de a uno y cerca no para")
+
+
+func escondite() -> void:
+	await _abrir(&"despejar", false, func(c: Campana) -> void: c.minutos = 23 * 60)
+	var g := _solo_uno()
+	var j := juego.jugador
+	var x := juego.exposicion
+	var hud := juego.hud
+	await t.esperar(1.0)
+	t.revisar(x.luz < 0.2, "de noche estás a oscuras (%.2f)" % x.luz)
+	# Una bengala de ellos: 15 segundos, te alumbra y te delata
+	juego.patrullas.lanzar_bengala(j.global_position + Vector3(20, 0, 0))
+	await t.esperar(3.5)
+	var alumbrado := x.luz
+	t.revisar(alumbrado > 0.7 and x.con_bengala and j.delata > 1.4, "la bengala te alumbra (%.2f) y te ven de más lejos (×%.1f)" % [alumbrado, j.delata])
+	t.revisar(juego.patrullas.bengala.dura == 15.0, "y dura 15 segundos")
+	await t.esperar(12.5)
+	t.revisar(x.luz < 0.3 and not is_instance_valid(juego.patrullas.bengala), "después vuelve la oscuridad")
+	# Una linterna que te da
+	g.linterna = true
+	_a_metros(g, 14.0)
+	var con_linterna := 0.0
+	for k in 40:
+		await t.esperar(0.1)
+		_a_metros(g, 14.0)
+		g._barre += 0.12
+		con_linterna = maxf(con_linterna, x.luz)
+	t.revisar(con_linterna > 0.5, "la linterna de un enemigo te alumbra al pasarte por encima (%.2f)" % con_linterna)
+	g.linterna = false
+	g.te_ve = false
+	# Taparse: con el dedo en ACOSTARSE
+	await t.esperar(0.6)
+	juego.vida.ruido = 0.0
+	_a_metros(g, 11.0)
+	j.postura = Jugador.Postura.DE_PIE
+	await t.esperar(0.4)
+	hud._bajar_dedo(5, hud._centro(&"acostarse"))
+	await t.esperar(3.4)
+	t.revisar(j.postura == Jugador.Postura.ACOSTADO and x.escondido == &"arena", "mantener ACOSTARSE te tapa con arena")
+	hud._levantar_dedo(5)
+	await t.esperar(0.4)
+	t.revisar(x.escondido == &"arena" and j.postura == Jugador.Postura.ACOSTADO, "y al soltar sigues tapado")
+	t.revisar(x.camuflaje > 0.85, "camuflaje %d %%" % roundi(x.camuflaje * 100.0))
+	for d: float in [15.0, 11.0, 8.5]:
+		_a_metros(g, d)
+		t.revisar(not g._lo_ve(d, 0.0), "una patrulla que pasa a %.0f m no te ve" % d)
+	_a_metros(g, 5.0)
+	t.revisar(g._lo_ve(5.0, 0.0), "a 5 m sí")
+	_a_metros(g, 40.0)
+	await _empujar(0.6)
+	t.revisar(x.escondido == &"", "moverte te destapa")
+	# Junto a un caído es más rápido; recargar y disparar te destapan
+	_a_metros(g, 1.6)
+	g.caer()
+	await t.esperar(1.0)
+	for caso: Array in [["recargar", func() -> void: juego.inventario.cargado(juego.arma).tiros.resize(1); juego.empezar_a_recargar()], ["disparar", func() -> void: juego.recargando = 0.0; juego.recarga = 0.0; juego.inventario.cargado(juego.arma).llenar_de(juego.inventario.cargado(juego.arma).acepta()[0]); juego.disparar()]]:
+		j.postura = Jugador.Postura.DE_PIE
+		await t.esperar(0.4)
+		hud._bajar_dedo(5, hud._centro(&"acostarse"))
+		await t.esperar(1.9)
+		hud._levantar_dedo(5)
+		var si := x.escondido == &"cuerpo"
+		(caso[1] as Callable).call()
+		await t.esperar(0.2)
+		t.revisar(si and x.escondido == &"", "junto a un caído te tapas; %s te destapa" % caso[0])
+	# Un toque corto acostado te levanta, como siempre
+	juego.recargando = 0.0
+	j.postura = Jugador.Postura.ACOSTADO
+	await t.esperar(0.4)
+	hud._bajar_dedo(5, hud._centro(&"acostarse"))
+	await t.esperar(0.1)
+	hud._levantar_dedo(5)
+	await t.esperar(0.1)
+	t.revisar(j.postura == Jugador.Postura.DE_PIE, "un toque corto te levanta, como siempre")
+	# Pisar escombros
+	juego.rotura.montones.append(j.global_position)
+	t.revisar(juego._que_pisas() == &"cascajo", "los escombros crujen al pisarlos")
+	j.postura = Jugador.Postura.AGACHADO
+	juego.vida.ruido = 0.0
+	juego._al_pisar()
+	var callado := juego.vida.ruido
+	j.postura = Jugador.Postura.DE_PIE
+	j.velocity = Vector3(0, 0, -5.5)
+	juego._al_pisar()
+	t.revisar(callado < 0.2 and juego.vida.ruido > 0.9, "agachado casi no suena (%.2f) y corriendo mucho (%.2f)" % [callado, juego.vida.ruido])

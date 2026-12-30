@@ -61,6 +61,7 @@ var _llueve := 0.0               ## cuánto se oyen
 var _lluvia_fuera: AudioStreamPlayer
 var _lluvia_dentro: AudioStreamPlayer
 var patrullas := Patrullas.new()
+var exposicion := Exposicion.new()   ## cuánta luz te da y si estás escondido
 var rotura := Rotura.new()       ## huecos, grietas y escombros de las paredes
 var base: PantallaBase
 var campamento: Campamento
@@ -201,6 +202,7 @@ func _ready() -> void:
 	patrullas.principal = self
 	add_child(patrullas)
 	rotura.juego = self
+	exposicion.juego = self
 	add_child(rotura)
 	volante.juego = self
 	add_child(volante)
@@ -260,13 +262,13 @@ func _ready() -> void:
 	var tubo := ShaderMaterial.new()
 	tubo.shader = preload("res://juego/nocturna.gdshader")
 	gafas.material = tubo
-	jugador.piso.connect(func() -> void: sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1)))
+	jugador.piso.connect(_al_pisar)
 	jugador.cayo.connect(vida.caida)
 	jugador.aterrizo.connect(func() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -1295,13 +1297,15 @@ func _physics_process(delta: float) -> void:
 	if fauna != null and not en_escena():
 		fauna.avanzar(delta)
 	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
-	jugador.delata = 1.6 if is_instance_valid(patrullas.bengala) and patrullas.bengala.alumbra(jugador.global_position) else 1.0
+	exposicion.avanzar(delta)
+	jugador.delata = exposicion.delata()
+	jugador.tope_oculto = exposicion.tope()
 	jugador.delata *= _hojarasca() * _brillo_del_lente() * _brillo_de_vainas()
 	jugador.delata *= clima.vista() * (1.3 if energia.destello > 0.6 else 1.0)
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
 	if linterna_puesta:
-		jugador.delata *= 1.7 if campana.es_noche() else 1.05
+		jugador.delata *= 1.3 if campana.es_noche() else 1.05
 	patrullas.avanzar(delta)
 	if is_instance_valid(escuadra) and not en_escena() and jugador.a_bordo == null:
 		escuadra.avanzar(delta)
@@ -2618,7 +2622,11 @@ func _al_tocar(id: StringName) -> void:
 			_agacho = _reloj
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
-			jugador.cambiar_postura(Jugador.Postura.ACOSTADO)
+			_acosto = _reloj
+			# Ya en el suelo y con algo al lado, el dedo quieto te tapa: levantarte espera a que lo sueltes
+			_se_para = jugador.postura == Jugador.Postura.ACOSTADO
+			if not _se_para:
+				jugador.postura = Jugador.Postura.ACOSTADO
 		&"ayuda":
 			hud.ayuda = not hud.ayuda
 			sonar(&"clic", -10.0)
@@ -2730,10 +2738,36 @@ func _al_soltar(id: StringName) -> void:
 				elif not datos_arma().seguido:
 					disparar_apoyo(true)
 				_baja_en = 0.45
+		&"acostarse":
+			if _se_para and exposicion.tapandose < 0.25 and (exposicion.escondido == &"" or _reloj - _acosto < 0.35) and _reloj - _acosto < 0.8:
+				jugador.postura = Jugador.Postura.DE_PIE
+			_se_para = false
 		&"agacharse":
 			# Sin botón de ACOSTARSE, mantener AGACHARSE acuesta
 			if Ajustes.sin_acostarse and _reloj - _agacho > 0.35:
 				jugador.postura = Jugador.Postura.ACOSTADO
+
+
+var _acosto := 0.0
+var _se_para := false
+
+## Cada paso suena según lo que pisas: el vidrio y los escombros crujen, menos si vas agachado y despacio.
+func _al_pisar() -> void:
+	var va := Vector2(jugador.velocity.x, jugador.velocity.z).length()
+	var que := _que_pisas()
+	if que == &"":
+		sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1))
+		return
+	var fuerte := 0.16 if jugador.postura != Jugador.Postura.DE_PIE and va < 1.7 else (0.42 if va < 1.9 else (0.66 if va < 4.2 else 0.95))
+	vida.ruido = maxf(vida.ruido, fuerte)
+	sonar(que, lerpf(-30.0, -7.0, fuerte), randf_range(0.88, 1.12))
+
+
+func _que_pisas() -> StringName:
+	var p := jugador.global_position
+	if encargo != null and encargo.vidrios.any(func(v: Vector3) -> bool: return v.distance_squared_to(p) < 1.7):
+		return &"cristal"
+	return &"cascajo" if rotura.montones.any(func(m: Vector3) -> bool: return m.distance_squared_to(p) < 2.2) else &""
 
 
 func _fuego_abajo() -> void:
@@ -3203,6 +3237,7 @@ func disparar(con_toque := true) -> void:
 		return
 	var tipo: StringName = inventario.puesto.tiros.pop_back()
 	disparos += 1
+	exposicion.disparaste()
 	# El rifle se ensucia: con el cerrojo seco se acciona más lento, y con el cañón sucio a veces se traba
 	campana.canon = maxf(0.0, campana.canon - 1.0)
 	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
@@ -3458,6 +3493,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	elif _se_traba_por_arena():
 		_ciclo += 1.2
 	_expulsar(tipo)
+	exposicion.disparaste()
 	recarga = _ciclo
 	jugador.encarado = 1.6
 	sonar(datos.sonido, -2.0, randf_range(0.96, 1.04))

@@ -15,6 +15,13 @@ var _reloj := 0.0
 var _pausa := 0.0
 var _donde := Vector3.INF
 var hoja_texto: Array = []
+var escondites: Array = []                ## [lugar, con qué]: escombros y caídos junto a los que te puedes tapar
+var vidrios: Array[Vector3] = []          ## donde el piso cruje
+
+
+## Cuánta luz da el encargo en ese punto, de 0 a 1: ventanas, focos, incendios.
+func alumbra(_p: Vector3) -> float:
+	return 0.0
 
 
 static func de(j: Principal) -> Encargo:
