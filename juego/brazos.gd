@@ -7,6 +7,8 @@ const HOMBROS := Transform3D(Basis.IDENTITY, Vector3(0, -1.655, 0.10))
 ## Del espacio del arma (cañón a lo largo de Y) al de la cámara
 const AL_FRENTE := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
 
+const LIBRE := 0.150              ## cuánto baja la mano derecha del alza para que el pulgar no asome, en metros
+
 var soldado: Soldado
 var _g: Array[Transform3D] = []
 
@@ -28,10 +30,14 @@ func _init(traje: Dictionary) -> void:
 
 
 ## `arma`: dónde está en la cámara. Las manos son las que agarran el .338, corridas a donde cada arma tiene lo suyo.
-func agarrar(arma: Transform3D, agarre: Dictionary, corta: bool, izquierda: Transform3D) -> void:
+func agarrar(arma: Transform3D, agarre: Dictionary, corta: bool, apunta: float, izquierda: Transform3D) -> void:
 	var r := soldado.reposo
 	var suyo: Dictionary = EnMano.AGARRES[&"rifle"]
-	var a := arma * Transform3D(Basis(), (agarre.der as Vector3) - (suyo.der as Vector3) + (Vector3(0.004, -0.024, 0.022) if corta else Vector3.ZERO)) * Transform3D(AL_FRENTE, Vector3.ZERO) * Soldado.RIFLE.affine_inverse()
+	# La mano del .338 lleva el pulgar arriba, a 14 cm de la línea de mira. En las armas bajas, al apuntar, la muñeca gira y baja
+	# lo que falte: el pulgar se queda por debajo del alza y no tapa
+	var falta := maxf(0.0, LIBRE - (agarre.alza as float) + (agarre.der as Vector3).y) * apunta
+	var cede := Transform3D(Basis(Vector3.BACK, -falta * (2.0 if corta else 5.5)), Vector3(0.0 if corta else falta * 0.20, -falta * (0.95 if corta else 0.80), 0))
+	var a := arma * Transform3D(Basis(), (agarre.der as Vector3) + (Vector3(0.004, -0.024, 0.022) if corta else Vector3.ZERO)) * cede * Transform3D(Basis(), -(suyo.der as Vector3)) * Transform3D(AL_FRENTE, Vector3.ZERO) * Soldado.RIFLE.affine_inverse()
 	Operador.doblar(_g, 1, HOMBROS, r, a * r[Soldado.MANO_D].origin, Vector3(0.55, -1.0, 0.15), a.basis, 0.4)
 	if corta:
 		# La izquierda envuelve a la derecha por delante

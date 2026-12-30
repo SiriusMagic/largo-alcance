@@ -6,13 +6,13 @@ En todos los encargos con enemigos, de día, de noche y en la selva, un helicóp
 
 Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llamas al helicóptero. Tarda 110 segundos y espera 45 en tierra. Mientras tanto, los que lo oyen corren hacia allá y una camioneta trae a cuatro más desde la aldea. Un tiro perforante al motor, o dos comunes, la detiene. Si no subes se va, y hay que llamarlo otra vez.
 
-En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás. En la mira, MARCAR le pregunta la distancia y contesta por radio en poco más de un segundo (sin observador, mides tú con el TELÉMETRO). El de la radio suma señal, y el médico te cura cuatro veces. Con SEÑAS les hablas sin voz: avanzar, alto, agruparse, emboscada, cubrirse, retirada, flanquear, sigilo y francotirar. Con FRANCOTIRAR los cuatro usan rifle de precisión y, por cada enemigo que cae, vienen más: corren, se cubren, te buscan y disparan, hasta doce a la vez. Juegas con el que elijas de los cuatro, y los otros tres van contigo.
+En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás. En la mira, MARCAR le pregunta la distancia y contesta por radio en poco más de un segundo (sin observador, mides tú con el TELÉMETRO). El de la radio suma señal, y el médico te cura cuatro veces. Con SEÑAS les hablas sin voz: avanzar, alto, agruparse, emboscada, cubrirse, retirada, flanquear, sigilo y francotirar. También puedes ir solo: LOBO SOLITARIO vacía la escuadra. Con FRANCOTIRAR los cuatro usan rifle de precisión y, por cada enemigo que cae, vienen más: corren, se cubren, te buscan y disparan, hasta doce a la vez. Juegas con el que elijas de los cuatro, y los otros tres van contigo.
 
 RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en 6×: de ahí en adelante es zoom digital, con más grano y más gasto de batería.
 
 Al apuntar ves el lente con su tubo y sus torretas, y alrededor el mundo a simple vista, oscuro y borroso. AIRE acerca el lente, y al girar o disparar una sombra se corre dentro del tubo. Eso es solo el aspecto: no cambia a dónde va la bala. En gráficos BAJA y MEDIA lo de afuera es una imagen fija que se corre contigo; desde ALTA se mueve. La lluvia moja el lente, el aliento lo empaña y la arena ensucia el lente y el cerrojo: LIMPIAR LENTE tarda un segundo y medio.
 
-Dos toques a RECARGAR hacen una recarga de apuro: tarda casi la mitad, pero el cargador cae al suelo y hay que recogerlo. Con VAINA: GUARDAR el cerrojo va más lento y el casquillo no cae, no suena ni brilla.
+Un toque a RECARGAR empieza y otro la cancela sin perder balas; mantenerlo abre su rueda, donde se elige qué bala poner o la recarga de apuro, que tarda casi la mitad pero deja el cargador en el suelo. Con VAINA: GUARDAR el cerrojo va más lento y el casquillo no cae, no suena ni brilla.
 
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
@@ -24,19 +24,36 @@ La lluvia tiene dos sonidos que corren a la vez: al entrar a una casa, o bajo la
 
 La mochila es una sola lista: lo puesto, las armas, el uso rápido, los bolsillos, el chaleco, la mochila, la caja fuerte y el llavero, con un riel de iconos que salta a cada parte. El chaleco y la mochila solo tienen celdas si los llevas puestos. Si caes o abandonas, pierdes lo que recogiste en esa salida, menos lo de la caja fuerte y el llavero. Las casas con munición están con llave: la llevan los líderes, o las tumbas corriendo y se oye.
 
-Hay dos mapas. Afganistán es el valle abierto y el Amazonas es una selva cerrada, con río, campamento y muelle, donde ves a unos 300 m. Se elige en OPERACIONES. En MISIONES hay metas de campaña, diarias, semanales y de evento, que se cobran ahí mismo.
+Hay tres mapas. Afganistán es el valle abierto; el Amazonas es una selva cerrada, con río, campamento y muelle, donde ves a unos 300 m; y el Paso helado es nieve, con pinares, un lago congelado y ventisca, donde el frío te quita la vida si no llevas ropa térmica. La manta térmica sirve para tirar acostado, dormir y recargar encima. Se elige en OPERACIONES. En MISIONES hay metas de campaña, diarias, semanales y de evento, que se cobran ahí mismo.
 
 En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, las camionetas tiradas y los cuerpos se revisan sin detener el juego. El cilindro de gas explota. El cielo cambia cada 8 minutos: despejado, nublado, lluvia, tormenta, niebla o arena. La salud va en siete zonas (445 puntos), con sangrado leve o grave. El panel solar llena un cargador, y el cargador llena la radio, las gafas y el telémetro.
 
 El pasto se dobla con ráfagas que cruzan la ladera y se aplasta si te agachas o te acuestas encima; el viento no mueve la bala. Hay cabras, un perro, cuervos y águilas en el valle, y capibaras, jabalíes, un tapir, agutíes, guacamayos y ranas en la selva. Se asustan con tu ruido y con los disparos: las cabras corren cuesta abajo, las capibaras al río, y si tu tiro levanta una bandada a menos de 140 m, los que patrullan cerca van a mirar. En la selva las rocas grandes sirven para cubrirse. De lejos, cada árbol es una foto plana. CONFIGURACIÓN > Gráficos decide cuánto pasto hay, cómo se mueve y desde dónde empiezan esas fotos.
 
-Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
+Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000, y los dos grandes, $50 000 (Cacería) y $100 000 (Protector). Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
-Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta y su reparto de bolsillos, las mochilas van de 4×5 a 5×7 celdas, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
+Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta y su reparto de bolsillos, las mochilas van de 4×5 a 5×12 celdas, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
 
 Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
+
+## Lo que llegó en la 0.19.0
+
+- **Ruedas:** herramientas, placas, recarga, armas, inyectores y granadas. Un toque usa lo elegido y mantenerlo abre la rueda.
+- **Manos libres:** las dos armas a la espalda. Se puede salir sin rifle.
+- **Por qué baja la vida:** un icono encima de la barra lo dice, y tocarlo usa lo que lo arregla.
+- **Recarga inteligente:** una trazadora por cada cuatro perforantes; la proporción se cambia.
+- **Equipar rápido:** completa raciones, botellas llenas, munición y cargadores para dos armas sin pasar el peso. Hay un paquete Nieve.
+- **Personajes:** elegir uno solo da ventajas (Francotirador +2 de precisión, Mecánico +2 al reparar) y nunca quita armas.
+- **Cuaderno:** bajas confirmadas, operaciones especiales, mercenario e información.
+- **Dificultad:** fácil, media, difícil y Ranger.
+- **Tus favoritas:** camuflajes, amuletos, calcomanías, retícula y largo del cañón.
+- **Granadas:** humo, gas, conmoción y cegadora.
+- **Blindaje por zonas:** 13 chalecos, hasta cuatro placas, y 9 mochilas con bolsillos por tipo de cosa.
+- **Cacería:** 200 hombres, de 20 en 20, y unos pastores que te encuentran. Decides si los dejas ir, los atas o abates al pastor adulto. El niño nunca es un blanco.
+- **Protector:** un hospital, 12 civiles y 500 hombres, de 20 en 20, durante un día del juego.
+- **Recolector de lluvia** y botones con tres distribuciones que se editan.
 
 ## Abrirlo
 
@@ -72,6 +89,17 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |
 | `juego/armas_nuevas.gd`, `juego/prendas.gd` | Los modelos de las armas, chalecos, auriculares y máscaras que llegaron en la 0.17.0 |
+| `juego/ruedas.gd` | Qué opciones tiene cada rueda y qué hace cada una |
+| `juego/dotacion.gd` | Lo que completa Equipar rápido en cada mapa, y la recarga inteligente |
+| `juego/dificultad.gd` | Los números de cada dificultad |
+| `juego/nieve.gd` | El Paso helado |
+| `juego/recolector.gd` | El recolector de lluvia |
+| `juego/gente.gd`, `juego/cuaderno.gd` | Contactos, personaje, lobo solitario y el cuaderno |
+| `juego/apariencia.gd`, `juego/personalizar.gd` | Camuflajes, amuletos, calcomanías y largo del cañón |
+| `juego/blindaje.gd`, `juego/estante.gd` | Qué cubre cada chaleco, qué bolsillos trae cada mochila y su vitrina en la tienda |
+| `juego/nube.gd` | El humo y el gas |
+| `juego/encargo.gd`, `juego/caceria.gd`, `juego/protector.gd`, `juego/hospital.gd`, `juego/civil.gd` | Los encargos por oleadas. `A_LA_VEZ` es cuántos enemigos hay a la vez |
+| `juego/figura_enemigo.gd` | El modelo nuevo de los enemigos cercanos; los lejanos usan `figura_guardia.gd` |
 | `juego/destello.gd` | El chispazo de la bala en la roca |
 | `juego/gesto.gd`, `juego/tendido.gd` | Las manos al comer, beber y curarse, y la cama en el suelo |
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
@@ -86,7 +114,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
 | `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
-| `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos |
+| `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos lejanos |
 | `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |
 | `juego/patrullas.gd` | Cuántos talibanes hay (`TOTAL`), sus rutas, cuántos disparan a la vez y a qué distancia oyen un tiro |
 | `juego/guardia.gd` | Cómo ve, oye, sospecha, busca y dispara cada uno. La vista está en `VISTA` |

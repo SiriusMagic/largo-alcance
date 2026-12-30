@@ -781,17 +781,24 @@ func _operaciones() -> void:
 		_texto_max_izq(MAPAS[i][1], caja.position + Vector2(20, 32), 31, NARANJA if MAPAS[i][0] == aqui else LETRA, medio - 34)
 		_texto_max_izq(MAPAS[i][2], caja.position + Vector2(20, 68), 21, APAGADO, medio - 34)
 	var ids := Operaciones.LISTA.keys().filter(func(id: StringName) -> bool: return Operaciones.mapa(id) == aqui)
-	var h := minf(178.0, (lado - 104 - 106 - 92 - 14 * ids.size()) / ids.size())
+	# Si son muchos, solo el elegido se abre con su texto
+	var cabe := lado - 104 - 106 - 92 - 14.0 * ids.size()
+	var abre: bool = cabe / ids.size() < 130.0
+	var h := (cabe - 150.0) / (ids.size() - 1) if abre else minf(178.0, cabe / ids.size())
+	var alto_y := 214.0
 	for i in ids.size():
 		var id: StringName = ids[i]
 		var d: Dictionary = Operaciones.LISTA[id]
-		var caja := Rect2(x, 214 + i * (h + 14), ancho, h)
+		var caja := Rect2(x, alto_y, ancho, 150.0 if abre and id == _c.operacion else h)
+		var corto: bool = abre and id != _c.operacion
+		alto_y = caja.end.y + 14
 		boton(StringName("operacion_" + id), caja, "", id == _c.operacion)
 		_texto_en(d.nombre, caja.position + Vector2(24, 28), 30, LETRA)
 		_texto_en(d.tipo, caja.position + Vector2(34 + _ancho(d.nombre, 30), 29), 22, NARANJA if id == _c.operacion else APAGADO)
 		_texto_der("%s%s" % [dolares(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 30), 28, VERDE)
-		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else d.get("gente", "Unos 50 talibanes") + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - 24, caja.position.y + 62), 21, APAGADO)
-		parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
+		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else d.get("gente", "Unos 50 talibanes") + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - (230 if corto else 24), caja.position.y + (30 if corto else 62)), 21, APAGADO)
+		if not corto:
+			parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
 	if aqui != &"valle":
 		_conviene_llevar(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
 	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
@@ -1187,18 +1194,18 @@ func _recarga() -> void:
 			continue
 		boton(StringName("cargador_%d" % i), caja, "", o == cargando)
 		_recortes[StringName("cargador_%d" % i)] = dentro
-		_foto_en(o.id, Rect2(caja.position + Vector2(12, 24), Vector2(100, 144)))
+		_foto_en(o.id, Rect2(caja.position + Vector2(12, 18), Vector2(100, 140)))
 		var donde := o.nombre() if juego.inventario.contenedor_de(o) in juego.inventario.ranuras() else "%s • %s" % [o.nombre().trim_prefix("Cargador "), "depósito" if _c.deposito.objetos.has(o) else "contigo"]
 		_texto_max_izq(donde, caja.position + Vector2(126, 32), 24, NARANJA if i == 0 or o.es_arma() else APAGADO, w - 134)
 		_texto_en("%d / %d" % [o.balas, o.caben()], caja.position + Vector2(126, 68), 30, LED if o.balas == 0 else LETRA)
 		if o.es_cargador():
-			_texto_max_izq("Para %s" % o.sirve_en(true), caja.position + Vector2(126, 172 if o.caben() > 6 else 96), 20, DORADO, w - 134)
+			_texto_max_izq("Para %s" % o.sirve_en(true), caja.position + Vector2(12, 178), 19, DORADO, w - 24)
 		if o.caben() > 6:
 			_barrita(Rect2(caja.position + Vector2(126, 100), Vector2(w - 146, 8)), 100.0 * o.balas / o.caben(), DORADO)
 			_texto_max_izq(Objeto.BALAS[o.acepta()[0]].nombre, caja.position + Vector2(126, 134), 22, APAGADO, w - 134)
 			continue
 		for k in o.balas:
-			_bala_acostada(Rect2(caja.position + Vector2(126, 184 - (k + 1) * 19), Vector2(minf(w - 146, 100), 14)), Objeto.BALAS[o.tiros[k]].punta)
+			_bala_acostada(Rect2(caja.position + Vector2(126, 164 - (k + 1) * 15), Vector2(minf(w - 146, 100), 12)), Objeto.BALAS[o.tiros[k]].punta)
 	# Lo que asoma por encima y por debajo de la lista
 	draw_rect(Rect2(m - 4, 84, ancho + 8, dentro.position.y - 88), Color(0.06, 0.07, 0.08, 0.96))
 	_texto_en("Cargadores", Vector2(m, 134), 32, LETRA)

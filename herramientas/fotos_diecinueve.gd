@@ -549,3 +549,77 @@ func toma_enemigos() -> void:
 	var d := juego.patrullas.guardias[6]
 	var q := yo + va * 160.0
 	d.position = Vector3(q.x, juego.mundo.altura(q.x, q.z), q.z)
+
+
+## Operaciones en los tres mapas, recarga, mis armas, paquetes, equipar rápido y suministros.
+func toma_base() -> void:
+	var b := await _en_la_base()
+	var c := Principal.campana
+	c.vitrina = [&"rifle", &"carabina"]
+	c.kits.clear()
+	for op: StringName in [&"protector", &"selva_rio", &"nieve_puesto"]:
+		c.operacion = op
+		b.ir(&"operaciones")
+		await create_timer(0.8).timeout
+		await guardar("base-op-" + op)
+	b.ir(&"personaje", &"paquetes")
+	await create_timer(0.8).timeout
+	await guardar("base-paquetes")
+	b.ir(&"personaje", &"rapido")
+	await create_timer(0.8).timeout
+	await guardar("base-rapido")
+	b._tocar(&"ranura_primaria")
+	await create_timer(1.0).timeout
+	await guardar("base-mis-armas")
+	b.ir(&"armero", &"recarga")
+	await create_timer(0.8).timeout
+	await guardar("base-recarga")
+	for o in juego.inventario.todo():
+		if o.es_cargador():
+			b.cargando = o
+			break
+	await create_timer(0.6).timeout
+	await guardar("base-recarga-2")
+	b.ir(&"personaje", &"equipamiento")
+	await create_timer(0.8).timeout
+	await guardar("base-deposito")
+
+
+func toma_recolector() -> void:
+	await _salir(&"selva_rio")
+	juego.clima.poner(Clima.Cielo.LLUVIA)
+	juego.clima.mezcla = 1.0
+	juego.clima.fijo = true
+	var r := Recolector.new(Objeto.nuevo(&"recolector"))
+	juego.add_child(r)
+	poner(Vector2(30, 1066), Vector2(30, 1040), -0.32)
+	await esperar(0.5)
+	var p := juego.jugador.global_position + Vector3(0.2, 0, -2.6)
+	r.global_position = Vector3(p.x, juego.mundo.altura(p.x, p.z), p.z)
+	juego.recolector = r
+	r.agua = 2.2
+	await esperar(1.5)
+	await guardar("recolector")
+
+
+## Todas las armas sin mira telescópica, apuntando, en una sola hoja y sin botones: para ver que las manos no tapen.
+func toma_apunta() -> void:
+	await _salir(&"selva_rio")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	var armas := _pedidas(LARGAS + CORTAS)
+	var hoja: Image = null
+	for i in armas.size():
+		con_arma(armas[i])
+		poner(Vector2(38, 700), Vector2(-20, 470), -0.02)
+		juego.apuntar(true)
+		await esperar(1.3)
+		juego.hud.hide()
+		var im: Image = await _imagen()
+		juego.hud.show()
+		juego.apuntar(false)
+		im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_LANCZOS)
+		im = im.get_region(Rect2i(im.get_width() / 4, 0, im.get_width() / 2, im.get_height()))
+		if hoja == null:
+			hoja = Image.create(im.get_width() * 5, im.get_height() * ceili(armas.size() / 5.0), false, im.get_format())
+		hoja.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(im.get_width() * (i % 5), im.get_height() * (i / 5)))
+	hoja.save_jpg("res://salida/apunta.jpg", 0.9)

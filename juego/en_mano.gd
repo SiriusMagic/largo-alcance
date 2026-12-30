@@ -352,5 +352,5 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	# La izquierda va por el cargador y vuelve
 	var ida := smoothstep(0.15, 0.6, mete)
 	_brazos.visible = nodo.visible
-	_brazos.agarrar(nodo.transform, agarre, corta, Transform3D(Basis.from_euler(Vector3(-0.35, 0, 0.2) * ida), Vector3(-0.03, -0.20, 0.10) * ida + Vector3(-0.08, -0.24, 0.12) * hace_sena))
+	_brazos.agarrar(nodo.transform, agarre, corta, 0.0 if a.lente else apunta, Transform3D(Basis.from_euler(Vector3(-0.35, 0, 0.2) * ida), Vector3(-0.03, -0.20, 0.10) * ida + Vector3(-0.08, -0.24, 0.12) * hace_sena))
 	_brazos.listo(hace_sena < 0.55)

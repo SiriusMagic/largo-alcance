@@ -1675,6 +1675,8 @@ func _voz() -> void:
 	var alto := 50.0 + 36.0 * (lineas.size() - 1)
 	_alto_voz = alto
 	var y := size.y * 0.615 - alto if jugador.vista == Jugador.Vista.VALLE else size.y - _margen.y - 1 - alto
+	if jugador.vista == Jugador.Vista.VALLE and jugador.apuntando:
+		y = size.y * 0.80 - alto          # al apuntar con el arma, debajo de ella: el centro queda libre
 	if juego.trato != null:
 		y = _marco_trato().end.y + 12
 	draw_style_box(_caja_estilo(Color(0.04, 0.05, 0.06, 0.80), 10), Rect2(size.x * 0.5 - ancho * 0.5 - 22, y, ancho + 44, alto))

@@ -1,10 +1,11 @@
 extends "res://herramientas/demo_tienda.gd"
 ## Cuánto cuesta dibujar el paisaje: triángulos y llamadas de dibujo desde sitios fijos, en cada calidad.
-##   xvfb-run godot --path . --fixed-fps 30 -s herramientas/medir.gd -- valle|selva [q0 q1 q2 q3] [partes] [foto]
+##   xvfb-run godot --path . --fixed-fps 30 -s herramientas/medir.gd -- valle|selva|nieve [q0 q1 q2 q3] [partes] [foto]
 
 const SITIOS := {
 	&"valle": [["Mirador", Vector2(0, 1080), Vector2(-60, 400)], ["Cauce", Vector2(-70, 640), Vector2(-150, 200)], ["Ladera", Vector2(230, 420), Vector2(-120, 60)], ["Aldea", Vector2(-110, 300), Vector2(-190, 120)]],
-	&"selva": [["Claro", Vector2(0, 1088), Vector2(-20, 470)], ["Bosque", Vector2(38, 700), Vector2(-20, 470)], ["Río", Vector2(-165, 610), Vector2(-150, 300)], ["Campamento", Vector2(-20, 500), Vector2(-20, 400)]]}
+	&"selva": [["Claro", Vector2(0, 1088), Vector2(-20, 470)], ["Bosque", Vector2(38, 700), Vector2(-20, 470)], ["Río", Vector2(-165, 610), Vector2(-150, 300)], ["Campamento", Vector2(-20, 500), Vector2(-20, 400)]],
+	&"nieve": [["Claro", Vector2(0, 1088), Vector2(-40, 420)], ["Pinar", Vector2(60, 1500), Vector2(-40, 420)], ["Lago", Vector2(40, 830), Vector2(-40, 420)], ["Puesto", Vector2(-40, 480), Vector2(-40, 380)]]}
 
 
 func medir() -> Array:
@@ -18,13 +19,13 @@ func medir() -> Array:
 
 func correr() -> void:
 	var que := OS.get_cmdline_user_args()
-	var mapa: StringName = &"selva" if "selva" in que else &"valle"
+	var mapa: StringName = &"selva" if "selva" in que else (&"nieve" if "nieve" in que else &"valle")
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	seed(4)
 	Ajustes.leer()
 	var c := Campana.new()
 	c.lluvia = false
-	c.operacion = &"selva_rio" if mapa == &"selva" else &"despejar"
+	c.operacion = {&"selva": &"selva_rio", &"nieve": &"nieve_puesto", &"valle": &"despejar"}[mapa]
 	c.minutos = 11 * 60
 	Principal.campana = c
 	Principal.en_base = false

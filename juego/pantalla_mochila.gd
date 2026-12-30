@@ -1444,9 +1444,12 @@ func _dibujar_cargador() -> void:
 		var filas := _partir(datos.hace, caja.size.x - 24, 20)
 		for i in mini(filas.size(), 2):
 			_texto_en(filas[i], caja.position + Vector2(12, 66 + i * 23), 20, APAGADO)
-	_texto_en("Toca un tipo para meter una bala.", marco.position + Vector2(24, 548), 22, APAGADO)
-	_texto_en("Sale primero la última que entró.", marco.position + Vector2(24, 574), 22, APAGADO)
-	_texto_max_izq(("Sirve en: %s" % cargando.sirve_en()) if cargando.es_cargador() else "Usa: %s" % cargando.usa_cargadores(), marco.position + Vector2(24, 602), 22, DORADO, marco.size.x - 48)
+	parrafo("Toca un tipo para meter una bala. Sale primero la última.", marco.position + Vector2(20, 546), 244, 20, APAGADO, 1.15)
+	# Con qué va, debajo de los tipos de bala
+	_texto_en("Sirve en" if cargando.es_cargador() else "Usa", marco.position + Vector2(274, 502), 21, APAGADO)
+	var con_que := _partir(cargando.sirve_en() if cargando.es_cargador() else cargando.usa_cargadores(), 326, 20)
+	for i in mini(con_que.size(), 4):
+		_texto_en(con_que[i], marco.position + Vector2(274, 528 + i * 22), 20, DORADO)
 	if not tarea.is_empty():
 		draw_rect(Rect2(marco.position + Vector2(270, 480), Vector2(330 * (1.0 - tarea.falta / tarea.total), 6)), NARANJA)
 	for b: Array in [[&"cargador_sacar", "SACAR UNA"], [&"cargador_vaciar", "VACIAR"], [&"cargador_llenar", "LLENAR"]]:

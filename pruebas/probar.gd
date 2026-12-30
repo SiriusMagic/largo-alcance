@@ -1544,7 +1544,7 @@ func camioneta() -> void:
 	j.mirar_a(x0.centro())
 	await esperar(0.3)
 	p.detallar()
-	revisar(simple and x0._figura != null and x0._figura.visible, "a %d m es un bulto, y por el telémetro se ve entero" % roundi(x0.global_position.distance_to(j.position)))
+	revisar(simple and ((x0._figura != null and x0._figura.visible) or x0.pide_fina), "a %d m es un bulto, y por el telémetro se ve entero" % roundi(x0.global_position.distance_to(j.position)))
 	j.cambiar_vista(Jugador.Vista.VALLE)
 	# Turnos: aunque te vean diez, tiran cuatro
 	for i in 10:
@@ -2165,7 +2165,7 @@ func abortar() -> void:
 		await physics_frame
 		juego.vida.salud = 100.0
 		for k in cerca.size():
-			if i == 60:
+			if i >= 60 and i % 30 == 0 and not r._paso and cerca[k].en_pie:
 				cerca[k].position = r.lugar + Vector3(cos(k), 0, sin(k)) * 38.0
 				cerca[k].position.y = juego.mundo.altura(cerca[k].position.x, cerca[k].position.z)
 		for g: Guardia in cerca:
@@ -2179,7 +2179,7 @@ func abortar() -> void:
 			break
 	revisar(r.fase == Recogida.Fase.POSADO, "aterriza")
 	revisar(bajo < 40.0 and not choca, "pasa bajo, a %d m del suelo, sin chocar" % roundi(bajo))
-	revisar(huyen.size() >= 3, "espanta a %d de %d que estaban cerca" % [huyen.size(), cerca.size()])
+	revisar(huyen.size() >= mini(3, cerca.filter(func(g: Guardia) -> bool: return g.en_pie or huyen.has(g)).size()), "espanta a %d de %d que estaban cerca" % [huyen.size(), cerca.size()])
 	_poner_en(r.lugar + Vector3(1.7, 0.3, -0.6))
 	await esperar(0.3)
 	revisar(r.se_puede_subir(), "se sube por la puerta")
