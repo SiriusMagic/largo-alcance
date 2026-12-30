@@ -390,9 +390,26 @@ func detallar() -> void:
 	# La mira y el telémetro no usan el `fov` de la cámara sino su propio campo
 	var campo := principal.jugador.campo() if principal.jugador.con_lente() else deg_to_rad(camara.fov)
 	var por_metro := 1080.0 / (2.0 * tan(campo * 0.5))
+	var grandes: Array = []
 	for g in guardias:
 		var d := camara.global_position.distance_to(g.global_position)
-		g.detallar(1.8 * por_metro / maxf(d, 0.5), d < 6.0 or camara.is_position_in_frustum(g.global_position + Vector3.UP) or camara.is_position_in_frustum(g.global_position + Vector3(0, 1.8, 0)))
+		var alto := 1.8 * por_metro / maxf(d, 0.5)
+		var se_ve := d < 6.0 or camara.is_position_in_frustum(g.global_position + Vector3.UP) or camara.is_position_in_frustum(g.global_position + Vector3(0, 1.8, 0))
+		if se_ve and alto > (70.0 if g.pide_fina else 84.0):
+			grandes.append([alto, g, se_ve])
+		else:
+			g.pide_fina = false
+			g.detallar(alto, se_ve)
+	# El modelo bueno es solo para los que se ven más grandes
+	if grandes.size() > FINOS[Ajustes.graficos]:
+		grandes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for i in grandes.size():
+		var g: Guardia = grandes[i][1]
+		g.pide_fina = i < (FINOS[Ajustes.graficos] as int)
+		g.detallar(grandes[i][0], true)
+
+
+const FINOS := [2, 3, 5, 6]        ## cuántos enemigos llevan el modelo con huesos a la vez, según la calidad
 
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.

@@ -67,6 +67,10 @@ func entrar() -> void:
 	filtro = &"todo"
 	_fotos.retratar()
 	ir(&"entrada")
+	if Ajustes.ofrecer:
+		Ajustes.ofrecer = false
+		Ajustes.guardar()
+		avisar("Botones nuevos. Los tuyos de antes: AJUSTES, distribución 2", VERDE)
 	if _c.movidas > 0:
 		avisar("%s al depósito porque cambiaron las medidas" % ("Una cosa pasó" if _c.movidas == 1 else "%d cosas pasaron" % _c.movidas), AMBAR)
 		_c.movidas = 0

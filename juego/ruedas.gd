@@ -5,7 +5,7 @@ extends RefCounted
 ## Cada opción: {id, texto, dato, icono | foto, viva}. Las apagadas se ven, pero no se pueden elegir.
 
 ## Botón -> rueda que abre al mantenerlo
-const DE := {&"telemetro": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
+const DE := {&"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
 const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
 const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
 const INYECTORES: Array[StringName] = [&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante"]

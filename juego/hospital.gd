@@ -173,6 +173,20 @@ func _sala(w: float, f: float) -> void:
 		_bloque(Vector3(0.92, 0.55, 0.05), Vector3(x, 0.72, z + cabecera * 1.36), metal)
 	for x: float in [-3.0, 4.2]:
 		_muro(Vector3(x - 0.03, 0.15, -1.0), Vector3(x + 0.03, 1.85, 1.0), Colores.tela(Color("8fb3ad")))
+	# Zócalo pintado y techo más oscuro, para que las paredes no se fundan con el piso
+	var verde := Colores.liso(Color("7f9a8c"), 0.8)
+	var rodapie := Colores.liso(Color("565b57"), 0.8)
+	for lado: float in [-1.0, 1.0]:
+		for tramo: Array in ([[-w + 0.3, -w + 1.6], [-w + 1.6, w - 0.3]] if lado < 0.0 else [[-w + 0.3, -1.3], [1.3, w - 0.3]]):
+			if lado < 0.0 and tramo[0] == -w + 1.6:
+				tramo = [-w + 4.5, w - 0.3]
+			var largo: float = (tramo[1] as float) - (tramo[0] as float)
+			_bloque(Vector3(largo, 1.02, 0.03), Vector3(((tramo[0] as float) + (tramo[1] as float)) * 0.5, 0.51, lado * (f - 0.31)), verde)
+			_bloque(Vector3(largo, 0.14, 0.05), Vector3(((tramo[0] as float) + (tramo[1] as float)) * 0.5, 0.07, lado * (f - 0.32)), rodapie)
+		_bloque(Vector3(0.03, 1.02, f * 2.0 - 0.6), Vector3(lado * (w - 0.31), 0.51, 0), verde)
+		_bloque(Vector3(0.05, 0.14, f * 2.0 - 0.6), Vector3(lado * (w - 0.32), 0.07, 0), rodapie)
+	_bloque(Vector3(w * 2.0 - 0.6, 0.03, f * 2.0 - 0.6), Vector3(0, PLANTA - 0.02, 0), Colores.liso(Color("8b8878"), 0.95))
+	_bloque(Vector3(w * 2.0 - 0.6, 0.02, f * 2.0 - 0.6), Vector3(0, 0.011, 0), Colores.liso(Color("8a8d86"), 0.7))
 	# Columnas y luces
 	for x: float in [-6.0, 0.0, 6.0]:
 		_muro(Vector3(x - 0.2, 0, -0.2), Vector3(x + 0.2, PLANTA, 0.2), Colores.liso(_color, 0.9))

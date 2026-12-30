@@ -54,6 +54,8 @@ var debe := 0.0                          ## tiempo que le falta vivir, si se sal
 var turno := false                       ## le toca disparar: no tiran todos a la vez
 var _pose := Node3D.new()                ## lo que cae al abatirlo
 var _figura: FiguraGuardia               ## la de cerca; se hace cuando hace falta
+var _fina: FiguraEnemigo                 ## la mejor, con huesos: solo para los pocos que se ven grandes
+var pide_fina := false
 var _lejos := MeshInstance3D.new()
 var _vaiven := 0.0
 var _cuerpo := StaticBody3D.new()
@@ -97,7 +99,15 @@ func _ready() -> void:
 ## `alto`: cuántos píxeles mide en la pantalla. Cerca o por la mira se ve entero; chico, en una sola malla.
 func detallar(alto: float, a_la_vista: bool) -> void:
 	var entero := alto > (24.0 if _figura != null and _figura.visible else 30.0)
-	if entero and a_la_vista and _figura == null:
+	if pide_fina and a_la_vista and _fina == null:
+		_fina = FiguraEnemigo.new()
+		_fina.tono = FiguraGuardia.tono_de(variante, es_jefe, de_selva, de_nieve)
+		_fina.traje = FiguraEnemigo.ropa_de(_fina.tono, placa, de_nieve)
+		_pose.add_child(_fina)
+	var fina := pide_fina and _fina != null
+	if _fina != null:
+		_fina.visible = fina and a_la_vista
+	if entero and a_la_vista and not fina and _figura == null:
 		_figura = FiguraGuardia.new()
 		_figura.variante = variante
 		_figura.con_placa = placa
@@ -106,8 +116,8 @@ func detallar(alto: float, a_la_vista: bool) -> void:
 		_figura.de_nieve = de_nieve
 		_pose.add_child(_figura)
 	if _figura != null:
-		_figura.visible = entero and a_la_vista
-	_lejos.visible = alto > 1.2 and not (_figura != null and _figura.visible)
+		_figura.visible = entero and a_la_vista and not fina
+	_lejos.visible = alto > 1.2 and not (_figura != null and _figura.visible) and not (_fina != null and _fina.visible)
 
 
 func centro() -> Vector3:
@@ -535,7 +545,10 @@ func _disparar(d: float) -> void:
 
 func _mostrar(rapidez: float, delta: float) -> void:
 	moviendose = rapidez > 0.3
-	if _figura != null and _figura.visible:
+	if _fina != null and _fina.visible:
+		_fina.apunta = estado == Estado.ALERTA
+		_fina.animar(rapidez, delta, _postura)
+	elif _figura != null and _figura.visible:
 		_figura.apunta = estado == Estado.ALERTA
 		_figura.animar(rapidez, delta, _postura)
 	else:

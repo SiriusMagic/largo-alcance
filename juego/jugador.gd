@@ -108,7 +108,7 @@ func en_primera() -> bool:
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.
 func saltar() -> bool:
-	if con_lente() or saltando or not is_on_floor():
+	if vista == Vista.TELEMETRO or saltando or not is_on_floor():
 		return false
 	if postura == Postura.ACOSTADO:
 		postura = Postura.AGACHADO
@@ -297,7 +297,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		_viajar(delta)
 		return
 	var rumbo := Vector3.ZERO
-	if not con_lente():
+	if vista != Vista.TELEMETRO:
 		rumbo = Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
 	var fuerza := minf(palanca.length(), 1.0)
 	# De pie hay tres pasos seguidos: silencioso, normal y carrera
@@ -306,7 +306,8 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope = PASO_LENTO * fuerza / 0.5 if fuerza < 0.5 else lerpf(PASO_LENTO, PASO, (fuerza - 0.5) / 0.5)
 	elif postura != Postura.DE_PIE:
 		tope *= fuerza
-	tope *= aguante * (0.45 if apuntando else 1.0)
+	# Con la mira abierta se camina despacio
+	tope *= aguante * (0.36 if con_lente() else (0.45 if apuntando else 1.0))
 	encarado = maxf(0.0, encarado - delta)
 	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * encara_a * delta))
 	if fuerza > 0.05:

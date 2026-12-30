@@ -125,8 +125,8 @@ func numeros(o: Objeto, cambio := {}) -> Array[int]:
 	var alcance := 0.0
 	var control := 0.0
 	if principal:
-		precision = 72.0 + (14.0 if con.call(&"mira") != &"" else 0.0) + (5.0 if con.call(&"bipode") != &"" else 0.0) + 4.0 * largo
-		alcance = 88.0 + ((d.get("fuerte", 1.0) as float) - 1.0) * 14.0 + 3.0 * largo
+		precision = 72.0 + (14.0 if con.call(&"mira") != &"" else 0.0) + (5.0 if con.call(&"bipode") != &"" else 0.0)
+		alcance = 88.0 + ((d.get("fuerte", 1.0) as float) - 1.0) * 14.0
 		control = 92.0 - 27.0 * (d.salto as float) + (9.0 if con.call(&"bipode") != &"" else 0.0)
 	else:
 		precision = 92.0 - 2300.0 * (d.get("abre", 0.02) as float)
@@ -173,7 +173,7 @@ func opciones_de(cual: StringName) -> Array:
 		&"canon":
 			for id: StringName in Apariencia.CANONES:
 				var k: Array = Apariencia.CANONES[id]
-				lista_o.append([id, k[0], ", ".join(k[1] + k[2]) if not (k[1] as Array).is_empty() else "El que trae", o.largo == Apariencia.LARGOS[id], true, 0])
+				lista_o.append([id, k[0], Apariencia.ventajas(o.id, id), o.largo == Apariencia.LARGOS[id], true, 0])
 		&"cargador":
 			for id: StringName in Armeria.cargadores_de(o.id):
 				var k: Dictionary = Armeria.CARGADORES[id]

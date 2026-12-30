@@ -192,15 +192,14 @@ static func cambiar_perfil(i: int) -> void:
 	_poner_distribucion(perfiles.get(i, distribucion_limpia(1 if i == 1 else 0)))
 
 
-## Quien ya movió sus botones se queda con ellos en la primera, y la nueva lo espera en la segunda.
+## Quien ya jugaba estrena la distribución nueva y mantiene para apuntar; la que tenía queda entera en la segunda.
 static func _a_perfiles() -> void:
-	if botones.is_empty():
-		return
-	var suyos := botones.duplicate(true)
-	_poner_distribucion(distribucion_limpia(1))
-	botones = suyos
+	var suya := distribucion_limpia(1)
+	suya.botones = botones.duplicate(true)
+	_poner_distribucion(distribucion_limpia(0))
+	apuntar = Apuntar.MANTEN
 	perfil = 0
-	perfiles = {1: distribucion_limpia(0), 2: distribucion_limpia(1)}
+	perfiles = {1: suya, 2: distribucion_limpia(1)}
 	ofrecer = true
 
 

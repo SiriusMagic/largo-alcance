@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar | panel | sentir | lluvia | pausa | bajada | soldado  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar | panel | sentir | lluvia | pausa | bajada | soldado | ruedas | inteligente | blindaje | gente | nevada | caceria | protector  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -65,6 +65,7 @@ func correr() -> void:
 			"selva": await selva()
 			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca": await Diecisiete.new(self).call(parte)
 			"panel", "sentir", "lluvia", "pausa", "bajada", "soldado": await Dieciocho.new(self).call(parte)
+			"ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector": await Diecinueve.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1143,7 +1144,7 @@ func _encimados() -> String:
 			return "%s se sale" % ids[i]
 		for k in range(i + 1, ids.size()):
 			var otro: Rect2 = b._botones[ids[k]]
-			if String(ids[k]).begins_with("favorito_") or String(ids[k]).begins_with("vitrina_") or otro.position.x < 0 or b._recortes.has(ids[i]) or b._recortes.has(ids[k]):
+			if String(ids[k]).begins_with("favorito_") or String(ids[k]).begins_with("vitrina_") or String(ids[k]).begins_with("va_") or otro.position.x < 0 or b._recortes.has(ids[i]) or b._recortes.has(ids[k]):
 				continue
 			if a.grow(-2).intersects(otro.grow(-2)):
 				return "%s con %s" % [ids[i], ids[k]]
@@ -1661,6 +1662,10 @@ func escuadra() -> void:
 	for c in e.gente:
 		c.vida = 100.0
 		c.estado = Companero.Estado.SIGUE
+	revisar(not e.gente[0].herir(120.0) and e.gente[0].en_forma() and e.gente[0].placas[0] == 0.0, "la placa de un compañero para el primer golpe")
+	for c in e.gente:
+		c.vida = 100.0
+		c.placas = [0.0, 0.0] as Array[float]
 	revisar(e.gente[0].herir(120.0) and not e.gente[0].en_forma() and e.activo(&"observador") == null, "un compañero puede caer")
 	await esperar(12.0)
 	revisar(e.gente[0].en_forma() and e.curas == 3, "el médico va y lo levanta")
@@ -1931,7 +1936,7 @@ func base() -> void:
 	await _pulsar(&"categoria_placas")
 	revisar(b._articulos().has(&"placa_acero") and not b._articulos().has(&"casco") and not b._articulos().has(&"agua"), "las categorías filtran el catálogo")
 	b._busca.text = "PLACA"
-	revisar(b._articulos().size() == 6 and b._articulos().has(&"placa_chica"), "la búsqueda encuentra por nombre")
+	revisar(b._articulos().size() == 9 and b._articulos().has(&"placa_chica"), "la búsqueda encuentra por nombre")
 	b._busca.text = ""
 	await _pulsar(&"articulo_placa_ceramica")
 	revisar(b.modal == &"ficha" and c.presupuesto == 18500, "la tarjeta abre la ficha antes de pedir")
@@ -2485,7 +2490,7 @@ func equipar() -> void:
 	# Partidas de la 0.11.0
 	var vieja := _leer("0.11.0")
 	revisar(vieja.presupuesto == 4321 and vieja.kits.size() == 1 and Inventario.en_ranura(vieja.inventario.capa) == &"ghillie_arido" and vieja.inventario.cuantos(&"notas") == 2, "una partida de la 0.11.0 abre con todo en su sitio")
-	revisar(vieja.inventario.fuerte.objetos.is_empty() and vieja.inventario.chaleco.ancho == 5 and vieja.inventario.mochila.alto == 7 and vieja.falta(vieja.kits[0]).is_empty(), "y su paquete sigue completo")
+	revisar(vieja.inventario.fuerte.objetos.is_empty() and vieja.inventario.chaleco.ancho == 5 and vieja.inventario.mochila.alto == 8 and vieja.falta(vieja.kits[0]).is_empty(), "y su paquete sigue completo")
 	vieja = _leer("0.11.0_sin_chaleco")
 	revisar(vieja.inventario.chaleco.ancho == 0 and vieja.inventario.mochila.ancho == 0, "sin chaleco ni mochila no hay celdas")
 	var vendas := 0
@@ -2528,7 +2533,7 @@ func equipar() -> void:
 	var habia := _cuenta(Principal.campana)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 7, "con la mochila llena no te la quitas: «%s»" % p._aviso)
+	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "con la mochila llena no te la quitas: «%s»" % p._aviso)
 	p.elegido = inv.torso.objetos[0]
 	p.hacer(&"guardar")
 	revisar(not inv.torso.objetos.is_empty() and "Libera o mueve" in p._aviso and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
@@ -2644,6 +2649,7 @@ func equipar() -> void:
 	revisar(&"casco" in c.favoritos and b.tengo(&"casco")[1].id == &"casco", "un favorito sube en la lista")
 	await _pulsar(&"saltar_primaria")
 	await esperar(0.25)
+	c.vitrina.append(inv.arnes.objetos[0].id)          # sin estrella, al quitarlo deja de salir en la lista
 	await _pulsar(&"tengo_0")
 	revisar(inv.arnes.objetos.is_empty(), "un toque quita también el rifle")
 	await _pulsar(&"tengo_0")
@@ -3040,7 +3046,7 @@ func quince() -> void:
 	revisar(nuevo.piezas().is_empty() and nuevo.balas == 5 and nuevo.kilos() < suyo.kilos() - 2.0, "un rifle comprado viene sin piezas y con su cargador (%.2f kg)" % nuevo.kilos())
 	revisar(Armeria.se_oye(nuevo) > 1.4 and absf(Armeria.se_oye(suyo) - 1.0) < 0.01, "sin supresor se oye más lejos: %.2f y %.2f" % [Armeria.se_oye(nuevo), Armeria.se_oye(suyo)])
 	revisar(not Armeria.admite(&"rifle_50", &"boca") and Armeria.admite(&"rifle_308", &"boca"), "el .50 no admite supresor")
-	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k == &"practica" or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)), "los encargos pagan de $8 000 a $18 000")
+	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 100000, "los encargos pagan de $8 000 a $18 000, y los dos grandes, $50 000 y $100 000")
 	# Armar un rifle en la armería
 	c = Campana.new()
 	c.presupuesto = 20000
@@ -3049,6 +3055,7 @@ func quince() -> void:
 	await _abrir_escena()
 	var b := juego.base
 	c.deposito.guardar(Objeto.nuevo(&"rifle_308"))
+	c.vitrina.append(&"rifle_308")
 	await _pulsar(&"ir_armero")
 	var pelado: Objeto = c.deposito.todo().filter(func(o: Objeto) -> bool: return o.id == &"rifle_308")[0]
 	b.ver_arma(pelado)
@@ -3168,9 +3175,7 @@ func quince() -> void:
 	for o in inv.todo():
 		if o.entra_en(&"rifle"):
 			o.llenar_de(&"match")
-	juego.empezar_a_recargar()
-	await esperar(0.1)
-	juego.empezar_a_recargar()
+	Ruedas.recargar(juego, &"apuro")
 	var corta := juego.recargando
 	await esperar(corta + 0.3)
 	revisar(corta < largo * 0.62 and juego.cargador == 5, "de apuro tarda %.1f s en vez de %.1f" % [corta, largo])

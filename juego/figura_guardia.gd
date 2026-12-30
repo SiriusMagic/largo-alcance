@@ -60,9 +60,13 @@ func _tela_guante() -> Material:
 
 
 func _tono() -> Dictionary:
-	if de_nieve:
-		return EN_NIEVE[variante % EN_NIEVE.size()]
-	return JEFE if es_jefe else (EN_SELVA[variante % EN_SELVA.size()] if de_selva else TONOS[variante % TONOS.size()])
+	return tono_de(variante, es_jefe, de_selva, de_nieve)
+
+
+static func tono_de(cual: int, jefe: bool, selva: bool, nieve: bool) -> Dictionary:
+	if nieve:
+		return EN_NIEVE[cual % EN_NIEVE.size()]
+	return JEFE if jefe else (EN_SELVA[cual % EN_SELVA.size()] if selva else TONOS[cual % TONOS.size()])
 
 
 func _piel() -> Color:
@@ -133,17 +137,22 @@ func _cabeza() -> void:
 	for lado: float in [-1.0, 1.0]:
 		m.poner(Molde.bola(0.008, 0.006, 0.004), Colores.liso(Color("1d1814"), 0.3), Transform3D(Basis(), Vector3(lado * 0.029, 0.060, -0.098)))
 		m.poner(Molde.bloque(Vector3(0.030, 0.007, 0.012), 4.0), pelo, Transform3D(Basis(Vector3.BACK, lado * 0.08), Vector3(lado * 0.030, 0.073, -0.098)))
-	var tocado := Colores.tela(Color(_tono().tocado))
-	if _tono().get("piel", false):
+	poner_tocado(m, _tono(), _ropa())
+	m.en(_cuello)
+
+## Lo que lleva en la cabeza según su tono: gorro de piel, gorra, pakol o turbante. El centro es la base del cráneo.
+static func poner_tocado(m: Molde, tono: Dictionary, ropa: Material) -> void:
+	var tocado := Colores.tela(Color(tono.tocado))
+	if tono.get("piel", false):
 		# Gorro de piel con orejeras y la capucha de la parka caída atrás
 		m.poner(Molde.tubo([[0.075, 0.086, 0.104, 0, 0.004], [0.100, 0.104, 0.122, 0, 0.002], [0.160, 0.106, 0.124], [0.205, 0.092, 0.108], [0.225, 0.040, 0.048]], 2.4, 18), tocado)
 		for lado: float in [-1.0, 1.0]:
 			m.poner(Molde.tubo([[-0.055, 0.012, 0.030], [-0.02, 0.020, 0.044], [0.10, 0.022, 0.050]], 2.2, 10), tocado, Transform3D(Basis(Vector3.BACK, -lado * 0.10), Vector3(lado * 0.088, 0.0, 0.012)))
-		m.poner(Molde.tubo([[-0.10, 0.110, 0.105, 0, 0.030], [-0.03, 0.125, 0.120, 0, 0.045], [0.03, 0.105, 0.085, 0, 0.075]], 2.2, 16), _ropa())
-	elif _tono().get("gorra", false):
+		m.poner(Molde.tubo([[-0.10, 0.110, 0.105, 0, 0.030], [-0.03, 0.125, 0.120, 0, 0.045], [0.03, 0.105, 0.085, 0, 0.075]], 2.2, 16), ropa)
+	elif tono.get("gorra", false):
 		m.poner(Molde.tubo([[0.098, 0.083, 0.100, 0, -0.004], [0.140, 0.086, 0.102, 0, -0.002], [0.185, 0.070, 0.084], [0.205, 0.030, 0.036]], 2.0, 18), tocado)
 		m.poner(Molde.bloque(Vector3(0.150, 0.012, 0.100), 3.0), tocado, Transform3D(Basis(Vector3.RIGHT, 0.10), Vector3(0, 0.106, -0.140)))
-	elif _tono().get("boina", false):
+	elif tono.get("boina", false):
 		# Pakol: lana enrollada con la copa plana
 		m.poner(Molde.tubo([[0.095, 0.088, 0.106], [0.110, 0.100, 0.118], [0.140, 0.101, 0.119], [0.155, 0.090, 0.108]], 2.0, 18), tocado)
 		m.poner(Molde.tubo([[0.150, 0.088, 0.106], [0.196, 0.092, 0.110], [0.206, 0.060, 0.074]], 2.0, 18), tocado)
@@ -153,7 +162,6 @@ func _cabeza() -> void:
 			m.poner(Molde.tubo([[-0.026, 0.086, 0.104], [-0.010, 0.106, 0.124], [0.014, 0.106, 0.124], [0.030, 0.082, 0.098]], 2.0, 18), tocado, Transform3D(Basis(Vector3(0.4 - 0.4 * k, 0, 0.35 * (k - 1.0)).normalized(), 0.20) if k != 1 else Basis(), Vector3(0, 0.118 + k * 0.032, 0)))
 		m.poner(Molde.tubo([[0.17, 0.078, 0.094], [0.225, 0.050, 0.060], [0.236, 0.012, 0.015]], 2.0, 16), tocado)
 		m.poner(Molde.bloque(Vector3(0.060, 0.26, 0.016), 4.0), tocado, Transform3D(Basis(Vector3.RIGHT, 0.10), Vector3(0.045, 0.02, 0.122)))
-	m.en(_cuello)
 
 
 static var _lejanas := {}

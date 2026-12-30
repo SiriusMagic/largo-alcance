@@ -76,12 +76,25 @@ static func con_canon(datos: Dictionary, largo: int) -> Dictionary:
 	if largo == 0:
 		return datos
 	var d := datos.duplicate()
-	d["salto"] = (d.get("salto", 0.0) as float) * (1.10 if largo < 0 else 0.92)
-	if d.has("abre"):
+	# En los rifles de precisión solo cambia cuánto saltan; en las demás, también cuánto abren y hasta dónde llegan
+	if not d.has("abre"):
+		d["salto"] = (d.get("salto", 0.0) as float) * (1.20 if largo < 0 else 0.80)
+	else:
+		d["salto"] = (d.get("salto", 0.0) as float) * (1.10 if largo < 0 else 0.92)
 		d["abre"] = (d.abre as float) * (1.20 if largo < 0 else 0.82)
 	if d.has("alcance"):
 		d["alcance"] = (d.alcance as float) * (0.82 if largo < 0 else 1.18)
 	return d
+
+
+## Lo que gana y lo que pierde un arma con ese cañón.
+static func ventajas(id: StringName, cual: StringName) -> String:
+	var k: Array = CANONES[cual]
+	if cual == &"canon_normal":
+		return "El que trae"
+	if not Armeria.ARMAS[id].has("abre"):
+		return "Apuntas 15 % más rápido, Pesa 0,3 kg menos, Salta 20 % más" if cual == &"canon_corto" else "Salta 20 % menos, Pesa 0,6 kg más, Apuntas 18 % más lento"
+	return ", ".join(k[1] + k[2])
 
 
 static func rapidez_al_apuntar(largo: int) -> float:

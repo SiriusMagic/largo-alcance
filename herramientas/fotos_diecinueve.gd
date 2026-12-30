@@ -527,3 +527,25 @@ func toma_protector() -> void:
 	e.paso_ya = Protector.DURA - 0.5
 	await esperar(1.5)
 	print("termino ", e.termino, " cumplida ", Operaciones.cumplida(&"protector", juego), " pago ", Operaciones.pago(&"protector", juego), " ", juego._guia(), " salida ", juego.paso_de_salida())
+
+
+func toma_enemigos() -> void:
+	await _salir(StringName(OS.get_environment("ARMAS")) if OS.get_environment("ARMAS") != "" else &"despejar")
+	var yo := juego.jugador.global_position
+	var va := juego.jugador.direccion() * Vector3(1, 0, 1)
+	var lista := juego.patrullas.guardias.slice(0, 5)
+	juego.hud.hide()
+	juego.escuadra.hide()
+	for i in lista.size():
+		var p := yo + va * (5.0 + i * 0.8) + va.cross(Vector3.UP) * (i * 1.7 - 3.4)
+		lista[i].position = Vector3(p.x, juego.mundo.altura(p.x, p.z), p.z)
+		lista[i].rotation.y = atan2(p.x - yo.x, p.z - yo.z) + 0.3 * (i - 2)
+		lista[i].set_physics_process(false)
+	juego.jugador.cabeceo = -0.04
+	juego.jugador.en_mano.hide()
+	await esperar(0.6)
+	await guardar("enemigos-cerca")
+	print(lista.map(func(g: Guardia) -> Array: return [g.pide_fina, g._fina != null, Guardia.Estado.keys()[g.estado]]))
+	var d := juego.patrullas.guardias[6]
+	var q := yo + va * 160.0
+	d.position = Vector3(q.x, juego.mundo.altura(q.x, q.z), q.z)

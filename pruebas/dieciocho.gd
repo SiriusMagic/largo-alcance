@@ -160,7 +160,7 @@ func panel() -> void:
 	Ajustes.restaurar()
 	Ajustes._leido = false
 	Ajustes.leer()
-	t.revisar(Ajustes.sensibilidad == 80 and Ajustes.graficos == 3 and Ajustes.apuntar == Ajustes.Apuntar.TOCAR and not Ajustes.primera and Mando.escala(&"fuego") == 1.2 and Mando.opacidad(&"fuego") == 1.0, "lo guardado en la 0.16.0 se conserva")
+	t.revisar(Ajustes.sensibilidad == 80 and Ajustes.graficos == 3 and Ajustes.apuntar == Ajustes.Apuntar.MANTEN and not Ajustes.primera and Ajustes.ofrecer and str(Ajustes.perfiles).contains("1.2"), "lo guardado en la 0.16.0 se conserva: sus botones quedan como distribución 2 y se apunta manteniendo")
 	t.revisar(is_equal_approx(Ajustes.factor(0.0, 0.0, false, 0.0), 80.0 / 65.0) and absf(Ajustes.factor(1.0, 12.0, false, 0.0) - 80.0 / 65.0) < 0.03 and Ajustes.vol_maestro == 100, "y siente y oye lo mismo que antes")
 	Ajustes.botones = {}
 	# Y quien tenía partida sin haber tocado nunca los ajustes, también
@@ -257,7 +257,7 @@ func sentir() -> void:
 	# Opacidad de un botón
 	Mando.aclarar(&"fuego", -0.6, juego.hud.size, juego.hud._margen)
 	await t.cuadros(2)
-	t.revisar(is_equal_approx(Mando.opacidad(&"fuego"), 0.4) and juego.hud.material != null and (juego.hud.material as ShaderMaterial).get_shader_parameter("cuantas") == 1, "FUEGO queda al 40 %% de opacidad")
+	t.revisar(is_equal_approx(Mando.opacidad(&"fuego"), 0.4) and juego.hud.material != null and (juego.hud.material as ShaderMaterial).get_shader_parameter("cuantas") >= 1, "FUEGO queda al 40 %% de opacidad")
 	Ajustes.botones = {}
 
 

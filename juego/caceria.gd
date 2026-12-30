@@ -177,7 +177,7 @@ func _acercarse(delta: float) -> void:
 		_se_van(5.0)
 		paso = Paso.DECIDIDO
 		return
-	if pastor.global_position.distance_to(yo) < 6.5 and not juego.en_escena() and juego.hud.hoja == &"" and not juego.pantalla_mochila.visible:
+	if pastor.global_position.distance_to(yo) < 4.8 and not juego.en_escena() and juego.hud.hoja == &"" and not juego.pantalla_mochila.visible:
 		paso = Paso.HABLAN
 		for c: Civil in [pastor, nino]:
 			c.a_donde = Vector3.INF
@@ -187,7 +187,13 @@ func _acercarse(delta: float) -> void:
 		for k in 30:
 			pastor._mostrar(0.0, 0.05)
 			nino._mostrar(0.0, 0.05)
-		# Que se los vea al decidir
+		# Que se los vea al decidir: tu gente no se pone delante
+		if is_instance_valid(juego.escuadra):
+			juego.escuadra.visible = false
+		pastor.look_at(Vector3(yo.x, pastor.global_position.y, yo.z))
+		var al_lado := pastor.global_position + pastor.global_basis.x * -1.25 - pastor.global_basis.z * 0.4
+		nino.global_position = Vector3(al_lado.x, juego.mundo.altura(al_lado.x, al_lado.z), al_lado.z)
+		nino.look_at(Vector3(yo.x, nino.global_position.y, yo.z))
 		if juego.jugador.con_lente():
 			juego._cambiar_vista(Jugador.Vista.VALLE)
 		var va := pastor.global_position + Vector3(0, 1.0, 0) - juego.jugador.ojos()
@@ -205,6 +211,8 @@ func responder(cual: StringName) -> void:
 	decision = cual
 	paso = Paso.DECIDIDO
 	juego._abrir(&"")
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.visible = true
 	match cual:
 		&"soltar":
 			_alarma = AVISA[cual]

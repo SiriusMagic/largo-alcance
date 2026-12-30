@@ -1154,6 +1154,12 @@ func _boton_herramientas() -> void:
 		draw_circle(Vector2(caja.get_center().x + (k - 1) * caja.size.x * 0.10, caja.position.y + caja.size.x * 0.13), caja.size.x * 0.028, Color(LETRA, 0.85), true, -1.0, true)
 
 
+## En la esquina de un botón rectangular: mantenerlo abre su rueda.
+func _puntos_de_rueda(caja: Rect2) -> void:
+	for k in 3:
+		draw_circle(Vector2(caja.end.x - 14 - k * 9, caja.position.y + 11), 2.6, Color(LETRA, 0.85), true, -1.0, true)
+
+
 ## Por qué está bajando la vida, encima de la barra, con lo que lo arregla. Un toque lo usa.
 func _motivos_de_vida() -> void:
 	for i in 2:
@@ -2542,6 +2548,7 @@ func _panel_izquierdo() -> void:
 	if _botones.has(&"gafas"):
 		_boton_gafas()
 	_boton_caja(&"telemetro_caja", "TELÉMETRO", false)
+	_puntos_de_rueda(_botones[&"telemetro_caja"])
 	_boton_caja(&"ayuda", "AYUDA", ayuda)
 	# Tarjeta de tiro: distancia y corrección, entre AGACHARSE y la vida
 	var arriba := maxf(_margen.y + 222, (_botones[&"agacharse"] as Rect2).end.y + 20 if (_botones[&"agacharse"] as Rect2).position.x < _margen.x + 250 and (_botones[&"agacharse"] as Rect2).position.y < size.y * 0.4 else 0.0)

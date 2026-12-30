@@ -380,8 +380,9 @@ func salida() -> void:
 	_pelar(c)
 	c.presupuesto = 20000
 	for x: Contenedor in inv.propios():
-		while x.guardar(Objeto.nuevo(&"cargador_pistola")):
-			pass
+		for lleno: StringName in [&"cargador_pistola", &"placa_ligera", &"cargador", &"granada", &"cuchillo", &"venda", &"pila"]:
+			while x.guardar(Objeto.nuevo(lleno, Objeto.CATALOGO[lleno].get("max", 1))):
+				pass
 	b._planear()
 	texto = b._boton_comprar()
 	plata = c.presupuesto
@@ -558,7 +559,7 @@ func marcar() -> void:
 	juego._al_tocar(&"mira")
 	await t.esperar(0.6)
 	hud._ubicar_botones()
-	t.revisar(j.vista == Jugador.Vista.MIRA and hud._botones.has(&"marcar") and not hud._botones.has(&"medir") and hud._botones.has(&"telemetro"), "en la mira sale MARCAR y sigue el TELÉMETRO")
+	t.revisar(j.vista == Jugador.Vista.MIRA and hud._botones.has(&"marcar") and not hud._botones.has(&"medir") and hud._botones.has(&"telemetro_caja") and Ruedas.DE[&"telemetro_caja"] == &"herramientas", "en la mira sale MARCAR y siguen el TELÉMETRO y su rueda")
 	var g: Guardia = null
 	for x: Guardia in juego.patrullas.guardias:
 		var d := x.global_position.distance_to(j.position)
@@ -637,8 +638,8 @@ func equipo() -> void:
 				malos.append("%s en %s" % [id, en.nombre])
 	t.revisar(malos.is_empty() and clases.size() >= 7, "cualquier arma larga va en la mano o en la espalda %s %s" % [clases, malos])
 	c.deposito.objetos.clear()
-	t.revisar(inv.quitar_pieza(inv.arnes) and inv.arnes.objetos.is_empty() and inv.puesto != null, "y se puede ir sin ninguna en la mano")
-	inv.cambiar_pieza(c.deposito.objetos[0], inv.arnes)
+	t.revisar(inv.quitar_pieza(inv.arnes, c.deposito, Vector2i(-1, -1)) and inv.arnes.objetos.is_empty() and inv.puesto != null, "y se puede ir sin ninguna en la mano")
+	inv.cambiar_pieza((inv.todo() + c.deposito.todo()).filter(func(x: Objeto) -> bool: return x.es_arma())[0], inv.arnes)
 	# Chalecos y mochilas: todos distintos, y lo de adentro no se pierde al cambiarlos
 	var medidas := {}
 	for id: StringName in Objeto.CATALOGO:
@@ -660,7 +661,7 @@ func equipo() -> void:
 			medidas[huella] = id
 	t.revisar(malos.is_empty() and medidas.size() >= 8, "%d chalecos con reparto distinto, y al cambiarlos no se pierde nada %s" % [medidas.size(), malos])
 	var tallas := Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura", &"") == &"mochila").map(func(id: StringName) -> Vector2i: return Objeto.CATALOGO[id].bolsas)
-	t.revisar([Vector2i(4, 5), Vector2i(4, 6), Vector2i(4, 7), Vector2i(5, 7), Vector2i(5, 5)].all(func(v: Vector2i) -> bool: return v in tallas), "mochilas de 4×5, 4×6, 4×7, 5×7 y 5×5 %s" % [tallas])
+	t.revisar([Vector2i(4, 5), Vector2i(4, 7), Vector2i(4, 8), Vector2i(5, 6), Vector2i(5, 7), Vector2i(5, 9)].all(func(v: Vector2i) -> bool: return v in tallas), "mochilas de 4×5 a 5×9 %s" % [tallas])
 	# Nuevo, seminuevo y gastado
 	var precios: Array = []
 	for k: StringName in [&"nuevo", &"seminuevo", &"gastado"]:
@@ -688,12 +689,14 @@ func equipo() -> void:
 	t.revisar(c.vitrina == [&"subfusil_45"] and c.favoritos == [&"subfusil_compacto"], "la celeste va aparte")
 	c.comprar(&"subfusil_45")
 	c.comprar(&"subfusil_compacto")
+	c.comprar(&"escopeta_doble" if Armeria.ARMAS.has(&"escopeta_doble") else &"carabina")
+	var otra_arma: StringName = &"escopeta_doble" if Armeria.ARMAS.has(&"escopeta_doble") else &"carabina"
 	base.ver_todo = false
 	var salen: Array = base.a_la_vista(&"primaria").map(func(o: Objeto) -> StringName: return o.id)
 	base.ver_todo = true
 	var todas: Array = base.a_la_vista(&"primaria").map(func(o: Objeto) -> StringName: return o.id)
 	base.ver_todo = false
-	t.revisar(&"subfusil_45" in salen and not &"subfusil_compacto" in salen and &"subfusil_compacto" in todas, "personalización enseña solo lo marcado con la celeste, y Ver todo lo demás %s" % [salen])
+	t.revisar(&"subfusil_45" in salen and &"subfusil_compacto" in salen and not otra_arma in salen and otra_arma in todas, "personalización enseña solo las armas con estrella, y Ver todo lo demás %s" % [salen])
 	var copia := Campana.de_texto(c.a_texto())
 	t.revisar(copia.vitrina == c.vitrina and copia.favoritos == c.favoritos, "las dos se guardan con la partida")
 	inv.almacen = null
