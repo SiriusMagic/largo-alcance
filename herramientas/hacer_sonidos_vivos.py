@@ -98,3 +98,32 @@ for k in (0.7, 1.9, 3.4, 4.1, 5.6, 6.8):
         w = np.clip(u - j * .16, 0, None)
         x += np.sin(2 * np.pi * (f0 * w + az.uniform(-900, 1600) * w ** 2)) * np.sin(np.pi * np.clip(w / .12, 0, 1)) * az.uniform(.25, .6)
 guardar("selva", x, 0.45, True)
+
+# Ranas: 9 segundos que se repiten. Tres voces que se contestan: dos croan a golpes y una silba corto
+s = t(9.0)
+x = np.zeros_like(s)
+for k, f0, golpes, ritmo, a in ((0.4, 780, 7, 21, 1.0), (1.5, 640, 9, 18, .85), (2.7, 780, 6, 21, .9), (4.2, 640, 10, 18, .8), (5.3, 830, 7, 23, .95), (6.6, 640, 8, 18, .8), (7.5, 780, 7, 21, 1.0)):
+    for g in range(golpes):
+        u = np.clip(s - k - g / ritmo, 0, None)
+        dentro = (u > 0) & (u < 1 / ritmo)
+        voz = np.sin(2 * np.pi * f0 * u) + .6 * np.sin(2 * np.pi * f0 * 2.02 * u) + .3 * np.sin(2 * np.pi * f0 * 3.1 * u)
+        x += voz * np.exp(-u * 62) * (1 - np.exp(-u * 900)) * dentro * a * (.6 + .4 * np.sin(np.pi * (g + .5) / golpes))
+for k in (0.9, 2.2, 3.6, 5.0, 6.1, 7.1, 8.3):
+    u = np.clip(s - k, 0, None)
+    x += np.sin(2 * np.pi * (2350 * u + 1500 * u ** 2)) * np.sin(np.pi * np.clip(u / .11, 0, 1)) * .30
+guardar("ranas", x, 0.5, True)
+
+# Guacamayos: gritos roncos que se pisan
+s = t(2.4)
+x = np.zeros_like(s)
+for i in range(7):
+    k = az.uniform(0.0, 1.8)
+    u = np.clip(s - k, 0, None)
+    dura = az.uniform(.22, .42)
+    f = az.uniform(640, 820) * (1 + .22 * np.sin(np.pi * np.clip(u / dura, 0, 1)) + .05 * np.sin(2 * np.pi * 55 * u))
+    fase = 2 * np.pi * np.cumsum(f) / F
+    voz = sum(np.sin(fase * n) / n ** .6 for n in range(1, 7)) + az.normal(size=len(s)) * 1.3
+    x += banda(voz, 900, 4200) * np.sin(np.pi * np.clip(u / dura, 0, 1)) ** .7 * (u > 0) * az.uniform(.5, 1)
+aleteo = sum(np.clip(np.sin(2 * np.pi * az.uniform(5, 8) * s + az.uniform(0, 6)), 0, 1) ** 4 for i in range(6))
+x += banda(az.normal(size=len(s)), 200, 1300) * aleteo * np.exp(-s * 1.4) * 1.2
+guardar("guacamayos", x, 0.6)

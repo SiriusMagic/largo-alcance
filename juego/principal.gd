@@ -153,6 +153,7 @@ func _ready() -> void:
 		var d := jugador.position - b.position
 		b.rotation.y = atan2(d.x, d.z)
 	mundo.construir(jugador.position, lugares)
+	mundo.calidad(Ajustes.graficos)
 	_cielo()
 	if de_noche():
 		var a := Operaciones.ATERRIZAJE
@@ -219,7 +220,7 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "vaina", "pano"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -502,7 +503,7 @@ func aplicar_ajustes() -> void:
 	get_viewport().scaling_3d_scale = g[1]
 	get_viewport().msaa_3d = g[2]
 	if mundo != null and mundo.cesped != null:
-		mundo.cesped.visible = g[3]
+		mundo.calidad(Ajustes.graficos)
 
 
 ## Un toque en CONFIGURACIÓN: pasa a la siguiente opción.
@@ -629,6 +630,8 @@ func _marcar_calor(si: bool) -> void:
 		if is_instance_valid(n):
 			n.material_overlay = null
 	_tibios.clear()
+	if fauna != null:
+		fauna.poner_calor(si)
 	if not si:
 		return
 	var fuentes: Array = []
@@ -637,9 +640,6 @@ func _marcar_calor(si: bool) -> void:
 	if is_instance_valid(escuadra):
 		for c in escuadra.gente:
 			fuentes.append([c, 0])
-	if fauna != null:
-		for c in fauna.cabras:
-			fuentes.append([c.nodo, 0])
 	if is_instance_valid(patrullas.camioneta) and patrullas.camioneta.motor > 0.0:
 		fuentes.append([patrullas.camioneta, 1])
 	if is_instance_valid(recogida):
@@ -1158,8 +1158,8 @@ func _physics_process(delta: float) -> void:
 		palanca = Vector2(palanca.x * 0.6, -1.0)
 	hud.moviendose = palanca != Vector2.ZERO
 	jugador.mover(palanca, delta, hud.carrera)
-	if mundo.selva == null:
-		mundo.cesped.seguir(jugador.global_position)
+	mundo.cesped.seguir(jugador.global_position)
+	mundo.pisar(jugador.global_position, [0.0, 1.0, 1.7][jugador.postura])
 	if fauna != null and not en_escena():
 		fauna.avanzar(delta)
 	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
@@ -2413,7 +2413,7 @@ func disparar() -> void:
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
 	if fauna != null:
-		fauna.ruido_fuerte(jugador.global_position, 260.0 * se_oye)
+		fauna.ruido_fuerte(jugador.global_position, 260.0 * se_oye, true)
 	deslumbrar(0.22 if tipo == &"trazadora" else 0.12)
 	# Agachado y acostado, el rifle salta menos
 	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * ([0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
@@ -2562,7 +2562,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
 	if fauna != null:
-		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float))
+		fauna.ruido_fuerte(jugador.global_position, 260.0 * (datos.fuerte as float), true)
 	deslumbrar(0.40)
 	# El cartucho de perdigón abre ocho tiros; la bala única pega como una sola y llega más lejos
 	var perdigones := 8 if tipo == &"perdigon" else 1

@@ -24,6 +24,8 @@ Hay dos mapas. Afganistán es el valle abierto y el Amazonas es una selva cerrad
 
 En el valle hay cinco casas con puerta y en la selva siete chozas. Los muebles, las camionetas tiradas y los cuerpos se revisan sin detener el juego. El cilindro de gas explota. El cielo cambia cada 8 minutos: despejado, nublado, lluvia, tormenta, niebla o arena. La salud va en siete zonas (445 puntos), con sangrado leve o grave. El panel solar llena un cargador, y el cargador llena la radio, las gafas y el telémetro.
 
+El pasto se dobla con ráfagas que cruzan la ladera y se aplasta si te agachas o te acuestas encima; el viento no mueve la bala. Hay cabras, un perro, cuervos y águilas en el valle, y capibaras, jabalíes, un tapir, agutíes, guacamayos y ranas en la selva. Se asustan con tu ruido y con los disparos: las cabras corren cuesta abajo, las capibaras al río, y si tu tiro levanta una bandada a menos de 140 m, los que patrullan cerca van a mirar. En la selva las rocas grandes sirven para cubrirse. De lejos, cada árbol es una foto plana. CONFIGURACIÓN > Gráficos decide cuánto pasto hay, cómo se mueve y desde dónde empiezan esas fotos.
+
 Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargadores bala a bala, cambias placas, limpias el rifle, compras y devuelves armas, munición, protección, medicina, comida y telémetros, eliges uniforme y aceptas encargos. En PERSONAJE están juntos el equipo y la ropa; en ARMERÍA tocas una pieza del arma para cambiarla o comprarla. Los precios están en dólares. Un rifle comprado viene solo, con un cargador: la mira, la montura, el bípode y el supresor se compran aparte y se ponen en ARMERÍA. Los encargos pagan de $8 000 a $18 000. Un casco, un chaleco o una placa que se rompe desaparece. Todo sin internet; la partida se guarda en el teléfono.
 
 ## Abrirlo
@@ -45,7 +47,9 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
 | `juego/recogida.gd` | El helicóptero que te recoge: cuánto tarda, cuánto espera y dónde baja |
 | `juego/camioneta.gd` | La camioneta: por dónde va, dónde se bajan y cuánto aguanta el motor |
-| `juego/cesped.gd` | La hierba baja que se dibuja solo alrededor de ti |
+| `juego/cesped.gd`, `juego/hierba.gdshader` | El pasto que se dibuja solo alrededor de ti, en cuadros que se reciclan, y cómo lo mueve el viento |
+| `juego/tarjetas.gd`, `juego/tarjeta.gdshader` | Los árboles y arbustos lejanos, que son fotos planas. Si cambias una planta, vuelve a hacer las fotos con `herramientas/hornear_plantas.gd` |
+| `juego/ajustes.gd` | Lo que eliges en CONFIGURACIÓN. `PAISAJE` dice cuánto se dibuja en cada calidad |
 | `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `armeria.gd` y `PRECIOS` |
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
@@ -87,7 +91,7 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 | `juego/casa.gd` | Las casas en las que se entra: puerta, muebles y gas |
 | `juego/botin.gd` | Qué hay en cada cuerpo y en cada mueble |
 | `juego/energia.gd` | Panel solar, cargador y equipos, en Wh |
-| `juego/fauna.gd` | Cabras, aves, perro, moscas y mosquitos |
+| `juego/fauna.gd`, `juego/bicho.gd` | Qué animales hay, cómo pastan, se asustan y delatan; y sus mallas. Patas y alas se mueven en `bicho.gdshader` y `ave.gdshader` |
 | `juego/misiones.gd` | Las metas por categoría y sus premios |
 | `juego/bengala.gd` | Las bengalas que tiran de noche |
 | `herramientas/hacer_sonidos.py`, `herramientas/hacer_sonidos_vivos.py` | Crean los sonidos por fórmula |
@@ -99,9 +103,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`, `trece`, `senas`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`, `trece`, `senas`, `catorce`, `quince`, `paisaje`, `animales`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/demo_trece.gd` muestra la fogata, la ropa, la armería, las señas y la mira térmica, `herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/medir.gd` cuenta triángulos y llamadas de dibujo en cada mapa y calidad. `herramientas/demo_paisaje.gd` muestra el pasto, las rocas y los animales, `herramientas/demo_trece.gd` muestra la fogata, la ropa, la armería, las señas y la mira térmica, `herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## Dinero de prueba
 

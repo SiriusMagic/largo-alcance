@@ -8,14 +8,16 @@ const HOJAS: Array[Color] = [Color("5a6440"), Color("6b7149"), Color("4a5539"), 
 
 const CEDROS: Array[Color] = [Color("3d4a33"), Color("46533a"), Color("354230")]
 
-static var _material: ShaderMaterial
+static var _materiales := {}
 
 
-static func material() -> ShaderMaterial:
-	if _material == null:
-		_material = ShaderMaterial.new()
-		_material.shader = preload("res://juego/planta.gdshader")
-	return _material
+## &"suelta" se ve siempre entera; &"arbol" y &"mata" dejan su sitio a la foto a cierta distancia.
+static func material(cual := &"suelta") -> ShaderMaterial:
+	if not _materiales.has(cual):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://juego/planta.gdshader")
+		_materiales[cual] = m
+	return _materiales[cual]
 
 
 ## Arbusto de 1 m de alto, con las ramas saliendo del suelo.
@@ -80,25 +82,6 @@ static func cedro(semilla: int) -> ArrayMesh:
 			st.set_uv(Vector2(0, 1))
 			for p: Vector3 in [base, medio + lado, punta, base, punta, medio - lado]:
 				st.add_vertex(p)
-	return st.commit()
-
-
-## La misma silueta con muy pocos triángulos, para verla de lejos.
-static func bulto(copa: float, alto: float, color: Color) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_rama(st, Vector3.ZERO, Vector3(0, 0.5, 0), 0.03, 0.02)
-	st.set_uv(Vector2(0, 1))
-	for i in 5:
-		var a := TAU * i / 5.0
-		var b := TAU * (i + 1) / 5.0
-		var p := Vector3(cos(a) * copa, alto, sin(a) * copa)
-		var q := Vector3(cos(b) * copa, alto, sin(b) * copa)
-		for cara: Array in [[Vector3(0, 0.98, 0), 1.05], [Vector3(0, alto - 0.12, 0), 0.72]]:
-			st.set_color(color * (cara[1] as float) * (0.9 + 0.2 * (i % 2)))
-			st.set_normal((p + q + Vector3(0, 0.6 if cara[1] > 1.0 else -0.4, 0)).normalized())
-			for v: Vector3 in [p, q, cara[0]]:
-				st.add_vertex(v)
 	return st.commit()
 
 

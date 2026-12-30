@@ -67,15 +67,15 @@ func construir(m: Mundo) -> void:
 	mundo = m
 	m.datos = datos()
 	m.aire_espeso = 16.0
-	m.cerca = CERCA
 	m.menudo_hasta = [95.0, 220.0]
 	m.limite = MEDIO - 130.0
 	_terreno()
 	_agua()
 	_cabanas()
 	_plantas()
-	m.cesped = Cesped.new(m, m._material_hierba)
-	m.cesped.visible = false
+	_rocas()
+	m._poner_retratos(110.0, 96.0)      # cuadros chicos: los de adelante tapan a los de atrás
+	m.cesped = Cesped.new(m, m._material_cesped)
 	m.add_child(m.cesped)
 
 
@@ -165,9 +165,8 @@ func _cabanas() -> void:
 ## Árboles altos de tronco recto, palmeras, helechos y matorral. Tres copas, todas opacas.
 func _plantas() -> void:
 	var m := mundo
-	m._material_hierba = ShaderMaterial.new()
-	m._material_hierba.shader = preload("res://juego/hierba.gdshader")
-	m._material_hierba.set_shader_parameter("color", Color(0.30, 0.40, 0.16))
+	# Verde musgo y verde húmedo, sobre el color de los claros
+	m.materiales_de_pasto({"seco": Vector3(0.34, 0.43, 0.14), "verde": Vector3(0.19, 0.31, 0.085), "arena": Vector3(0.20, 0.22, 0.085), "pasto": Vector3(0.25, 0.32, 0.11)})
 	var azar := RandomNumberGenerator.new()
 	azar.seed = SEMILLA + 1
 	var altos: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
@@ -205,8 +204,11 @@ func _plantas() -> void:
 			forma.shape = cil
 			forma.position = Vector3(px, y + alto * 0.35, pz)
 			(cuerpos[cuadro] as StaticBody3D).add_child(forma)
-			if cual < 2 and alto > 17.5:
-				m.guaridas.append(Vector3(px, pz, 0.55))
+			if cual < 2:
+				m.copas.append(Vector3(px, y + alto * 0.86, pz))
+				if alto > 17.5:
+					m.guaridas.append(Vector3(px, pz, 0.55))
+					_troncos.append(Vector3(px, alto, pz))
 		z += 12.5
 	for cuadro: Vector2i in cuerpos:
 		m.add_child(cuerpos[cuadro])
@@ -230,18 +232,143 @@ func _plantas() -> void:
 		else:
 			matas.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(t * 1.3, t * 1.25, t * 1.3)), donde))
 		m._tapan[Vector2i(floori(px / 2.0), floori(pz / 2.0))] = true
-	var copas: Array = [[PlantaSelva.gigante(3), Color("3c5a26")], [PlantaSelva.gigante(9), Color("4a6a2e")], [PlantaSelva.palmera(4), Color("52722f")]]
 	for i in 3:
-		for cual: int in 2:
-			var lejana := PlantaSelva.palmera_lejos(copas[i][1]) if i == 2 else PlantaSelva.bulto(copas[i][1], 5 + i)
-			for nodo in m._sembrar(copas[i][0] if cual == 0 else lejana, altos[i], Color.WHITE, Planta.material(), false, 56.0):
-				if cual == 1:
-					nodo.visibility_range_begin = CERCA
-					nodo.visibility_range_end = 480.0
-				m._dobles.append([nodo, cual])
+		m._plantar([Tarjetas.GIGANTE, Tarjetas.GIGANTE_2, Tarjetas.PALMERA][i], altos[i], null, 40.0)
 	m._sembrar(PlantaSelva.helecho(6), helechos, Color.WHITE, Planta.material(), true, 64.0)
-	m._sembrar(PlantaSelva.mata(7), matas, Color.WHITE, Planta.material(), true, 64.0)
-	m.ver_detalle_lejano(false)
+	m._plantar(Tarjetas.MATA, matas, null, 64.0)
 
 
-const CERCA := 72.0
+## Pasto tupido en los claros y a manchas bajo los árboles. Nada en el agua ni en el barro de la orilla.
+func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
+	if absf(x - rio(z)) < ANCHO + 3.0 or mundo._hay_casa(x, z, -2.2):
+		return false
+	var claro := 0.0
+	for c: Array in CLAROS:
+		claro = maxf(claro, 1.0 - smoothstep((c[1] as float) - 6.0, (c[1] as float) + 8.0, Vector2(x, z).distance_to(c[0])))
+	return lerpf(0.17 + ruido * 0.9, 0.52 + ruido * 0.5, claro) > suerte
+
+
+# --- Rocas ------------------------------------------------------------------------------
+
+const HUNDIDA := [0.25, 0.35]               ## qué parte de cada roca queda bajo tierra
+var _troncos: Array[Vector3] = []           ## x, alto del árbol, z
+
+## Tres piedras que se repiten giradas y estiradas: en la orilla, al pie de los árboles grandes y donde cambia la cuesta.
+## Las grandes chocan y sirven para cubrirse.
+func _rocas() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = SEMILLA + 5
+	var mallas: Array[ArrayMesh] = [piedra(1), piedra(2), piedra(3)]
+	var puntas: Array = mallas.map(func(m: ArrayMesh) -> PackedVector3Array:
+		var unicas := {}
+		for v in m.get_faces():
+			unicas[v.snapped(Vector3.ONE * 0.001)] = true
+		return PackedVector3Array(unicas.keys()))
+	var lugares: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
+	var cuerpos := {}
+	var poner := func(x: float, z: float, tam: float) -> void:
+		if mundo._hay_casa(x, z, tam + 0.6) or absf(x) > MEDIO - 140.0:
+			return
+		for c: Array in CLAROS:
+			if Vector2(x, z).distance_to(c[0]) < (c[1] as float) * (0.72 if tam < 0.5 else 1.0) + tam:
+				return
+		var estira := Vector3(azar.randf_range(0.8, 1.9), azar.randf_range(0.7, 1.35), azar.randf_range(0.8, 1.5)) * tam
+		var base := Basis.from_euler(Vector3(azar.randf_range(-0.25, 0.25), azar.randf() * TAU, azar.randf_range(-0.25, 0.25))) * Basis.from_scale(estira)
+		var cual := azar.randi() % 3
+		# El suelo más bajo de los que toca, para que en la cuesta no quede ninguna orilla en el aire
+		var suelo := INF
+		for k in 6:
+			suelo = minf(suelo, mundo.altura(x + cos(TAU * k / 6.0) * estira.x * 0.6, z + sin(TAU * k / 6.0) * estira.x * 0.6))
+		suelo = lerpf(mundo.altura(x, z), suelo, 0.7)
+		var lugar := Transform3D(base, Vector3(x, suelo + estira.y * (1.0 - 2.0 * azar.randf_range(HUNDIDA[0], HUNDIDA[1])), z))
+		(lugares[cual] as Array[Transform3D]).append(lugar)
+		if tam < 0.62:
+			return
+		var cuadro := Vector2i(floori(x / 128.0), floori(z / 128.0))
+		if not cuerpos.has(cuadro):
+			cuerpos[cuadro] = StaticBody3D.new()
+		var forma := CollisionShape3D.new()
+		var casco := ConvexPolygonShape3D.new()
+		casco.points = Transform3D(base, Vector3.ZERO) * (puntas[cual] as PackedVector3Array)
+		forma.shape = casco
+		forma.position = lugar.origin
+		(cuerpos[cuadro] as StaticBody3D).add_child(forma)
+		if lugar.origin.y + estira.y * 0.8 - mundo.altura(x, z) > 0.85 and absf(x - rio(z)) > ANCHO + 2.0:
+			mundo.guaridas.append(Vector3(x, z, maxf(estira.x, estira.z) * 0.95))
+	# La orilla, a tramos
+	var tramos := FastNoiseLite.new()
+	tramos.seed = SEMILLA
+	tramos.frequency = 0.021
+	var z := 60.0
+	while z < 1320.0:
+		for lado: float in [-1.0, 1.0]:
+			var hay := tramos.get_noise_2d(z, lado * 300.0)
+			if hay < 0.10:
+				continue
+			for i in azar.randi_range(1, 2 + int(hay * 6.0)):
+				poner.call(rio(z) + lado * (ANCHO + azar.randf_range(-3.5, 6.0)), z + azar.randf_range(-3.0, 3.0), 0.22 + 1.05 * pow(azar.randf(), 2.2))
+		z += 7.0
+	# Al pie de los árboles grandes
+	for t in _troncos:
+		if azar.randf() > 0.17:
+			continue
+		var a := azar.randf() * TAU
+		for i in azar.randi_range(1, 3):
+			var r := t.y * 0.062 + azar.randf_range(0.4, 1.5)
+			poner.call(t.x + cos(a + i * 0.9) * r, t.z + sin(a + i * 0.9) * r, azar.randf_range(0.22, 0.78))
+	# Donde la ladera se quiebra
+	for gz in range(140, 1260, 16):
+		for gx in range(-416, 417, 16):
+			var y := mundo.altura(gx, gz)
+			var quiebre := absf(mundo.altura(gx + 16, gz) + mundo.altura(gx - 16, gz) + mundo.altura(gx, gz + 16) + mundo.altura(gx, gz - 16) - 4.0 * y)
+			if quiebre < 2.6 or absf(gx - rio(gz)) < ANCHO * 3.2 or azar.randf() > 0.13:
+				continue
+			poner.call(gx + azar.randf_range(-5, 5), gz + azar.randf_range(-5, 5), azar.randf_range(0.95, 1.75))
+			for i in azar.randi_range(1, 4):
+				poner.call(gx + azar.randfn(0.0, 3.2), gz + azar.randfn(0.0, 3.2), azar.randf_range(0.25, 0.75))
+	for cuadro: Vector2i in cuerpos:
+		mundo.add_child(cuerpos[cuadro])
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://juego/roca_selva.gdshader")
+	material.set_shader_parameter("grano", mundo._material_suelo.get_shader_parameter("grano"))
+	material.set_shader_parameter("agua", AGUA)
+	mundo._material_roca = material
+	for i in 3:
+		for nodo in mundo._sembrar(mallas[i], lugares[i], Color.WHITE, material, false, 128.0):
+			nodo.visibility_range_end = 330.0
+	rocas = (lugares[0] as Array).size() + (lugares[1] as Array).size() + (lugares[2] as Array).size()
+
+
+var rocas := 0
+
+
+## Una piedra de 56 caras y más o menos 1 m de radio, abollada según la semilla.
+static func piedra(semilla: int) -> ArrayMesh:
+	var bola := SphereMesh.new()
+	bola.radius = 1.0
+	bola.height = 2.0
+	bola.radial_segments = 7
+	bola.rings = 3
+	var bulto := FastNoiseLite.new()
+	bulto.seed = semilla * 31
+	bulto.frequency = 0.55
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var caras := bola.get_faces()
+	for i in range(0, caras.size(), 3):
+		var tri: Array[Vector3] = []
+		for k in 3:
+			var v := caras[i + k]
+			v = v * (1.0 + 0.62 * bulto.get_noise_3dv(v * 1.7))
+			# Más ancha hacia abajo, para que salga del suelo y no parezca puesta encima; y un lado cortado, como partida
+			v *= Vector3(1.0 + 0.22 * clampf(0.3 - v.y, 0.0, 1.0), 1.0, 1.0 + 0.22 * clampf(0.3 - v.y, 0.0, 1.0))
+			v.x = minf(v.x, 0.90 - 0.25 * v.y)
+			v.y = minf(v.y, 0.86 + 0.42 * v.x)
+			tri.append(v)
+		var normal := (tri[2] - tri[0]).cross(tri[1] - tri[0])
+		if normal.length() < 0.0001:
+			continue
+		st.set_normal(normal.normalized())
+		for v in tri:
+			st.add_vertex(v)
+	return st.commit()

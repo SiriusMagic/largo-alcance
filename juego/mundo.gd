@@ -10,9 +10,14 @@ var _lineas: Array[PackedVector2Array] = []
 var _cuerpo := StaticBody3D.new()
 var _sombras: Array[Transform3D] = []
 var _menudos: Array[GeometryInstance3D] = []
-var _material_hierba: ShaderMaterial
+var _pastos: Array[Transform3D] = []      ## toda la hierba sembrada, para juntarla al final
+var _retratos: Array = []                 ## [foto, lugar] de cada árbol y arbusto
+var copas: Array[Vector3] = []            ## dónde se posan las aves de la selva
+var _material_hierba: ShaderMaterial      ## la sembrada
+var _material_cesped: ShaderMaterial      ## la que sigue al jugador
 var _material_suelo: ShaderMaterial
 var _material_agua: ShaderMaterial
+var _material_roca: ShaderMaterial        ## la piedra de la selva
 var _polvos: Array[CPUParticles3D] = []
 var cesped: Cesped
 var mapa := &"valle"
@@ -52,7 +57,9 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 	_sur()
 	_aguas()
 	_bosque()
-	cesped = Cesped.new(self, _material_hierba)
+	_poner_pastos()
+	_poner_retratos(512.0, 256.0)
+	cesped = Cesped.new(self, _material_cesped)
 	add_child(cesped)
 	_poner_sombras()
 	_polvareda(Vector3(mirador.x, 0, mirador.z), 45.0)
@@ -152,6 +159,7 @@ func _terreno() -> void:
 	imagen.generate_mipmaps()
 	material.set_shader_parameter("grano", ImageTexture.create_from_image(imagen))
 	_material_suelo = material
+	materiales_de_pasto({})
 	for tz in TerrenoDatos.TROZOS_LARGO:
 		for tx in TerrenoDatos.TROZOS:
 			var malla: Mesh = load("res://mundo/trozos/t_%d_%d.res" % [tx, tz])
@@ -253,10 +261,34 @@ func _matas() -> void:
 				var t := azar.randf_range(0.28, 0.62)
 				hierba.append(Transform3D(giro.scaled(Vector3.ONE * t), suelo))
 	for variante in 3:
-		_sembrar(Planta.arbusto(11 + variante), arbustos.filter(func(t: Transform3D) -> bool: return absi(roundi(t.origin.x * 10.0)) % 3 == variante), Color.WHITE, Planta.material(), true)
+		_plantar(Tarjetas.ARBUSTO, arbustos.filter(func(t: Transform3D) -> bool: return absi(roundi(t.origin.x * 10.0)) % 3 == variante), Planta.arbusto(11 + variante))
+	_pastos.append_array(hierba)
+
+
+## Dos materiales iguales: el que sigue al jugador y el sembrado se acaban a distinta distancia.
+func materiales_de_pasto(colores: Dictionary) -> void:
 	_material_hierba = ShaderMaterial.new()
 	_material_hierba.shader = preload("res://juego/hierba.gdshader")
-	_sembrar(_mechon(), hierba, Color.WHITE, _material_hierba, true)
+	_material_hierba.set_shader_parameter("grano", _material_suelo.get_shader_parameter("grano"))
+	for cual: String in colores:
+		_material_hierba.set_shader_parameter(cual, colores[cual])
+	_material_cesped = _material_hierba.duplicate()
+
+
+func _poner_pastos() -> void:
+	_sembrar(_mechon(), _pastos, Color.WHITE, _material_hierba, true, 128.0)
+	_pastos.clear()
+
+
+## Si ahí crece un mechón. `ruido` va de -1 a 1 y hace las manchas; `suerte`, de 0 a 1, es la de ese mechón.
+func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
+	if selva != null:
+		return selva.crece_pasto(x, z, ruido, suerte)
+	# Tupido cerca del cauce y a manchas en lo demás. Nada en el agua, el camino ni la roca
+	var cauce := absf(x - camino(z))
+	if cauce < 5.0 or (z < 1035.0 and absf(x - pista(z)) < 3.0):
+		return false
+	return ruido * 1.3 + 0.42 * smoothstep(170.0, 25.0, cauce) + 0.16 > suerte * 0.60 and altura(x, z) < 130.0 and not _hay_casa(x, z, -2.2)
 
 
 ## Suelo pedregoso alrededor de donde empieza la partida: piedras chicas, sin choque.
@@ -293,12 +325,10 @@ func _mechon() -> ArrayMesh:
 		var lado := Vector3(-fuera.z, 0, fuera.x) * 0.055
 		var punta := fuera * (0.35 + 0.25 * absf(sin(i * 3.0))) + Vector3.UP * (0.75 + 0.35 * absf(cos(i * 2.0)))
 		var hoja: Array[Vector3] = [fuera * 0.06 - lado, punta, fuera * 0.06 + lado]
-		for vuelta in 2:  # Se ve por los dos lados
-			for v in hoja:
-				st.set_color(Color(1, 1, 1) if v == punta else Color(0, 0, 0))
-				st.set_normal((Vector3.UP * 2.0 + fuera).normalized())
-				st.add_vertex(v)
-			hoja.reverse()
+		for v in hoja:  # Una sola cara: el material la dibuja por los dos lados
+			st.set_uv(Vector2(1.0 if v == punta else 0.0, 0))
+			st.set_normal((Vector3.UP * 2.0 + fuera).normalized())
+			st.add_vertex(v)
 	return st.commit()
 
 
@@ -369,14 +399,17 @@ func _arboles() -> void:
 	for lugar: Vector3 in [Vector3(-6.5, 2.9, 1071.5), Vector3(-9.8, 2.2, 1064.0), Vector3(11.5, 2.6, 1066.0)]:
 		arboles.append(Transform3D(Basis(Vector3.UP, lugar.x).scaled(Vector3.ONE * lugar.y), Vector3(lugar.x, altura(lugar.x, lugar.z) - 0.05, lugar.z)))
 		_sombra(lugar.x, lugar.z, lugar.y * 0.42, lugar.y * 0.3)
-	_sembrar_doble(Planta.arbol(3), Planta.bulto(0.40, 0.62, Color("5b6442")), arboles)
+	_plantar(Tarjetas.ARBOL, arboles)
 
 
 # --- Más vegetación -------------------------------------------------------------
 
-var cerca := 380.0                       ## metros hasta donde los árboles se ven completos
+var hasta_arbol := 150.0                 ## metros hasta donde los árboles y los arbustos se ven completos
+var hasta_mata := 65.0
+var _con_lente := false
+var _fotos: Array[MultiMeshInstance3D] = []
 var menudo_hasta: Array[float] = [430.0, 0.0]   ## a simple vista y con lente; 0 es sin límite
-var _dobles: Array = []                  ## [de cerca, de lejos]
+var _dobles: Array = []                  ## [nodo, es matorral, lo que mide medio cuadro]
 var _tapan := {}                         ## celdas de 2 m con arbusto o pasto alto
 
 ## Cedros en las laderas, arboledas junto al cauce y la aldea, y pasto alto. Lo tupido tapa a quien va agachado.
@@ -455,10 +488,10 @@ func _bosque() -> void:
 			_tapan[Vector2i(floori(x / 2.0), floori(z / 2.0))] = true
 	for cuadro: Vector2i in cuerpos:
 		add_child(cuerpos[cuadro])
-	_sembrar_doble(Planta.cedro(5), Planta.bulto(0.17, 0.22, Color("3f4c35")), cedros)
-	_sembrar_doble(Planta.arbol(8), Planta.bulto(0.40, 0.62, Color("5b6442")), frondosos)
-	_sembrar(Planta.arbusto(14), arbustos, Color.WHITE, Planta.material(), true)
-	_sembrar(_mechon(), pasto, Color.WHITE, _material_hierba, true)
+	_plantar(Tarjetas.CEDRO, cedros)
+	_plantar(Tarjetas.FRONDOSO, frondosos)
+	_plantar(Tarjetas.ARBUSTO, arbustos)
+	_pastos.append_array(pasto)
 
 
 ## Verdadero si ahí hay arbustos o pasto alto que tapen a alguien agachado.
@@ -479,14 +512,53 @@ func hay_maleza(p: Vector3) -> bool:
 	return _tapan.has(Vector2i(floori(p.x / 2.0), floori(p.z / 2.0)))
 
 
-## Lo mismo dos veces: completo de cerca y con pocos triángulos de lejos. Por la mira se ve siempre completo.
-func _sembrar_doble(entero: Mesh, lejos: Mesh, lugares: Array[Transform3D]) -> void:
-	for cual: int in 2:
-		for nodo in _sembrar(entero if cual == 0 else lejos, lugares, Color.WHITE, Planta.material(), false, 256.0 if cual == 0 else 512.0):
-			if cual == 1:
-				nodo.visibility_range_begin = cerca
-			_dobles.append([nodo, cual])
-	ver_detalle_lejano(false)
+## Siembra árboles o arbustos: la malla entera de cerca y, de lejos, su foto. Cada planta cambia a su propia distancia.
+func _plantar(cual: int, lugares: Array[Transform3D], malla: Mesh = null, lado := 128.0) -> void:
+	var mata := cual in [Tarjetas.ARBUSTO, Tarjetas.MATA]
+	for nodo in _sembrar(malla if malla != null else Tarjetas.malla(cual), lugares, Color.WHITE, Planta.material(&"mata" if mata else &"arbol"), false, lado):
+		_dobles.append([nodo, mata, lado * 0.72 + 6.0])
+	for lugar in lugares:
+		_retratos.append([cual, lugar])
+
+
+## Todas las fotos comparten malla y material, así que cada cuadro del mapa es una sola llamada de dibujo.
+## El matorral va aparte, en cuadros más chicos, porque se deja de dibujar mucho antes que los árboles.
+func _poner_retratos(lado_arbol: float, lado_mata: float) -> void:
+	var cuadros := {}
+	for r: Array in _retratos:
+		var p: Vector3 = (r[1] as Transform3D).origin
+		var mata: bool = r[0] in [Tarjetas.ARBUSTO, Tarjetas.MATA]
+		var lado := lado_mata if mata else lado_arbol
+		var clave := Vector3i(floori(p.x / lado), floori(p.z / lado), 1 if mata else 0)
+		if not cuadros.has(clave):
+			cuadros[clave] = []
+		cuadros[clave].append(r)
+	var plano := Tarjetas.plano()
+	for clave: Vector3i in cuadros:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = plano
+		multi.instance_count = cuadros[clave].size()
+		var caja := AABB((cuadros[clave][0][1] as Transform3D).origin, Vector3.ZERO)
+		for i in multi.instance_count:
+			var cual: int = cuadros[clave][i][0]
+			var t: Transform3D = cuadros[clave][i][1]
+			var ancho := t.basis.x.length() * (Tarjetas.CUALES[cual][1] as float)
+			var alto := t.basis.y.length()
+			multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(ancho, alto, 1.0)), t.origin))
+			multi.set_instance_custom_data(i, Tarjetas.datos(cual, t.origin))
+			caja = caja.expand(t.origin - Vector3(ancho, 0.5, ancho)).expand(t.origin + Vector3(ancho, alto * 1.2, ancho))
+		var nodo := MultiMeshInstance3D.new()
+		nodo.multimesh = multi
+		nodo.custom_aabb = caja
+		nodo.material_override = Tarjetas.material()
+		nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(nodo)
+		_fotos.append(nodo)
+		nodo.set_meta(&"mata", clave.z == 1)
+		nodo.set_meta(&"margen", (lado_mata if clave.z == 1 else lado_arbol) * 0.72 + 12.0)
+	_retratos.clear()
 
 
 # --- El sur del valle, por donde se llega de noche -------------------------------
@@ -547,9 +619,9 @@ func _sur() -> void:
 	malla.radial_segments = 6
 	malla.rings = 3
 	_sembrar(_facetar(malla, 0.22), rocas, Color.WHITE, Colores.roca())
-	_sembrar_doble(Planta.arbol(3), Planta.bulto(0.40, 0.62, Color("5b6442")), arboles)
-	_sembrar(Planta.arbusto(12), arbustos, Color.WHITE, Planta.material(), true)
-	_sembrar(_mechon(), hierba, Color.WHITE, _material_hierba, true)
+	_plantar(Tarjetas.ARBOL, arboles)
+	_plantar(Tarjetas.ARBUSTO, arbustos)
+	_pastos.append_array(hierba)
 
 
 ## Donde se puede recoger agua: un pozo en la aldea y charcas en lo más bajo del cauce.
@@ -587,7 +659,7 @@ func _aguas() -> void:
 			var r := azar.randf_range(0.86, 1.12)
 			var p := Vector2(x + cos(a) * 8.6 * r, z + sin(a) * 11.4 * r)
 			juncos.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(0.7, azar.randf_range(1.1, 1.9), 0.7)), Vector3(p.x, altura(p.x, p.y) - 0.05, p.y)))
-	_sembrar(_mechon(), juncos, Color.WHITE, _material_hierba, true)
+	_pastos.append_array(juncos)
 
 
 var _sitio_del_pozo := Vector2(-190, 120)
@@ -734,31 +806,33 @@ func _casa(p: Vector2, medida: Vector3, giro: float, azar: RandomNumberGenerator
 	casa.position = Vector3(p.x, altura(p.x, p.y) + medida.y * 0.5 - 1.2, p.y)
 	casa.rotation.y = giro
 	add_child(casa)
+	var m := Molde.new()
 	_sombra(p.x, p.y, maxf(medida.x, medida.z) * 0.62, medida.y)
 	var adobe := Colores.adobe(azar.randf())
 	var oscuro := Colores.mate(Color("241a14"))
 	var techo := medida.y * 0.5 + 1.2
 	var frente := medida.z * 0.5
 	var suelo := 1.2 - medida.y * 0.5
-	casa.add_child(_caja(medida + Vector3(0, 2.4, 0), Vector3.ZERO, adobe))
+	_caja(m, medida + Vector3(0, 2.4, 0), Vector3.ZERO, adobe)
 	for lado: float in [-1.0, 1.0]:
-		casa.add_child(_caja(Vector3(medida.x + 0.3, 0.7, 0.45), Vector3(0, techo + 0.25, lado * (frente - 0.1)), adobe))
-		casa.add_child(_caja(Vector3(0.45, 0.7, medida.z + 0.1), Vector3(lado * (medida.x * 0.5 - 0.1), techo + 0.25, 0), adobe))
+		_caja(m, Vector3(medida.x + 0.3, 0.7, 0.45), Vector3(0, techo + 0.25, lado * (frente - 0.1)), adobe)
+		_caja(m, Vector3(0.45, 0.7, medida.z + 0.1), Vector3(lado * (medida.x * 0.5 - 0.1), techo + 0.25, 0), adobe)
 	var vigas := int(medida.x / 1.25)
 	for i in vigas:
 		var x := (i + 0.5) / vigas * (medida.x - 0.8) - (medida.x - 0.8) * 0.5
-		casa.add_child(_caja(Vector3(0.2, 0.2, 0.7), Vector3(x, techo - 0.45, frente + 0.25), Colores.madera()))
+		_caja(m, Vector3(0.2, 0.2, 0.7), Vector3(x, techo - 0.45, frente + 0.25), Colores.madera())
 	# Puerta y ventana: un hueco oscuro con marco de madera que sobresale
 	for hueco: Array in [[Vector2(medida.x * 0.2, suelo + 1.05), Vector2(1.2, 2.1)], [Vector2(-medida.x * 0.25, suelo + 1.6), Vector2(1.0, 0.9)]]:
 		var c: Vector2 = hueco[0]
 		var t: Vector2 = hueco[1]
-		casa.add_child(_caja(Vector3(t.x, t.y, 0.06), Vector3(c.x, c.y, frente + 0.01), oscuro))
-		casa.add_child(_caja(Vector3(t.x + 0.36, 0.18, 0.24), Vector3(c.x, c.y + t.y * 0.5 + 0.09, frente + 0.06), Colores.madera()))
+		_caja(m, Vector3(t.x, t.y, 0.06), Vector3(c.x, c.y, frente + 0.01), oscuro)
+		_caja(m, Vector3(t.x + 0.36, 0.18, 0.24), Vector3(c.x, c.y + t.y * 0.5 + 0.09, frente + 0.06), Colores.madera())
 		for lado: float in [-1.0, 1.0]:
-			casa.add_child(_caja(Vector3(0.12, t.y, 0.18), Vector3(c.x + lado * (t.x * 0.5 + 0.06), c.y, frente + 0.05), Colores.madera()))
+			_caja(m, Vector3(0.12, t.y, 0.18), Vector3(c.x + lado * (t.x * 0.5 + 0.06), c.y, frente + 0.05), Colores.madera())
 	# Un pedazo de muro caído al costado
 	if azar.randf() < 0.6:
-		casa.add_child(_caja(Vector3(1.8, 1.7 + 1.2, 0.5), Vector3(medida.x * 0.5 + 1.3, suelo + 0.25, frente - 0.8), adobe))
+		_caja(m, Vector3(1.8, 1.7 + 1.2, 0.5), Vector3(medida.x * 0.5 + 1.3, suelo + 0.25, frente - 0.8), adobe)
+	m.en(casa)
 	var forma := CollisionShape3D.new()
 	var caja := BoxShape3D.new()
 	caja.size = medida + Vector3(0, 3.4, 0)
@@ -767,14 +841,11 @@ func _casa(p: Vector2, medida: Vector3, giro: float, azar: RandomNumberGenerator
 	_cuerpo.add_child(forma)
 
 
-func _caja(medida: Vector3, lugar: Vector3, material: Material) -> MeshInstance3D:
-	var nodo := MeshInstance3D.new()
+## Todas las cajas de una casa van juntas, una malla por material: el teléfono la dibuja en tres llamadas.
+func _caja(m: Molde, medida: Vector3, lugar: Vector3, material: Material) -> void:
 	var malla := BoxMesh.new()
 	malla.size = medida
-	nodo.mesh = malla
-	nodo.position = lugar
-	nodo.material_override = material
-	return nodo
+	m.poner(malla, material, Transform3D(Basis(), lugar))
 
 
 ## Convierte una malla lisa en caras planas y la deforma un poco.
@@ -830,18 +901,67 @@ func reflejar(cielo: Color) -> void:
 	_material_agua.set_shader_parameter("cielo", cielo)
 
 
+## Con lente se ve todo entero. En la selva la bruma no deja ver lejos, así que solo se estira un poco.
 func ver_detalle_lejano(si: bool) -> void:
-	for m: ShaderMaterial in [_material_hierba, Planta.material()]:
+	_con_lente = si
+	for m: ShaderMaterial in [_material_hierba, _material_cesped, Planta.material(), Planta.material(&"mata"), Planta.material(&"arbol")]:
 		if m != null:
 			m.set_shader_parameter("despeje", 16.0 if si else 0.0)
+	var todo := si and selva == null
+	var arbol := 0.0 if todo else (180.0 if si else hasta_arbol)
+	var mata := 0.0 if todo else (110.0 if si else hasta_mata)
+	Planta.material(&"arbol").set_shader_parameter("hasta", arbol)
+	Planta.material(&"mata").set_shader_parameter("hasta", mata)
+	Tarjetas.material().set_shader_parameter("desde", arbol)
+	Tarjetas.material().set_shader_parameter("desde_matas", mata)
 	for par: Array in _dobles:
-		var nodo: GeometryInstance3D = par[0]
-		if par[1] == 0:
-			nodo.visibility_range_end = 0.0 if si and selva == null else cerca
-		else:
-			nodo.visible = not si or selva != null
+		(par[0] as GeometryInstance3D).visibility_range_end = 0.0 if todo else (mata if par[1] else arbol) + (par[2] as float)
+	for nodo in _fotos:
+		nodo.visible = not todo
+	if _material_hierba != null:
+		_material_hierba.set_shader_parameter("lejos", 100000.0 if si else _lejos_hierba)
 	for nodo in _menudos:
-		nodo.visibility_range_end = menudo_hasta[1 if si else 0]
+		var es_hierba := nodo.material_override == _material_hierba
+		nodo.visibility_range_end = menudo_hasta[1 if si else 0] if not es_hierba or si else _lejos_hierba + 98.0
+
+
+var _lejos_hierba := 140.0
+
+## Cuánto paisaje se dibuja, según CONFIGURACIÓN > Gráficos.
+func calidad(cual: int) -> void:
+	var c: Dictionary = Ajustes.PAISAJE[cual]
+	hasta_arbol = c.arbol if selva == null else c.arbol_selva
+	hasta_mata = c.mata
+	_lejos_hierba = c.hierba
+	var matas_lejos: float = c.matas_lejos if selva == null else (c.matas_lejos as float) * 0.45
+	Tarjetas.material().set_shader_parameter("hasta_matas", matas_lejos)
+	var bruma: float = 0.0 if selva == null else c.bruma
+	Tarjetas.material().set_shader_parameter("hasta", bruma if bruma > 0.0 else 20000.0)
+	for nodo in _fotos:
+		if nodo.get_meta(&"mata"):
+			nodo.visibility_range_end = matas_lejos + (nodo.get_meta(&"margen") as float)
+		elif bruma > 0.0:
+			nodo.visibility_range_end = bruma + (nodo.get_meta(&"margen") as float)
+	if cesped != null:
+		cesped.visible = c.cesped > 0.0
+		cesped.detalle = c.detalle
+		cesped.radio = c.cesped if selva == null else (c.cesped as float) * 0.7
+		_material_cesped.set_shader_parameter("lejos", cesped.radio)
+	for m: ShaderMaterial in [_material_hierba, _material_cesped]:
+		m.set_shader_parameter("nivel", c.viento)
+	_se_mueve = c.viento > 0
+	_se_aplasta = c.viento > 1
+	ver_detalle_lejano(_con_lente)
+
+
+var _se_mueve := true
+var _se_aplasta := true
+
+## Agachado o acostado aplastas el pasto que tienes encima.
+func pisar(donde: Vector3, radio: float) -> void:
+	if _se_aplasta:
+		_material_cesped.set_shader_parameter("pisada", Vector4(donde.x, donde.y, donde.z, radio))
+		_material_hierba.set_shader_parameter("pisada", Vector4(donde.x, donde.y, donde.z, radio))
 
 
 ## Polvo que el viento arrastra a ras del suelo: su rumbo dice de dónde sopla allá lejos.
@@ -895,8 +1015,8 @@ func _polvareda(centro: Vector3, radio: float) -> void:
 ## Mueve la hierba, las hojas y el polvo con el viento.
 func mover_aire(viento: Vector3) -> void:
 	var plano := Vector2(viento.x, viento.z)
-	_material_hierba.set_shader_parameter("viento", plano)
-	Planta.material().set_shader_parameter("viento", plano)
+	for m: ShaderMaterial in [_material_hierba, _material_cesped, Planta.material(), Planta.material(&"mata"), Planta.material(&"arbol")]:
+		m.set_shader_parameter("viento", plano)
 	for polvo in _polvos:
 		polvo.direction = viento.normalized()
 		polvo.initial_velocity_min = viento.length() * 0.7
@@ -913,4 +1033,6 @@ func hay_polvo(si: bool) -> void:
 ## Suelo mojado (1) o seco (0). Con el cielo cubierto las sombras casi se borran.
 func mojar(cuanto: float) -> void:
 	_material_suelo.set_shader_parameter("mojado", cuanto)
+	if _material_roca != null:
+		_material_roca.set_shader_parameter("mojado", cuanto)
 	material_sombra().set_shader_parameter("fuerza", 0.34)

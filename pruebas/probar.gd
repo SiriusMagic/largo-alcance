@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -64,6 +64,8 @@ func correr() -> void:
 			"senas": await senas()
 			"catorce": await catorce()
 			"quince": await quince()
+			"paisaje": await paisaje()
+			"animales": await animales()
 			_: revisar(false, "no hay una parte con ese nombre")
 	print("RESULTADO: ", "todo bien" if fallos == 0 else "%d fallos" % fallos)
 	quit(0 if fallos == 0 else 1)
@@ -3141,3 +3143,183 @@ func quince() -> void:
 	juego._al_tocar(&"limpiar_cerrojo")
 	await esperar(2.8)
 	revisar(juego.polvo_cerrojo < 0.1, "y se limpia ahí mismo")
+
+
+## Pasto, árboles lejanos y rocas: qué cambia con cada calidad, y que el viento siga siendo solo adorno.
+func paisaje() -> void:
+	await _salida_con(&"despejar")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	var m := juego.mundo
+	var antes := Ajustes.graficos
+	var pasto := m._material_cesped
+	for q in 4:
+		Ajustes.graficos = q
+		juego.aplicar_ajustes()
+		await esperar(0.3)
+		var c: Dictionary = Ajustes.PAISAJE[q]
+		revisar(m.cesped.visible == (q > 0) and pasto.get_shader_parameter("nivel") == c.viento and (q == 0 or is_equal_approx(m.cesped.radio, c.cesped)), "%s: pasto a %d m, viento %d" % [Ajustes.GRAFICOS[q][0], c.cesped, c.viento])
+	revisar(Ajustes.PAISAJE[0].arbol < Ajustes.PAISAJE[1].arbol and Ajustes.PAISAJE[1].arbol < Ajustes.PAISAJE[2].arbol, "cada calidad ve los árboles enteros más lejos que la anterior")
+	# El pasto sale siempre en el mismo sitio y no se acumula al caminar
+	Ajustes.graficos = 2
+	juego.aplicar_ajustes()
+	await esperar(3.0)
+	var aqui := juego.jugador.global_position
+	var clave: Vector2i = m.cesped._cuadros.keys().filter(func(k: Vector2i) -> bool: return m.cesped._hasta(k) < 1.0)[0]
+	var primero: PackedFloat32Array = m.cesped._cuadros[clave].multimesh.buffer.duplicate()
+	var cuantos := m.cesped._cuadros.size()
+	revisar(m.cesped._faltan.is_empty() and cuantos > 90, "ya creció alrededor: %d cuadros" % cuantos)
+	_poner_en(aqui + Vector3(0, 0, -600))
+	await esperar(2.5)
+	revisar(not m.cesped._cuadros.has(clave) and m.cesped._cuadros.size() < cuantos * 1.3, "al irte, esos cuadros se reciclan")
+	_poner_en(aqui)
+	await esperar(2.5)
+	revisar(m.cesped._cuadros[clave].multimesh.buffer == primero, "y al volver está el mismo pasto")
+	var adentro := 0
+	for c in m.casas:
+		adentro += 1 if m.crece_pasto(c.position.x, c.position.z, 1.0, 0.0) else 0
+	revisar(adentro == 0, "dentro de las casas no crece")
+	# Árboles: cada uno tiene su foto y con la mira se ven enteros
+	var fotos := 0
+	for f in m._fotos:
+		fotos += f.multimesh.instance_count
+	var enteros := 0
+	for par: Array in m._dobles:
+		enteros += (par[0] as MultiMeshInstance3D).multimesh.instance_count
+	revisar(fotos == enteros and fotos > 3000, "los %d árboles y arbustos tienen su foto" % fotos)
+	revisar(Tarjetas.plano().get_faces().size() == 12, "y de lejos son cuatro triángulos")
+	juego._cambiar_vista(Jugador.Vista.MIRA)
+	revisar(not m._fotos[0].visible and Planta.material(&"arbol").get_shader_parameter("hasta") == 0.0, "por la mira se ve el árbol entero, no la foto")
+	juego._cambiar_vista(Jugador.Vista.VALLE)
+	revisar(m._fotos[0].visible and Planta.material(&"arbol").get_shader_parameter("hasta") > 100.0, "y al bajarla vuelve la foto")
+	# El viento mueve el pasto y nada más
+	var llega: Array[Vector3] = []
+	for cual: Clima.Cielo in [Clima.Cielo.NIEBLA, Clima.Cielo.TORMENTA]:
+		juego.clima.poner(cual)
+		juego.clima.mezcla = 1.0
+		await esperar(0.1)
+		var bala := Bala.new()
+		juego.add_child(bala)
+		bala.disparar(aqui + Vector3(0, 60, 0), Vector3(0, 0, -Balistica.VELOCIDAD))
+		await esperar(0.5)
+		llega.append(bala.global_position)
+		bala.queue_free()
+	revisar(llega[0].distance_to(llega[1]) < 0.001, "con brisa o tormenta la bala pasa por el mismo punto")
+	Ajustes.graficos = antes
+	juego.aplicar_ajustes()
+	# Rocas del Amazonas
+	await _salida_con(&"selva_rio")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	m = juego.mundo
+	var caras: Array = [1, 2, 3].map(func(k: int) -> int: return Selva.piedra(k).get_faces().size() / 3)
+	revisar(caras.all(func(n: int) -> bool: return n >= 40 and n <= 80), "tres piedras de %s triángulos" % [caras])
+	var grandes: Array = m.guaridas.filter(func(r: Vector3) -> bool: return r.z > 0.56)
+	revisar(m.selva.rocas > 900 and grandes.size() > 120, "%d rocas, y %d sirven para cubrirse" % [m.selva.rocas, grandes.size()])
+	var espacio := juego.jugador.get_world_3d().direct_space_state
+	var firmes := 0
+	var estorban := 0
+	for r: Vector3 in grandes:
+		var y := m.altura(r.x, r.y)
+		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(r.x, y + 6.0, r.y), Vector3(r.x, y - 1.0, r.y), 1))
+		firmes += 1 if not golpe.is_empty() and golpe.position.y > y + 0.45 else 0
+		for c: Array in Selva.CLAROS:
+			estorban += 1 if Vector2(r.x, r.y).distance_to(c[0]) < (c[1] as float) else 0
+		estorban += 1 if m._hay_casa(r.x, r.y, 0.0) else 0
+	revisar(firmes > grandes.size() * 0.95, "son sólidas y sobresalen: %d de %d" % [firmes, grandes.size()])
+	revisar(estorban == 0, "ninguna tapa los claros ni las cabañas")
+	revisar(m.crece_pasto(Selva.CLARO.x, Selva.CLARO.y, 0.0, 0.3) and not m.crece_pasto(Selva.rio(700.0), 700.0, 1.0, 0.0), "hay pasto en el claro y no en el río")
+
+
+## Cabras, capibaras y aves: pastan, se asustan, huyen a donde toca y delatan.
+func animales() -> void:
+	await _salida_con(&"despejar")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.set_physics_process(false)         # aquí el reloj lo lleva la prueba
+	var f := juego.fauna
+	var yo := juego.jugador.global_position
+	for e: StringName in Bicho.ESPECIES:
+		var n := Bicho.malla(e).get_faces().size() / 3
+		revisar(n >= 150 and n <= 350, "%s: %d triángulos" % [e, n])
+	var total := 0
+	for m in f.manadas:
+		total += m.bichos.size()
+	revisar(total >= 6 and total <= 10, "%d animales a la vez en el valle" % total)
+	# Tranquilas: alguna camina y ninguna se va lejos
+	juego.vida.ruido = 0.0
+	var manada: Dictionary = f.manadas[0]
+	for b: Dictionary in manada.bichos:
+		b.donde = f._suelo(yo + Vector3(60 + randf() * 6.0, 0, -70 + randf() * 6.0))
+		b.estado = &"quieta"
+		b.reloj = randf()
+	var de: Vector3 = manada.bichos[0].donde
+	var anduvo := false
+	for i in 1200:
+		f.avanzar(1.0 / 60.0)
+		anduvo = anduvo or manada.bichos.any(func(b: Dictionary) -> bool: return b.estado == &"anda")
+	revisar(anduvo and de.distance_to(manada.bichos[0].donde) < 45.0, "pastan y dan pasos sin irse")
+	revisar(manada.bichos.all(func(b: Dictionary) -> bool: return absf((b.donde as Vector3).y - juego.mundo.altura(b.donde.x, b.donde.z)) < 0.01), "siempre sobre el suelo")
+	# Un tiro: corren cuesta abajo y lejos
+	var cota := 0.0
+	var antes := 0.0
+	for b: Dictionary in manada.bichos:
+		b.donde = f._suelo(Vector3(330 + randf() * 5.0, 0, 520 + randf() * 5.0))
+		cota += b.donde.y / 5.0
+	var tiro: Vector3 = manada.bichos[0].donde + Vector3(30, 0, 0)
+	antes = (manada.bichos[0].donde as Vector3).distance_to(tiro)
+	f.ruido_fuerte(tiro, 200.0)
+	revisar(manada.bichos.all(func(b: Dictionary) -> bool: return b.estado == &"huye"), "con un tiro huye toda la manada")
+	for i in 420:
+		f._mover(manada, 1.0 / 60.0)
+	var baja := 0.0
+	for b: Dictionary in manada.bichos:
+		baja += b.donde.y / 5.0
+	revisar(baja < cota - 1.0 and (manada.bichos[0].donde as Vector3).distance_to(tiro) > antes + 15.0, "cuesta abajo: de %.0f a %.0f m de cota" % [cota, baja])
+	# Lejos se reciclan
+	for b: Dictionary in manada.bichos:
+		b.donde = f._suelo(yo + Vector3(0, 0, -400))
+	f._pensar(manada, yo, 2.0)
+	revisar((manada.bichos[0].donde as Vector3).distance_to(yo) < Fauna.RECICLA, "a más de 260 m aparecen en otro sitio, cerca de ti")
+	# Las aves delatan tu tiro si están cerca; el de otro, no
+	var g: Guardia = juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie and x.a_bordo == null)[0]
+	for caso: Array in [[true, 60.0, true], [false, 60.0, false], [true, 180.0, false]]:
+		g._pasar(Guardia.Estado.PATRULLA)
+		g.sospecha = 0.0
+		f._posar(g.global_position + Vector3(40, 0, 0))
+		f.ruido_fuerte(f._nido + Vector3(caso[1], 0, 0), 260.0, caso[0])
+		revisar(not f._posadas and (g.estado != Guardia.Estado.PATRULLA) == caso[2], "tiro %s a %d m: vuelan y %s" % ["tuyo" if caso[0] else "ajeno", caso[1], "te delatan" if caso[2] else "nadie va a mirar"])
+	for i in 28 * 60:
+		f._volar(1.0 / 60.0)
+	revisar(f._posadas, "y al rato se posan en otro sitio")
+	f.poner_calor(true)
+	revisar((manada.nodo as MultiMeshInstance3D).material_overlay != null, "la térmica los marca")
+	f.poner_calor(false)
+	juego.set_physics_process(true)
+	# En la selva: capibaras al agua, guacamayos en la copa y ranas que se callan
+	await _salida_con(&"selva_rio")
+	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.set_physics_process(false)
+	f = juego.fauna
+	total = 0
+	for m in f.manadas:
+		total += m.bichos.size()
+	revisar(total >= 6 and total <= 10, "%d animales a la vez en la selva" % total)
+	manada = f.manadas[0]
+	for b: Dictionary in manada.bichos:
+		b.donde = f._suelo(Vector3(Selva.rio(700.0) + 22.0 + randf() * 3.0, 0, 700.0 + randf() * 4.0))
+	f._espantar(manada, manada.bichos[0].donde + Vector3(20, 0, 0))
+	for i in 480:
+		f._mover(manada, 1.0 / 60.0)
+	revisar(manada.bichos.all(func(b: Dictionary) -> bool: return absf(b.donde.x - Selva.rio(b.donde.z)) < Selva.ANCHO), "las capibaras se meten al río")
+	f._posar(Vector3(38, 0, 700))
+	revisar(f._nido.y > juego.mundo.altura(f._nido.x, f._nido.z) + 8.0, "los guacamayos se posan en la copa, a %d m" % roundi(f._nido.y - juego.mundo.altura(f._nido.x, f._nido.z)))
+	var orilla := Vector3(Selva.rio(700.0) + 30.0, 0, 700.0)
+	f._croan.position = Vector3(0, -900, 0)
+	for i in 30:
+		f._croar(orilla, 2.0, true)
+	var canta := f._croan.volume_db
+	revisar(canta > -10.0 and absf(f._croan.position.x - Selva.rio(f._croan.position.z)) < Selva.ANCHO + 1.0, "las ranas croan en la orilla")
+	for i in 6:
+		f._croar(f._croan.position + Vector3(5, 0, 0), 30.0, true)
+	revisar(f._croan.volume_db < -50.0, "y se callan si llegas haciendo ruido")
+	juego.set_physics_process(true)
