@@ -661,7 +661,7 @@ func equipo() -> void:
 			medidas[huella] = id
 	t.revisar(malos.is_empty() and medidas.size() >= 8, "%d chalecos con reparto distinto, y al cambiarlos no se pierde nada %s" % [medidas.size(), malos])
 	var tallas := Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return Objeto.CATALOGO[id].get("ranura", &"") == &"mochila").map(func(id: StringName) -> Vector2i: return Objeto.CATALOGO[id].bolsas)
-	t.revisar([Vector2i(4, 5), Vector2i(4, 7), Vector2i(4, 8), Vector2i(5, 6), Vector2i(5, 7), Vector2i(5, 9)].all(func(v: Vector2i) -> bool: return v in tallas), "mochilas de 4×5 a 5×9 %s" % [tallas])
+	t.revisar([Vector2i(5, 5), Vector2i(5, 6), Vector2i(5, 7), Vector2i(5, 8), Vector2i(5, 12), Vector2i(5, 16)].all(func(v: Vector2i) -> bool: return v in tallas), "mochilas de 5×5 a 5×16 %s" % [tallas])
 	# Nuevo, seminuevo y gastado
 	var precios: Array = []
 	for k: StringName in [&"nuevo", &"seminuevo", &"gastado"]:

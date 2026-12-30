@@ -174,33 +174,11 @@ func blindaje() -> void:
 	t.revisar(inv.aliviar_explosion(40.0) > 35.0, "una explosión casi no la frena un portaplacas")
 	inv.torso.objetos[0] = Objeto.nuevo(&"blindado_explosivos").completar()
 	t.revisar(is_equal_approx(inv.aliviar_explosion(40.0), 10.0), "y el traje antiexplosivos la baja 75 %")
-	# Mochilas: bolsillos con nombre
-	var mal: Array = []
-	for id: StringName in Campana.PRECIO.keys():
-		if Objeto.CATALOGO[id].get("ranura", &"") != &"mochila":
-			continue
-		var m := Objeto.nuevo(id).dentro
-		var celdas := {}
-		for b: Array in m.bloques:
-			for y in (b[0] as Rect2i).size.y:
-				for x in (b[0] as Rect2i).size.x:
-					var p: Vector2i = (b[0] as Rect2i).position + Vector2i(x, y)
-					if celdas.has(p) or p.x >= m.ancho or p.y >= m.alto:
-						mal.append([id, p])
-					celdas[p] = true
-		if not m.bloques.is_empty() and celdas.size() != m.ancho * m.alto:
-			mal.append([id, celdas.size()])
-	t.revisar(mal.is_empty(), "los bolsillos de cada mochila llenan su cuadrícula sin pisarse %s" % [mal])
+	# Mochilas: una sola cuadrícula, sin sitios reservados
 	var grande := Objeto.nuevo(&"mochila_grande").dentro
-	var placa := Objeto.nuevo(&"placa_ligera")
-	grande.guardar(placa)
-	var humo := Objeto.nuevo(&"granada_humo")
-	grande.guardar(humo)
-	t.revisar(grande.bolsa_en(placa.celda) == &"placas" and grande.bolsa_en(humo.celda) == &"arrojadizos", "cada cosa busca primero su bolsillo")
-	t.revisar(not grande.cabe(Objeto.nuevo(&"venda"), Vector2i(0, 7)), "y en el de placas no entra una venda")
-	var funda := Objeto.nuevo(&"mochila_arma").dentro
-	var arma := Objeto.nuevo(&"rifle_50")
-	t.revisar(funda.guardar(arma) and funda.bolsa_en(arma.celda) == &"arma", "la funda lleva un arma larga más")
+	t.revisar(grande.bloques.is_empty() and grande.cabe(Objeto.nuevo(&"venda"), Vector2i(0, 7)) and grande.cabe(Objeto.nuevo(&"placa_ligera"), Vector2i(3, 0)), "en la mochila, cada cosa va en cualquier hueco")
+	var larga := Objeto.nuevo(&"mochila_arma").dentro
+	t.revisar(larga.guardar(Objeto.nuevo(&"rifle_50")), "y un arma larga también")
 	# La vitrina de la tienda
 	var b := juego.base
 	c.presupuesto = 100000

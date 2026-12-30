@@ -109,7 +109,7 @@ func en_primera() -> bool:
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.
 func saltar() -> bool:
-	if vista == Vista.TELEMETRO or saltando or not is_on_floor():
+	if saltando or not is_on_floor():
 		return false
 	if postura == Postura.ACOSTADO:
 		postura = Postura.AGACHADO
@@ -297,9 +297,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if a_bordo != null:
 		_viajar(delta)
 		return
-	var rumbo := Vector3.ZERO
-	if vista != Vista.TELEMETRO:
-		rumbo = Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
+	var rumbo := Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
 	var fuerza := minf(palanca.length(), 1.0)
 	# De pie hay tres pasos seguidos: silencioso, normal y carrera
 	var tope := TOPE[postura]

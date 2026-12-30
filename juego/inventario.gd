@@ -146,6 +146,28 @@ func sitios_de_placa() -> Array[Contenedor]:
 	return lista
 
 
+## Lo que va en esa ranura y está guardado en la mochila, el chaleco o los bolsillos: también se puede usar desde ahí.
+func guardado_para(en: Contenedor) -> Objeto:
+	var mejor: Objeto = null
+	for o in todo():
+		if en.es_para(o.dato("ranura")) and not fuerte.objetos.has(o) and (mejor == null or (o.dato("precio", 0) as int) > (mejor.dato("precio", 0) as int)):
+			mejor = o
+	return mejor
+
+
+## Si la ranura está vacía, saca de la mochila lo que va ahí. Verdadero si queda algo puesto.
+func traer(en: Contenedor) -> bool:
+	if not en.objetos.is_empty():
+		return true
+	var o := guardado_para(en)
+	return o != null and cambiar_pieza(o, en)
+
+
+## Si lo llevas, puesto o guardado.
+func lleva(en: Contenedor) -> bool:
+	return not en.objetos.is_empty() or guardado_para(en) != null
+
+
 ## Al morir o abandonar se pierde lo que recogiste en la salida, menos lo de la caja fuerte, el llavero y lo puesto.
 func perder_hallado() -> int:
 	var n := 0
@@ -765,7 +787,7 @@ func _desvestir(o: Objeto, desde: Contenedor, a: Contenedor, celda: Vector2i, ot
 	return _asi(true, &"mover", "", o.celda, o.medida())
 
 
-func _por_que(o: Objeto, a: Contenedor, celda: Vector2i) -> String:
+func _por_que(o: Objeto, a: Contenedor, _celda: Vector2i) -> String:
 	if a.maximo > 0 and a.objetos.size() >= a.maximo:
 		return "%s: ya van %d" % [a.nombre, a.maximo]
 	if a.solo == "optica":
@@ -776,8 +798,6 @@ func _por_que(o: Objeto, a: Contenedor, celda: Vector2i) -> String:
 		return "Ahí solo van llaves"
 	if a.interior and o.dentro != null and not o.plegado:
 		return "Una cosa con bolsas no entra en otra"
-	if a.bolsa_en(celda) == &"cargador" and not Contenedor.va_en(o, &"cargador"):
-		return "Ahí solo van cargadores, munición o granadas"
 	return NO_CABE
 
 

@@ -453,13 +453,11 @@ func _medida(o: Objeto) -> String:
 	return ""
 
 
-## Iconos chicos: montura para las gafas, soporte del panel y malla en la mira.
+## Iconos chicos: montura para las gafas y malla en la mira.
 func _sellos(o: Objeto, p: Vector2) -> void:
 	var cuales: Array[String] = []
 	if o.id in Inventario.CON_MONTURA:
 		cuales.append("binoculares")
-	if o.dato("soporte", false):
-		cuales.append("sol")
 	if o == juego.inventario.puesto and not juego.inventario.malla.objetos.is_empty():
 		cuales.append("cuadros")
 	for k in cuales.size():

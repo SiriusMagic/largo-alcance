@@ -831,13 +831,13 @@ func dar(c: Companero, que: StringName) -> Array:
 func pasar_panel(c: Companero) -> Array:
 	var inv := juego.inventario
 	if c.con_panel:
-		if not inv.panel.objetos.is_empty() or inv.espaldar.objetos.is_empty() or not inv.espaldar.objetos[0].dato("soporte"):
+		if not inv.panel.objetos.is_empty() or inv.espaldar.objetos.is_empty():
 			return [false, "Tu mochila no puede llevarlo ahora"]
 		c.con_panel = false
 		inv.panel.poner(Objeto.nuevo(&"panel_solar"), Vector2i.ZERO)
 		return [true, "Ahí tienes tu panel"]
-	if inv.panel.objetos.is_empty() or juego.energia.modo == Energia.Modo.AL_SOL:
-		return [false, "No llevas el panel puesto"]
+	if not inv.traer(inv.panel) or juego.energia.modo == Energia.Modo.AL_SOL:
+		return [false, "No llevas el panel contigo"]
 	inv.panel.quitar(inv.panel.objetos[0])
 	c.con_panel = true
 	return [true, "Con esto la radio aguanta: sube la señal"]

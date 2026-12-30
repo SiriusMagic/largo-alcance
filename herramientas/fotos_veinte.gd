@@ -48,3 +48,46 @@ func toma_paredes() -> void:
 	mirar(de, a)
 	await esperar(0.3)
 	await guardar("20-pared-granada")
+
+
+func toma_telemetro() -> void:
+	await _llega(&"despejar")
+	poner(Vector2(0, 1080), Vector2(-60, 400), -0.03)
+	juego._cambiar_vista(Jugador.Vista.TELEMETRO)
+	await esperar(1.0)
+	await guardar("20-telemetro")
+	Ajustes._poner_distribucion(Ajustes.distribucion_limpia(1))
+	await esperar(0.6)
+	await guardar("20-telemetro-clasica")
+
+
+## La mochila sin sitios reservados y su vitrina en la tienda.
+func toma_mochila() -> void:
+	var b := await _en_la_base()
+	var inv := juego.inventario
+	inv.espaldar.objetos[0] = Objeto.nuevo(&"mochila_grande")
+	inv.ajustar_chaleco()
+	for id: StringName in [&"placa_ceramica", &"granada", &"granada_humo", &"visor_mano", &"carabina", &"botiquin"]:
+		inv.mochila.guardar(Objeto.nuevo(id).completar())
+	b.ir(&"suministros", &"comprar")
+	b.categoria = &"mochilas"
+	b.en_vitrina = &"mochila_grande"
+	await create_timer(1.5).timeout
+	await guardar("20-tienda-mochilas")
+
+
+func toma_mochila_campo() -> void:
+	await _llega(&"despejar")
+	var inv := juego.inventario
+	inv.espaldar.objetos[0] = Objeto.nuevo(&"mochila_grande")
+	inv.ajustar_chaleco()
+	for id: StringName in [&"placa_ceramica", &"granada", &"granada_humo", &"visor_mano", &"carabina", &"botiquin", &"cargador"]:
+		inv.mochila.guardar(Objeto.nuevo(id).completar())
+	juego._abrir_mochila(null)
+	var p := juego.pantalla_mochila
+	for k in 8:
+		await process_frame
+	p.corrido[&"equipo"] = p._puntos[&"mochila"]
+	for k in 8:
+		await process_frame
+	await guardar("20-mochila")

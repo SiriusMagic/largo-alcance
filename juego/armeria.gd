@@ -163,15 +163,15 @@ const EQUIPO := {
 	&"supresor": {"nombre": "Supresor", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "pieza": &"boca", "corto": "puesto", "hace_ver": "El tiro se oye desde un tercio menos de distancia. No entra en los .50", "precio": 1250},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
-	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 5), "limite": 55.0, "soporte": false, "hace_ver": "4×5: 20 celdas. Pesa poco, pero sin soporte para el panel", "precio": 210},
-	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 8), "limite": 70.0, "soporte": true, "hace_ver": "28 celdas, bolsillos para granadas y aparatos, y soporte para el panel solar", "precio": 390},
-	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 9), "limite": 80.0, "soporte": true, "hace_ver": "35 celdas, una funda de placa y bolsillos. Aguanta 10 kg más", "precio": 760},
-	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 7), "limite": 62.0, "soporte": false, "hace_ver": "24 celdas y bolsillos. Alta y angosta, sin soporte para el panel", "precio": 260},
-	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 6), "limite": 66.0, "soporte": true, "hace_ver": "25 celdas y una fila aparte para lo de curar", "precio": 330},
-	&"mochila_municion": {"nombre": "Mochila de munición (40 L)", "categoria": &"mochila", "kilos": 2.00, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 84.0, "soporte": true, "hace_ver": "Cinco cargadores a mano, granadas y 20 celdas", "precio": 640},
-	&"mochila_arma": {"nombre": "Mochila con funda de arma (45 L)", "categoria": &"mochila", "kilos": 2.70, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 8), "limite": 82.0, "soporte": true, "hace_ver": "Llevas un arma larga más, en su propia funda", "precio": 820},
-	&"mochila_blindada": {"nombre": "Mochila de placas (38 L)", "categoria": &"mochila", "kilos": 2.20, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(4, 9), "limite": 80.0, "soporte": true, "hace_ver": "Dos placas de repuesto en sus fundas y 24 celdas", "precio": 700},
-	&"mochila_expedicion": {"nombre": "Mochila de expedición (80 L)", "categoria": &"mochila", "kilos": 3.60, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 12), "limite": 95.0, "soporte": true, "hace_ver": "La más grande: 45 celdas y de todo en su sitio. Pesa bastante", "precio": 1480},
+	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 5), "limite": 55.0, "hace_ver": "25 celdas. Pesa poco", "precio": 210},
+	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 8), "limite": 70.0, "hace_ver": "40 celdas. La de siempre", "precio": 390},
+	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 11), "limite": 86.0, "hace_ver": "55 celdas. Aguanta 16 kg más que la media", "precio": 760},
+	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 6), "limite": 62.0, "hace_ver": "30 celdas. Alta y angosta", "precio": 260},
+	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 66.0, "hace_ver": "35 celdas. Se abre entera, con todo a la vista", "precio": 330},
+	&"mochila_municion": {"nombre": "Mochila de munición (40 L)", "categoria": &"mochila", "kilos": 2.00, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 9), "limite": 84.0, "hace_ver": "45 celdas y aguanta mucho peso", "precio": 640},
+	&"mochila_arma": {"nombre": "Mochila larga (55 L)", "categoria": &"mochila", "kilos": 2.70, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 12), "limite": 88.0, "hace_ver": "60 celdas. Alta: un arma larga entra de pie", "precio": 820},
+	&"mochila_blindada": {"nombre": "Mochila reforzada (45 L)", "categoria": &"mochila", "kilos": 2.20, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 10), "limite": 85.0, "hace_ver": "50 celdas. De tela gruesa", "precio": 700},
+	&"mochila_expedicion": {"nombre": "Mochila de expedición (80 L)", "categoria": &"mochila", "kilos": 3.60, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 16), "limite": 95.0, "hace_ver": "La más grande: 80 celdas. Pesa bastante", "precio": 1480},
 	&"panel_chico": {"nombre": "Panel solar 6 W", "categoria": &"tactico", "kilos": 0.28, "w": 1, "h": 2, "ranura": &"panel", "vatios": 6.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 240},
 	&"panel_solar": {"nombre": "Panel solar 10 W", "categoria": &"tactico", "kilos": 0.45, "w": 1, "h": 2, "ranura": &"panel", "vatios": 10.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 480},
 	&"panel_grande": {"nombre": "Panel solar 15 W", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"panel", "vatios": 15.0, "hace_ver": "Carga rápido, pero pesa el doble", "precio": 890},
@@ -238,7 +238,8 @@ const FORMAS := {
 }
 
 
-## Cómo se reparten las celdas de cada chaleco: dónde y para qué. Lo que no está en ninguna bolsa es hueco: cada modelo tiene su silueta.
+## Cómo se reparten las celdas de cada chaleco: dónde y de qué forma. Lo que no está en ninguna bolsa es hueco: cada modelo tiene su silueta.
+## En cualquiera va cualquier cosa que quepa. Las mochilas son una sola cuadrícula: la mejor da más espacio, y nada más.
 const BOLSAS := {
 	&"chaleco": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 1, 1), &"bolsillo"], [Rect2i(4, 1, 1, 1), &"bolsillo"], [Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(1, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(3, 2, 2, 2), &"bolsa"]],
 	&"chaleco_ligero": [[Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 2), &"bolsa"], [Rect2i(0, 1, 1, 1), &"bolsillo"], [Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(1, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"]],
@@ -251,15 +252,6 @@ const BOLSAS := {
 	&"blindado_mangas": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 2), &"bolsa"], [Rect2i(0, 2, 1, 1), &"bolsillo"], [Rect2i(2, 2, 1, 1), &"bolsillo"], [Rect2i(4, 2, 1, 1), &"bolsillo"]],
 	&"blindado_completo": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 1, 2), &"cargador"], [Rect2i(4, 0, 1, 2), &"cargador"], [Rect2i(0, 2, 2, 2), &"bolsa"], [Rect2i(3, 2, 2, 2), &"bolsa"], [Rect2i(2, 2, 1, 1), &"bolsillo"]],
 	&"blindado_explosivos": [[Rect2i(0, 0, 1, 1), &"bolsillo"], [Rect2i(1, 0, 1, 1), &"bolsillo"]],
-	# Las mochilas: el cuerpo va arriba y los bolsillos con nombre, abajo. Así lo guardado en una partida vieja queda donde estaba
-	&"mochila_patrulla": [[Rect2i(0, 0, 4, 6), &"bolsa"], [Rect2i(0, 6, 2, 1), &"arrojadizos"], [Rect2i(2, 6, 2, 1), &"especiales"]],
-	&"mochila_cuadrada": [[Rect2i(0, 0, 5, 5), &"bolsa"], [Rect2i(0, 5, 5, 1), &"medicina"]],
-	&"mochila_media": [[Rect2i(0, 0, 4, 7), &"bolsa"], [Rect2i(0, 7, 2, 1), &"arrojadizos"], [Rect2i(2, 7, 2, 1), &"especiales"]],
-	&"mochila_grande": [[Rect2i(0, 0, 5, 7), &"bolsa"], [Rect2i(0, 7, 2, 2), &"placas"], [Rect2i(2, 7, 3, 1), &"arrojadizos"], [Rect2i(2, 8, 3, 1), &"especiales"]],
-	&"mochila_municion": [[Rect2i(0, 0, 5, 4), &"bolsa"], [Rect2i(0, 4, 1, 2), &"cargador"], [Rect2i(1, 4, 1, 2), &"cargador"], [Rect2i(2, 4, 1, 2), &"cargador"], [Rect2i(3, 4, 1, 2), &"cargador"], [Rect2i(4, 4, 1, 2), &"cargador"], [Rect2i(0, 6, 3, 1), &"arrojadizos"], [Rect2i(3, 6, 2, 1), &"especiales"]],
-	&"mochila_arma": [[Rect2i(0, 0, 2, 7), &"arma"], [Rect2i(2, 0, 3, 7), &"bolsa"], [Rect2i(0, 7, 2, 1), &"arrojadizos"], [Rect2i(2, 7, 3, 1), &"especiales"]],
-	&"mochila_blindada": [[Rect2i(0, 0, 4, 6), &"bolsa"], [Rect2i(0, 6, 2, 2), &"placas"], [Rect2i(2, 6, 2, 2), &"placas"], [Rect2i(0, 8, 2, 1), &"arrojadizos"], [Rect2i(2, 8, 2, 1), &"especiales"]],
-	&"mochila_expedicion": [[Rect2i(0, 0, 5, 9), &"bolsa"], [Rect2i(0, 9, 2, 2), &"placas"], [Rect2i(2, 9, 1, 2), &"cargador"], [Rect2i(3, 9, 1, 2), &"cargador"], [Rect2i(4, 9, 1, 2), &"cargador"], [Rect2i(0, 11, 2, 1), &"arrojadizos"], [Rect2i(2, 11, 2, 1), &"especiales"], [Rect2i(4, 11, 1, 1), &"llaves"]],
 	&"blindado_liso": [[Rect2i(0, 0, 2, 2), &"bolsa"]],
 	&"blindado_asalto": [[Rect2i(0, 0, 1, 2), &"cargador"], [Rect2i(1, 0, 1, 2), &"cargador"], [Rect2i(2, 0, 1, 2), &"cargador"], [Rect2i(3, 0, 2, 1), &"bolsillo"], [Rect2i(3, 1, 1, 1), &"bolsillo"], [Rect2i(4, 1, 1, 1), &"bolsillo"], [Rect2i(0, 2, 3, 2), &"bolsa"], [Rect2i(4, 2, 1, 1), &"bolsillo"]],
 }

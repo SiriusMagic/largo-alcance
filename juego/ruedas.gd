@@ -68,6 +68,8 @@ static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 		&"armas":
 			if id == &"manos":
 				j.manos_libres()
+			elif String(id).begins_with("guardada_"):
+				j.sacar_guardada(int(String(id).get_slice("_", 1)))
 			elif j.inventario.cargado(id) != null:
 				j.empunar(id)
 		&"jeringa":
@@ -84,15 +86,15 @@ static func _herramientas(j: Principal) -> Array[Dictionary]:
 	var inv := j.inventario
 	var v := j.vida
 	var lista: Array[Dictionary] = []
-	var termica := inv.clip.objetos.filter(func(o: Objeto) -> bool: return o.dato("termica", false))
+	var termica := (inv.clip.objetos if not inv.clip.objetos.is_empty() else inv.todo()).filter(func(o: Objeto) -> bool: return inv.clip.es_para(o.dato("ranura")) and o.dato("termica", false))
 	for id in HERRAMIENTAS:
 		match id:
 			&"telemetro":
-				var hay := not inv.visor.objetos.is_empty()
-				lista.append({"id": id, "texto": "TELÉMETRO", "dato": "%d %%" % roundi(v.pila) if hay else "", "icono": "binoculares", "viva": hay})
+				var hay := inv.lleva(inv.visor)
+				lista.append({"id": id, "texto": "TELÉMETRO", "dato": ("en la mochila" if inv.visor.objetos.is_empty() else "%d %%" % roundi(v.pila)) if hay else "", "icono": "binoculares", "viva": hay})
 			&"nocturna":
-				var hay := not inv.nocturnas.objetos.is_empty()
-				lista.append({"id": id, "texto": "NOCTURNA", "dato": ("puesta" if j.nocturna and not j.termica() else "%d %%" % roundi(v.pila_gafas)) if hay else "", "icono": "gafas_nocturnas", "viva": hay})
+				var hay := inv.lleva(inv.nocturnas)
+				lista.append({"id": id, "texto": "NOCTURNA", "dato": ("en la mochila" if inv.nocturnas.objetos.is_empty() else "puesta" if j.nocturna and not j.termica() else "%d %%" % roundi(v.pila_gafas)) if hay else "", "icono": "gafas_nocturnas", "viva": hay})
 			&"termica":
 				lista.append({"id": id, "texto": "TÉRMICA", "dato": "por la mira" if not termica.is_empty() else "", "icono": "calor", "viva": not termica.is_empty() and j.inventario.de_mira(j.inventario.la_de_mira())})
 			&"brujula":
@@ -100,9 +102,9 @@ static func _herramientas(j: Principal) -> Array[Dictionary]:
 			&"linterna":
 				lista.append({"id": id, "texto": "LINTERNA", "dato": "encendida" if j.linterna_puesta else "", "icono": "linterna", "viva": inv.cuantos(&"linterna") > 0})
 			&"laser":
-				lista.append({"id": id, "texto": "LÁSER", "dato": "encendido" if j.laser_puesto else "", "icono": "laser", "viva": not inv.laser.objetos.is_empty()})
+				lista.append({"id": id, "texto": "LÁSER", "dato": "encendido" if j.laser_puesto else "", "icono": "laser", "viva": inv.lleva(inv.laser)})
 			&"energia":
-				lista.append({"id": id, "texto": "PANEL SOLAR", "dato": "", "icono": "sol", "viva": not inv.panel.objetos.is_empty()})
+				lista.append({"id": id, "texto": "PANEL SOLAR", "dato": "", "icono": "sol", "viva": inv.lleva(inv.panel)})
 	return lista
 
 
@@ -117,6 +119,11 @@ static func herramienta(j: Principal, id: StringName) -> void:
 		&"nocturna":
 			j.alternar_nocturna()
 		&"termica":
+			if j.inventario.clip.objetos.is_empty():
+				for o in j.inventario.todo():
+					if j.inventario.clip.es_para(o.dato("ranura")) and o.dato("termica", false):
+						j.inventario.cambiar_pieza(o, j.inventario.clip)
+						break
 			if j.jugador.vista != Jugador.Vista.MIRA:
 				j._cambiar_vista(Jugador.Vista.MIRA)
 			if j.jugador.vista == Jugador.Vista.MIRA:
@@ -126,8 +133,10 @@ static func herramienta(j: Principal, id: StringName) -> void:
 		&"linterna":
 			j.alternar_linterna()
 		&"laser":
+			j.inventario.traer(j.inventario.laser)
 			j.alternar_laser()
 		&"energia":
+			j.inventario.traer(j.inventario.panel)
 			j.hud.energia_abierta = not j.hud.energia_abierta
 
 
@@ -272,6 +281,18 @@ static func _armas(j: Principal) -> Array[Dictionary]:
 			continue
 		var o := j.inventario.cargado(d[0])
 		lista.append({"id": d[0], "texto": d[1] if o == null else (Armeria.ARMAS[o.id].breve as String), "dato": "vacía" if o == null else "%d/%d" % [o.balas, o.caben()], "foto": {&"rifle": &"rifle", &"larga": &"carabina", &"pistola": &"pistola"}[d[0]] if o == null else o.id, "viva": o != null})
+	# Las que van en la mochila también se pueden sacar aquí mismo
+	var guardadas := armas_guardadas(j)
+	for i in mini(guardadas.size(), 3):
+		lista.append({"id": StringName("guardada_%d" % i), "texto": (Armeria.ARMAS[guardadas[i].id].breve as String), "dato": "en la mochila", "foto": guardadas[i].id, "viva": true})
+	return lista
+
+
+static func armas_guardadas(j: Principal) -> Array[Objeto]:
+	var lista: Array[Objeto] = []
+	for o in j.inventario.todo():
+		if o.es_arma() and Armeria.ARMAS[o.id].ranura != &"filo":
+			lista.append(o)
 	return lista
 
 

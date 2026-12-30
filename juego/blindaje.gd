@@ -1,6 +1,6 @@
 class_name Blindaje
 extends RefCounted
-## Qué parte del cuerpo cubre cada chaleco y con qué nivel, cuántas placas sostiene, y qué cabe en cada mochila según el tipo de cosa.
+## Qué parte del cuerpo cubre cada chaleco y con qué nivel, cuántas placas sostiene, y cuánto entra en cada mochila.
 
 ## Cuánto para la tela según su nivel, de 0 a 6. Las placas van aparte y paran más.
 const PARA := [0.0, 0.10, 0.15, 0.25, 0.36, 0.45, 0.55]
@@ -18,9 +18,9 @@ const PLACAS := {&"pechera_cuatro": 0, &"pechera_alforjas": 0, &"porta_cuatro": 
 ## Los nuevos usan el cuerpo de uno que ya está en el modelo, más sus propias piezas
 const CUERPO := {&"porta_minimo": &"chaleco_ligero", &"porta_cuatro": &"chaleco", &"blindado_mangas": &"blindado_asalto", &"blindado_completo": &"blindado_asalto", &"blindado_explosivos": &"blindado_liso"}
 
-## Lo que se vende por tipo de carga: [clave, nombre, dibujo, si va sangrado]
-const CARGA: Array = [[&"general", "Espacio general", "maletin", false], [&"arma", "Armas", "rifle", true], [&"blindaje", "Blindajes de repuesto", "chaleco", true], [&"cargador", "Munición", "cargador", false],
-	[&"placas", "Placas", "placa", false], [&"arrojadizos", "Granadas y bengalas", "granada", false], [&"medicina", "Medicinas", "cruz", false], [&"llaves", "Llaves y libreta", "llave", false], [&"especiales", "Aparatos y baterías", "rayo", false]]
+## Cuánto entra: [clave, nombre, dibujo, medida de una de esas cosas]. En cualquier hueco va cualquier cosa; cada fila es si la llenas solo de eso.
+const CARGA: Array = [[&"general", "Espacio, en celdas", "maletin", Vector2i(1, 1)], [&"arma", "Armas largas", "rifle", Vector2i(7, 2)], [&"blindaje", "Chalecos de repuesto", "chaleco", Vector2i(3, 3)], [&"cargador", "Cargadores de fusil", "cargador", Vector2i(1, 2)],
+	[&"placas", "Placas", "placa", Vector2i(2, 2)], [&"arrojadizos", "Granadas o bengalas", "granada", Vector2i(1, 1)], [&"medicina", "Botiquines", "cruz", Vector2i(2, 2)], [&"comida", "Raciones y comida", "botella", Vector2i(1, 2)], [&"kilos", "Peso que aguantas, en kg", "mochila", Vector2i.ZERO]]
 
 
 static func placas(chaleco: StringName) -> int:
@@ -45,33 +45,28 @@ static func de_vida(zona: StringName, azar := randf()) -> StringName:
 	return &"cabeza" if azar < 0.65 else &"cuello"
 
 
-## Cuánto cabe de cada tipo: [lo tuyo, lo que suma esa mochila].
+## Cuántas cosas de esa medida entran en un rectángulo, puestas todas igual.
+static func entran(sitio: Vector2i, cosa: Vector2i) -> int:
+	return maxi((sitio.x / cosa.x) * (sitio.y / cosa.y), (sitio.x / cosa.y) * (sitio.y / cosa.x))
+
+
+## Cuánto entra de cada cosa: [lo tuyo sin mochila, lo que suma esa mochila].
 static func capacidad(inv: Inventario, mochila: StringName) -> Dictionary:
 	var c := {}
+	var suyos: Array[Vector2i] = [Vector2i(inv.bolsillos.ancho, inv.bolsillos.alto)]
+	for b: Array in inv.chaleco.bloques:
+		suyos.append((b[0] as Rect2i).size)
+	if inv.chaleco.bloques.is_empty() and inv.chaleco.ancho * inv.chaleco.alto > 0:
+		suyos.append(Vector2i(inv.chaleco.ancho, inv.chaleco.alto))
 	for k: Array in CARGA:
-		c[k[0]] = [0, 0]
-	var chaleco := inv.chaleco
-	for b: Array in chaleco.bloques:
-		if b[1] == &"cargador":
-			c[&"cargador"][0] += 1
-	c[&"general"][0] = inv.bolsillos.ancho * inv.bolsillos.alto + chaleco.bloques.filter(func(b: Array) -> bool: return b[1] != &"cargador").reduce(func(n: int, b: Array) -> int: return n + (b[0] as Rect2i).get_area(), 0)
-	c[&"arma"][0] = 3
-	c[&"blindaje"][0] = 1
-	c[&"placas"][0] = placas(Inventario.en_ranura(inv.torso))
-	c[&"llaves"][0] = inv.llavero.ancho * inv.llavero.alto
-	if mochila == &"":
-		return c
-	var bolsas: Vector2i = Objeto.CATALOGO[mochila].bolsas
-	var bloques: Array = Armeria.BOLSAS.get(mochila, [[Rect2i(Vector2i.ZERO, bolsas), &"bolsa"]])
-	for b: Array in bloques:
-		var r: Rect2i = b[0]
-		match b[1]:
-			&"bolsa":
-				c[&"general"][1] += r.get_area()
-				c[&"blindaje"][1] += (r.size.x / 3) * (r.size.y / 3)
-			&"cargador", &"arma": c[b[1]][1] += 1
-			&"placas": c[&"placas"][1] += r.get_area() / 4
-			_: c[b[1]][1] += r.get_area()
+		if k[0] == &"kilos":
+			var suma: float = Inventario.LIMITE if mochila == &"" else Objeto.CATALOGO[mochila].limite
+			c[k[0]] = [roundi(Inventario.LIMITE), roundi(suma - Inventario.LIMITE)]
+			continue
+		var tuyo := 0
+		for m in suyos:
+			tuyo += entran(m, k[3])
+		c[k[0]] = [tuyo, 0 if mochila == &"" else entran(Objeto.CATALOGO[mochila].bolsas, k[3])]
 	return c
 
 

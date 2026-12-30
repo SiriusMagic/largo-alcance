@@ -218,6 +218,7 @@ var _claros: ShaderMaterial
 const SIEMPRE_CLAROS: Array[StringName] = [&"vida", &"palanca", &"minimapa", &"reloj", &"escuadra"]
 ## Los mandos de la partida que siguen con la mira abierta, en su mismo sitio
 const EN_LA_MIRA: Array[StringName] = [&"agacharse", &"saltar", &"recargar_valle", &"acostarse", &"mira", &"palanca"]
+const EN_EL_TELEMETRO: Array[StringName] = [&"agacharse", &"saltar", &"acostarse", &"palanca"]
 var _motivos: Array[Dictionary] = []     ## por qué baja la vida
 
 
@@ -234,16 +235,35 @@ func _ubicar_botones() -> void:
 		_ubicar_valle()
 		return
 	if jugador.vista == Jugador.Vista.TELEMETRO:
-		_botones[&"salir"] = Rect2(m.x, m.y, 190, 92)
-		_botones[&"medir"] = Rect2(m.x, h - m.y - 210, 210, 210)
-		if con_gafas():
-			_botones[&"gafas"] = Rect2(w - m.x - 404, m.y + 150, 196, 62)
-		var c := w * 0.5
-		_botones[&"menos"] = Rect2(c - 640, m.y, 92, 92)
-		_botones[&"mas"] = Rect2(c - 400, m.y, 92, 92)
-		_botones[&"mira_caja"] = Rect2(m.x, h - m.y - 320, 230, 92)
+		_ubicar_telemetro(w, h, m)
 		return
 	_ubicar_mira(w, h, m)
+
+
+## Con el telémetro en los ojos sigues siendo tú: la palanca, agacharte, acostarte y saltar quedan en su sitio. MEDIR va a la derecha.
+func _ubicar_telemetro(w: float, h: float, m: Vector2) -> void:
+	# Arriba, en una fila: el aumento, SALIR, MIRA y las gafas
+	var c := w * 0.5
+	var u := Mando.achica(size)
+	_botones[&"menos"] = Rect2(c - 628 * u, m.y, 92 * u, 92 * u)
+	_botones[&"mas"] = Rect2(c - 400 * u, m.y, 92 * u, 92 * u)
+	_botones[&"salir"] = Rect2(c - 284 * u, m.y, 176 * u, 92 * u)
+	_botones[&"mira_caja"] = Rect2(c - 94 * u, m.y, 176 * u, 92 * u)
+	if con_gafas():
+		_botones[&"gafas"] = Rect2(c + 96 * u, m.y + 15 * u, 196 * u, 62 * u)
+	_botones[&"medir"] = Mando.caja_nueva(&"fuego", size)
+	var fijos: Array = _botones.values()
+	for id in EN_EL_TELEMETRO:
+		var caja := Mando.caja(id, size, _margen)
+		if fijos.any(func(r: Rect2) -> bool: return r.intersects(caja.grow(-caja.size.x * 0.10))):
+			caja = Mando.caja_nueva(id, size)
+		if id == &"palanca":
+			_pasivos[id] = caja
+		else:
+			_botones[id] = caja
+	var vida_en := Rect2(m.x, h - m.y - 146, 246, 62)
+	_pasivos[&"vida"] = vida_en if not vida_en.intersects(_pasivos[&"palanca"]) else Rect2(m.x, h * 0.42, 246, 62)
+	_ubicar_motivos()
 
 
 ## Con la mira abierta: las torretas arriba, lo de disparar a la derecha y los mandos de la partida donde siempre.
@@ -494,7 +514,9 @@ const EQUIPO: Array[StringName] = [&"ver_chaleco", &"ver_cargadores", &"ver_gran
 func con_gafas() -> bool:
 	if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty():
 		return true
-	return not inventario.nocturnas.objetos.is_empty() and not (jugador.con_lente() and inventario.nocturnas.objetos[0].dato("de_mano"))
+	if inventario.nocturnas.objetos.is_empty():
+		return inventario.guardado_para(inventario.nocturnas) != null and not jugador.con_lente()
+	return not (jugador.con_lente() and inventario.nocturnas.objetos[0].dato("de_mano"))
 
 
 func hay_escuadra() -> bool:
@@ -695,7 +717,7 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 		return
 	if hoja != &"":
 		_dedos[dedo] = &"nada"
-	elif not _dedos.values().has(&"palanca") and ((jugador.vista == Jugador.Vista.VALLE and del_joystick and donde.y > size.y * 0.30) or (jugador.vista == Jugador.Vista.MIRA and _lugar(&"palanca").grow(34).has_point(donde))):
+	elif not _dedos.values().has(&"palanca") and ((jugador.vista == Jugador.Vista.VALLE and del_joystick and donde.y > size.y * 0.30) or (jugador.con_lente() and _lugar(&"palanca").grow(34).has_point(donde))):
 		_dedos[dedo] = &"palanca"
 		_palanca_centro = donde
 		palanca = Vector2.ZERO
@@ -2465,6 +2487,12 @@ func _dibujar_telemetro() -> void:
 	_boton_caja(&"mira_caja", "MIRA", false)
 	_boton_redondo(&"medir", "MEDIR", Color("7a1f14"))
 	_selector_zoom()
+	_palanca()
+	_redondo(&"agacharse", "AGACHADO", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)
+	_redondo(&"acostarse", "ACOSTADO", Iconos.acostado, jugador.postura == Jugador.Postura.ACOSTADO, 0.50)
+	_redondo(&"saltar", "SALTAR", Iconos.saltar)
+	_vida_y_placas()
+	_motivos_de_vida()
 
 
 func _esquinas(c: Vector2, medio: Vector2, largo: float, grueso: float, color := LED) -> void:

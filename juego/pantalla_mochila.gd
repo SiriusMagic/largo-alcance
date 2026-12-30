@@ -434,21 +434,16 @@ func _pieza_y_celdas(y: float, celda: float, lista: Array, c: Contenedor) -> flo
 	return abajo
 
 
-## Lo de la mochila: las celdas de siempre y, aparte, sus bolsillos con nombre.
+## Lo de la mochila: cuántas celdas están ocupadas y cuántas tiene. En cualquiera va cualquier cosa.
 static func _celdas_en_palabras(c: Contenedor) -> String:
-	var suyas := c.ancho * c.alto
-	var aparte := 0
-	for b: Array in c.bloques:
-		if b[1] != &"bolsa":
-			aparte += 1
-			suyas -= (b[0] as Rect2i).get_area()
-	return "%d celdas%s" % [suyas, "" if aparte == 0 else " y %d bolsillos" % aparte]
+	var van := c.objetos.reduce(func(n: int, o: Objeto) -> int: return n + o.medida().x * o.medida().y, 0) as int
+	return "%d de %d celdas" % [van, c.ancho * c.alto]
 
 
-## Lo que tiene el chaleco, dicho corto: "3 cargadores, 2 bolsas y 5 bolsillos".
+## Lo que tiene el chaleco, dicho corto: "3 bolsas largas, 2 bolsas y 5 bolsillos". Son formas: en cualquiera va lo que quepa.
 static func bolsas_en_palabras(c: Contenedor) -> String:
 	var partes: Array[String] = []
-	for k: Array in [[&"cargador", "cargador", "cargadores"], [&"bolsa", "bolsa", "bolsas"], [&"bolsillo", "bolsillo", "bolsillos"]]:
+	for k: Array in [[&"cargador", "bolsa larga", "largas"], [&"bolsa", "bolsa", "bolsas"], [&"bolsillo", "bolsillo", "bolsillos"]]:
 		var n := c.bloques.filter(func(b: Array) -> bool: return b[1] == k[0]).size()
 		if n > 0:
 			partes.append("%d %s" % [n, k[1] if n == 1 else k[2]])
@@ -1204,14 +1199,6 @@ func _dibujar_contenedor(c: Contenedor, esquina: Vector2, con_titulo := true) ->
 func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
 	for b: Array in c.bloques:
 		var sitio: Rect2i = b[0]
-		if b[1] == &"bolsa" and sitio.get_area() > 12:
-			# El cuerpo de la mochila: una cuadrícula corriente
-			for y in sitio.size.y:
-				for x in sitio.size.x:
-					var una := Rect2(esquina + Vector2(sitio.position + Vector2i(x, y)) * _celda, Vector2.ONE * _celda)
-					draw_rect(una, Color(0.075, 0.09, 0.10, 0.96))
-					draw_rect(una, Color(LINEA, 0.17), false, 1)
-			continue
 		var caja := Rect2(esquina + Vector2(sitio.position) * _celda, Vector2(sitio.size) * _celda).grow(-3)
 		var tono: Color = {&"cargador": Color(0.145, 0.140, 0.105, 1), &"bolsa": Color(0.105, 0.125, 0.120, 1)}.get(b[1], Color(0.10, 0.118, 0.132, 1))
 		draw_style_box(_borde(tono, Color(0.52, 0.50, 0.40, 0.55) if b[1] == &"cargador" else Color(LINEA, 0.45), 1, 4), caja)
@@ -1222,16 +1209,6 @@ func _dibujar_bolsas(c: Contenedor, esquina: Vector2) -> void:
 		# La solapa y su broche
 		draw_rect(Rect2(caja.position + Vector2(3, 3), Vector2(caja.size.x - 6, 9)), Color(1, 1, 1, 0.055))
 		draw_circle(caja.position + Vector2(caja.size.x * 0.5, 12), 2.6, Color(1, 1, 1, 0.20))
-		var sombra := Color(1, 1, 1, 0.10)
-		match b[1]:
-			&"cargador": Iconos.cargador(self, caja.get_center(), _celda * 0.30, sombra)
-			&"bolsa": Iconos.maletin(self, caja.get_center(), _celda * 0.34, sombra)
-			&"placas": Iconos.placa(self, caja.get_center(), _celda * 0.34, sombra)
-			&"arrojadizos": Iconos.granada(self, caja.get_center(), _celda * 0.34, sombra)
-			&"llaves": Iconos.llave(self, caja.get_center(), _celda * 0.30, sombra)
-			&"arma": Iconos.rifle(self, caja.get_center(), _celda * 0.60, sombra)
-			&"medicina": Iconos.cruz(self, caja.get_center(), _celda * 0.30, sombra)
-			&"especiales": Iconos.rayo(self, caja.get_center(), _celda * 0.30, sombra)
 
 
 func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:

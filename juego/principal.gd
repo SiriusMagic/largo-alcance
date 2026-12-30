@@ -611,7 +611,10 @@ func alternar_nocturna() -> void:
 		nocturna = false
 	elif fuente_nocturna() == null:
 		if inventario.nocturnas.objetos.is_empty():
-			hud.avisar("No llevas visión nocturna: ponla en la base", Hud.AMBAR)
+			if inventario.traer(inventario.nocturnas) and fuente_nocturna() != null:
+				alternar_nocturna()          # iba en la mochila: también sirve
+				return
+			hud.avisar("No llevas visión nocturna: ponla en la base" if inventario.nocturnas.objetos.is_empty() else "Ese casco no tiene montura para las gafas", Hud.AMBAR)
 		elif inventario.nocturnas.objetos[0].dato("de_mano"):
 			hud.avisar("El visor de mano no sirve por la mira: pon uno de mira", Hud.AMBAR)
 		else:
@@ -1506,16 +1509,16 @@ func cobertura(p: Vector3) -> float:
 
 ## Lo que cambia el panel de sitio: en la mochila, al sol sobre el suelo o tapado.
 func mover_panel() -> void:
-	if inventario.panel.objetos.is_empty():
+	if not inventario.traer(inventario.panel):
 		hud.avisar("No llevas panel solar", Hud.AMBAR)
 		return
 	var sigue: Energia.Modo = {Energia.Modo.MOCHILA: Energia.Modo.AL_SOL, Energia.Modo.AL_SOL: Energia.Modo.CUBIERTO, Energia.Modo.CUBIERTO: Energia.Modo.MOCHILA}[energia.modo]
 	if energia.modo == Energia.Modo.AL_SOL and energia.lugar.distance_to(jugador.global_position) > 4.0:
 		hud.avisar("El panel quedó a %d m: ve a buscarlo" % roundi(energia.lugar.distance_to(jugador.global_position)), Hud.AMBAR)
 		return
-	if sigue == Energia.Modo.MOCHILA and (inventario.espaldar.objetos.is_empty() or not inventario.espaldar.objetos[0].dato("soporte")):
+	if sigue == Energia.Modo.MOCHILA and inventario.espaldar.objetos.is_empty():
 		sigue = Energia.Modo.AL_SOL
-		hud.avisar("Esta mochila no tiene soporte: solo sirve en el suelo", Hud.AMBAR)
+		hud.avisar("Sin mochila no hay dónde colgarlo: va en el suelo", Hud.AMBAR)
 	pasar_cosas({Energia.Modo.MOCHILA: "Montando el panel", Energia.Modo.AL_SOL: "Poniendo el panel al sol", Energia.Modo.CUBIERTO: "Tapando el panel"}[sigue], func() -> void: _dejar_panel(sigue))
 
 
@@ -3033,6 +3036,8 @@ func _cambiar_vista(vista: Jugador.Vista) -> void:
 	if vista == Jugador.Vista.MIRA and inventario.puesto.mira == &"":
 		hud.avisar("Este rifle no tiene mira: ponle una en ARMERÍA", Hud.AMBAR, 3.0)
 		return
+	if vista == Jugador.Vista.TELEMETRO:
+		inventario.traer(inventario.visor)       # si iba en la mochila, se saca
 	if vista == Jugador.Vista.VALLE:
 		_fija = false
 	jugador.apuntando = false
@@ -3053,7 +3058,7 @@ func alcance_laser() -> float:
 func medir() -> void:
 	if hud.midiendo:
 		return
-	if inventario.visor.objetos.is_empty():
+	if not inventario.traer(inventario.visor):
 		hud.avisar("No llevas telémetro: ponlo en la base", Hud.AMBAR)
 		return
 	var visor := inventario.visor.objetos[0]
@@ -3297,6 +3302,26 @@ func sacar_arma() -> bool:
 		return false
 	empunar(cual)
 	return true
+
+
+## Saca un arma de la mochila y la pone en su sitio. Si no hay uno libre, la que estaba ahí pasa a la mochila.
+func sacar_guardada(i: int) -> void:
+	var hay := Ruedas.armas_guardadas(self)
+	if i >= hay.size():
+		return
+	var o := hay[i]
+	var en := inventario.pistolera
+	if Armeria.ARMAS[o.id].ranura != &"pistola":
+		en = inventario.arnes if inventario.arnes.objetos.is_empty() else inventario.colgada
+	if not inventario.cambiar_pieza(o, en):
+		hud.avisar(Inventario.NO_CABE + " para guardar la otra arma", Hud.AMBAR, 3.0)
+		return
+	jugador.apuntando = false
+	vestir()
+	arma = &"manos"
+	empunar(&"pistola" if en == inventario.pistolera else (&"rifle" if en == inventario.arnes else &"larga"))
+	_cambio = 1.6                        # abrir la mochila toma su tiempo
+	hud.avisar("%s: la sacaste de la mochila" % (Armeria.ARMAS[o.id].breve as String), Hud.LETRA, 2.5)
 
 
 ## Las armas a la espalda y a la funda: las manos quedan libres.

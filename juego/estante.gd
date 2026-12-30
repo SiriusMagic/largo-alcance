@@ -112,7 +112,7 @@ func _blindaje(id: StringName, caja: Rect2) -> void:
 	_texto_max_izq("%s • aguanta %d puntos • la tela para el %d %% en el pecho" % [d.material, roundi(d.aguanta), roundi((Blindaje.PARA[niveles[1]] as float) * 100)], Vector2(caja.position.x, y + 6), 21, APAGADO, caja.size.x)
 
 
-## Cuánto entra de cada tipo: lo que ya tienes sin mochila y, entre paréntesis, lo que suma esta.
+## Cuánto entra de cada cosa: lo que ya tienes sin mochila y, entre paréntesis, lo que suma esta. Nada tiene un sitio reservado.
 func _carga(id: StringName, caja: Rect2) -> void:
 	var cap := Blindaje.capacidad(juego.inventario, id)
 	var ahora := Blindaje.capacidad(juego.inventario, Inventario.en_ranura(juego.inventario.espaldar))
@@ -121,11 +121,10 @@ func _carga(id: StringName, caja: Rect2) -> void:
 	var y := caja.position.y
 	for k: Array in filas:
 		var n: Array = cap[k[0]]
-		var sangra := 34.0 if k[3] else 0.0
-		draw_style_box(_borde(Color(0.075, 0.09, 0.10, 0.9), Color(LINEA, 0.3)), Rect2(caja.position.x + sangra, y, caja.size.x - sangra, alto - 6))
+		draw_style_box(_borde(Color(0.075, 0.09, 0.10, 0.9), Color(LINEA, 0.3)), Rect2(caja.position.x, y, caja.size.x, alto - 6))
 		var cy := y + (alto - 6) * 0.5
-		icono(k[2], Vector2(caja.position.x + sangra + 26, cy), 14, HUESO)
-		_texto_max_izq(k[1], Vector2(caja.position.x + sangra + 56, cy), 24, LETRA, caja.size.x - sangra - 210)
+		icono(k[2], Vector2(caja.position.x + 26, cy), 14, HUESO)
+		_texto_max_izq(k[1], Vector2(caja.position.x + 56, cy), 24, LETRA, caja.size.x - 210)
 		var mas: int = n[1]
 		var cambia: int = mas - (ahora[k[0]][1] as int)
 		_texto_der("(+%d)" % mas, Vector2(caja.end.x - 14, cy), 24, VERDE if cambia > 0 else (LED if cambia < 0 else HUESO))
@@ -133,7 +132,7 @@ func _carga(id: StringName, caja: Rect2) -> void:
 		y += alto
 	y += 26
 	y = parrafo((Objeto.CATALOGO[id].hace_ver as String) + ".", Vector2(caja.position.x, y), caja.size.x, 24, HUESO)
-	_texto_max_izq("Lo tuyo sin mochila y, entre paréntesis, lo que suma. Verde: más que la que llevas", Vector2(caja.position.x, y + 6), 20, APAGADO, caja.size.x)
+	_texto_max_izq("Si la llenas solo de eso. Entre paréntesis, lo que suma. Verde: más que la que llevas", Vector2(caja.position.x, y + 6), 20, APAGADO, caja.size.x)
 
 
 func _lista_del_estante(caja: Rect2, ids: Array, de: StringName) -> void:

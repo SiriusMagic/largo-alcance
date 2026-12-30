@@ -71,7 +71,7 @@ func cabe(o: Objeto, celda: Vector2i) -> bool:
 	var sitio := Rect2i(celda, o.medida())
 	if not Rect2i(0, 0, ancho, alto).encloses(sitio) or _se_contiene(o):
 		return false
-	if not bloques.is_empty() and not bloques.any(func(b: Array) -> bool: return (b[0] as Rect2i).encloses(sitio) and va_en(o, b[1])):
+	if not bloques.is_empty() and not bloques.any(func(b: Array) -> bool: return (b[0] as Rect2i).encloses(sitio)):
 		return false
 	for otro in objetos:
 		if otro != o and sitio.intersects(Rect2i(otro.celda, otro.medida())):
@@ -102,29 +102,10 @@ func tope(o: Objeto) -> int:
 	return 9999 if amontona and o.sin_estado() else (o.dato("max") as int)
 
 
-## Al portacargador solo van cargadores, balas y granadas; a lo demás, lo que quepa.
-static func va_en(o: Objeto, que: StringName) -> bool:
-	match que:
-		&"cargador": return o.es_cargador() or o.tipo_de_caja() != &"" or Granada.CUALES.has(o.id)
-		&"placas": return o.dato("ranura") == &"placa"
-		&"arrojadizos": return Granada.CUALES.has(o.id) or o.id == &"bengala"
-		&"llaves": return o.dato("abre") != null or o.id == &"libreta"
-		&"arma": return o.es_arma()
-		&"medicina": return o.categoria() == &"medicina"
-		&"especiales": return o.categoria() == &"tactico" and o.dato("abre") == null
-	return true
-
-
-## Los bolsillos que son solo para una clase de cosa: esa cosa los busca primero.
-const DE_UNA_COSA: Array[StringName] = [&"placas", &"arrojadizos", &"llaves", &"arma", &"medicina", &"especiales"]
-
-
-## Para qué es la bolsa de esa celda.
-func bolsa_en(celda: Vector2i) -> StringName:
-	for b: Array in bloques:
-		if (b[0] as Rect2i).has_point(celda):
-			return b[1]
-	return &""
+## Todo entra en cualquier bolsa donde quepa: ninguna es solo para una clase de cosa. Lo que va en las largas del chaleco por costumbre
+## (cargadores, balas y granadas) las busca primero, y lo demás las deja para el final.
+static func es_de_mano(o: Objeto) -> bool:
+	return o.es_cargador() or o.tipo_de_caja() != &"" or Granada.CUALES.has(o.id)
 
 
 ## Una mochila no entra en sí misma, ni en algo que lleva dentro.
@@ -150,14 +131,19 @@ func hueco(o: Objeto, con_giro := true) -> Vector2i:
 
 
 func _primer_hueco(o: Objeto) -> Vector2i:
-	for b: Array in bloques:
-		if b[1] in DE_UNA_COSA and va_en(o, b[1]):
-			var r: Rect2i = b[0]
-			for y in r.size.y:
-				for x in r.size.x:
-					if cabe(o, r.position + Vector2i(x, y)):
-						return r.position + Vector2i(x, y)
-	if not bloques.is_empty() or ranura != &"" or ancho * alto < 40:
+	if not bloques.is_empty():
+		var primero := es_de_mano(o)
+		for vuelta: bool in [primero, not primero]:
+			for b: Array in bloques:
+				if (b[1] == &"cargador") != vuelta:
+					continue
+				var r: Rect2i = b[0]
+				for y in r.size.y:
+					for x in r.size.x:
+						if cabe(o, r.position + Vector2i(x, y)):
+							return r.position + Vector2i(x, y)
+		return Vector2i(-1, -1)
+	if ranura != &"" or ancho * alto < 40:
 		for y in alto:
 			for x in ancho:
 				if cabe(o, Vector2i(x, y)):
