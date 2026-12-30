@@ -143,7 +143,8 @@ static func leer() -> void:
 			var v: Variant = guion.get(cual)
 			_de_fabrica[cual] = v.duplicate(true) if v is Dictionary or v is Array else v
 	var c := ConfigFile.new()
-	if c.load(ARCHIVO) != OK:
+	# Con una partida empezada pero sin ajustes propios, valen los que traía el juego entonces
+	if c.load(ARCHIVO) != OK and not FileAccess.file_exists(Campana.ARCHIVO):
 		return
 	if not c.has_section_key("ajustes", "vol_maestro"):
 		_de_antes(c)

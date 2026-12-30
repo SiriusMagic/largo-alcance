@@ -672,6 +672,8 @@ func _sobre_la_voz() -> float:
 
 func _dibujar_valle() -> void:
 	if hoja in [&"menu", &"dejar"]:
+		if juego.panel_ajustes != null and juego.panel_ajustes.visible:
+			return
 		if hoja == &"menu":
 			_hoja_menu()
 		else:

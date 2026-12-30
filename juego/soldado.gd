@@ -124,6 +124,13 @@ static func varios() -> ShaderMaterial:
 		return m)
 
 
+static func correas() -> ShaderMaterial:
+	return _guardar(["correas"], func() -> Material:
+		var m := varios().duplicate() as ShaderMaterial
+		m.set_shader_parameter("correas", 1.0)
+		return m)
+
+
 static func lente() -> StandardMaterial3D:
 	return _guardar(["lente"], func() -> Material:
 		var m := StandardMaterial3D.new()
@@ -142,7 +149,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 	var tonos: Array = Vestuario.PATRONES[patron].tonos
 	match cual:
 		&"varios":
-			return varios()
+			return correas()
 		&"camisa":
 			match t.get(&"torso", &"combate"):
 				&"polar":
@@ -192,7 +199,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 			var b: Color = {&"montana": Color("6a563f"), &"suaves": Color("7a6d52"), &"nieve": Color("2e2f2e"), &"selva_b": Color("4a5038")}.get(t.get(&"botas", &"montana"), Color("6a563f"))
 			return tela(b if cual == &"bota" else b.darkened(0.22), &"", {"hilos": 52.0, "relieve": 0.45, "aspereza": 0.82})
 		&"rodillera":
-			return duro(Color("5b563f"), {"aspereza": 0.78})
+			return duro(Color("443f30"), {"aspereza": 0.86})
 		&"bufanda":
 			var u: StringName = t.get(&"bufanda", &"")
 			return tela({&"bufanda_arena": Color("b49a6c"), &"bufanda_verde": Color("5f5d43"), &"bufanda_negra": Color("2a2c2e"), &"bufanda_roja": Color("8a2f2a")}.get(u, Color("6f6a4e")), &"", {"hilos": 11.0, "relieve": 1.5})

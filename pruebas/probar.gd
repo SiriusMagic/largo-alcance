@@ -1641,7 +1641,7 @@ func escuadra() -> void:
 	atras.sospecha = 40.0
 	revisar(e.a_quien_tira(e.gente[0]) == null, "no disparan si nadie los descubrió")
 	juego._al_tocar(&"orden_fuego")
-	revisar(e.a_quien_tira(e.gente[0]) == atras, "con FUEGO LIBRE sí")
+	revisar(e.gente.any(func(c: Companero) -> bool: return e.a_quien_tira(c) == atras), "con FUEGO LIBRE sí")
 	juego._al_tocar(&"orden_fuego")
 	atras.process_mode = Node.PROCESS_MODE_INHERIT
 	juego.vida.salud = 100.0

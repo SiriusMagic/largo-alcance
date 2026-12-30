@@ -144,6 +144,14 @@ func panel() -> void:
 	juego.base._tocar(&"ajustes")
 	p.tocar(&"probar")
 	t.revisar(Principal.campana.operacion == &"practica" and juego.base.modal == &"salida", "PROBAR prepara el campo de tiro")
+	# Los botones de la partida también se mueven desde la base
+	juego.base._tocar(&"cerrar_modal")
+	p.abrir(&"controles")
+	p.tocar(&"editor")
+	await t.cuadros(3)
+	t.revisar(juego.hud.visible and juego.hud.hoja == &"editor" and juego.hud._ed.has(&"ed_opaco"), "EDITAR BOTONES se abre desde la base")
+	juego._al_tocar(&"ed_listo")
+	t.revisar(not juego.hud.visible and juego.base.visible and not t.paused, "y al terminar vuelve a la base")
 	# Quien ya jugaba conserva lo suyo
 	var viejo := ConfigFile.new()
 	for par: Array in [["sensibilidad", 80], ["graficos", 3], ["apuntar", 1], ["primera", false], ["botones", {&"fuego": [0.5, 0.5, 1.2]}]]:
@@ -155,9 +163,20 @@ func panel() -> void:
 	t.revisar(Ajustes.sensibilidad == 80 and Ajustes.graficos == 3 and Ajustes.apuntar == Ajustes.Apuntar.TOCAR and not Ajustes.primera and Mando.escala(&"fuego") == 1.2 and Mando.opacidad(&"fuego") == 1.0, "lo guardado en la 0.16.0 se conserva")
 	t.revisar(is_equal_approx(Ajustes.factor(0.0, 0.0, false, 0.0), 80.0 / 65.0) and absf(Ajustes.factor(1.0, 12.0, false, 0.0) - 80.0 / 65.0) < 0.03 and Ajustes.vol_maestro == 100, "y siente y oye lo mismo que antes")
 	Ajustes.botones = {}
+	# Y quien tenía partida sin haber tocado nunca los ajustes, también
+	DirAccess.remove_absolute(Ajustes.ARCHIVO)
+	Principal.campana.guardar()
+	Ajustes.restaurar()
+	Ajustes._leido = false
+	Ajustes.leer()
+	t.revisar(Ajustes.graficos == 2 and Ajustes.fps == 60 and Ajustes.rotacion == 1, "con partida empezada y sin ajustes, sigue en ALTA y 60")
+	DirAccess.remove_absolute(Campana.ARCHIVO)
+	Ajustes.restaurar()
+	Ajustes._leido = false
+	Ajustes.leer()
+	t.revisar(Ajustes.graficos == 1 and Ajustes.fps == 30, "y el teléfono nuevo arranca en MEDIA y 30")
 	Ajustes.favoritos = []
 	Ajustes.restaurar()
-	DirAccess.remove_absolute(Ajustes.ARCHIVO)
 
 
 ## Cada sensibilidad se nota de verdad en el giro.

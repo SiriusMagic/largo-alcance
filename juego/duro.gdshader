@@ -10,6 +10,7 @@ uniform float escala = 4.0;
 uniform float aspereza = 0.62;
 uniform float metal = 0.0;
 uniform float aclara = 0.0;
+uniform float correas = 0.0;    // el nylon negro del equipo, desteñido por el polvo
 varying vec3 suyo;
 
 void vertex() {
@@ -30,7 +31,10 @@ void fragment() {
 		METALLIC = metal;
 		SPECULAR = 0.42;
 	} else {
-		ALBEDO = COLOR.rgb * (0.90 + 0.14 * fina.r) + aclara;
+		vec3 c = COLOR.rgb;
+		float nylon = correas * (1.0 - smoothstep(0.10, 0.24, dot(c, vec3(0.333)))) * (1.0 - smoothstep(0.30, 0.55, COLOR.a));
+		c = mix(c, vec3(0.255, 0.230, 0.170) * (0.62 + 2.6 * dot(c, vec3(0.333))), nylon * 0.85);
+		ALBEDO = c * (0.90 + 0.14 * fina.r) + aclara;
 		ROUGHNESS = clamp(1.0 - COLOR.a + 0.06 * fina.g, 0.15, 1.0);
 		SPECULAR = 0.10 + 0.55 * COLOR.a;
 	}

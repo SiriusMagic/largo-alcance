@@ -209,7 +209,7 @@ const PROVISIONES := {
 
 ## Forma de cada rifle: hasta dónde llega el cañón, qué lleva en la boca y su color.
 const FORMAS := {
-	&"rifle": {"boca": -0.60, "sil": true, "tono": Color("34372b"), "caja": Vector3(0.026, 0.085, 0.075), "grueso": 1.0},
+	&"rifle": {"boca": -0.60, "sil": true, "tono": Color("35332a"), "caja": Vector3(0.026, 0.085, 0.075), "grueso": 1.0},
 	&"rifle_308": {"boca": -0.62, "sil": false, "tono": Color("6d6148"), "caja": Vector3(0.024, 0.070, 0.110), "grueso": 0.95},
 	&"rifle_monte": {"boca": -0.56, "sil": false, "tono": Color("6b4a2e"), "caja": Vector3(0.022, 0.066, 0.075), "grueso": 0.82},
 	&"rifle_tirador": {"boca": -0.60, "sil": false, "tono": Color("4a4d42"), "caja": Vector3(0.026, 0.072, 0.150), "grueso": 0.95, "semi": true},

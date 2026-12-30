@@ -2,7 +2,7 @@
 
 Juego de francotirador para Android en un valle abierto, con lluvia y niebla. Buscas el blanco con el telémetro, mides con el láser, corriges la caída de la bala y disparas, hasta 2 km. Unos 50 talibanes patrullan la aldea, el camino y el campamento del norte: te oyen y te ven según tu ruido, tu postura, tu ropa, la maleza y la lluvia.
 
-En el encargo de noche, un helicóptero te deja a 2 km del objetivo. Buscas desde dónde verlo, disparas y vuelves al Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla. En sigilo nadie lanza bengalas: solo lo hacen después de descubrirte. Tú también puedes lanzar las tuyas, que alumbran, muestran a los que están debajo y los atraen ahí.
+En todos los encargos con enemigos, de día, de noche y en la selva, un helicóptero te deja a 2 km del objetivo, y mientras no haya nadie cerca puedes adelantar el tiempo con MARCHA. Buscas desde dónde verlo, disparas y vuelves al Mirador. En el camino puedes recoger agua del pozo o de las charcas y purificarla. En sigilo nadie lanza bengalas: solo lo hacen después de descubrirte. Tú también puedes lanzar las tuyas, que alumbran, muestran a los que están debajo y los atraen ahí.
 
 Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llamas al helicóptero. Tarda 110 segundos y espera 45 en tierra. Mientras tanto, los que lo oyen corren hacia allá y una camioneta trae a cuatro más desde la aldea. Un tiro perforante al motor, o dos comunes, la detiene. Si no subes se va, y hay que llamarlo otra vez.
 
@@ -16,7 +16,11 @@ Dos toques a RECARGAR hacen una recarga de apuro: tarda casi la mitad, pero el c
 
 ABORTAR MISIÓN, en el mismo canal, pide el rescate urgente: llega en 90 a 150 segundos al claro más cercano, entra volando bajo y espanta a los que estén cerca. Cobras una parte de lo que llevabas hecho.
 
-Se juega en primera persona, con el arma en la mano, y un botón pasa a tercera. Se salta, se cambia de arma con las tarjetas y se apunta manteniendo o tocando. En CONFIGURACIÓN eliges cómo apuntar, la sensibilidad, el giroscopio y los gráficos, y AJUSTAR BOTONES deja mover y agrandar cada botón.
+Se juega en primera persona, con el arma en la mano, y un botón pasa a tercera. Se salta, se cambia de arma con las tarjetas y se apunta manteniendo o tocando. CONFIGURACIÓN se abre encima de la base o de la partida, sin cambiar de escena: categorías a la izquierda, modos arriba, buscador, favoritos y ayuda en cada fila. Tiene sensibilidad por mira y por modo, giroscopio, campo de visión, volumen por canal, radio y gráficos, y EDITAR BOTONES deja mover, agrandar y aclarar cada botón. MULTIJUGADOR y CUENTA Y USUARIO todavía solo avisan «Próximamente».
+
+La pausa tiene cuatro botones: ARMAMENTO, CONFIGURACIÓN, SALIR y REANUDAR. Abajo, más chico, quedan el cielo, el sonido, los enemigos y empezar de nuevo.
+
+La lluvia tiene dos sonidos que corren a la vez: al entrar a una casa, o bajo la carpa de la base, el de afuera baja y sube el del techo en 0,4 segundos.
 
 La mochila es una sola lista: lo puesto, las armas, el uso rápido, los bolsillos, el chaleco, la mochila, la caja fuerte y el llavero, con un riel de iconos que salta a cada parte. El chaleco y la mochila solo tienen celdas si los llevas puestos. Si caes o abandonas, pierdes lo que recogiste en esa salida, menos lo de la caja fuerte y el llavero. Las casas con munición están con llave: la llevan los líderes, o las tumbas corriendo y se oye.
 
@@ -50,16 +54,16 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/equipo_rapido.gd` | Equipar rápido: las ranuras, el panel que se desliza y lo que conviene en cada mapa |
 | `juego/base_motor.gd` | Botones, listas y depósito que usan esas pantallas |
 | `juego/armeria.gd` | Todo lo que se vende: armas, balas, cargadores, protección, medicina, comida y telémetros, con sus números y sus modelos. Agrega aquí lo nuevo |
-| `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada de noche y el helicóptero |
+| `juego/insercion.gd`, `juego/helicoptero.gd` | La llegada y el helicóptero. Dónde baja en cada encargo está en `Operaciones.BAJADAS` |
 | `juego/recogida.gd` | El helicóptero que te recoge: cuánto tarda, cuánto espera y dónde baja |
 | `juego/camioneta.gd` | La camioneta: por dónde va, dónde se bajan y cuánto aguanta el motor |
 | `juego/cesped.gd`, `juego/hierba.gdshader` | El pasto que se dibuja solo alrededor de ti, en cuadros que se reciclan, y cómo lo mueve el viento |
 | `juego/tarjetas.gd`, `juego/tarjeta.gdshader` | Los árboles y arbustos lejanos, que son fotos planas. Si cambias una planta, vuelve a hacer las fotos con `herramientas/hornear_plantas.gd` |
-| `juego/ajustes.gd` | Lo que eliges en CONFIGURACIÓN. `PAISAJE` dice cuánto se dibuja en cada calidad |
+| `juego/ajustes.gd`, `juego/panel_ajustes.gd` | Lo que eliges en CONFIGURACIÓN y su panel. Una fila nueva se agrega en `FILAS`. `PAISAJE` dice cuánto se dibuja en cada calidad |
 | `juego/campana.gd` | Lo que se guarda: depósito, presupuesto, reloj, paquetes. Los precios están en `armeria.gd` y `PRECIOS` |
 | `juego/operaciones.gd` | Los encargos, cuánto pagan y cuándo se cumplen |
 | `juego/vestuario.gd` | Patrones y ropa, y cómo cambian el camuflaje, el abrigo, el ruido y el peso |
-| `juego/campamento.gd` | El campamento en 3D y sus tomas de cámara |
+| `juego/campamento.gd`, `juego/fondo_base.gdshader` | El campamento: el fondo calculado en cuatro luces (día, noche, farol y fuego), el soldado delante y las tomas de cámara |
 | `juego/retratos.gd` | Los contactos y las fotos de la ropa |
 | `juego/ropero.gd`, `juego/taller.gd` | Los cuadros de ropa de PERSONAJE y la armería |
 | `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
@@ -71,7 +75,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/destello.gd` | El chispazo de la bala en la roca |
 | `juego/gesto.gd`, `juego/tendido.gd` | Las manos al comer, beber y curarse, y la cama en el suelo |
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
-| `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |
+| `juego/mando.gd`, `juego/opacidad.gdshader` | Dónde va cada botón, su tamaño y su opacidad |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
 | `juego/vainas.gd` | Los casquillos que caen |
@@ -80,7 +84,10 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
-| `juego/operador.gd` | El personaje: uniforme, casco, mochila y rifle, hechos por código |
+| `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
+| `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
+| `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos |
+| `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |
 | `juego/patrullas.gd` | Cuántos talibanes hay (`TOTAL`), sus rutas, cuántos disparan a la vez y a qué distancia oyen un tiro |
 | `juego/guardia.gd` | Cómo ve, oye, sospecha, busca y dispara cada uno. La vista está en `VISTA` |
 | `juego/figura_guardia.gd` | Cómo se ven |
@@ -103,7 +110,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/fauna.gd`, `juego/bicho.gd` | Qué animales hay, cómo pastan, se asustan y delatan; y sus mallas. Patas y alas se mueven en `bicho.gdshader` y `ave.gdshader` |
 | `juego/misiones.gd` | Las metas por categoría y sus premios |
 | `juego/bengala.gd` | Las bengalas que tiran de noche |
-| `herramientas/hacer_sonidos.py`, `herramientas/hacer_sonidos_vivos.py` | Crean los sonidos por fórmula |
+| `herramientas/hacer_sonidos.py`, `herramientas/hacer_sonidos_vivos.py`, `herramientas/hacer_sonidos_18.py` | Crean los sonidos por fórmula |
 
 ## Probar
 
@@ -112,9 +119,9 @@ godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd
 ```
 
-La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`, `trece`, `senas`, `catorce`, `quince`, `paisaje`, `animales`) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
+La prueba juega de verdad: mide cada placa, falla sin corregir y acierta con la tarjeta. También revisa brújula, joystick, cuerpo, mochila, botones, guardias y la base. Con `-- mochila` (o `partida`, `telemetro`, `municion`, `tactil`, `inicio`, `guardias`, `base`, `tienda`, `apoyo`, `noche`, `completa`, `camioneta`, `escuadra`, `nocturna`, `abortar`, `heridas`, `casas`, `selva`, `misiones`, `equipar`, `trece`, `senas`, `catorce`, `quince`, `paisaje`, `animales`, `panel`, `sentir`, `lluvia`, `pausa`, `bajada`, `soldado`…) corre solo esa parte. `completa` juega el encargo de noche de principio a fin.
 
-`herramientas/medir.gd` cuenta triángulos y llamadas de dibujo en cada mapa y calidad. `herramientas/demo_paisaje.gd` muestra el pasto, las rocas y los animales, `herramientas/demo_trece.gd` muestra la fogata, la ropa, la armería, las señas y la mira térmica, `herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
+`herramientas/medir.gd` cuenta triángulos y llamadas de dibujo en cada mapa y calidad. `herramientas/demo_dieciocho.gd` muestra la base nueva, los ajustes, la bajada y la pausa. `herramientas/demo_paisaje.gd` muestra el pasto, las rocas y los animales, `herramientas/demo_trece.gd` muestra la fogata, la ropa, la armería, las señas y la mira térmica, `herramientas/demo_doce.gd` muestra Equipar rápido, la primera persona, la mochila en lista y los ajustes, `herramientas/demo_once.gd` muestra la selva, una casa, ABORTAR y las misiones, `herramientas/demo_escuadra.gd` muestra la escuadra, las gafas nocturnas y Charlie Bravo, `herramientas/demo_valle.gd` muestra la vegetación, los talibanes, la radio y la camioneta, `herramientas/demo_recogida.gd` muestra la salida en helicóptero, `herramientas/demo_tienda.gd` recorre la tienda y la salida de noche, `herramientas/demo_base.gd` recorre la base, `herramientas/demo_inicio.gd` recorre el valle, la mochila y los guardias, y `herramientas/demo.gd` juega sola una partida corta. Sirven para sacar videos y capturas.
 
 ## Dinero de prueba
 
@@ -129,3 +136,10 @@ GitHub también hace uno con cada cambio en `main` (`.github/workflows/apk.yml`)
 La firma `pruebas/pruebas.keystore` es pública y solo para pruebas. Para la Tienda hay que usar la de la familia.
 
 En `sonidos/tuyos/` van grabaciones que git no lleva; sin ellas el juego usa los sonidos sintetizados.
+
+## De dónde sale cada cosa
+
+- La cabeza, las manos y el esqueleto del soldado parten de la figura base de [MakeHuman](https://github.com/makehumancommunity/makehuman), que es CC0. La ropa, el chaleco, el sombrero, el rifle, sus texturas y el fondo de la base son propios, hechos con los guiones de `herramientas/blender/`.
+- La letra es [Roboto Condensed](https://github.com/googlefonts/roboto), con licencia Apache 2.0 (`letras/LICENCIA.txt`).
+- La lluvia, la fogata y las voces de radio salen de fórmulas (`herramientas/hacer_sonidos_18.py`). Las voces no dicen palabras: lo que se dice va escrito.
+- Lo demás (terreno, plantas, enemigos, iconos) está hecho por código en este mismo repositorio.

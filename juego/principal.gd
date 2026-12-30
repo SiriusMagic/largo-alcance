@@ -539,8 +539,9 @@ func llamar_helicoptero() -> void:
 func aplicar_ajustes() -> void:
 	var g: Array = Ajustes.GRAFICOS[Ajustes.graficos]
 	Engine.max_fps = Ajustes.fps
-	get_viewport().scaling_3d_scale = g[1]
-	get_viewport().msaa_3d = g[2]
+	# La base dibuja la cuarta parte que el valle: ahí siempre va nítida, con los bordes suaves
+	get_viewport().scaling_3d_scale = 1.0 if en_base else g[1]
+	get_viewport().msaa_3d = (Viewport.MSAA_2X if Ajustes.graficos == 0 else Viewport.MSAA_4X) if en_base else g[2]
 	if mundo != null and mundo.cesped != null:
 		mundo.calidad(Ajustes.graficos)
 
@@ -989,7 +990,7 @@ func _notification(que: int) -> void:
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if panel_ajustes.visible:
 			panel_ajustes.atras()
-		elif en_base:
+		elif en_base and hud.hoja == &"":
 			if not base.atras():
 				campana.guardar()
 				get_tree().quit()
@@ -1001,6 +1002,8 @@ func _notification(que: int) -> void:
 			_al_tocar(&"seguir")
 		elif hud.hoja == &"dejar":
 			_al_tocar(&"menu")
+		elif hud.hoja == &"editor":
+			_al_tocar(&"ed_listo")
 
 
 func en_salida() -> bool:
@@ -1197,12 +1200,12 @@ func _physics_process(delta: float) -> void:
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	_pasar_el_tiempo(delta)
 	mundo.mover_aire(clima.viento())
-	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente()
+	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente() and _techo < 0.98
 	if lluvia.visible:
 		var gotas := lluvia.material as ShaderMaterial
 		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
 		gotas.set_shader_parameter("inclinar", -de_lado * 0.045)
-		gotas.set_shader_parameter("fuerza", clima.agua())
+		gotas.set_shader_parameter("fuerza", clima.agua() * (1.0 - _techo))
 		gotas.set_shader_parameter("aspecto", lluvia.size.x / maxf(lluvia.size.y, 1.0))
 	var carga := inventario.carga()
 	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
@@ -2240,6 +2243,9 @@ func _al_tocar(id: StringName) -> void:
 			hud.abrir_editor()
 		&"ed_listo":
 			_abrir(&"")
+			if en_base:
+				hud.visible = false
+				base.visible = true
 			Ajustes.guardar()
 		&"seguir":
 			_abrir(&"")

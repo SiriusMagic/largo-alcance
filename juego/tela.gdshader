@@ -24,7 +24,9 @@ void fragment() {
 	c = mix(c, tono_c, m.g);
 	c = mix(c, tono_d, m.b * 0.9);
 	c = mix(c, tono_a * (0.94 + 0.10 * m.r + 0.06 * m.g), liso);
-	c = mix(c * vec3(1.05, 0.985, 0.90), vec3(dot(c, vec3(0.33))), 0.06);
+	// Manchas que se funden, como la tela lavada, y nada de amarillo chillón
+	c = mix(mix(tono_a, (tono_a + tono_b + tono_c + tono_d) * 0.25, 1.0 - liso), c, mix(0.66, 1.0, liso));
+	c = mix(c, vec3(dot(c, vec3(0.34, 0.40, 0.26))), 0.16) * vec3(0.80, 0.765, 0.725);
 	c *= 0.95 + 0.07 * fina.r + 0.04 * fina.g;
 	float som = mix(COLOR.r, COLOR.b, sombrero);
 	float filo = smoothstep(0.58, 0.95, COLOR.g);

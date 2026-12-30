@@ -405,11 +405,11 @@ func tocar(id: StringName) -> void:
 			else:
 				avisar("El campo de tiro se abre desde la base")
 		&"editor":
-			if Principal.en_base:
-				avisar("Los botones se mueven dentro de una partida, en pausa")
-			else:
-				cerrar()
-				juego._al_tocar(&"editor")
+			cerrar()
+			if juego.base != null:
+				juego.base.visible = false
+				juego.hud.visible = true
+			juego._al_tocar(&"editor")
 
 
 # --- Dibujo ---------------------------------------------------------------------------------

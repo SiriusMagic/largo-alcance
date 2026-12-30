@@ -235,7 +235,7 @@ func _cuadro(caja: Rect2, id := &"", radio := 9) -> void:
 
 
 func _entrada() -> void:
-	var u := size.y / 1080.0
+	var u := minf(size.y / 1080.0, size.x / 1330.0)
 	var m := _margen.x + 4.0
 	# Barra de arriba, con una caída suave de sombra
 	draw_rect(Rect2(0, 0, size.x, 108 * u), Color(0.055, 0.052, 0.048, 0.88))

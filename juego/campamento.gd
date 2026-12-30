@@ -203,15 +203,15 @@ func _iluminar() -> void:
 	_fondo.set_shader_parameter("luz_farol", (0.04 + 0.81 * noche) * pende)
 	_fondo.set_shader_parameter("luz_fuego", (0.14 + 0.80 * noche) * late)
 	_fondo.set_shader_parameter("lluvia", gris)
-	_sol.light_energy = (0.60 - 0.20 * gris) * dia + 0.035 * noche
-	_sol.light_color = Color(1.0, 0.95, 0.87).lerp(Color(1.0, 0.72, 0.48), bajo).lerp(Color(0.62, 0.74, 1.0), noche)
+	_sol.light_energy = (0.56 - 0.20 * gris) * dia + 0.34 * noche
+	_sol.light_color = Color(1.0, 0.95, 0.87).lerp(Color(1.0, 0.72, 0.48), bajo).lerp(Color(1.0, 0.70, 0.42), noche)   # de noche, el farol le da de frente
 	_contra.light_energy = (0.58 - 0.32 * gris) * dia + 0.07 * noche
 	_contra.light_color = Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.62, 0.36), bajo).lerp(Color(0.55, 0.70, 1.0), noche)
 	_cielo.ambient_light_color = Color(0.90, 0.89, 0.86).lerp(Color(0.34, 0.42, 0.62), noche)
-	_cielo.ambient_light_energy = 0.36 * dia + 0.10 * noche
+	_cielo.ambient_light_energy = 0.35 * dia + 0.30 * noche
 	_fuego.light_energy = (0.55 + 1.5 * noche) * late * (1.6 if sentado else 1.0)
 	_farol.light_energy = (0.15 + 1.5 * noche) * pende
-	_lona_mesa.light_energy = 1.1 + 0.5 * noche
+	_lona_mesa.light_energy = 0.72 + 0.6 * noche
 	for m in _llamas:
 		m.set_shader_parameter("fuerza", 1.0 + 0.10 * late)
 
