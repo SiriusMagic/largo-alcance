@@ -46,6 +46,7 @@ var _anda := 0.0
 var _respira := 0.0
 var _sena := &""                  ## la que está haciendo la mano izquierda
 var _tiempo_sena := 9.0
+var gesto := Gesto.new()          ## comer, beber, curarse
 var _manos_sena := {}             ## forma de la mano -> nodo
 
 static var _de_cerca := {}
@@ -53,8 +54,12 @@ static var _de_cerca := {}
 
 func rehacer(traje: Dictionary) -> void:
 	for hijo in get_children():
-		remove_child(hijo)
-		hijo.queue_free()
+		if hijo != gesto:
+			remove_child(hijo)
+			hijo.queue_free()
+	if gesto.get_parent() == null:
+		add_child(gesto)
+	gesto.vestir(traje)
 	_armas.clear()
 	for ranura: StringName in [&"rifle", &"larga", &"pistola"]:
 		var id: StringName = traje.get(ranura, &"")
@@ -232,6 +237,10 @@ func _brazo(en: Node3D, lado: float, mano: Vector3, ranura: StringName, traje: D
 
 ## Un dedo de tres falanges por los puntos dados.
 func _dedo(m: Molde, tela: Material, puntos: Array, grueso := 0.0105) -> void:
+	_un_dedo(m, tela, puntos, grueso)
+
+
+static func _un_dedo(m: Molde, tela: Material, puntos: Array, grueso := 0.0105) -> void:
 	for k in puntos.size() - 1:
 		var b := Molde.barra(puntos[k], puntos[k + 1], grueso * (1.0 - 0.07 * k), grueso * (0.93 - 0.07 * k), 10)
 		m.poner(b[0], tela, b[1])
@@ -324,6 +333,7 @@ func boca() -> Vector3:
 
 
 func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
+	gesto.visible = gesto.activo()
 	if not _armas.has(arma):
 		return
 	var a: Dictionary = _armas[arma]
@@ -352,6 +362,9 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	if recarga > 0.0:
 		_tiempo_sena = 9.0
 		_mover_sena(0.0)
+	if gesto.activo():
+		_tiempo_sena = 9.0
+	nodo.visible = gesto.arriba < 0.98
 	var suelto := 1.0 - apunta * 0.88
 	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if a.lente else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
@@ -359,7 +372,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada
 	lugar += Vector3(-0.05, -0.07, 0.05) * _corre * (1.0 - apunta)
 	lugar += Vector3(-0.02, -0.055, 0.02) * mete
-	lugar += Vector3(0.0, -0.30, 0.06) * baja
+	lugar += Vector3(0.0, -0.30, 0.06) * maxf(baja, gesto.arriba * 1.3)
 	lugar += Vector3(0.012, -0.022, 0.01) * hace_sena
 	lugar += Vector3(0.02, -0.04, 0.16) * _pared
 	if j.saltando:
@@ -370,7 +383,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	giro += Vector3(0.075 if not corta else 0.16, 0, 0) * _patada
 	giro += Vector3(-0.28, 0.75, 0.20) * _corre * (1.0 - apunta)
 	giro += Vector3(0.22, 0.10, -0.42) * mete
-	giro += Vector3(-0.75, 0.15, 0.2) * baja
+	giro += Vector3(-0.75, 0.15, 0.2) * maxf(baja, gesto.arriba)
 	giro += Vector3(0.85, 0.35, 0.0) * _pared
 	nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
 	# La izquierda va por el cargador y vuelve

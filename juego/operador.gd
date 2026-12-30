@@ -60,6 +60,7 @@ func rehacer(nuevo: Dictionary) -> void:
 	_sentado = false
 	_colgada = null
 	_culata = null
+	_brazos_usa = null
 	_armar()
 
 
@@ -527,7 +528,7 @@ func _armas_de_apoyo() -> void:
 		_de_apoyo[cual] = brazos
 
 
-func _par_de_brazos(en: Node3D, izquierdo: Array, derecho: Array) -> void:
+func _par_de_brazos(en: Node3D, izquierdo: Array, derecho: Array, con_bolsillo := true) -> void:
 	var m := Molde.new()
 	var camo := _tela_mangas()
 	var guante := _tela_guante()
@@ -544,7 +545,8 @@ func _par_de_brazos(en: Node3D, izquierdo: Array, derecho: Array) -> void:
 			_reloj(m, codo, mano)
 		m.poner(Molde.bola(0.040, 0.034, 0.050), guante, Transform3D(Basis(), mano + Vector3(-lado * 0.012, 0, -0.03)))
 		# Bolsillo en la manga
-		m.poner(Molde.bloque(Vector3(0.030, 0.105, 0.085), 5.0), Colores.tela(Color("5f5c44")), Transform3D(Basis(Vector3.BACK, lado * 0.34), Vector3(lado * 0.292, -0.095, 0.0)))
+		if con_bolsillo:
+			m.poner(Molde.bloque(Vector3(0.030, 0.105, 0.085), 5.0), Colores.tela(Color("5f5c44")), Transform3D(Basis(Vector3.BACK, lado * 0.34), Vector3(lado * 0.292, -0.095, 0.0)))
 	m.en(en)
 
 
@@ -597,6 +599,36 @@ func posar(con_rifle := true) -> void:
 
 
 var _sentado := false
+var usando := 0.0                 ## cuánto subió la mano con lo que come, bebe o se pone
+var _usa := &""
+var _brazos_usa: Node3D
+
+## Los brazos con algo en la mano: comer y beber van a la boca; lo demás, al otro brazo.
+func tomar(forma: StringName) -> void:
+	_usa = forma
+	if _brazos_usa != null:
+		_brazos_usa.queue_free()
+	_brazos_usa = Node3D.new()
+	_brazos_usa.position.y = 0.50
+	_cuerpo.add_child(_brazos_usa)
+	var a_la_boca := forma in [&"lata", &"racion", &"bocado", &"botella", &"cantimplora", &"pastillas"]
+	var suelta := [Vector3(-0.285, -0.255, 0.00), Vector3(-0.150, -0.240, -0.265)] if a_la_boca else [Vector3(-0.270, -0.200, -0.10), Vector3(-0.040, -0.150, -0.330)]
+	var mano := Vector3(0.050, 0.075, -0.265) if a_la_boca else Vector3(0.020, -0.075, -0.340)
+	_par_de_brazos(_brazos_usa, suelta, [Vector3(0.385, -0.055, -0.140) if a_la_boca else Vector3(0.300, -0.190, -0.130), mano], false)
+	var m := Molde.new()
+	match forma:
+		&"botella":
+			m.poner(Molde.tubo([[-0.10, 0.030, 0.030], [0.05, 0.030, 0.030], [0.10, 0.012, 0.012]], 2.0, 14), Colores.liso(Color("a9cfe0"), 0.2), Transform3D(Basis(Vector3.RIGHT, 2.0), mano + Vector3(-0.030, 0.030, 0.010)))
+		&"cantimplora":
+			m.poner(Molde.tubo([[-0.09, 0.044, 0.030], [0.05, 0.044, 0.030], [0.09, 0.016, 0.016]], 2.4, 14), Colores.liso(Color("55603c"), 0.7), Transform3D(Basis(Vector3.RIGHT, 2.0), mano + Vector3(-0.030, 0.030, 0.010)))
+		&"lata", &"racion":
+			m.poner(Molde.tubo([[-0.055, 0.038, 0.038], [0.055, 0.038, 0.038]], 2.0, 16), Colores.liso(Color("5d6b3a"), 0.5), Transform3D(Basis(), (suelta[1] as Vector3) + Vector3(0.045, 0.035, -0.030)))
+			m.poner(Molde.bloque(Vector3(0.008, 0.13, 0.008), 3.0), Colores.liso(Color("b4b8bb"), 0.35, 0.6), Transform3D(Basis(Vector3.BACK, 1.0), mano + Vector3(-0.045, 0.005, -0.015)))
+		&"bocado", &"pastillas":
+			m.poner(Molde.bloque(Vector3(0.045, 0.080, 0.018), 4.0), Colores.liso(Color("a8743c"), 0.7), Transform3D(Basis(Vector3.RIGHT, 0.5), mano + Vector3(-0.030, 0.025, 0.000)))
+		_:
+			m.poner(Molde.tubo([[-0.030, 0.028, 0.028], [0.030, 0.028, 0.028]], 2.0, 14), Colores.tela(Color("e9e4d4"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), mano + Vector3(-0.030, 0.0, -0.020)))
+	m.en(_brazos_usa)
 
 ## En el banco, con un palo largo y un malvavisco en la punta. `position` queda a la altura del asiento.
 func sentar() -> MeshInstance3D:
@@ -895,6 +927,18 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 	if _culata != null:
 		_culata.visible = arma != &"pistola"
 	_cuello.visible = not sin_cabeza
+	if _brazos_usa != null:
+		var se_ve := usando > 0.02 and not sin_cabeza and not _posado
+		_brazos_usa.visible = se_ve
+		if se_ve:
+			var va := 0.5 + 0.5 * sin(_reposo * 5.0)
+			var a_la_boca := _usa in [&"lata", &"racion", &"bocado"]
+			_brazos_usa.rotation.x = inclinar * 0.6 - lerpf(0.85, 0.32 * va if a_la_boca else 0.05 * va, smoothstep(0.0, 1.0, usando)) * 0.9
+			for parte: Node3D in [_brazos, _rifle_manos, _aparato]:
+				parte.visible = false
+			_rifle_espalda.visible = not _posado
+			for brazos: Node3D in _de_apoyo.values():
+				brazos.visible = false
 	if sin_cabeza:
 		for parte: Node3D in [_brazos, _rifle_manos, _rifle_espalda, _aparato, _colgada]:
 			if parte != null:

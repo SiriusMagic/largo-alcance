@@ -25,7 +25,7 @@ func esperar(segundos: float) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -58,7 +58,7 @@ func correr() -> void:
 			"heridas": await heridas()
 			"casas": await casas()
 			"selva": await selva()
-			"mover", "deposito", "salida", "francotirar", "marcar", "equipo": await Diecisiete.new(self).call(parte)
+			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama": await Diecisiete.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -2191,6 +2191,7 @@ func heridas() -> void:
 	v.usar(&"venda", &"torax")
 	revisar(is_equal_approx(v.zonas[&"torax"], 70.0), "la venda cura 30 puntos donde la pones")
 	v.usar(&"kit_medico")
+	v.terminar_cura()
 	revisar(v.salud > 99.9, "el kit médico cura todo")
 	revisar(v.herir(80.0, &"cabeza"), "la cabeza sin puntos te tumba")
 	await _salida_con(&"despejar")

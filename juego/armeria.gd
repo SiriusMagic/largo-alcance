@@ -171,13 +171,22 @@ const EQUIPO := {
 	&"shemagh": {"nombre": "Pañuelo shemagh", "categoria": &"chaleco", "kilos": 0.16, "w": 1, "h": 1, "ranura": &"cara", "hace_ver": "Para la arena y el polvo, y abriga de noche", "precio": 40},
 	&"granada": {"nombre": "Granada", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 1, "max": 3, "hace_ver": "Estalla a los 4 segundos: 6 m a la redonda", "precio": 85},
 	&"notas": {"nombre": "Notas de campo", "categoria": &"tactico", "kilos": 0.03, "w": 1, "h": 1, "max": 3, "hace": "Marca a los enemigos a menos de 900 m", "precio": 60},
-	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "grupo": &"medicinas", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "precio": 14},
-	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "precio": 26},
-	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "grupo": &"kits", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "+160 puntos, corta el sangrado y limpia heridas", "precio": 320},
+	&"analgesico": {"nombre": "Analgésicos", "categoria": &"medicina", "grupo": &"medicinas", "kilos": 0.02, "w": 1, "h": 1, "max": 6, "hace": "10 minutos sin cojear", "tarda": 3.2, "precio": 14},
+	&"desinfectante": {"nombre": "Desinfectante", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.12, "w": 1, "h": 1, "max": 3, "hace": "Limpia las heridas", "tarda": 2.6, "precio": 26},
+	&"primeros_auxilios": {"nombre": "Kit de primeros auxilios", "categoria": &"medicina", "grupo": &"kits", "kilos": 0.55, "w": 2, "h": 1, "max": 1, "hace": "160 puntos a 40 por segundo, corta todo sangrado y limpia heridas", "tarda": 4.0, "cura": 40.0, "precio": 320},
+	&"antibiotico": {"nombre": "Antibióticos", "categoria": &"medicina", "grupo": &"medicinas", "kilos": 0.03, "w": 1, "h": 1, "max": 4, "hace": "Limpia la herida infectada y el estómago", "pide": "−8 de agua", "tarda": 3.2, "precio": 58},
+	&"sales": {"nombre": "Sales de rehidratación", "categoria": &"medicina", "grupo": &"medicinas", "kilos": 0.30, "w": 1, "h": 1, "max": 3, "hace": "+22 de agua y calma el estómago", "tarda": 3.4, "precio": 24},
+	&"gasa": {"nombre": "Gasa hemostática", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.06, "w": 1, "h": 1, "max": 3, "hace": "Corta cualquier sangrado, también en el tronco. No cura puntos", "tarda": 3.6, "precio": 95},
+	&"ferula": {"nombre": "Férula moldeable", "categoria": &"medicina", "grupo": &"lesiones", "kilos": 0.14, "w": 1, "h": 2, "max": 1, "hace": "Quita la torcedura y +40 en un brazo o una pierna", "tarda": 4.2, "precio": 110},
+	&"botiquin_chico": {"nombre": "Botiquín de bolsillo", "categoria": &"medicina", "grupo": &"kits", "kilos": 0.16, "w": 1, "h": 1, "max": 2, "usos": true, "hace": "40 puntos a 20 por segundo", "tarda": 2.8, "cura": 20.0, "precio": 88},
+	&"inyector_fuerza": {"nombre": "Inyector de esfuerzo", "categoria": &"medicina", "grupo": &"farmacos", "kilos": 0.04, "w": 1, "h": 1, "max": 3, "hace": "+10 kg de límite por 300 s", "pide": "−15 de energía", "tarda": 2.2, "precio": 240},
+	&"inyector_aliento": {"nombre": "Inyector de aliento", "categoria": &"medicina", "grupo": &"farmacos", "kilos": 0.04, "w": 1, "h": 1, "max": 3, "hace": "Las piernas y el aire se recuperan al doble por 240 s", "pide": "−12 de agua", "tarda": 2.2, "precio": 210},
+	&"inyector_pulso": {"nombre": "Inyector de calma", "categoria": &"medicina", "grupo": &"farmacos", "kilos": 0.04, "w": 1, "h": 1, "max": 3, "hace": "Baja el pulso por 180 s", "pide": "−10 de energía", "tarda": 2.2, "precio": 260},
+	&"inyector_coagulante": {"nombre": "Inyector coagulante", "categoria": &"medicina", "grupo": &"farmacos", "kilos": 0.04, "w": 1, "h": 1, "max": 3, "hace": "Corta todo el sangrado de una vez", "pide": "−10 de agua", "tarda": 2.0, "precio": 190},
 	&"purificador": {"nombre": "Filtro purificador", "categoria": &"comida", "kilos": 0.10, "w": 1, "h": 1, "max": 1, "hace": "Limpia el agua que recoges. Dura 25 envases", "precio": 85},
-	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Descansar 1 hora (+30 %). Hace falta el saco", "precio": 70},
-	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Descansar 1 hora (+40 %). Hace falta el saco", "precio": 260},
-	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Sin él no puedes dormir. Descansar 1 hora (+35 %)", "precio": 340},
+	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +45 %", "precio": 70},
+	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +55 %", "precio": 260},
+	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Sin él no puedes dormir. Tendido en el suelo, 1 hora da +35 %", "precio": 340},
 }
 
 ## Comida y agua: cuánto suben. `queda`: el envase que deja. `sucia`: hay que purificarla o enferma.
@@ -901,6 +910,45 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 			for k in 3:
 				m.poner(Molde.tubo([[-0.12, 0.05, 0.05], [-0.08, 0.10, 0.10], [0.08, 0.10, 0.10], [0.12, 0.05, 0.05]], 2.0, 12), rojo if k == 1 else blanco, Transform3D(Basis(Vector3.BACK, 1.2 + k), Vector3(0.66 + k * 0.13, -0.70, 0.30 - k * 0.22)))
 			return Vector3(14, -20, 0)
+		&"antibiotico":
+			m.poner(Molde.bloque(Vector3(1.30, 1.70, 0.16), 6.0), Colores.liso(Color("aeb6ba"), 0.35, 0.5))
+			for i in 2:
+				for k in 4:
+					m.poner(Molde.tubo([[-0.10, 0.12, 0.08], [-0.05, 0.19, 0.12], [0.05, 0.19, 0.12], [0.10, 0.12, 0.08]], 2.2, 16), Colores.liso(Color("3f7f8f"), 0.4) if i == 0 else blanco, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.32 + i * 0.64, -0.60 + k * 0.40, 0.12)))
+			return Vector3(12, -22, 6)
+		&"sales":
+			m.poner(Molde.tubo([[-0.92, 0.32, 0.32], [-0.84, 0.38, 0.38], [0.30, 0.38, 0.38], [0.58, 0.20, 0.20], [0.68, 0.18, 0.18]], 2.0, 26), Colores.liso(Color("f0c878"), 0.2))
+			m.poner(Molde.tubo([[-0.52, 0.388, 0.388], [0.14, 0.388, 0.388]], 2.0, 26), Colores.liso(Color("c8642a"), 0.6))
+			m.poner(Molde.tubo([[-0.26, 0.393, 0.393], [-0.10, 0.393, 0.393]], 2.0, 26), blanco)
+			m.poner(Molde.tubo([[0.66, 0.22, 0.22], [0.88, 0.20, 0.20]], 2.0, 20), blanco)
+			return Vector3(12, -20, 0)
+		&"gasa":
+			m.poner(Molde.bloque(Vector3(1.50, 1.30, 0.22), 5.0), Colores.liso(Color("4d5a46"), 0.5))
+			m.poner(Molde.bloque(Vector3(1.10, 0.50, 0.03), 5.0), blanco, Transform3D(Basis(), Vector3(0, 0.10, 0.12)))
+			m.poner(Molde.bloque(Vector3(0.10, 0.36, 0.02), 5.0), rojo, Transform3D(Basis(), Vector3(0, 0.10, 0.145)))
+			m.poner(Molde.bloque(Vector3(0.36, 0.10, 0.02), 5.0), rojo, Transform3D(Basis(), Vector3(0, 0.10, 0.145)))
+			m.poner(Molde.tubo([[-0.55, 0.16, 0.16], [0.55, 0.16, 0.16]], 2.0, 18), Colores.tela(Color("e9e4d4"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.05, -0.62, 0.22)))
+			return Vector3(14, -20, 0)
+		&"ferula":
+			for x: float in [-0.24, 0.24]:
+				m.poner(Molde.bloque(Vector3(0.36, 2.40, 0.10), 5.0), Colores.liso(Color("3a6ea0"), 0.7), Transform3D(Basis(Vector3.UP, x * 1.4), Vector3(x, 0, 0)))
+			for y: float in [-0.70, 0.70]:
+				m.poner(Molde.bloque(Vector3(1.00, 0.22, 0.24), 5.0), Colores.tela(Color("e9e4d4"), 1.4), Transform3D(Basis(), Vector3(0, y, 0)))
+			return Vector3(10, -24, 8)
+		&"botiquin_chico":
+			m.poner(Molde.bloque(Vector3(1.40, 1.10, 0.46), 7.0), Colores.tela(Color("5a6142"), 1.4))
+			m.poner(Molde.bloque(Vector3(1.42, 0.05, 0.48), 7.0), negro, Transform3D(Basis(), Vector3(0, 0.24, 0)))
+			for tam: Vector3 in [Vector3(0.44, 0.14, 0.03), Vector3(0.14, 0.44, 0.03)]:
+				m.poner(Molde.bloque(tam, 5.0), blanco, Transform3D(Basis(), Vector3(0, -0.12, 0.24)))
+			return Vector3(16, -24, 0)
+		&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante":
+			var tono: Color = {&"inyector_fuerza": Color("c8642a"), &"inyector_aliento": Color("2f7fb0"), &"inyector_pulso": Color("4c8a4a"), &"inyector_coagulante": Color("a8322c")}[id]
+			var lado := Transform3D(Basis(Vector3.BACK, -0.70), Vector3.ZERO)
+			m.poner(Molde.tubo([[-0.62, 0.22, 0.22], [0.66, 0.22, 0.22], [0.72, 0.18, 0.18]], 2.0, 24), blanco, lado)
+			m.poner(Molde.tubo([[-0.34, 0.226, 0.226], [0.40, 0.226, 0.226]], 2.0, 24), Colores.liso(tono, 0.45), lado)
+			m.poner(Molde.tubo([[0.72, 0.13, 0.13], [0.94, 0.13, 0.13]], 2.0, 18), Colores.liso(tono.darkened(0.3), 0.5), lado)
+			m.poner(Molde.tubo([[-1.00, 0.17, 0.17], [-0.60, 0.235, 0.235]], 2.0, 20), Colores.liso(Color("d8d4c6"), 0.5), lado)
+			return Vector3(12, -20, 0)
 		&"desinfectante":
 			m.poner(Molde.tubo([[-0.9, 0.44, 0.32], [-0.82, 0.48, 0.35], [0.30, 0.48, 0.35], [0.52, 0.18, 0.16], [0.66, 0.16, 0.16]], 2.6, 24), Colores.liso(Color("6fa3b8"), 0.3))
 			m.poner(Molde.tubo([[-0.60, 0.487, 0.357], [0.10, 0.487, 0.357]], 2.6, 24), blanco)

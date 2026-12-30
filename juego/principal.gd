@@ -38,6 +38,10 @@ var tirados: Array[Objeto] = []      ## cargadores que dejaste caer en esta sali
 var energia := Energia.new()
 var fauna: Fauna
 var trato: Companero            ## con quién te pasas cosas
+var _uso := {}                   ## {falta, tarda, texto, hacer}: lo que están haciendo las manos
+var tendido: Tendido = null      ## la cama en el suelo, si hay una
+var _sueno := -1.0               ## segundos que lleva durmiendo, o -1
+var _noche := ColorRect.new()    ## lo negro de cerrar los ojos
 var _pase := {}                  ## {falta, hacer}: el traspaso en marcha
 var _panel_afuera: Node3D
 var _minutos := 0.0
@@ -220,7 +224,7 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "lluvia", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -1209,6 +1213,9 @@ func _physics_process(delta: float) -> void:
 	_cuidar_cerrojo(delta)
 	_revisar(delta)
 	_avanzar_pase(delta)
+	_avanzar_uso(delta)
+	_cuidar_la_cama(delta)
+	inventario.de_mas = 10.0 if vida.fuerza > 0.0 else 0.0
 	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position)
 	hud.revisando = revisado / TARDA_REVISAR if revisando != null else -1.0
 	recarga = maxf(0.0, recarga - delta)
@@ -1391,6 +1398,168 @@ func pasar_cosas(texto: String, hacer: Callable) -> void:
 	sonar(&"recarga_corta", -14.0, 0.65)
 
 
+## Usar algo con las manos: se ve el gesto y sirve al terminar. Verdadero si empezó, o si se usó de una vez.
+func consumir(o: Objeto, zona := &"") -> bool:
+	if o.seccion() == &"descanso" and o.id != &"manta" and not en_base:
+		return tender(o)
+	var dura := Gesto.dura(o.id)
+	if en_base or dura <= 0.0:
+		usar(o, zona)
+		return ultimo_uso
+	if not _uso.is_empty() or not _pase.is_empty():
+		hud.avisar("Termina lo que estás haciendo", Hud.AMBAR, 1.5)
+		return false
+	var que := vida.probar(o.id, zona)
+	ultimo_uso = que[0]
+	if not que[0]:
+		hud.avisar(que[1], Hud.LETRA, 2.5)
+		sonar(&"clic", -10.0, 0.8)
+		return false
+	return _hacer_gesto(o.id, func() -> void:
+		if inventario.contenedor_de(o) != null:
+			usar(o, zona))
+
+
+func _hacer_gesto(id: StringName, hacer: Callable) -> bool:
+	if jugador.con_lente():
+		_cambiar_vista(Jugador.Vista.VALLE)
+	_bajar_visor()
+	jugador.apuntando = false
+	hud.carrera = false
+	var g := jugador.en_mano.gesto
+	g.sonar = sonar
+	g.empezar(id)
+	_uso = {"falta": Gesto.dura(id), "tarda": Gesto.dura(id), "texto": Gesto.DICE[g.forma], "hacer": hacer}
+	jugador.gesto_afuera(g.forma)
+	return true
+
+
+func _soltar_lo_de_las_manos() -> bool:
+	var tenia := usando()
+	dejar_uso()
+	return tenia
+
+
+func usando() -> bool:
+	return not _uso.is_empty()
+
+
+## Apuntar, disparar o echar a correr lo corta, y no se gasta nada.
+func dejar_uso(texto := "Lo dejaste a medias") -> void:
+	if _uso.is_empty():
+		return
+	_uso = {}
+	jugador.en_mano.gesto.parar()
+	jugador.gesto_afuera(&"")
+	if tendido != null and tendido.abierto < 1.0:
+		tendido.queue_free()
+		tendido = null
+	if texto != "":
+		hud.avisar(texto, Hud.AMBAR, 2.0)
+
+
+func _avanzar_uso(delta: float) -> void:
+	if _uso.is_empty():
+		return
+	if jugador.con_lente() or jugador.apuntando or recargando > 0.0 or hud.carrera or en_escena() or hud.hoja == &"abatido":
+		dejar_uso()
+		return
+	jugador.en_mano.gesto.avanzar(delta)
+	_uso.falta -= delta
+	hud.pase = _uso
+	if tendido != null and tendido.abierto < 1.0:
+		tendido.abierto = clampf(1.0 - ((_uso.falta as float) - 0.3) / ((_uso.tarda as float) - 0.6), 0.0, 0.999)
+	if _uso.falta <= 0.0:
+		var hacer: Callable = _uso.hacer
+		_uso = {}
+		hud.pase = {}
+		jugador.en_mano.gesto.parar()
+		jugador.gesto_afuera(&"")
+		hacer.call()
+
+
+# --- La cama en el suelo ---------------------------------------------------------------
+
+## Desenrolla delante de ti la colchoneta y el saco. Se queda ahí hasta que la recoges o te vas.
+func tender(o: Objeto) -> bool:
+	ultimo_uso = false
+	if not tiene_saco():
+		hud.avisar("Para dormir necesitas un saco de dormir", Hud.AMBAR, 3.0)
+		return false
+	if tendido != null:
+		hud.avisar("Ya está tendida", Hud.AMBAR, 2.0)
+		return false
+	if not _uso.is_empty() or not jugador.is_on_floor():
+		return false
+	var hacia := Basis(Vector3.UP, jugador.guinada)
+	var pie := jugador.global_position + hacia * Vector3(0, 0, -0.75)
+	var punta := pie + hacia * Vector3(0, 0, -Tendido.LARGO)
+	var piso := func(p: Vector3) -> float: return _piso_en(p)
+	pie.y = piso.call(pie)
+	punta.y = piso.call(punta)
+	var fondo := (pie - punta).normalized()
+	var ancho := hacia.x
+	ancho.y = ((piso.call(pie + hacia.x * 0.3) as float) - (piso.call(pie - hacia.x * 0.3) as float)) / 0.6
+	if absf(pie.y - punta.y) > 0.75 or absf(ancho.y) > 0.5 or absf(pie.y - jugador.global_position.y) > 0.8:
+		hud.avisar("Aquí no: busca un sitio más plano", Hud.AMBAR, 2.5)
+		return false
+	var lleva: Array[Objeto] = []
+	for x in inventario.a_mano():
+		if x.id == o.id and o.id != &"saco" or x.id == &"saco":
+			if not lleva.any(func(y: Objeto) -> bool: return y.id == x.id):
+				lleva.append(x)
+	lleva.sort_custom(func(a: Objeto, b: Objeto) -> bool: return a.id != &"saco" and b.id == &"saco")
+	tendido = Tendido.new(lleva)
+	add_child(tendido)
+	var arriba := fondo.cross(ancho.normalized()).normalized()
+	tendido.global_transform = Transform3D(Basis(arriba.cross(fondo).normalized(), arriba, fondo), pie.lerp(punta, 0.0) + arriba * 0.015)
+	ultimo_uso = true
+	return _hacer_gesto(&"tender", func() -> void:
+		tendido.abierto = 1.0
+		hud.avisar("Cama tendida. %s" % ("Acércate para dormir" if vida.descanso < 95.0 else "Todavía no tienes sueño"), Hud.LETRA, 3.0))
+
+
+func _piso_en(p: Vector3) -> float:
+	var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p - Vector3(0, 2.0, 0), 1))
+	return mundo.altura(p.x, p.z) if toca.is_empty() else (toca.position as Vector3).y
+
+
+func recoger_cama() -> void:
+	if tendido == null or _sueno >= 0.0:
+		return
+	tendido.queue_free()
+	tendido = null
+	sonar(&"tender", -8.0, 1.25)
+	hud.avisar("Cama recogida", Hud.LETRA, 2.0)
+
+
+func cama_cerca() -> bool:
+	return tendido != null and tendido.abierto >= 1.0 and tendido.medio().distance_to(jugador.global_position) < 2.4
+
+
+func _cuidar_la_cama(delta: float) -> void:
+	if tendido != null and _sueno < 0.0 and _uso.is_empty():
+		if tendido.medio().distance_to(jugador.global_position) > 12.0 or not tendido.cosas.all(func(o: Objeto) -> bool: return inventario.contenedor_de(o) != null):
+			recoger_cama()
+	if _sueno < 0.0:
+		return
+	if _noche.get_parent() == null:
+		_noche.color = Color.BLACK
+		_noche.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_noche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$Pantalla.add_child(_noche)
+	var antes := _sueno
+	_sueno += delta
+	_noche.modulate.a = smoothstep(0.9, 1.9, _sueno) * (1.0 - smoothstep(2.9, 3.9, _sueno))
+	if tendido != null:
+		jugador.global_position = tendido.to_global(Vector3(0, 0.14, -Tendido.LARGO * 0.42))
+		jugador.velocity = Vector3.ZERO
+	if antes < 2.2 and _sueno >= 2.2:
+		_dormir_una_hora(35.0 if tendido == null else tendido.da())
+	if _sueno > 4.0:
+		_sueno = -1.0
+
+
 func _avanzar_pase(delta: float) -> void:
 	if trato != null and (not trato.en_forma() or trato.global_position.distance_to(jugador.global_position) > 4.5 or jugador.con_lente()):
 		trato = null
@@ -1511,7 +1680,7 @@ func hay_agua_cerca() -> bool:
 func usar_rapido() -> void:
 	for o in inventario.todo():
 		if o.id == inventario.rapido and not o.plegado:
-			usar(o)
+			consumir(o)
 			return
 	hud.avisar("Ya no te queda. Toca ▲ para elegir otra cosa")
 
@@ -1594,7 +1763,7 @@ func tiene_saco() -> bool:
 ## Una hora en la cama: descansas y entras en calor. Nadie cerca ni buscándote.
 func puede_acostarse() -> bool:
 	var b: Inventario.Bulto = hud.bulto_cerca
-	return b != null and b.mueble == &"cama" and vida.descanso < 95.0 and patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 20.0 and g.global_position.distance_to(jugador.global_position) > 45.0))
+	return ((b != null and b.mueble == &"cama") or cama_cerca()) and _sueno < 0.0 and vida.descanso < 95.0 and patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 20.0 and g.global_position.distance_to(jugador.global_position) > 45.0))
 
 
 func descansar_en_cama() -> void:
@@ -1603,9 +1772,22 @@ func descansar_en_cama() -> void:
 	if not tiene_saco():
 		hud.avisar("Para dormir necesitas un saco de dormir: está en SUMINISTROS", Hud.AMBAR, 3.5)
 		return
+	if cama_cerca():
+		# Se acuesta donde la tendió, cierra los ojos y pasa la hora
+		dejar_uso("")
+		hud.soltar_todo()
+		jugador.postura = Jugador.Postura.ACOSTADO
+		jugador.guinada = tendido.global_rotation.y
+		_sueno = 0.0
+		sonar(&"roce", -10.0, 0.8)
+		return
+	_dormir_una_hora(35.0)
+
+
+func _dormir_una_hora(da: float) -> void:
 	campana.minutos += 60
 	clima.falta = maxf(1.0, clima.falta - 300.0)
-	vida.descanso = minf(100.0, vida.descanso + 35.0)
+	vida.descanso = minf(100.0, vida.descanso + da)
 	vida.piernas = 100.0
 	vida.temperatura = lerpf(vida.temperatura, 36.7, 0.8)
 	vida.humedad *= 0.4
@@ -1925,6 +2107,8 @@ func _al_tocar(id: StringName) -> void:
 			usar_puerta()
 		&"acostarse_cama":
 			descansar_en_cama()
+		&"recoger_cama":
+			recoger_cama()
 		&"rapido":
 			usar_rapido()
 		&"rapido_mas":
@@ -2219,15 +2403,15 @@ func saltar() -> void:
 ## Lo que cura, de lo que más conviene ahora a lo que menos.
 func _para_curarse() -> Array:
 	if vida.sangra.values().has(Supervivencia.Sangra.GRAVE):
-		return [&"torniquete", &"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]
+		return [&"torniquete", &"gasa", &"inyector_coagulante", &"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]
 	if vida.salud > 88.0 or vida.sangra.size() > 0:
-		return [&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"]
-	return [&"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]
+		return [&"venda", &"botiquin_chico", &"botiquin", &"primeros_auxilios", &"kit_medico"]
+	return [&"botiquin", &"botiquin_chico", &"primeros_auxilios", &"kit_medico", &"venda"]
 
 
 func curaciones() -> int:
 	var n := 0
-	for id: StringName in [&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"]:
+	for id: StringName in [&"venda", &"botiquin_chico", &"botiquin", &"primeros_auxilios", &"kit_medico"]:
 		n += inventario.cuantos(id)
 	return n
 
@@ -2237,7 +2421,7 @@ func curar_rapido() -> void:
 	for id: StringName in _para_curarse():
 		for o in inventario.todo():
 			if o.id == id:
-				usar(o)
+				consumir(o)
 				return
 	hud.avisar("No llevas vendas ni botiquín", Hud.AMBAR, 2.5)
 
@@ -2472,7 +2656,7 @@ func _rehacer_tarjeta() -> void:
 func disparar() -> void:
 	if _bajar_visor():
 		return
-	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or limpiando():
+	if recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or limpiando() or _soltar_lo_de_las_manos():
 		return
 	if cargador == 0:
 		sonar(&"vacio", -6.0)
@@ -2653,7 +2837,7 @@ func _fogonazo(rumbo: Vector3) -> void:
 func disparar_apoyo(con_toque: bool) -> void:
 	if not de_mira() and _bajar_visor():
 		return
-	if de_mira() or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando():
+	if de_mira() or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando() or _soltar_lo_de_las_manos():
 		return
 	var datos: Dictionary = datos_arma()
 	var puesta := inventario.cargado(arma)

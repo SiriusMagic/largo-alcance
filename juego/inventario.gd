@@ -183,9 +183,11 @@ func carga() -> float:
 	return kilos() / limite()
 
 
+var de_mas := 0.0                ## kilos de más mientras dura el inyector
+
 ## Cuánto aguantas sin sobrecarga: depende de la mochila.
 func limite() -> float:
-	return LIMITE if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("limite")
+	return (LIMITE if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("limite") as float) + de_mas
 
 
 ## El primer cargador portátil que lleves, o nada.

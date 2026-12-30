@@ -49,6 +49,12 @@ var sucia := 0.0                 ## 0 a 100: heridas sin limpiar, que empeoran
 var estomago := 0.0              ## segundos mal del estómago por agua sin purificar
 var calmante := 0.0              ## segundos sin cojear
 var abrigo := 0.0                ## segundos de abrigo que quedan
+var fuerza := 0.0                ## segundos con más límite de peso
+var aliento := 0.0               ## segundos recuperándose al doble
+var calma := 0.0                 ## segundos con el pulso bajo
+var cura_falta := 0.0            ## puntos que todavía van a entrar
+var cura_ritmo := 0.0            ## puntos por segundo
+var cura_zona := &""
 var aguantando := false
 var ropa_frio := 1.0            ## lo que visten multiplica el frío, el agua que cala y los pasos
 var ropa_moja := 1.0
@@ -78,6 +84,11 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	var llueve: float = ambiente.lluvia
 	humedad = clampf(humedad + delta * (llueve / 420.0 * ropa_moja if abrigo <= 0.0 else 0.0) - delta * (0.0 if llueve > 0.0 else 1.0 / 300.0), 0.0, 1.0)
 	abrigo = maxf(0.0, abrigo - delta)
+	fuerza = maxf(0.0, fuerza - delta)
+	aliento = maxf(0.0, aliento - delta)
+	calma = maxf(0.0, calma - delta)
+	_ir_curando(delta)
+	var doble := 2.0 if aliento > 0.0 else 1.0
 	var frio: float = 0.9 * humedad + 0.035 * ambiente.viento + 0.0009 * maxf(0.0, ambiente.cota - 1400.0) + 0.02 * maxf(0.0, 20.0 - ambiente.grados)
 	frio *= ropa_frio
 	if abrigo > 0.0:
@@ -89,13 +100,13 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		aire = maxf(0.0, aire - delta * 9.0)
 		aguantando = aire > 0.0
 	else:
-		aire = minf(100.0, aire + delta * (14.0 - 12.0 * minf(esfuerzo, 1.0)))
+		aire = minf(100.0, aire + doble * delta * (14.0 - 12.0 * minf(esfuerzo, 1.0)))
 	# Con más del 60 % del límite, las cuestas y la carrera cansan más
 	var pesado := maxf(0.0, carga - 0.6)
 	var cansa := corre * (2.2 + 2.6 * carga + 2.0 * pesado) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * (7.0 + 9.0 * pesado)
 	if ambiente.get("arena", 0.0) > 0.3 and corre > 0.0:
 		cansa *= 1.0 + 0.45 * (ambiente.arena as float)
-	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * (0.5 + descanso / 200.0)), 0.0, 100.0)
+	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * doble * (0.5 + descanso / 200.0)), 0.0, 100.0)
 	torcedura = maxf(0.0, torcedura - delta * 0.03)
 	calmante = maxf(0.0, calmante - delta)
 	if estomago > 0.0:
@@ -108,6 +119,8 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	# Pulso
 	var tranquilo := 60.0 + 5.5 * carga + (0.0 if agua > 25.0 else 12.0) + 10.0 * absf(temperatura - 36.4)
 	var latidos := tranquilo + 95.0 * minf(esfuerzo, 1.1) - (5.0 if aguantando else 0.0)
+	if calma > 0.0:
+		latidos = lerpf(58.0, latidos, 0.62)
 	pulso = lerpf(pulso, latidos, 1.0 - exp(-delta / (4.0 if latidos > pulso else 9.0 + 12.0 * pesado)))
 	fase = fposmod(fase + delta * pulso / 60.0, 1000.0)
 	# Vida: solo baja si algo está muy mal, y vuelve sola si todo está bien
@@ -358,24 +371,21 @@ func usar(cual: StringName, zona := &"") -> Array:
 				return [false, "Es solo para hemorragias graves"]
 			sangra.erase(z)
 			return [true, "%s: hemorragia detenida" % ZONAS[z][0]]
-		&"botiquin", &"primeros_auxilios":
+		&"botiquin_chico", &"botiquin", &"primeros_auxilios":
 			var z := zona if zona != &"" else _la_que_pide(Sangra.GRAVE)
 			if salud > 99.0 and torcedura < 1.0 and sucia < 1.0 and sangra.is_empty():
 				return [false, "No te hace falta"]
-			var puntos := 75.0 if cual == &"botiquin" else 160.0
+			var puntos: float = {&"botiquin_chico": 40.0, &"botiquin": 75.0, &"primeros_auxilios": 160.0}[cual]
+			_curar_de_a_poco(puntos, Objeto.CATALOGO[cual].cura, z)
+			if cual == &"botiquin_chico":
+				return [true, "Curando %s: 40 puntos" % (ZONAS[z][0] as String).to_lower()]
 			sangra.erase(z)
-			puntos = _curar_zona(z, puntos)
-			while puntos > 1.0 and salud < 99.9:
-				var otra := _la_que_pide(Sangra.GRAVE)
-				if zonas[otra] >= (ZONAS[otra][1] as float) - 0.5:
-					break
-				puntos = _curar_zona(otra, puntos)
 			torcedura = 0.0
 			if cual == &"primeros_auxilios":
 				sangra.clear()
 				sucia = 0.0
 				estomago = 0.0
-			return [true, "%s curado: vida al %d %%" % [ZONAS[z][0], roundi(salud)]]
+			return [true, "Curando: %d puntos, primero %s" % [puntos, (ZONAS[z][0] as String).to_lower()]]
 		&"analgesico":
 			if torcedura < 1.0 and salud > 80.0 and pierna_herida() < 0.2 and brazo_herido() < 0.2:
 				return [false, "No te duele nada"]
@@ -389,12 +399,63 @@ func usar(cual: StringName, zona := &"") -> Array:
 		&"kit_medico":
 			if salud > 99.0 and torcedura < 1.0 and sucia < 1.0 and estomago <= 0.0 and sangra.is_empty():
 				return [false, "No te hace falta"]
-			salud = 100.0
+			_curar_de_a_poco(TOTAL, Objeto.CATALOGO[cual].cura, &"")
 			sangra.clear()
 			torcedura = 0.0
 			sucia = 0.0
 			estomago = 0.0
-			return [true, "Curado: vida al %d %%" % roundi(salud)]
+			return [true, "Curando todo"]
+		&"antibiotico":
+			if sucia < 1.0 and estomago <= 0.0:
+				return [false, "No tienes ninguna infección"]
+			sucia = 0.0
+			estomago = 0.0
+			agua = maxf(0.0, agua - 8.0)
+			return [true, "Infección controlada"]
+		&"sales":
+			if agua > 95.0 and estomago <= 0.0:
+				return [false, "No te hace falta"]
+			agua = minf(100.0, agua + 22.0)
+			estomago = 0.0
+			return [true, "Agua: +22 %"]
+		&"gasa":
+			if sangra.is_empty():
+				return [false, "No estás sangrando"]
+			var z := zona if sangra.has(zona) else &""
+			for otra: StringName in sangra:
+				if z == &"" or (zona == &"" and sangra[otra] > sangra[z]):
+					z = otra
+			sangra.erase(z)
+			return [true, "%s: ya no sangra" % ZONAS[z][0]]
+		&"ferula":
+			var peor := &"pierna_izq"
+			for otra: StringName in [&"pierna_der", &"brazo_izq", &"brazo_der"]:
+				if zonas[otra] / (ZONAS[otra][1] as float) < zonas[peor] / (ZONAS[peor][1] as float):
+					peor = otra
+			var z: StringName = zona if String(zona).begins_with("brazo") or String(zona).begins_with("pierna") else peor
+			if torcedura < 1.0 and zonas[z] >= (ZONAS[z][1] as float) - 0.5:
+				return [false, "No tienes nada que entablillar"]
+			torcedura = 0.0
+			_curar_zona(z, 40.0)
+			return [true, "%s con férula: +40" % ZONAS[z][0]]
+		&"inyector_fuerza":
+			fuerza = 300.0
+			descanso = maxf(0.0, descanso - 15.0)
+			return [true, "+10 kg de límite por 300 s"]
+		&"inyector_aliento":
+			aliento = 240.0
+			agua = maxf(0.0, agua - 12.0)
+			return [true, "Te recuperas al doble por 240 s"]
+		&"inyector_pulso":
+			calma = 180.0
+			descanso = maxf(0.0, descanso - 10.0)
+			return [true, "Pulso bajo por 180 s"]
+		&"inyector_coagulante":
+			if sangra.is_empty():
+				return [false, "No estás sangrando"]
+			sangra.clear()
+			agua = maxf(0.0, agua - 10.0)
+			return [true, "Se cortó todo el sangrado"]
 		&"manta":  # Abriga, pero para dormir hace falta el saco
 			temperatura = lerpf(temperatura, 36.6, 0.8)
 			humedad *= 0.5
@@ -411,6 +472,55 @@ func usar(cual: StringName, zona := &"") -> Array:
 			abrigo = 600.0
 			return [false, "Abrigado por 10 minutos"]
 	return [false, "Esto no se usa así"]
+
+
+## Los puntos entran de a poco, a tantos por segundo. Si ya había una cura en marcha, se suma.
+func _curar_de_a_poco(puntos: float, ritmo: float, zona: StringName) -> void:
+	cura_falta += puntos
+	cura_ritmo = maxf(ritmo, cura_ritmo if cura_falta > puntos else 0.0)
+	cura_zona = zona
+
+
+func _ir_curando(delta: float) -> void:
+	if cura_falta <= 0.0:
+		return
+	var toca := minf(cura_falta, cura_ritmo * delta)
+	cura_falta -= toca
+	while toca > 0.01:
+		var z := cura_zona
+		if z == &"" or zonas[z] >= (ZONAS[z][1] as float) - 0.01:
+			cura_zona = &""
+			z = _la_mas_baja()
+		if zonas[z] >= (ZONAS[z][1] as float) - 0.01:
+			cura_falta = 0.0
+			return
+		toca = _curar_zona(z, toca)
+
+
+func _la_mas_baja() -> StringName:
+	var peor := &"torax"
+	for z: StringName in zonas:
+		if zonas[z] / (ZONAS[z][1] as float) < zonas[peor] / (ZONAS[peor][1] as float):
+			peor = z
+	return peor
+
+
+## Lo que falta por entrar, de una vez: en la base no hay que esperar.
+func terminar_cura() -> void:
+	_ir_curando(cura_falta / maxf(cura_ritmo, 0.001) + 1.0)
+
+
+## Qué pasaría al usarlo, sin tocar nada.
+func probar(cual: StringName, zona := &"") -> Array:
+	var como := {}
+	for p: Dictionary in get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "salud":
+			var v: Variant = get(p.name)
+			como[p.name] = (v as Dictionary).duplicate() if v is Dictionary else v
+	var que := usar(cual, zona)
+	for n: String in como:
+		set(n, como[n])
+	return que
 
 
 ## Devuelve los puntos que sobraron.

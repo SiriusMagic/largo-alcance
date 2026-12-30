@@ -929,6 +929,14 @@ func hacer(accion: StringName) -> void:
 				else:
 					o.celda = donde
 		&"usar":
+			if con_gesto(o):
+				# Se ve afuera: la mochila se cierra y las manos hacen lo suyo
+				if juego.consumir(o):
+					elegido = null
+					cerrar()
+				else:
+					avisar(juego.hud.aviso, LETRA)
+				return
 			var antes := o.id
 			if juego.usar(o):
 				elegido = null if not inv.todo().any(func(p: Objeto) -> bool: return p == o) else o
@@ -1669,9 +1677,19 @@ func _dibujar_vida() -> void:
 		_texto_der(males[i][1], p + Vector2(ancho - 10, 0), 24, males[i][2])
 
 
+func con_gesto(o: Objeto) -> bool:
+	return not Principal.en_base and (Gesto.dura(o.id) > 0.0 or (o.seccion() == &"descanso" and o.id != &"manta"))
+
+
 func _usar_remedio(i: int) -> void:
 	var filas := _remedios()
 	if i >= filas.size():
+		return
+	if con_gesto(filas[i][0]):
+		if juego.consumir(filas[i][0], zona):
+			cerrar()
+		else:
+			avisar(juego.hud.aviso, LETRA)
 		return
 	juego.usar(filas[i][0], zona)
 	avisar(juego.hud.aviso, VERDE if juego.ultimo_uso else LETRA)

@@ -328,6 +328,8 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
+	if juego != null and juego.cama_cerca():
+		_poner(&"recoger_cama", Rect2(w * 0.5 + 144, h * 0.775 - 104, 190, 64))
 	if filo_cerca:
 		_poner(&"filo", Rect2(w * 0.64 - 90, h * 0.775 - 38, 180, 76))
 	elif agua_cerca:
@@ -1019,14 +1021,14 @@ func _abajo() -> void:
 		var cual := inventario.rapido
 		var hay := inventario.cuantos(cual)
 		_foto(cual, Rect2(caja.position + Vector2(8, 0) * e, Vector2(caja.size.x - 16 * e, 70 * e)), 1.0 if hay > 0 else 0.3)
-		_texto_max("%s ×%d" % [CORTOS.get(cual, "?"), hay], Vector2(caja.get_center().x, caja.end.y - 16 * e), int(19 * e), LETRA if hay > 0 else Color(LETRA, 0.4), caja.size.x - 8)
+		_texto_max("%s ×%d" % [CORTOS.get(cual, Objeto.CATALOGO[cual].nombre), hay], Vector2(caja.get_center().x, caja.end.y - 16 * e), int(19 * e), LETRA if hay > 0 else Color(LETRA, 0.4), caja.size.x - 8)
 	for id: StringName in _botones:
 		if String(id).begins_with("elegir_"):
 			var opcion := StringName(String(id).trim_prefix("elegir_"))
 			var caja: Rect2 = _botones[id]
 			_panel(caja, opcion == inventario.rapido)
 			_foto(opcion, Rect2(caja.position + Vector2(8, 5), Vector2(58, caja.size.y - 10)))
-			_texto_max_izq("%s ×%d" % [CORTOS.get(opcion, "?"), inventario.cuantos(opcion)], caja.position + Vector2(76, caja.size.y * 0.5), 24, LETRA, caja.size.x - 84)
+			_texto_max_izq("%s ×%d" % [CORTOS.get(opcion, Objeto.CATALOGO[opcion].nombre), inventario.cuantos(opcion)], caja.position + Vector2(76, caja.size.y * 0.5), 24, LETRA, caja.size.x - 84)
 	if _botones.has(&"llenar"):
 		_panel(_botones[&"llenar"], true)
 		Iconos.gota(self, _centro(&"llenar") - Vector2(58, 0), 18, LETRA)
@@ -1049,6 +1051,9 @@ func _abajo() -> void:
 		var con_saco := juego.tiene_saco()
 		_panel(_botones[&"acostarse_cama"], con_saco)
 		_texto("DORMIR 1 HORA" if con_saco else "SIN SACO DE DORMIR", _centro(&"acostarse_cama"), 27 if con_saco else 23, LETRA if con_saco else APAGADO)
+	if _botones.has(&"recoger_cama"):
+		_panel(_botones[&"recoger_cama"])
+		_texto("RECOGER", _centro(&"recoger_cama"), 25, LETRA)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		var que := "REGISTRAR"
@@ -1327,10 +1332,11 @@ func _panel_trato() -> void:
 
 ## Lo que toma un par de segundos: un anillo con su letrero.
 func _anillo_pase() -> void:
-	var c := Vector2(size.x * 0.5, size.y * 0.5 + 130)
+	# Con las manos ocupadas va a un lado, para que se vean
+	var c := Vector2(size.x * 0.65, size.y * 0.40) if pase.has("tarda") else Vector2(size.x * 0.5, size.y * 0.5 + 130)
 	draw_circle(c, 46, Color(0.03, 0.04, 0.05, 0.75))
 	draw_arc(c, 38, 0, TAU, 48, Color(HUESO, 0.3), 7, true)
-	draw_arc(c, 38, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - (pase.falta as float) / Escuadra.TARDA_EL_PASE), 48, AMBAR, 7, true)
+	draw_arc(c, 38, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - (pase.falta as float) / (pase.get("tarda", Escuadra.TARDA_EL_PASE) as float)), 48, AMBAR, 7, true)
 	_texto(pase.texto, c + Vector2(0, 74), 26, LETRA, true)
 
 
@@ -1736,7 +1742,7 @@ func _borde_capsula(encendida: bool) -> StyleBoxFlat:
 	return _estilos[clave]
 
 
-const CORTOS := {&"botella": "Botella", &"snack": "Frutos secos", &"chocolate": "Chocolate", &"galletas": "Galletas", &"carne_seca": "Carne seca", &"lata": "Lata", &"purificador": "Filtro", &"analgesico": "Analgésico", &"desinfectante": "Desinfect.", &"primeros_auxilios": "Primeros aux.", &"botella_sucia": "Sin purificar", &"agua_sucia": "Sin purificar", &"colchoneta": "Colchoneta", &"colchon_inflable": "Colchón", &"saco": "Saco", &"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"pila_aa": "Pilas AA", &"manta": "Manta", &"abrigo": "Abrigo"}
+const CORTOS := {&"botella": "Botella", &"snack": "Frutos secos", &"chocolate": "Chocolate", &"galletas": "Galletas", &"carne_seca": "Carne seca", &"lata": "Lata", &"purificador": "Filtro", &"analgesico": "Analgésico", &"desinfectante": "Desinfect.", &"primeros_auxilios": "Primeros aux.", &"antibiotico": "Antibiótico", &"sales": "Sales", &"gasa": "Gasa", &"ferula": "Férula", &"botiquin_chico": "Botiquín chico", &"inyector_fuerza": "Esfuerzo", &"inyector_aliento": "Aliento", &"inyector_pulso": "Calma", &"inyector_coagulante": "Coagulante", &"botella_sucia": "Sin purificar", &"agua_sucia": "Sin purificar", &"colchoneta": "Colchoneta", &"colchon_inflable": "Colchón", &"saco": "Saco", &"agua": "Agua", &"racion": "Ración", &"barrita": "Barrita", &"botiquin": "Botiquín", &"kit_medico": "Kit médico", &"venda": "Venda", &"torniquete": "Torniquete", &"pila": "Pilas", &"pila_aa": "Pilas AA", &"manta": "Manta", &"abrigo": "Abrigo"}
 
 func _foto(id: StringName, caja: Rect2, luz := 1.0, brillo := 1.0) -> void:
 	var region := fotos.region_de(id)

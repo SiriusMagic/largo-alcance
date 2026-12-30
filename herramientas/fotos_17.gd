@@ -161,3 +161,25 @@ func tienda_mochilas() -> void:
 func ficha_chaleco() -> void:
 	juego.base.articulo = &"blindado_asalto"
 	juego.base.modal = &"ficha"
+
+
+func tienda_farmacos() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.categoria = &"farmacos"
+
+
+func tienda_medicina() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.categoria = &"g_medicina"
+
+
+func ficha_inyector() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.articulo = &"inyector_fuerza"
+	juego.base.modal = &"ficha"
+
+
+func ficha_botiquin() -> void:
+	juego.base.ir(&"suministros")
+	juego.base.articulo = &"botiquin"
+	juego.base.modal = &"ficha"

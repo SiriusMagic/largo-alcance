@@ -30,6 +30,8 @@ Entre salidas estás en la Base de Operaciones: armas el equipo, llenas cargador
 
 Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ninguna es fija: hay siete clases, de fusil de asalto a ametralladora ligera, además de pistolas y cuchillos. Cada chaleco tiene su silueta y su reparto de bolsillos, las mochilas van de 4×5 a 5×7 celdas, y lo que protege se compra nuevo, seminuevo o gastado. Los auriculares oyen pasos a distinta distancia y aíslan más o menos el ruido. Cada cosa lleva dos estrellas: la dorada la pone primero en la tienda y la celeste la enseña en personalización.
 
+Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
+
 ## Abrirlo
 
 1. Instala [Godot 4.7.2](https://godotengine.org/download) (la versión normal, sin .NET).
@@ -64,6 +66,7 @@ Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ni
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |
 | `juego/armas_nuevas.gd`, `juego/prendas.gd` | Los modelos de las armas, chalecos, auriculares y máscaras que llegaron en la 0.17.0 |
+| `juego/gesto.gd`, `juego/tendido.gd` | Las manos al comer, beber y curarse, y la cama en el suelo |
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/ajustes.gd`, `juego/mando.gd` | La configuración y dónde va cada botón |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |

@@ -466,6 +466,7 @@ func hacer(accion: StringName) -> void:
 		&"usar":
 			if juego.usar(o) and o.cantidad <= 0:
 				elegido = null
+			juego.vida.terminar_cura()
 			avisar(juego.hud.aviso, VERDE if juego.ultimo_uso else LETRA)
 		_:
 			super(accion)
@@ -594,6 +595,7 @@ func _usar_de(ids: Array) -> void:
 		for o in _c.deposito.todo() + juego.inventario.todo():
 			if o.id == id:
 				juego.usar(o)
+				juego.vida.terminar_cura()
 				avisar(juego.hud.aviso, VERDE if juego.ultimo_uso else LETRA)
 				return
 	avisar("No te queda nada de eso: pídelo en SUMINISTROS", AMBAR)
@@ -1313,6 +1315,8 @@ func _dato_de_tarjeta(id: StringName) -> String:
 		return "%s • %d balas" % [Armeria.modos(id), o.caben()]
 	if o.es_cargador():
 		return "Lleva %d balas" % o.caben()
+	if d.categoria == &"medicina":
+		return "%s s%s" % [decimal(d.tarda), " • %d por s" % d.cura if d.has("cura") else ""]
 	if d.has("oye"):
 		return "Oye %d m • aísla %d %%" % [roundi(d.oye), roundi((d.aisla as float) * 100)]
 	if d.has("nivel"):
@@ -1381,7 +1385,12 @@ func _ficha_articulo() -> void:
 	if o.tipo_de_caja() != &"":
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
 	elif not o.es_cargador() and (d.has("hace_ver") or d.has("hace")):
-		filas.append(["Sirve para", d.get("hace_ver", d.get("hace"))])
+		filas.append(["Efecto" if d.categoria == &"medicina" else "Sirve para", d.get("hace_ver", d.get("hace"))])
+	if d.categoria == &"medicina":
+		if d.has("pide"):
+			filas.append(["A cambio", d.pide])
+		filas.append(["Tarda", "%s s en usarse" % decimal(d.tarda)])
+		filas.append(["Trae", "%d usos" % d.max if d.get("usos", false) else "1 uso, y se apilan hasta %d" % d.max if d.max > 1 else "1 uso"])
 	if d.get("ranura") == &"cabeza":
 		filas.append(["Nocturna", "Compatible con gafas NVG" if articulo in Inventario.CON_MONTURA else "Sin montura para NVG"])
 	if d.has("limite"):
@@ -1721,7 +1730,7 @@ func _tocar(id: StringName) -> void:
 		&"beber": _usar_de([&"botella", &"agua"])
 		&"tratar":
 			if juego.vida.sangra.values().has(Supervivencia.Sangra.GRAVE):
-				_usar_de([&"torniquete", &"botiquin", &"primeros_auxilios", &"kit_medico"])
+				_usar_de([&"torniquete", &"gasa", &"botiquin", &"primeros_auxilios", &"kit_medico"])
 			elif juego.vida.salud > 88.0:
 				_usar_de([&"venda", &"botiquin", &"primeros_auxilios", &"kit_medico"])
 			else:

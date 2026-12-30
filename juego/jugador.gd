@@ -37,6 +37,7 @@ var encarado := 0.0            ## segundos que el cuerpo sigue a la mirada despu
 var _apunta := 0.0
 
 var _figura := Operador.new()
+var _afuera := &""              ## el gesto que se ve en tercera persona
 var _camara := Camera3D.new()
 var _camara_mira := Camera3D.new()
 var ladeo := 0.0               ## -1 izquierda, 1 derecha
@@ -312,6 +313,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	var desde_dentro := en_primera() and not con_lente()
 	_figura.sin_cabeza = desde_dentro
 	_figura.visible = not con_lente() and not (desde_dentro and _ojos < 0.9)
+	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
 	_figura.animar(plana.length(), delta, postura, _ladeo, mirada)
 	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
@@ -396,3 +398,10 @@ func _camara_en_los_ojos() -> void:
 	_camara.near = 0.05
 	_camara.fov = lerpf(CAMPO_PRIMERA, CAMPO_ENCARADO, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)
+
+
+## En tercera persona basta un gesto simple: la mano a la boca, o sobre el brazo.
+func gesto_afuera(forma: StringName) -> void:
+	_afuera = forma
+	if forma != &"":
+		_figura.tomar(forma)

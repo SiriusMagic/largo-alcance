@@ -695,3 +695,149 @@ func equipo() -> void:
 	var copia := Campana.de_texto(c.a_texto())
 	t.revisar(copia.vitrina == c.vitrina and copia.favoritos == c.favoritos, "las dos se guardan con la partida")
 	inv.almacen = null
+
+
+# --- 9 a 11: usar cosas y medicina -----------------------------------------------------------------
+
+func _campo() -> void:
+	Principal.en_base = false
+	Principal.con_guardias = false
+	Principal.campana = Campana.new()
+	await t._abrir_escena()
+	juego = t.juego
+
+
+func gestos() -> void:
+	await _campo()
+	var inv := juego.inventario
+	var v := juego.vida
+	var g := juego.jugador.en_mano.gesto
+	# Todo lo que se come, se bebe o cura tiene su gesto, y todos corren enteros sin fallar
+	var malos: Array = []
+	for id: StringName in Objeto.CATALOGO:
+		var d: Dictionary = Objeto.CATALOGO[id]
+		var come: bool = Armeria.PROVISIONES.has(id) and (Armeria.PROVISIONES[id].get("agua", 0) > 0 or Armeria.PROVISIONES[id].get("comida", 0) > 0)
+		if not come and d.categoria != &"medicina":
+			continue
+		if Gesto.dura(id) <= 0.0:
+			malos.append("%s sin gesto" % id)
+			continue
+		if d.has("tarda") and not is_equal_approx(d.tarda, Gesto.dura(id)):
+			malos.append("%s dice %s y tarda %s" % [id, d.tarda, Gesto.dura(id)])
+		g.sonar = func(cual: StringName, _v: float, _t: float) -> void:
+			if not juego._voces.has(cual):
+				malos.append("%s sin sonido %s" % [id, cual])
+		g.empezar(id)
+		while g.activo():
+			g.avanzar(0.05)
+	t.revisar(malos.is_empty() and g.get_child_count() == 0, "cada comida, bebida y medicina tiene su gesto y su sonido %s" % [malos])
+	# Una lata: se ve, tarda y al final alimenta
+	v.comida = 40.0
+	inv.mochila.objetos.clear()
+	var lata := Objeto.nuevo(&"lata", 2)
+	inv.guardar(lata)
+	t.revisar(juego.consumir(lata) and juego.usando() and g.forma == &"lata" and lata.cantidad == 2, "empieza a comer y todavía no se gasta")
+	await t.esperar(2.0)
+	t.revisar(g.arriba > 0.9 and juego.jugador._figura.usando > 0.9 and not juego.hud.pase.is_empty(), "las manos arriba, el arma abajo y el anillo andando")
+	t.revisar(not juego.consumir(lata), "no se come dos veces a la vez")
+	await t.esperar(3.8)
+	t.revisar(not juego.usando() and lata.cantidad == 1 and v.comida > 60.0, "al terminar se gasta una y sube la comida (%d)" % v.comida)
+	# Cortarlo no gasta nada
+	v.comida = 40.0
+	juego.consumir(lata)
+	await t.esperar(1.0)
+	juego._al_tocar(&"mira")
+	await t.esperar(0.3)
+	t.revisar(not juego.usando() and lata.cantidad == 1 and v.comida < 41.0, "apuntar lo corta y no gasta nada")
+	juego._al_tocar(&"mira")
+	await t.esperar(0.3)
+	# Desde la mochila: se cierra y se ve afuera
+	v.agua = 40.0
+	var botella := Objeto.nuevo(&"botella")
+	inv.guardar(botella)
+	juego._abrir_mochila(null)
+	juego.pantalla_mochila.elegido = botella
+	juego.pantalla_mochila.hacer(&"usar")
+	t.revisar(not juego.pantalla_mochila.visible and not t.paused and g.forma == &"botella", "USAR cierra la mochila y se ve cómo bebe")
+	await t.esperar(3.8)
+	t.revisar(v.agua > 58.0 and inv.cuantos(&"botella_vacia") == 1, "bebió y queda el envase")
+	# Lo que no hace falta no empieza
+	v.sangra.clear()
+	var torniquete := Objeto.nuevo(&"torniquete")
+	inv.guardar(torniquete)
+	t.revisar(not juego.consumir(torniquete) and not juego.usando() and torniquete.cantidad == 1, "lo que no hace falta no empieza: «%s»" % juego.hud.aviso)
+	# Botiquín: 30 por segundo
+	for z: StringName in v.zonas:
+		v.zonas[z] = 10.0
+	var suma := func() -> float: return v.zonas.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
+	var botiquin := Objeto.nuevo(&"botiquin", 3)
+	inv.guardar(botiquin)
+	juego.consumir(botiquin)
+	await t.esperar(3.0)
+	t.revisar(absf((suma.call() as float) - 70.0) < 1.0, "el botiquín no cura hasta pasar los 3,2 s")
+	await t.esperar(1.2)
+	var va: float = suma.call()
+	t.revisar(va > 92.0 and va < 106.0, "y luego entra a 30 por segundo (van %d puntos en 1 s)" % roundi(va - 70.0))
+	await t.esperar(2.2)
+	t.revisar(absf((suma.call() as float) - 145.0) < 1.5 and botiquin.cantidad == 2, "75 puntos en total y queda un uso menos")
+	# Inyectables
+	var limite := inv.limite()
+	v.descanso = 80.0
+	inv.guardar(Objeto.nuevo(&"inyector_fuerza"))
+	juego.consumir(inv.todo().filter(func(o: Objeto) -> bool: return o.id == &"inyector_fuerza")[0])
+	await t.esperar(2.5)
+	t.revisar(is_equal_approx(inv.limite(), limite + 10.0) and v.descanso < 65.5 and v.fuerza > 295.0, "el inyector de esfuerzo da 10 kg por 300 s y quita 15 de energía")
+	v.fuerza = 0.01
+	await t.esperar(0.1)
+	t.revisar(is_equal_approx(inv.limite(), limite), "y al pasar, el límite vuelve")
+	v.sangra = {&"torax": Supervivencia.Sangra.GRAVE, &"pierna_izq": Supervivencia.Sangra.LEVE}
+	t.revisar(v.usar(&"gasa")[0] and not v.sangra.has(&"torax") and v.usar(&"inyector_coagulante")[0] and v.sangra.is_empty(), "la gasa corta lo peor, y el coagulante, todo")
+	var antes := var_to_str([v.zonas, v.agua, v.descanso, v.torcedura])
+	v.probar(&"ferula")
+	v.probar(&"sales")
+	t.revisar(antes == var_to_str([v.zonas, v.agua, v.descanso, v.torcedura]), "mirar si sirve no cambia nada")
+
+
+func cama() -> void:
+	await _campo()
+	var inv := juego.inventario
+	var v := juego.vida
+	inv.mochila.objetos.clear()
+	var colchoneta := Objeto.nuevo(&"colchoneta")
+	inv.guardar(colchoneta)
+	v.descanso = 30.0
+	t.revisar(not juego.consumir(colchoneta) and juego.tendido == null and "saco" in juego.hud.aviso, "sin saco no se tiende: «%s»" % juego.hud.aviso)
+	inv.guardar(Objeto.nuevo(&"saco"))
+	var j := juego.jugador
+	j.position = Vector3(0, juego.mundo.altura(0, 1070) + 0.2, 1070)
+	await t.esperar(0.6)
+	for k in 12:                        # la prueba no depende de lo que haya delante
+		j.guinada = k * TAU / 12.0
+		if juego.consumir(colchoneta):
+			break
+	t.revisar(juego.usando() and juego.tendido != null and juego.tendido.cosas.size() == 2, "la desenrolla delante, con el saco encima «%s»" % juego.hud.aviso)
+	await t.esperar(1.4)
+	t.revisar(juego.tendido.abierto > 0.2 and juego.tendido.abierto < 0.9 and not juego.puede_acostarse(), "se ve abrirse y todavía no se puede dormir (%.2f)" % juego.tendido.abierto)
+	await t.esperar(1.8)
+	juego.hud._ubicar_botones()
+	t.revisar(juego.tendido.abierto >= 1.0 and juego.hud._botones.has(&"acostarse_cama") and juego.hud._botones.has(&"recoger_cama"), "tendida: salen DORMIR y RECOGER")
+	t.revisar(inv.cuantos(&"colchoneta") == 1 and inv.cuantos(&"saco") == 1, "y las dos siguen siendo tuyas")
+	var hora := Principal.campana.minutos
+	juego._al_tocar(&"acostarse_cama")
+	await t.esperar(1.0)
+	t.revisar(j.postura == Jugador.Postura.ACOSTADO and j.global_position.distance_to(juego.tendido.medio()) < 0.8 and Principal.campana.minutos < hora + 20, "se acuesta encima (%s, %.2f m, %d min)" % [j.postura, j.global_position.distance_to(juego.tendido.medio()), Principal.campana.minutos - hora])
+	await t.esperar(3.4)
+	t.revisar(Principal.campana.minutos >= hora + 60 and v.descanso > 74.0 and juego._sueno < 0.0 and juego._noche.modulate.a < 0.01, "pasa una hora, descansa 45 y abre los ojos (%d)" % v.descanso)
+	juego._al_tocar(&"recoger_cama")
+	await t.esperar(0.1)
+	t.revisar(juego.tendido == null and inv.cuantos(&"colchoneta") == 1, "la recoge")
+	# Si te vas lejos, se recoge sola
+	v.descanso = 30.0
+	for k in 12:
+		j.guinada = k * TAU / 12.0
+		if juego.consumir(colchoneta):
+			break
+	await t.esperar(3.2)
+	j.position += Vector3(20, 6, 0)
+	await t.esperar(0.2)
+	t.revisar(juego.tendido == null and inv.cuantos(&"saco") == 1, "y si te alejas, viene contigo")
