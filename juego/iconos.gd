@@ -785,3 +785,10 @@ static func bateria(d: CanvasItem, c: Vector2, t: float, color: Color, cuanto: f
 	d.draw_rect(Rect2(c - Vector2(t, t * 0.55), Vector2(t * 1.86, t * 1.10)), color, false, t * 0.13)
 	d.draw_rect(Rect2(c + Vector2(t * 0.92, -t * 0.22), Vector2(t * 0.14, t * 0.44)), color)
 	d.draw_rect(Rect2(c - Vector2(t * 0.82, t * 0.37), Vector2(t * 1.50 * clampf(cuanto, 0.0, 1.0), t * 0.74)), color)
+
+
+## Una puerta con la flecha hacia afuera.
+static func puerta(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_polyline(PackedVector2Array([c + Vector2(0.10, -0.42) * t, c + Vector2(0.10, -0.85) * t, c + Vector2(-0.85, -0.85) * t, c + Vector2(-0.85, 0.85) * t, c + Vector2(0.10, 0.85) * t, c + Vector2(0.10, 0.42) * t]), color, t * 0.24)
+	d.draw_line(c + Vector2(-0.35, 0) * t, c + Vector2(0.62, 0) * t, color, t * 0.26)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(0.48, -0.46) * t, c + Vector2(1.02, 0) * t, c + Vector2(0.48, 0.46) * t]), color)

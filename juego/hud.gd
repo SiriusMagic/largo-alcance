@@ -431,18 +431,19 @@ func opciones_rapidas() -> Array[StringName]:
 	return lista
 
 
-const MENU: Array = [[&"seguir", "CONTINUAR"], [&"lluvia", "LLUVIA"], [&"sonido", "SONIDO"], [&"config", "CONFIGURACIÓN"], [&"editor", "AJUSTAR BOTONES"], [&"guardias", "TALIBANES"], [&"reiniciar", "EMPEZAR DE NUEVO"], [&"a_la_base", "VOLVER A LA BASE"]]
+## La pausa: cuatro botones redondos en fila, y abajo, más chico, lo que cambia la partida.
+const MENU: Array = [[&"armamento", "ARMAMENTO"], [&"config", "CONFIGURACIÓN"], [&"dejar", "SALIR"], [&"seguir", "REANUDAR"]]
+const MENU_CHICO: Array = [[&"lluvia", "CIELO"], [&"sonido", "SONIDO"], [&"guardias", "TALIBANES"], [&"reiniciar", "EMPEZAR DE NUEVO"]]
 
 func _marco_hoja() -> Rect2:
-	var medida := Vector2(620, 640) if hoja == &"abatido" else (Vector2(1560, 890) if hoja == &"config" else Vector2(620, 940))
+	if hoja == &"menu":
+		return Rect2(Vector2.ZERO, size)
+	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(760, 430)
 	return Rect2((size - medida) * 0.5, medida)
 
 
 func _ubicar_hoja() -> void:
 	var marco := _marco_hoja()
-	if hoja == &"config":
-		_ubicar_config()
-		return
 	if hoja == &"editor":
 		_ubicar_editor()
 		return
@@ -451,8 +452,16 @@ func _ubicar_hoja() -> void:
 		_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 508), Vector2(520, 100))
 		return
+	if hoja == &"dejar":
+		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(40, 290), Vector2(330, 100))
+		_botones[&"menu"] = Rect2(marco.position + Vector2(390, 290), Vector2(330, 100))
+		return
+	var u := size.y / 1080.0
 	for i in MENU.size():
-		_botones[MENU[i][0]] = Rect2(marco.position + Vector2(50, 112 + i * 101), Vector2(marco.size.x - 100, 88))
+		_botones[MENU[i][0]] = Rect2(Vector2(size.x * 0.5 + (i - 1.5) * 338.0 * u, size.y * 0.5) - Vector2(100, 78) * u, Vector2(200, 206) * u)
+	var x := size.x * 0.5 - (MENU_CHICO.size() * 318.0 - 18.0) * 0.5 * u
+	for i in MENU_CHICO.size():
+		_botones[MENU_CHICO[i][0]] = Rect2(x + i * 318.0 * u, size.y - _margen.y - 78 * u, 300 * u, 62 * u)
 
 
 func _input(evento: InputEvent) -> void:
@@ -491,8 +500,6 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 		if id in FLECHAS:
 			mantenido = id
 		boton.emit(id)
-		if id == &"cfg_sens":
-			_deslizar_sensibilidad(donde.x)
 		return
 	eligiendo = false
 	var del_joystick := donde.x < size.x * 0.42 if palanca_base().x < size.x * 0.5 else donde.x > size.x * 0.58
@@ -522,12 +529,6 @@ func _boton_en(donde: Vector2) -> StringName:
 	return &""
 
 
-func _deslizar_sensibilidad(x: float) -> void:
-	var barra: Rect2 = _botones.get(&"cfg_sens", Rect2())
-	if barra.has_area():
-		Ajustes.sensibilidad = clampi(roundi((x - barra.position.x - 18) / (barra.size.x - 36) * 100.0), 1, 100)
-
-
 func _holgura(id: StringName) -> float:
 	return 3.0 if id in FLECHAS or String(id).begins_with("r") or String(id).begins_with("elegir") or id == &"mochila" else 10.0
 
@@ -555,7 +556,7 @@ func _levantar_dedo(dedo: int) -> void:
 		palanca = Vector2.ZERO
 	elif que == mantenido:
 		mantenido = &""
-	if que == &"ed_mover" or que == &"cfg_sens":
+	if que == &"ed_mover":
 		return
 	if que in SE_MANTIENEN:
 		soltado.emit(que)
@@ -691,7 +692,7 @@ func _dibujar_valle() -> void:
 	match hoja:
 		&"menu": _hoja_menu()
 		&"abatido": _hoja_abatido()
-		&"config": _hoja_config()
+		&"dejar": _hoja_dejar()
 		&"editor": _dibujar_editor()
 
 
@@ -1072,68 +1073,6 @@ func _abajo() -> void:
 			_texto("?", c, 40, LETRA)
 
 
-# --- CONFIGURACIÓN --------------------------------------------------------------
-
-func _filas_config() -> Array:
-	var filas: Array = [[&"cfg_apuntar", "Botón MIRA", Ajustes.MODOS[Ajustes.apuntar]]]
-	for t: Array in Ajustes.TIPOS:
-		filas.append([StringName("cfg_tiro_" + t[0]), "Disparo: " + (t[1] as String).to_lower(), "APUNTA SOLO" if Ajustes.al_tiro.get(t[0], false) else "DE CADERA"])
-	filas.append([&"cfg_fps", "Límite de FPS", str(Ajustes.fps)])
-	filas.append([&"cfg_sens", "Sensibilidad", str(Ajustes.sensibilidad)])
-	filas.append([&"cfg_zoom", "Sensibilidad según el zoom", "SÍ" if Ajustes.seguir_zoom else "NO"])
-	filas.append([&"cfg_giro", "Giroscopio", "SÍ" if Ajustes.giroscopio else "NO"])
-	filas.append([&"cfg_carrera", "Correr con el joystick a fondo", "SÍ" if Ajustes.auto_carrera else "NO"])
-	filas.append([&"cfg_suelo", "Correr desde el suelo", "SÍ" if Ajustes.carrera_suelo else "NO"])
-	filas.append([&"cfg_acostarse", "Ocultar botón ACOSTARSE", "SÍ" if Ajustes.sin_acostarse else "NO"])
-	filas.append([&"cfg_graficos", "Gráficos", Ajustes.GRAFICOS[Ajustes.graficos][0]])
-	return filas
-
-
-func _ubicar_config() -> void:
-	var marco := _marco_hoja()
-	var filas := _filas_config()
-	var ancho := (marco.size.x - 100) * 0.5
-	for i in filas.size():
-		var caja := Rect2(marco.position + Vector2(40 + (i / 7) * (ancho + 20), 104 + (i % 7) * 92), Vector2(ancho, 80))
-		if filas[i][0] == &"cfg_sens":
-			_botones[&"cfg_sens_menos"] = Rect2(caja.end.x - 400, caja.position.y + 6, 72, 68)
-			_botones[&"cfg_sens_mas"] = Rect2(caja.end.x - 78, caja.position.y + 6, 72, 68)
-			_botones[&"cfg_sens"] = Rect2(caja.end.x - 322, caja.position.y + 6, 238, 68)
-		else:
-			_botones[filas[i][0]] = caja
-	_botones[&"editor"] = Rect2(marco.position + Vector2(40, marco.size.y - 112), Vector2(ancho, 84))
-	_botones[&"cfg_volver"] = Rect2(marco.position + Vector2(60 + ancho, marco.size.y - 112), Vector2(ancho, 84))
-
-
-func _hoja_config() -> void:
-	var marco := _fondo_hoja("CONFIGURACIÓN")
-	if not _botones.has(&"cfg_volver"):
-		return
-	var filas := _filas_config()
-	var ancho := (marco.size.x - 100) * 0.5
-	for i in filas.size():
-		var caja := Rect2(marco.position + Vector2(40 + (i / 7) * (ancho + 20), 104 + (i % 7) * 92), Vector2(ancho, 80))
-		_panel(caja, tocando(filas[i][0]) and filas[i][0] != &"cfg_sens")
-		_texto_en(filas[i][1], caja.position + Vector2(22, 40), 26, LETRA)
-		if filas[i][0] != &"cfg_sens":
-			_texto_der(filas[i][2], Vector2(caja.end.x - 22, caja.get_center().y), 27, DORADO if filas[i][2] != "NO" else APAGADO)
-			continue
-		for par: Array in [[&"cfg_sens_menos", "−"], [&"cfg_sens_mas", "+"]]:
-			_panel(_botones[par[0]], tocando(par[0]))
-			_texto(par[1], _centro(par[0]), 40, LETRA)
-		var barra: Rect2 = _botones[&"cfg_sens"]
-		var y := barra.get_center().y + 14
-		var x0 := barra.position.x + 18
-		var largo := barra.size.x - 36
-		draw_line(Vector2(x0, y), Vector2(x0 + largo, y), Color(1, 1, 1, 0.25), 6)
-		draw_line(Vector2(x0, y), Vector2(x0 + largo * Ajustes.sensibilidad / 100.0, y), DORADO, 6)
-		draw_circle(Vector2(x0 + largo * Ajustes.sensibilidad / 100.0, y), 13, LETRA)
-		_texto(filas[i][2], Vector2(barra.get_center().x, barra.position.y + 17), 24, DORADO)
-	for par: Array in [[&"editor", "AJUSTAR BOTONES"], [&"cfg_volver", "LISTO"]]:
-		_panel(_botones[par[0]], par[0] == &"cfg_volver" or tocando(par[0]))
-		_texto(par[1], _centro(par[0]), 30, LETRA)
-
-
 # --- AJUSTAR BOTONES ------------------------------------------------------------
 
 var elegido := &""                 ## el que se está moviendo
@@ -1152,9 +1091,11 @@ func _ubicar_editor() -> void:
 	var c := Vector2(size.x * 0.5 + 30, size.y * 0.5)
 	_ed[&"ed_menos"] = Rect2(c + Vector2(-290, -40), Vector2(96, 76))
 	_ed[&"ed_mas"] = Rect2(c + Vector2(194, -40), Vector2(96, 76))
-	_ed[&"ed_todo"] = Rect2(c + Vector2(-290, 48), Vector2(184, 72))
-	_ed[&"ed_salir"] = Rect2(c + Vector2(-96, 48), Vector2(184, 72))
-	_ed[&"ed_guardar"] = Rect2(c + Vector2(98, 48), Vector2(192, 72))
+	_ed[&"ed_claro"] = Rect2(c + Vector2(-290, 46), Vector2(96, 76))
+	_ed[&"ed_opaco"] = Rect2(c + Vector2(194, 46), Vector2(96, 76))
+	_ed[&"ed_todo"] = Rect2(c + Vector2(-290, 134), Vector2(184, 72))
+	_ed[&"ed_salir"] = Rect2(c + Vector2(-96, 134), Vector2(184, 72))
+	_ed[&"ed_guardar"] = Rect2(c + Vector2(98, 134), Vector2(192, 72))
 
 
 func _que_hay_en(donde: Vector2) -> StringName:
@@ -1179,6 +1120,9 @@ func _tocar_editor(dedo: int, donde: Vector2) -> void:
 			&"ed_menos", &"ed_mas":
 				if elegido != &"":
 					Mando.agrandar(elegido, 0.1 if id == &"ed_mas" else -0.1, size, _margen)
+			&"ed_claro", &"ed_opaco":
+				if elegido != &"":
+					Mando.aclarar(elegido, 0.1 if id == &"ed_opaco" else -0.1, size, _margen)
 			&"ed_todo":
 				Ajustes.botones = {}
 			&"ed_salir":
@@ -1213,7 +1157,8 @@ func _dibujar_editor() -> void:
 	_panel(marco)
 	_texto_max("ARRASTRA UN BOTÓN PARA MOVERLO" if elegido == &"" else (Mando.SITIOS[elegido][4] as String).to_upper(), marco.position + Vector2(310, 44), 29, DORADO if elegido != &"" else LETRA, 580)
 	_texto("Tamaño %d %%" % roundi(Mando.escala(elegido) * 100.0) if elegido != &"" else "Tócalo para cambiarle el tamaño", marco.position + Vector2(310, 138), 27, LETRA if elegido != &"" else APAGADO)
-	for par: Array in [[&"ed_menos", "−"], [&"ed_mas", "+"], [&"ed_todo", "RESTABLECER"], [&"ed_salir", "CANCELAR"], [&"ed_guardar", "GUARDAR"]]:
+	_texto("Opacidad %d %%" % roundi(Mando.opacidad(elegido) * 100.0) if elegido != &"" else "o qué tan transparente es", marco.position + Vector2(310, 224), 27, LETRA if elegido != &"" else APAGADO)
+	for par: Array in [[&"ed_menos", "−"], [&"ed_mas", "+"], [&"ed_claro", "−"], [&"ed_opaco", "+"], [&"ed_todo", "RESTABLECER"], [&"ed_salir", "CANCELAR"], [&"ed_guardar", "GUARDAR"]]:
 		if _ed.has(par[0]):
 			_panel(_ed[par[0]], par[0] == &"ed_guardar" or tocando(par[0]))
 			_texto(par[1], (_ed[par[0]] as Rect2).get_center(), 46 if (par[1] as String).length() == 1 else 24, LETRA)
@@ -1762,22 +1707,52 @@ func _fondo_hoja(titulo: String) -> Rect2:
 
 
 func _hoja_menu() -> void:
-	_fondo_hoja("PAUSA")
-	for fila: Array in MENU:
-		if not _botones.has(fila[0]):
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.025, 0.66))
+	var u := size.y / 1080.0
+	_titulo("PAUSA", Vector2(size.x * 0.5, _margen.y + 40 * u), int(40 * u), LETRA, true)
+	_texto(Operaciones.LISTA[Principal.campana.operacion].nombre, Vector2(size.x * 0.5, _margen.y + 84 * u), int(25 * u), APAGADO)
+	for i in MENU.size():
+		var id: StringName = MENU[i][0]
+		if not _botones.has(id):
 			return
-		var caja: Rect2 = _botones[fila[0]]
+		var caja: Rect2 = _botones[id]
+		var c := Vector2(caja.get_center().x, caja.position.y + 78 * u)
+		var viva := tocando(id) or id == &"seguir"
+		draw_circle(c, 78 * u, Color(ORO_PAUSA, 0.30) if viva else Color(1, 1, 1, 0.10), true, -1.0, true)
+		draw_circle(c, 66 * u, Color("d08a2e") if viva else Color("e9e4d8"), true, -1.0, true)
+		draw_arc(c, 71 * u, 0, TAU, 64, ORO_PAUSA if viva else Color(1, 1, 1, 0.75), 3 * u, true)
+		var tinta := Color("17191b") if not viva else Color("fff6e6")
+		match id:
+			&"armamento": Iconos.rifle(self, c, 42 * u, tinta)
+			&"config": Iconos.engranaje(self, c, 33 * u, tinta)
+			&"dejar": Iconos.puerta(self, c, 33 * u, tinta)
+			&"seguir": draw_colored_polygon(PackedVector2Array([c + Vector2(-17, -28) * u, c + Vector2(30, 0) * u, c + Vector2(-17, 28) * u]), tinta)
+		_titulo(MENU[i][1], Vector2(c.x, caja.end.y - 20 * u), int(30 * u), Color("f0b456"), true)
+		if i > 0:
+			var x := c.x - 169.0 * u
+			draw_line(Vector2(x, c.y - 40 * u), Vector2(x, c.y + 40 * u), Color(1, 1, 1, 0.55), 2.0 * u)
+	for fila: Array in MENU_CHICO:
 		var texto: String = fila[1]
-		if fila[0] == &"lluvia":
-			texto = "CIELO: %s" % Clima.NOMBRE[clima.cielo]
-		elif fila[0] == &"guardias":
-			texto += ": %s" % ("SÍ" if con_guardias else "NO")
-		elif fila[0] == &"sonido":
-			texto += ": %s" % ("SÍ" if con_sonido else "NO")
-		elif fila[0] == &"a_la_base" and Operaciones.LISTA[Principal.campana.operacion].guardias:
-			texto = "ABANDONAR EL ENCARGO"
-		_panel(caja, fila[0] == &"seguir" or _dedos.values().has(fila[0]))
-		_texto(Operaciones.nombrar(texto), caja.get_center(), 30, LETRA)
+		match fila[0]:
+			&"lluvia": texto = "CIELO: %s" % (Clima.NOMBRE[clima.cielo] as String).to_upper()
+			&"guardias": texto += ": %s" % ("SÍ" if con_guardias else "NO")
+			&"sonido": texto += ": %s" % ("SÍ" if con_sonido else "NO")
+		var caja: Rect2 = _botones[fila[0]]
+		draw_style_box(_caja_estilo(Color(0.36, 0.235, 0.085, 0.9) if tocando(fila[0]) else Color(0.08, 0.09, 0.10, 0.80), int(8 * u)), caja)
+		_texto_max(Operaciones.nombrar(texto), caja.get_center(), int(24 * u), HUESO, caja.size.x - 24 * u)
+
+
+const ORO_PAUSA := Color("eaa540")
+
+## Dejar un encargo a medias no se cobra: se pregunta antes.
+func _hoja_dejar() -> void:
+	var marco := _fondo_hoja("¿SALIR A LA BASE?")
+	_texto("Abandonas el encargo y no lo cobras.", Vector2(marco.get_center().x, marco.position.y + 150), 29, APAGADO)
+	_texto("Lo que llevas encima vuelve contigo.", Vector2(marco.get_center().x, marco.position.y + 194), 29, APAGADO)
+	for fila: Array in [[&"a_la_base", "SALIR"], [&"menu", "SEGUIR AQUÍ"]]:
+		if _botones.has(fila[0]):
+			_panel(_botones[fila[0]], fila[0] == &"menu")
+			_titulo(fila[1], _centro(fila[0]), 32, LETRA, true)
 
 
 func _hoja_abatido() -> void:

@@ -57,6 +57,17 @@ static func escala(id: StringName) -> float:
 	return Ajustes.botones[id][2] if Ajustes.botones.has(id) else 1.0
 
 
+## De 0,2 a 1. Lo guardado antes de la 0.18.0 no la trae: es 1.
+static func opacidad(id: StringName) -> float:
+	return Ajustes.botones[id][3] if Ajustes.botones.has(id) and Ajustes.botones[id].size() > 3 else 1.0
+
+
+static func aclarar(id: StringName, cuanto: float, pantalla: Vector2, margen: Vector2) -> void:
+	var c := caja(id, pantalla, margen).get_center()
+	mover(id, c, pantalla, margen)
+	Ajustes.botones[id][3] = clampf(snappedf(Ajustes.botones[id][3] + cuanto, 0.1), 0.2, 1.0)
+
+
 static func centro(id: StringName, a: Rect2) -> Vector2:
 	if Ajustes.botones.has(id):
 		return a.position + a.size * Vector2(Ajustes.botones[id][0], Ajustes.botones[id][1])
@@ -80,7 +91,7 @@ static func caja(id: StringName, pantalla: Vector2, margen: Vector2) -> Rect2:
 static func mover(id: StringName, nuevo: Vector2, pantalla: Vector2, margen: Vector2) -> void:
 	var a := area(pantalla, margen)
 	var p := (nuevo - a.position) / a.size
-	Ajustes.botones[id] = [snappedf(clampf(p.x, 0.0, 1.0), 0.0005), snappedf(clampf(p.y, 0.0, 1.0), 0.0005), escala(id)]
+	Ajustes.botones[id] = [snappedf(clampf(p.x, 0.0, 1.0), 0.0005), snappedf(clampf(p.y, 0.0, 1.0), 0.0005), escala(id), opacidad(id)]
 
 
 static func agrandar(id: StringName, cuanto: float, pantalla: Vector2, margen: Vector2) -> void:
