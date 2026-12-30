@@ -548,6 +548,8 @@ func modos_de_mira() -> void:
 	juego.vida.herir(30.0, &"torax")
 	var salud := juego.vida.salud
 	await tocar(&"botiquin")
+	revisar(juego.usando(), "empieza a curarse")
+	await esperar(5.0)
 	revisar(juego.vida.salud > salud, "el botón + cura (%d a %d)" % [roundi(salud), roundi(juego.vida.salud)])
 	juego.vida.usar(&"kit_medico")
 	juego.inventario.guardar(Objeto.nuevo(&"granada", 1))
@@ -668,6 +670,7 @@ func inicio() -> void:
 	# Acceso rápido
 	vida.agua = 50.0
 	await tocar(&"rapido")
+	await esperar(4.0)
 	revisar(vida.agua > 84.0 and juego.inventario.cuantos(&"agua") == 1, "uso rápido: beber sube 35 y gasta una cantimplora")
 	await tocar(&"rapido_mas")
 	revisar(hud.eligiendo and hud.opciones_rapidas().size() >= 5, "▲ abre la lista con %d cosas" % hud.opciones_rapidas().size())
@@ -689,9 +692,11 @@ func inicio() -> void:
 	j.cambiar_vista(Jugador.Vista.TELEMETRO)
 	j.mirar_a(juego.blancos[0].centro())
 	await esperar(0.2)
+	juego.energia._falta = 5.0          # que el cargador portátil no la llene justo ahora
+	vida.pila = 1.0
 	juego.medir()
 	await esperar(0.6)
-	revisar(vida.pila == 0.0 and juego.hud.distancia > 0.0, "cada medida gasta 1 % de pila")
+	revisar(vida.pila == 0.0 and juego.hud.distancia > 0.0, "cada medida gasta 1 %% de pila (%s, %s)" % [vida.pila, juego.hud.distancia])
 	juego.medir()
 	revisar("pila" in juego.hud.aviso, "sin pila avisa: «%s»" % juego.hud.aviso)
 	revisar(not juego.lluvia.visible, "con el telémetro no se dibuja lluvia encima")
