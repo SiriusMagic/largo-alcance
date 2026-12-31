@@ -695,12 +695,12 @@ func termica() -> bool:
 	return o != null and o.dato("termica") == true
 
 
-## Cuánto agranda la térmica por su cuenta: 1 en su primer aumento, y lo demás es la misma imagen estirada.
+## Cuánto agranda la térmica por su cuenta: 1 hasta donde llega su lente, y lo demás es la misma imagen estirada.
 func zoom_digital() -> float:
-	return jugador.zoom() / (Jugador.AUMENTOS[jugador.vista][0] as float) if termica() and jugador.con_lente() else 1.0
+	return maxf(1.0, jugador.zoom() / maxf(jugador.aumentos()[0], 4.0)) if termica() and jugador.con_lente() else 1.0
 
 
-## Cuántas veces más batería gasta la térmica con ese zoom: 6× igual, 12× 1,25, 25× 1,5 y 40× 1,7.
+## Cuántas veces más batería gasta la térmica con ese zoom digital: el doble 1,25, el triple 1,4 y seis veces 1,65.
 static func gasto_digital(digital: float) -> float:
 	return 1.0 + 0.25 * log(maxf(digital, 1.0)) / log(2.0)
 
@@ -970,7 +970,7 @@ func vestir() -> void:
 	inventario.ajustar_chaleco()
 	jugador.vestir(traje())
 	_ver_que_tienes()
-	jugador.lente = de_mira()
+	_poner_la_mira()
 	pantalla_mochila.poner_traje(traje())
 	_medir_ropa()
 
@@ -2700,7 +2700,7 @@ func _al_tocar(id: StringName) -> void:
 				jugador.postura = Jugador.Postura.ACOSTADO
 		&"menos", &"mas":
 			var antes := jugador.aumento
-			var tope := (Jugador.AUMENTOS[jugador.vista] as Array).size()
+			var tope := jugador.aumentos().size()
 			if jugador.vista == Jugador.Vista.TELEMETRO and not inventario.visor.objetos.is_empty():
 				tope = mini(tope, inventario.visor.objetos[0].dato("zoom"))
 			jugador.aumento = clampi(antes + (1 if id == &"mas" else -1), 0, tope - 1)
@@ -3144,6 +3144,7 @@ func _cambiar_vista(vista: Jugador.Vista) -> void:
 		_fija = false
 	jugador.apuntando = false
 	var antes := jugador.vista
+	_poner_la_mira()
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
 	# El dedo que abrió la mira la sigue sosteniendo
@@ -3441,6 +3442,14 @@ func de_mira() -> bool:
 	return inventario.de_mira(arma)
 
 
+## Lo que acerca el arma de las manos: los pasos de su mira, o lo que hace apuntar con ella si no lleva.
+func _poner_la_mira() -> void:
+	jugador.lente = de_mira()
+	jugador.poner_mira(inventario.puesto.mira)
+	var o := inventario.cargado(arma)
+	jugador.campo_encarado = Jugador.CAMPO_ENCARADO if o == null or jugador.lente else Armeria.campo_al_apuntar(o.id)
+
+
 ## Se pone en las manos un rifle con mira, si lleva alguno.
 func empunar_la_de_mira() -> bool:
 	for cual: StringName in [arma, &"rifle", &"larga"]:
@@ -3515,7 +3524,7 @@ func empunar(cual: StringName) -> void:
 	if not cual in [&"pistola", &"manos"]:
 		_larga = cual
 	jugador.empunar(cual)
-	jugador.lente = de_mira()
+	_poner_la_mira()
 	sonar(&"recarga_corta", -10.0, 0.9)
 
 

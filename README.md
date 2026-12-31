@@ -8,7 +8,7 @@ Todos los encargos con enemigos terminan igual: en el Mirador tocas RADIO y llam
 
 En los encargos van contigo tres compañeros. El observador señala a los talibanes que ve y avisa si uno viene por detrás. En la mira, MARCAR le pregunta la distancia y contesta por radio en poco más de un segundo (sin observador, mides tú con el TELÉMETRO). El de la radio suma señal, y el médico te cura cuatro veces. Con SEÑAS les hablas sin voz: avanzar, alto, agruparse, emboscada, cubrirse, retirada, flanquear, sigilo y francotirar. También puedes ir solo: LOBO SOLITARIO vacía la escuadra. Con FRANCOTIRAR los cuatro usan rifle de precisión y, por cada enemigo que cae, vienen más: corren, se cubren, te buscan y disparan, hasta doce a la vez. Juegas con el que elijas de los cuatro, y los otros tres van contigo.
 
-RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en 6×: de ahí en adelante es zoom digital, con más grano y más gasto de batería.
+RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en el primer aumento de la mira (en la 1-10, hasta 4×): de ahí en adelante es zoom digital, con más grano y más gasto de batería.
 
 Al apuntar ves tu arma y su mira en las manos, con el mundo nítido alrededor y los botones donde siempre; se camina despacio sin soltarla. AIRE acerca el lente, y al girar o disparar una sombra se corre dentro del tubo. Eso es solo el aspecto: no cambia a dónde va la bala. En CONFIGURACIÓN, PERIFERIA DE LA MIRA: ESTÁTICA deja quieto lo de afuera y gasta menos. La lluvia moja el lente, el aliento lo empaña y la arena ensucia el lente y el cerrojo: LIMPIAR LENTE tarda un segundo y medio.
 
@@ -37,6 +37,12 @@ Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ni
 Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
+
+## Lo que llegó en la 0.23.0
+
+- **Cada mira con sus aumentos** (`Armeria.AUMENTOS`), en los siete rifles: la 1-10 va de 1 a 10 y en 1 se ve igual que alrededor; la 5-25, de 5 a 25; la 6-36, de 6 a 36. Antes las tres iban de 6 a 40. El cuadro del aumento dice hasta dónde llega la tuya.
+- **Las armas sin mira de aumento** acercan al apuntar según su clase (`Armeria.AL_APUNTAR`): las ametralladoras más, las escopetas, subfusiles y pistolas menos.
+- Son valores de juego: la bala no cambia.
 
 ## Lo que llegó en la 0.22.0
 

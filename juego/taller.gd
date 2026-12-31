@@ -110,6 +110,8 @@ func tengo_suelto(id: StringName) -> Objeto:
 ## Seis números de 0 a 100 para comparar. `cambio`: una pieza distinta de la que tiene, por probar.
 const NUMEROS: Array[String] = ["DAÑO", "CADENCIA", "PRECISIÓN", "MOVILIDAD", "ALCANCE", "CONTROL"]
 
+const MIRA_SUMA := {&"mira_110": 8.0, &"mira_525": 14.0, &"mira_636": 17.0}
+
 func numeros(o: Objeto, cambio := {}) -> Array[int]:
 	var largo: int = cambio.get(&"largo", o.largo)
 	var d := Apariencia.con_canon(Armeria.ARMAS[o.id], largo)
@@ -125,7 +127,7 @@ func numeros(o: Objeto, cambio := {}) -> Array[int]:
 	var alcance := 0.0
 	var control := 0.0
 	if principal:
-		precision = 72.0 + (14.0 if con.call(&"mira") != &"" else 0.0) + (5.0 if con.call(&"bipode") != &"" else 0.0)
+		precision = 72.0 + (MIRA_SUMA.get(con.call(&"mira"), 0.0) as float) + (5.0 if con.call(&"bipode") != &"" else 0.0)
 		alcance = 88.0 + ((d.get("fuerte", 1.0) as float) - 1.0) * 14.0
 		control = 92.0 - 27.0 * (d.salto as float) + (9.0 if con.call(&"bipode") != &"" else 0.0)
 	else:

@@ -214,7 +214,7 @@ func _process(delta: float) -> void:
 	var c := Vector2(hueco.x, hueco.y)
 	var r := hueco.z
 	_poner_aro(c, r)
-	var zoom := clampf((j.zoom() - 6.0) / 34.0, 0.0, 1.0)
+	var zoom := clampf((j.zoom() - 5.0) / 31.0, 0.0, 1.0)
 	var m := _fondo.material as ShaderMaterial
 	m.set_shader_parameter("pantalla", size)
 	m.set_shader_parameter("centro", c)
@@ -300,8 +300,10 @@ func _ver_afuera(mira: Vector2) -> void:
 	var quieta := Ajustes.periferia == 0
 	_sobra = SOBRA_QUIETA if quieta else SOBRA
 	var tope := (_sobra - 1.0) * 0.44
+	# Con poco aumento la mira ya dibuja casi todo el valle: lo de afuera, un cuadro sí y otro no
+	var cada: int = maxi([3, 2, 1][nivel], 2 if j.zoom() < 4.0 else 1)
 	# Mientras el arma sube, el campo cambia: se rehace siempre
-	if not _hay or j.cuanto_apunta() < 0.98 or (not quieta and _cuadro % ([3, 2, 1][nivel] as int) == 0) or absf(girado.x) > tope or absf(girado.y) > tope:
+	if not _hay or j.cuanto_apunta() < 0.98 or (not quieta and _cuadro % cada == 0) or absf(girado.x) > tope or absf(girado.y) > tope:
 		var medida := Vector2i((size * ([0.6, 0.8, 1.0][nivel] as float) * get_viewport().scaling_3d_scale * _sobra).round())
 		if _afuera.size != medida:
 			_afuera.size = medida

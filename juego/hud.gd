@@ -2506,7 +2506,10 @@ func _torretas() -> void:
 		draw_style_box(_caja_estilo(Color(0.05, 0.06, 0.07, 0.62), 8), medio)
 		var c := medio.get_center()
 		if k[3] == "":
-			_texto(k[2], c, 24 if digital else k[4], AMBAR if digital else LETRA, true)
+			# El aumento de ahora y, debajo, hasta dónde llega esta mira
+			var pasos := jugador.aumentos()
+			_texto(k[2], c - Vector2(0, 11), 24 if digital else k[4], AMBAR if digital else LETRA, true)
+			_texto("de %d a %d" % [int(pasos[0]), int(pasos[-1])], c + Vector2(0, 18), 19, Color(LETRA, 0.65), true)
 		else:
 			_texto(k[2], c - Vector2(0, 11), k[4], LETRA, true)
 			var pide: bool = k[0] == &"bajar" and distancia > 0.0 and not is_nan(correccion_ideal) and Dificultad.de("marcas")

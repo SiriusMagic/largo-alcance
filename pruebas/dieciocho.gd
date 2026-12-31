@@ -210,7 +210,7 @@ func sentir() -> void:
 	Ajustes.sens_medio = 80
 	t.revisar(absf(gira.call() - alto) < 0.00001, "ZOOM MEDIO no toca los aumentos altos")
 	j.aumento = 0
-	t.revisar(absf(gira.call() / medio - 2.0) < 0.05, "y al doble gira el doble a 6 aumentos")
+	t.revisar(absf(gira.call() / medio - 2.0) < 0.05, "y al doble gira el doble con poco aumento")
 	Ajustes.sens_medio = 40
 	Ajustes.selector = 1
 	Ajustes.sensibilidad = 100

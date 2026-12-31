@@ -10,12 +10,9 @@ enum Postura { DE_PIE, AGACHADO, ACOSTADO }
 const OJOS: Array[float] = [1.62, 1.10, 0.42]        ## altura de los ojos en cada postura
 const TOPE: Array[float] = [13.0, 3.2, 1.2]          ## metros por segundo en cada postura; de pie, corriendo
 const ASOMO := 0.45                                  ## metros que se corre la cabeza al inclinarse
-const AUMENTOS := {
-	Vista.MIRA: [6.0, 12.0, 25.0, 40.0],
-	Vista.TELEMETRO: [4.0, 8.0, 16.0],
-}
+const AUMENTOS_TELEMETRO: Array[float] = [4.0, 8.0, 16.0]
 const CAMPO_BASE := 40.0       ## grados de campo vertical a 1 aumento
-const CAMPO_ENCARADO := 46.0   ## con el arma de apoyo en la cara
+const CAMPO_ENCARADO := 46.0   ## a simple vista con el arma en la cara: también lo que se ve alrededor de la mira
 const SALTO := 4.6             ## metros por segundo al despegar
 const PESO_SALTO := 13.0       ## gravedad mientras dura el salto
 
@@ -25,6 +22,8 @@ var cabeceo := -0.08
 var vista := Vista.VALLE
 var postura := Postura.DE_PIE
 var aumento := 0
+var aumentos_mira: Array[float] = Armeria.aumentos(&"mira_525")      ## los de la mira que lleva el rifle; los pone Principal
+var campo_encarado := CAMPO_ENCARADO     ## al apuntar con un arma sin mira de aumento: cada una acerca lo suyo
 var aguante := 1.0             ## cansado, con sed o con hambre se corre menos
 var desvio := 0.0              ## cuánto baja el centro de la mira en la pantalla, en fracción del alto
 var golpe_retroceso := 0.0     ## radianes que sube la vista tras disparar
@@ -99,6 +98,7 @@ func _ready() -> void:
 	_camara.fov = 58.0
 	_camara_mira.near = 6.0
 	_camara_mira.projection = Camera3D.PROJECTION_FRUSTUM
+	_camara_mira.cull_mask = 0xFFFFF & ~VistaMira.CAPA_ARMA      # el cañón propio no sale por el vidrio
 	_camara.make_current()
 	_camara.add_child(en_mano)
 
@@ -192,11 +192,24 @@ static func campo_primera() -> float:
 
 
 func zoom() -> float:
-	return AUMENTOS[vista][aumento] if con_lente() else 1.0
+	return aumentos()[mini(aumento, aumentos().size() - 1)] if con_lente() else 1.0
 
 
+## Los pasos de lo que tiene en el ojo.
+func aumentos() -> Array[float]:
+	return AUMENTOS_TELEMETRO if vista == Vista.TELEMETRO else aumentos_mira
+
+
+## Con otra mira puesta, el paso en el que estaba puede no existir.
+func poner_mira(id: StringName) -> void:
+	aumentos_mira = Armeria.aumentos(id)
+	if vista == Vista.MIRA:
+		aumento = mini(aumento, aumentos_mira.size() - 1)
+
+
+## A 1 aumento por la mira se ve igual que alrededor de ella.
 func campo() -> float:
-	return deg_to_rad(CAMPO_BASE / zoom())
+	return deg_to_rad(CAMPO_ENCARADO if vista == Vista.MIRA and zoom() <= 1.0 else CAMPO_BASE / zoom())
 
 
 ## La mira se ve más limpia que el valle: menos neblina, para distinguir algo a 2 km.
@@ -429,7 +442,8 @@ func _actualizar_camaras() -> void:
 		var giro := Basis.from_euler(Vector3(cabeceo + golpe_retroceso, guinada, 0))
 		# Con el plano cercano lejos, la profundidad alcanza para ver nítido a 2 km.
 		# Si hay suelo pegado al lente, como al acostarse, se acerca para no atravesarlo
-		var cerca := 6.0
+		# Con poco aumento cabe gente a dos pasos: el plano cercano no la puede cortar
+		var cerca := 6.0 if zoom() > 4.5 else 0.6
 		for baja: float in [0.0, campo() * 0.5]:
 			var hacia := Basis.from_euler(Vector3(cabeceo - baja, guinada, 0)) * Vector3.FORWARD
 			var suelo_cerca := get_world_3d().direct_space_state.intersect_ray(
@@ -458,7 +472,7 @@ func _actualizar_camaras() -> void:
 	# Dentro de una casa la cámara va pegada al hombro y no mira el suelo desde el techo
 	if techado and tendido < 0.5:
 		lugar = pivote + base * Vector3(0.36, 0.22, 1.45)
-	_camara.fov = lerpf(66.0 if techado else 58.0, 40.0, _apunta)
+	_camara.fov = lerpf(66.0 if techado else 58.0, campo_encarado - 6.0, _apunta)
 	var consulta := PhysicsRayQueryParameters3D.create(pivote, lugar, 1)
 	var pared := get_world_3d().direct_space_state.intersect_ray(consulta)
 	if not pared.is_empty():
@@ -487,7 +501,7 @@ func _camara_en_los_ojos() -> void:
 			lugar = pared.position - hacia * 0.15
 	# Al encarar, lo que queda pegado al ojo (la culata) no se dibuja: solo estorba
 	_camara.near = lerpf(0.05, 0.20, _apunta)
-	_camara.fov = lerpf(campo_primera(), CAMPO_ENCARADO, _apunta)
+	_camara.fov = lerpf(campo_primera(), campo_encarado, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)
 
 

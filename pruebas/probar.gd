@@ -72,6 +72,7 @@ func correr() -> void:
 			"agarre": await Veintiuno.new(self).nieve()
 			"junto": await Veintiuno.new(self).junto()
 			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
+			"aumentos": await Veintitres.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -374,7 +375,7 @@ func tactil() -> void:
 	for i in 5:
 		dedo(0, en_boton(&"mas"), true)
 		dedo(0, en_boton(&"mas"), false)
-	revisar(j.aumento == 3, "el zoom llega a 40 y no se pasa")
+	revisar(j.aumento == 4 and j.zoom() == 25.0, "el zoom de la 5-25 llega a 25 y no se pasa")
 	dedo(0, en_boton(&"fuego"), true)
 	dedo(0, en_boton(&"fuego"), false)
 	revisar(juego.recarga > 1.0, "FUEGO dispara y recarga")
@@ -3050,9 +3051,9 @@ func catorce() -> void:
 	juego.energia.enchufado[&"gafas"] = false    # sin el cargador, para medir solo lo que gasta
 	juego._al_tocar(&"gafas")
 	await esperar(0.3)
-	revisar(juego.termica() and is_equal_approx(juego.zoom_digital(), 1.0), "en 6× la térmica no usa zoom digital")
+	revisar(juego.termica() and is_equal_approx(juego.zoom_digital(), 1.0), "en el primer aumento la térmica no usa zoom digital")
 	var gastos := []
-	for i in 4:
+	for i: int in [0, 1, 2, 4]:
 		juego.jugador.aumento = i
 		await esperar(0.1)
 		var pila := juego.vida.pila_gafas
