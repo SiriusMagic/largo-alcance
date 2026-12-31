@@ -10,7 +10,7 @@ En los encargos van contigo tres compañeros. El observador señala a los taliba
 
 RADIO abre el canal con Charlie Bravo: reportas abatidos (cada uno confirmado paga), pides coordenadas y pides la extracción. Los cerros tapan la señal: con menos de 30 % solo hay estática y hay que subir. De noche, NOCTURNA enciende las gafas de fósforo verde o blanco, que gastan batería y se queman con el fuego y los faros. También hay visor de mano, que no pide casco, y visores que se ponen en la mira: fósforo verde, fósforo blanco y térmico, donde las personas y los animales brillan en blanco. La térmica solo agranda de verdad en 6×: de ahí en adelante es zoom digital, con más grano y más gasto de batería.
 
-Al apuntar ves el lente con su tubo y sus torretas, y alrededor el mundo a simple vista, oscuro y borroso. AIRE acerca el lente, y al girar o disparar una sombra se corre dentro del tubo. Eso es solo el aspecto: no cambia a dónde va la bala. En gráficos BAJA y MEDIA lo de afuera es una imagen fija que se corre contigo; desde ALTA se mueve. La lluvia moja el lente, el aliento lo empaña y la arena ensucia el lente y el cerrojo: LIMPIAR LENTE tarda un segundo y medio.
+Al apuntar ves tu arma y su mira en las manos, con el mundo nítido alrededor y los botones donde siempre; se camina despacio sin soltarla. AIRE acerca el lente, y al girar o disparar una sombra se corre dentro del tubo. Eso es solo el aspecto: no cambia a dónde va la bala. En CONFIGURACIÓN, PERIFERIA DE LA MIRA: ESTÁTICA deja quieto lo de afuera y gasta menos. La lluvia moja el lente, el aliento lo empaña y la arena ensucia el lente y el cerrojo: LIMPIAR LENTE tarda un segundo y medio.
 
 Un toque a RECARGAR empieza y otro la cancela sin perder balas; mantenerlo abre su rueda, donde se elige qué bala poner o la recarga de apuro, que tarda casi la mitad pero deja el cargador en el suelo. Con VAINA: GUARDAR el cerrojo va más lento y el casquillo no cae, no suena ni brilla.
 
@@ -37,6 +37,16 @@ Las armas largas van en cualquiera de los dos sitios, la mano o la espalda, y ni
 Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten la cuchara, destapan la botella, sacan la pastilla, dan las vueltas de la venda o aprietan el inyector; en tercera basta un gesto simple. Toma unos segundos y se corta sin gastar nada si apuntas, disparas o corres. Para dormir se tiende la colchoneta o el colchón con el saco encima, y se queda en el suelo hasta que la recoges. La medicina se vende en cuatro grupos (medicinas, lesiones, kits y fármacos) con lo que tarda, lo que hace y lo que pide a cambio.
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
+
+## Lo que llegó en la 0.22.0
+
+- **Mira en primera persona:** el rifle de precisión se apunta como la carabina. La cámara del juego es la de aumento; `juego/vista_mira.gd` pone encima lo de afuera y el arma, con un hueco en el vidrio.
+- **Vida de los enemigos:** el rifle de precisión tumba de un tiro del torso hacia arriba. Lo demás hiere: nunca basta un tiro, y la cabeza quita más. Aguantan más el líder, el jefe y las dificultades altas. El herido cojea, apunta peor o se cubre, y la marca del tiro dice si quedó herido o cayó (`juego/guardia.gd`).
+- **Agregar munición:** en ARMERÍA y en Equipar rápido. Usa lo que tienes y, si no hay, compra la caja. Todos los botones de equipar dejan las armas cargadas.
+- **Placas:** salen con el chaleco y van al depósito.
+- **Lo que falta:** antes de equipar un paquete, lo recomendado o lo anterior, una lista con cantidades, precios y total para comprar, seguir sin eso o cancelar.
+- **Trece personas:** los ocho contactos también se juegan o van contigo, cada uno con su ventaja (`juego/gente.gd`). Caben tres; con la escuadra llena se elige a quién cambiar.
+- **Voces** (`juego/voces.gd`, `juego/frases.gd`): con las voces en español del teléfono o con las grabadas. Conversan cuando no hay peligro. Las grabadas salen de SVOX Pico (licencia Apache 2.0) con `herramientas/lista_voces.gd` y `herramientas/hacer_voces.py`. Para ver el motor del teléfono, el APK pasa por `herramientas/dejar_ver_voces.py` antes de firmarse.
 
 ## Lo que llegó en la 0.21.0
 
@@ -134,7 +144,8 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
 | `juego/vainas.gd` | Los casquillos que caen |
-| `herramientas/hornear_tubo.gd` | Dibuja los tubos de `pantallas/tubo_*.png` |
+| `herramientas/hacer_voces.py` | Graba las voces de reserva en `sonidos/voces` |
+| `herramientas/dejar_ver_voces.py` | Deja que el APK vea las voces del teléfono; va antes de alinear y firmar |
 | `juego/objeto.gd` | Catálogo de cosas: medidas, peso, plegado y acciones. Lo que se compra está en `armeria.gd` |
 | `juego/contenedor.gd`, `juego/inventario.gd` | Cuadrículas, orden, búsqueda, balas y lo que queda en el suelo |
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |

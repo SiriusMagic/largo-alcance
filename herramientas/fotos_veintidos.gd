@@ -102,3 +102,57 @@ func toma_municion() -> void:
 	b._tocar(&"municion")
 	await create_timer(0.3).timeout
 	await guardar("22-armeria-llena")
+
+
+## La mira en otras condiciones: de noche, en la nieve, acostado, y con el aire aguantado.
+func toma_mira_noche() -> void:
+	await _salir(&"despejar")
+	poner(Vector2(0, 1080), Vector2(-60, 400), -0.03)
+	Principal.campana.minutos += 13 * 60
+	juego.poner_hora(Principal.campana.hora())
+	juego.empunar(&"rifle")
+	juego._cambio = 0.0
+	juego.apuntar(true)
+	await esperar(1.6)
+	await guardar("22-rifle-noche")
+
+
+func toma_mira_nieve() -> void:
+	await _salir(&"nieve_puesto")
+	juego.jugador.postura = Jugador.Postura.ACOSTADO
+	juego.empunar(&"rifle")
+	juego._cambio = 0.0
+	juego.apuntar(true)
+	await esperar(2.0)
+	await guardar("22-rifle-nieve")
+	juego.jugador.aumento = 2
+	juego.vida.aguantando = true
+	await esperar(0.6)
+	await guardar("22-rifle-zoom")
+
+
+## Un enemigo herido, con la marca, y otro que cae.
+func toma_herido() -> void:
+	await _salir(&"despejar")
+	con_arma(&"carabina_corta")
+	poner(Vector2(0, 1080), Vector2(-60, 400), -0.03)
+	var g: Guardia = juego.patrullas.guardias[0]
+	juego.patrullas.set_physics_process(false)
+	var j := juego.jugador
+	var d := -j.camara_activa().global_basis.z
+	var p := j.global_position + Vector3(d.x, 0, d.z).normalized() * 22.0
+	p.y = juego.mundo.altura(p.x, p.z)
+	g.global_position = p
+	juego.empunar(&"larga")
+	juego._cambio = 0.0
+	juego.apuntar(true)
+	await esperar(1.0)
+	j.mirar_a(g.centro())
+	await esperar(0.2)
+	juego._golpear_guardia(g, 0.5, &"brazo", 22, false)
+	await create_timer(0.12).timeout
+	await guardar("22-herido")
+	while g.en_pie:
+		juego._golpear_guardia(g, 0.5, &"torso", 22, false)
+	await create_timer(0.12).timeout
+	await guardar("22-cae")

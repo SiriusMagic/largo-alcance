@@ -200,8 +200,8 @@ func decir(rol: StringName, texto: String, urgente := false) -> void:
 	if sena == &"orden_sigilo" and not urgente:
 		return
 	var dice := Frases.variar(texto, juego.voces.ultima)
-	juego.hud.hablar(NOMBRE.get(rol, "Charlie Bravo"), dice, VOZ[rol], urgente)
-	juego.voces.decir(rol, juego.hud.voz_texto if juego.hud.voz_quien == NOMBRE.get(rol) else dice, urgente, quien(rol))
+	if juego.hud.hablar(NOMBRE.get(rol, "Charlie Bravo"), dice, VOZ[rol], urgente):
+		juego.voces.decir(rol, juego.hud.voz_texto, urgente, quien(rol))
 
 
 # --- El observador ---------------------------------------------------------------

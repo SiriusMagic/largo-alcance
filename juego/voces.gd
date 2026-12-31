@@ -150,7 +150,7 @@ func decir(rol: StringName, texto: String, urgente := false, donde: Node3D = nul
 		DisplayServer.tts_speak(Frases.hablado(texto), lista[(t[4] as int) % lista.size()], roundi(vol), t[1], rapido, 0, true)
 		habla_hasta = _reloj + 0.6 + texto.length() * 0.066 / rapido
 		return true
-	var suena: Array[AudioStream] = Voces.grabada(texto)
+	var suena: Array[AudioStream] = Voces.grabada(texto.replace(Operaciones.enemigo(true), "talibanes").replace(Operaciones.enemigo(), "talibán"))
 	if suena.is_empty():
 		# Nadie grabó eso: un murmullo por la radio, y el texto dice lo demás
 		juego.murmurar(rol == &"base")

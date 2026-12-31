@@ -191,7 +191,7 @@ func _draw() -> void:
 			&"ficha": _ficha_articulo()
 			&"salida": _salida()
 			&"informe": _informe()
-			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 470.0 + 74.0 * mini(7, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
+			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 400.0 + 74.0 * mini(8, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
 			&"cambio": _pantalla_cambio(_marco_modal(Vector2(1180, 640), "Tu escuadra está completa"))
 	if not tarea.is_empty() and cargando == null:
 		var donde := size * 0.5

@@ -110,14 +110,16 @@ func avisar(texto: String, color := LETRA, segundos := 4.0) -> void:
 
 
 ## Lo que dice alguien de la escuadra o la base. Lo urgente tapa a lo demás.
-func hablar(quien: String, texto: String, color: Color, urgente := false) -> void:
+## Falso si lo urgente que está en pantalla no lo deja salir.
+func hablar(quien: String, texto: String, color: Color, urgente := false) -> bool:
 	if _voz_tiempo > 0.8 and _voz_urge and not urgente:
-		return
+		return false
 	voz_quien = quien
 	voz_texto = Operaciones.nombrar(texto)
 	_voz_color = color
 	_voz_urge = urgente
 	_voz_tiempo = 2.4 + texto.length() * 0.055
+	return true
 
 
 func voz_puesta() -> bool:
@@ -1719,7 +1721,7 @@ func _voz() -> void:
 	var sangria := _ancho(voz_quien + ":  ", tam)
 	var lineas: Array[String] = [""]
 	for palabra in voz_texto.split(" "):
-		if lineas.size() == 1 and sangria + _ancho(lineas[0] + " " + palabra, tam) > 700.0:
+		if lineas.size() == 1 and sangria + _ancho(lineas[0] + " " + palabra, tam) > (510.0 if con_mira() else 700.0):
 			lineas.append(palabra)
 		else:
 			lineas[-1] = (lineas[-1] + " " + palabra).strip_edges()

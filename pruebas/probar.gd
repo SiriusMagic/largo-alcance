@@ -3037,7 +3037,7 @@ func catorce() -> void:
 	await esperar(0.1)
 	revisar(juego.deriva == 0.0 and juego.torreta == elevacion and hud.lado_de_deriva() == "", "DERIVA A 0 la vuelve a cero y no toca la elevación")
 	juego.deriva = 1.2
-	hud._ubicar_botones()
+	await esperar(0.1)
 	var choca := []
 	for id: StringName in hud._botones:
 		if id != &"deriva_cero" and (hud._botones[id] as Rect2).intersects(hud._botones[&"deriva_cero"]):
