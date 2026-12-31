@@ -151,3 +151,25 @@ func toma_carro2() -> void:
 	d.foco = Orilla.CARRO
 	await esperar(0.8)
 	await guardar("33-orilla-carro-10x")
+
+
+## Con la cámara corporal puesta, y sosteniendo a alguien a medio llenar el anillo.
+func toma_valle33() -> void:
+	var d := await _con_dron(&"reconocer", 600)
+	Ajustes.corporal = true
+	d.mirar(true)
+	d.paso = 1
+	var quien: Guardia = null
+	for g in juego.patrullas.guardias:
+		if g.en_pie and not g.marcado and Vector2(g.global_position.x, g.global_position.z).distance_to(d.centro) < 90.0:
+			quien = g
+			break
+	d.foco = Vector2(quien.global_position.x, quien.global_position.z)
+	await esperar(1.0)
+	d.foco = Vector2(quien.global_position.x, quien.global_position.z)
+	await esperar(0.1)
+	await guardar("33-valle-4x")
+	d.paso = 0
+	d.foco = d.centro
+	await esperar(1.0)
+	await guardar("33-valle-1x")

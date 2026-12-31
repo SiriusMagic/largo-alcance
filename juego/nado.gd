@@ -314,7 +314,7 @@ func soltar() -> void:
 
 
 func _ver(_delta: float) -> void:
-	_velo.visible = (estado == SUMERGIDO or _moja > 0.0) and not juego.en_escena()
+	_velo.visible = (estado == SUMERGIDO or _moja > 0.0) and not juego.en_escena() and not juego.por_el_dron()
 	if not _velo.visible:
 		return
 	var m := _velo.material as ShaderMaterial
