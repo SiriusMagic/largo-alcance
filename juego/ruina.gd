@@ -170,7 +170,7 @@ func _boquete(p: Vector3, alto: float, techada := true) -> void:
 
 ## Lo que va del piso al terreno: el mismo piso, de cabeza y estirado hacia abajo.
 func _cimiento(p: Vector3, fondo := 1.0) -> void:
-	_poner(&"piso", Transform3D(Basis(Vector3.RIGHT, PI).scaled_local(Vector3(1.0, (HUNDE - Kit.ZOCALO) / 0.24, fondo)), p - Vector3(0, HUNDE, 0)))
+	_poner(&"piso", Transform3D(Basis(Vector3.BACK, PI).scaled_local(Vector3(1.0, (HUNDE - Kit.ZOCALO) / 0.24, fondo)), p - Vector3(0, HUNDE, 0)))
 	_muros.bulto(Vector3(4.0, HUNDE - Kit.ZOCALO, 4.0 * fondo), Transform3D(Basis(), p - Vector3(0, (HUNDE + Kit.ZOCALO) * 0.5, 0)), &"hormigon")
 
 

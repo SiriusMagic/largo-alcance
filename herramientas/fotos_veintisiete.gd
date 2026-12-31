@@ -163,3 +163,20 @@ func toma_sitio() -> void:
 	im.resize(540, 360, Image.INTERPOLATE_LANCZOS)
 	DirAccess.make_dir_recursive_absolute("res://fondos/sitios")
 	im.save_webp("res://fondos/sitios/%s.webp" % cual, true, 0.82)
+
+
+## Valle de los Escombros como se juega: la llegada, y el caserío por la mira desde un muro roto.
+func toma_mision() -> void:
+	await _llega(&"escombros", 390)
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.hide()
+	var c := Operaciones.CASERIO
+	for par: Array in [[3, "27j-1"], [1, "27j-2"], [5, "27j-3"]]:
+		var g: Guardia = juego.patrullas.guardias[par[0] + 9]
+		await puesto(ruina(par[0]).troneras[0], 1.35, 1, c, 2.0)
+		juego._cambiar_vista(Jugador.Vista.MIRA)
+		await esperar(1.0)
+		juego.jugador.mirar_a(g.centro())
+		await esperar(0.4)
+		await guardar(par[1])
+		juego._cambiar_vista(Jugador.Vista.VALLE)
