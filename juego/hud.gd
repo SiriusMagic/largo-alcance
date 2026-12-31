@@ -1212,7 +1212,8 @@ func _mandos() -> void:
 		_panel(caja, false)
 		Iconos.dron(self, Vector2(caja.position.x + 38, caja.get_center().y), 17, LETRA)
 		_texto("DRON", caja.get_center() + Vector2(4, 0), 25, LETRA)
-		_texto("%d s" % ceili(juego.dron.bateria), Vector2(caja.end.x - 32, caja.get_center().y), 20, AMBAR if juego.dron.bateria < Dron.DURA * 0.2 else APAGADO)
+		var queda: float = juego.dron.bateria if juego.dron != null else Dron.DURA      # en el editor de botones no hay dron
+		_texto("%d s" % ceili(queda), Vector2(caja.end.x - 32, caja.get_center().y), 20, AMBAR if queda < Dron.DURA * 0.2 else APAGADO)
 	if _botones.has(&"trato"):
 		_panel(_botones[&"trato"], true)
 		_texto_max("DAR / PEDIR", _centro(&"trato"), 25, LETRA, (_botones[&"trato"] as Rect2).size.x - 16)

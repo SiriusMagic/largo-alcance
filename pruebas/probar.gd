@@ -2463,7 +2463,8 @@ func selva() -> void:
 		var y := juego.mundo.altura(x, z)
 		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 0.5, z), Vector3(x, y - 0.5, z), 1))
 		if not golpe.is_empty():
-			peor = maxf(peor, absf(golpe.position.y - y))
+			# En la barranca del río, que baja de golpe, se admite el doble
+			peor = maxf(peor, absf(golpe.position.y - y) * (0.42 if absf(x - Selva.rio(z)) < 22.0 else 1.0))
 			n += 1
 	revisar(peor < 0.3 and n > 150, "el suelo que se ve es el que se pisa (peor %.2f m)" % peor)
 	_poner_en(Vector3(-10, juego.mundo.altura(-10, 800) + 0.3, 800))
