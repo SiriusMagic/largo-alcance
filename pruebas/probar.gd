@@ -2352,6 +2352,9 @@ func heridas() -> void:
 func casas() -> void:
 	await _salida_con(&"despejar")
 	juego.patrullas.process_mode = Node.PROCESS_MODE_DISABLED
+	# Aquí solo se miran las casas: que no cuenten los guardias, que oyen la puerta y tiran
+	for g: Guardia in juego.patrullas.guardias:
+		g.en_pie = false
 	juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
 	var lista := juego.mundo.casas
 	revisar(lista.size() == 5, "cinco casas abiertas")
@@ -2417,6 +2420,8 @@ func casas() -> void:
 			if juego.hud.bulto_cerca != null and juego.hud.bulto_cerca.mueble != &"":
 				alcanza += 1
 		revisar(alcanza == c.lleva.size(), "casa %d: se revisan sus %d muebles" % [n + 1, alcanza])
+	for g: Guardia in juego.patrullas.guardias:
+		g.en_pie = true
 	var con_gas := lista.filter(func(c: Casa) -> bool: return c.con_gas)
 	revisar(not con_gas.is_empty(), "hay casas con cilindro de gas")
 	var gas: Node3D = null
