@@ -97,3 +97,69 @@ func toma_puesto() -> void:
 	await puesto(ruina(3).troneras[0], 2.0, 1, Vector2(222, 135), 3.0)
 	await esperar(0.8)
 	await guardar("27p-8-tercera")
+
+
+func toma_mapa() -> void:
+	var b := await _en_la_base()
+	var c := Principal.campana
+	c.operacion = &"escombros"
+	b.ir(&"operaciones")
+	await create_timer(0.8).timeout
+	await guardar("27m-abre")
+	b._tocar(&"zoom_mas")
+	b._tocar(&"zoom_mas")
+	await create_timer(0.4).timeout
+	await guardar("27m-cerca")
+	b.planeta.poner(MapaMundo.de(&"escombros"), b.planeta.ancho_para([&"escombros", &"reconocer", &"practica", &"despejar"]))
+	await create_timer(0.4).timeout
+	await guardar("27m-separadas")
+	b._tocar(&"ver_terreno")
+	await create_timer(0.6).timeout
+	await guardar("27m-terreno")
+	b._tocar(&"cerrar_modal")
+	b._tocar(&"sector_sur")
+	await create_timer(1.6).timeout
+	await guardar("27m-amazonas")
+	b._tocar(&"operacion_nieve_puesto")
+	await create_timer(1.6).timeout
+	await guardar("27m-nieve")
+	b._tocar(&"ver_terreno")
+	await create_timer(0.6).timeout
+	await guardar("27m-terreno-nieve")
+	b._tocar(&"cerrar_modal")
+	b._tocar(&"operacion_escombros")
+	b._tocar(&"desplegar")
+	await create_timer(0.6).timeout
+	await guardar("27m-salida")
+
+
+## La foto aérea de una misión para el informe: va a fondos/sitios. SITIO=despejar ... -- sitio
+const DESDE := {
+	&"practica": [Vector3(20, 60, 1085), Vector3(-40, -10, 500)], &"reconocer": [Vector3(-60, 46, 235), Vector3(-190, 0, 118)], &"recuperar": [Vector3(-96, 26, 318), Vector3(-126, 0, 250)],
+	&"despejar": [Vector3(-280, 60, 250), Vector3(-130, 0, 60)], &"escombros": [Vector3(262, 17, 172), Vector3(224, 0, 126)], &"infiltrar": [Vector3(86, 26, -1385), Vector3(50, 0, -1440)],
+	&"caceria": [Vector3(4, 22, -1400), Vector3(50, 0, -1440)], &"protector": [], &"nieve_puesto": [], &"nieve_radio": [], &"selva_rio": [], &"selva_pista": []}
+
+func toma_sitio() -> void:
+	var cual := StringName(OS.get_environment("SITIO"))
+	await _llega(cual, 9 * 60)
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	juego.clima.mezcla = 1.0
+	juego.hud.hide()
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.hide()
+	soltar_ojo()
+	var d: Array = DESDE[cual]
+	var o := Operaciones.objetivo(cual)
+	var a: Vector3 = d[1] if not d.is_empty() else Vector3(o.x, 0, o.y)
+	var p: Vector3 = d[0] if not d.is_empty() else a + {&"protector": Vector3(44, 34, 56), &"nieve_puesto": Vector3(-46, 36, 60), &"nieve_radio": Vector3(60, 22, 40), &"selva_rio": Vector3(48, 40, 44), &"selva_pista": Vector3(-30, 24, 40)}[cual]
+	a.y += juego.mundo.altura(a.x, a.z)
+	p.y += juego.mundo.altura(p.x, p.z)
+	mirar(p, a)
+	await esperar(1.0)
+	await guardar("27s-%s" % cual)
+	var im := Image.load_from_file("res://salida/27s-%s.png" % cual)
+	var alto := im.get_height()
+	im = im.get_region(Rect2i((im.get_width() - alto * 3 / 2) / 2, 0, alto * 3 / 2, alto))
+	im.resize(540, 360, Image.INTERPOLATE_LANCZOS)
+	DirAccess.make_dir_recursive_absolute("res://fondos/sitios")
+	im.save_webp("res://fondos/sitios/%s.webp" % cual, true, 0.82)

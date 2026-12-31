@@ -151,9 +151,11 @@ func _ready() -> void:
 	vida = campana.vida
 	clima.lluvia = Clima.Lluvia.LIGERA if campana.lluvia and lugar_es != &"nieve" else Clima.Lluvia.NADA
 	clima.grados = campana.grados if en_base else Operaciones.grados(campana.operacion, campana)
-	if lugar_es == &"nieve":
-		clima.poner(Clima.Cielo.NEVADA if campana.lluvia else Clima.Cielo.DESPEJADO)
-		clima.mezcla = 1.0
+	if not en_base:
+		clima.sopla = Operaciones.LISTA[campana.operacion].get("sopla", 1.0)
+		if clima.cielo != Operaciones.cielo(campana.operacion, campana):
+			clima.poner(Operaciones.cielo(campana.operacion, campana))
+			clima.mezcla = 1.0
 	clima._azar.randomize()
 	_era_noche = campana.es_noche()
 	_polvo_en_ojos.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1012,9 +1014,9 @@ func _medir_ropa() -> void:
 ## Sale de la base al valle con el encargo elegido. Vuelve a cargar la escena para empezar limpio.
 func desplegar() -> void:
 	campana.pasar(20)
-	# La infiltración sale siempre a las 23:00
-	if Operaciones.LISTA[campana.operacion].has("noche"):
-		campana.pasar(posmod(23 * 60 - campana.minutos, 24 * 60))
+	# Hay encargos con hora fija: la infiltración, a las 23:00, y los Escombros, al alba
+	if Operaciones.LISTA[campana.operacion].has("hora"):
+		campana.pasar(posmod((Operaciones.LISTA[campana.operacion].hora as int) - campana.minutos, 24 * 60))
 	campana.informe = {}
 	campana.inventario.almacen = null
 	campana.anterior = campana.hacer_kit("Anterior")
@@ -3381,7 +3383,7 @@ func disparar(con_toque := true) -> void:
 				_expulsar(tipo))
 	else:
 		_expulsar(tipo)
-	var elevar := Balistica.angulo_cero() + (torreta * Balistica.MIL if jugador.con_lente() else 0.0)
+	var elevar := _elevado()
 	var va := _salida(elevar)
 	var previsto := _resultado_previsto(elevar) if jugador.con_lente() else ""
 	if not jugador.con_lente():
@@ -3392,8 +3394,11 @@ func disparar(con_toque := true) -> void:
 		_fogonazo(va)
 	# El lente va 7 cm más arriba que el cañón: si el muro solo tapa el cañón, la bala sale de ahí y se queda en la piedra
 	var desde := jugador.ojos()
-	if not cobijo.canon_tapado(desde, va).is_empty():
-		desde += Cobijo.bajo_la_mira(va)
+	var mira := jugador.direccion() if jugador.con_lente() else va
+	var ahogada := false
+	if not cobijo.canon_tapado(desde, mira, va).is_empty():
+		desde += Cobijo.bajo_la_mira(mira)
+		ahogada = true
 		previsto = "Cañón bloqueado: la bala pegó en el muro"
 	jugador.en_mano.patear(0.9 * (datos.salto as float))
 	_aturdido = 2.4 * (1.0 - aisla())
@@ -3404,6 +3409,8 @@ func disparar(con_toque := true) -> void:
 	bala.choco.connect(_al_chocar.bind(previsto))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
 	bala.disparar(desde, va * Balistica.VELOCIDAD)
+	if ahogada:
+		bala._fuerza = 0.0               # pega de lleno: no atraviesa la repisa por la esquina
 	var se_oye := Armeria.se_oye(inventario.puesto)
 	patrullas.se_oyo_un_tiro(jugador.global_position, Objeto.BALAS[tipo].has("traza"), se_oye, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
@@ -3748,6 +3755,15 @@ func _quedo_en_pie(g: Guardia, r: Dictionary, metros: int, por := "") -> void:
 
 
 ## Hacia dónde sale la bala: la línea de la mira, más la elevación y la deriva.
+func _elevado() -> float:
+	return Balistica.angulo_cero() + (torreta * Balistica.MIL if jugador.con_lente() else 0.0)
+
+
+## Por dónde saldría la bala si tiras ahora.
+func hacia_el_tiro() -> Vector3:
+	return _salida(_elevado()) if jugador.con_lente() else jugador.direccion()
+
+
 func _salida(elevar: float) -> Vector3:
 	return Basis.from_euler(Vector3(jugador.cabeceo + elevar, jugador.guinada - deriva * Balistica.MIL, 0)) * Vector3.FORWARD
 

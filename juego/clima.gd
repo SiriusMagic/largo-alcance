@@ -25,6 +25,7 @@ var cielo := Cielo.LLUVIA
 var mapa := &"valle"
 var falta := DURA                    ## segundos hasta que cambie
 var fijo := false                    ## lo elegiste en el menú: no cambia solo
+var sopla := 1.0                     ## cuánto más o menos corre el aire en ese encargo
 var tiempo := 0.0
 var grados := 18
 var viene := Cielo.DESPEJADO          ## el que sigue: se decide dos minutos antes
@@ -106,7 +107,7 @@ func agua() -> float:
 
 ## Metros por segundo en el plano, con rachas suaves. -Z es el norte.
 func viento() -> Vector3:
-	var rapidez := _dato(0) * (1.0 + 0.09 * sin(tiempo * 0.21) + 0.05 * sin(tiempo * 0.67 + 1.0))
+	var rapidez := _dato(0) * sopla * (1.0 + 0.09 * sin(tiempo * 0.21) + 0.05 * sin(tiempo * 0.67 + 1.0))
 	return Vector3(sin(RUMBO), 0, -cos(RUMBO)) * rapidez
 
 

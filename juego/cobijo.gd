@@ -7,6 +7,8 @@ enum En { NADA, ASOMADO, ADENTRO, SOMBRA }
 
 const SOMBRA := Vector2(1.1, 2.6)         ## metros hacia adentro donde mejor se esconde uno
 const HASTA := 3.2
+const MURO := 0.16                        ## del centro del muro a su cara de afuera
+const LARGO := {&"rifle": 1.05, &"larga": 1.05, &"pistola": 0.45}      ## de los ojos a la punta del cañón
 const TAPA_FOGONAZO := 1.0                ## desde aquí el fogonazo no se ve de afuera
 const BONO := {En.NADA: 0.0, En.ASOMADO: 0.08, En.ADENTRO: 0.25, En.SOMBRA: 0.45}
 const SIN_TECHO := 0.5                    ## un muro suelto no da sombra: vale la mitad
@@ -43,7 +45,9 @@ func avanzar(delta: float) -> void:
 					tronera = t
 					hondo = d.x
 	if tronera != null:
-		en = En.ASOMADO if hondo < 0.35 else (En.SOMBRA if hondo > SOMBRA.x and hondo < SOMBRA.y else En.ADENTRO)
+		# Si la punta del cañón pasa la cara de afuera, se ve: arrimado del todo a la repisa se pierde la sombra
+		var punta := hondo - (LARGO.get(j.arma, 0.0) as float)
+		en = En.ASOMADO if hondo < 0.35 or punta < -MURO else (En.SOMBRA if hondo > SOMBRA.x and hondo < SOMBRA.y else En.ADENTRO)
 		bono = (BONO[en] as float) * (1.0 if tronera.techada else SIN_TECHO)
 		tapa_fogonazo = hondo >= TAPA_FOGONAZO and tronera.techada
 	j.poner_cobijo(tronera, bono)
@@ -52,7 +56,7 @@ func avanzar(delta: float) -> void:
 	if en == En.SOMBRA and tronera.techada:
 		_decir(&"sombra", "En la sombra: desde afuera te ven casi a la mitad de distancia y no ven tu fogonazo", Colores.VERDE)
 	elif en == En.ASOMADO and _dicho.has(&"sombra"):
-		_decir(&"asomado", "Asomado por el boquete: perdiste casi todo el camuflaje", Hud.AMBAR)
+		_decir(&"asomado", "Tu cañón asoma por el boquete: perdiste casi todo el camuflaje", Hud.AMBAR)
 
 
 ## Agachado frente a la repisa alta, o acostado frente a la baja, mirando hacia afuera y quieto: el bípode se engancha solo.
@@ -90,18 +94,19 @@ func _mirar_el_canon(delta: float) -> void:
 	var j := juego.jugador
 	var hay := false
 	if juego.de_mira() and (j.vista == Jugador.Vista.MIRA or j.apuntando):
-		hay = not canon_tapado(j.ojos(), j.direccion()).is_empty()
+		hay = not canon_tapado(j.ojos(), j.direccion(), juego.hacia_el_tiro()).is_empty()
 	# Un parpadeo al pasar por una esquina no cuenta
 	_tapado = clampf(_tapado + (delta if hay else -delta * 2.0), 0.0, 0.2)
 	bloqueado = _tapado > 0.1
 
 
 ## Lo construido que hay justo delante del cañón cuando la mira pasa libre. Vacío si el tiro sale limpio.
-func canon_tapado(ojo: Vector3, va: Vector3) -> Dictionary:
+## `mira` es por donde se ve y `va` por donde sale la bala, que con la torreta puesta va un poco más arriba.
+func canon_tapado(ojo: Vector3, mira: Vector3, va: Vector3) -> Dictionary:
 	var espacio := juego.get_world_3d().direct_space_state
-	if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, ojo + va * CORTO, 1)).is_empty():
+	if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, ojo + mira * CORTO, 1)).is_empty():
 		return {}
-	var boca := ojo + bajo_la_mira(va)
+	var boca := ojo + bajo_la_mira(mira)
 	var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(boca, boca + va * CORTO, 1))
 	if golpe.is_empty() or not golpe.collider is Muralla or Muralla.material_de(golpe) in [&"", &"tela"]:
 		return {}

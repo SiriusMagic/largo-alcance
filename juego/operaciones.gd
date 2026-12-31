@@ -11,6 +11,8 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. Una mochila con la radio quedó junto a la aldea: tráela al Mirador y llama al helicóptero."},
 	&"despejar": {"nombre": "Camino libre", "meta": 15, "tipo": "Interdicción", "guardias": true, "pago": 12500, "por_uno": false,
 		"texto": "El helicóptero te deja a 2 km de la aldea. Abate a quince talibanes y vuelve al Mirador. Algunos llevan placa."},
+	&"escombros": {"nombre": "Valle de los Escombros", "meta": 10, "clase": &"despejar", "tipo": "Francotirador y sigilo", "guardias": true, "pago": 14500, "por_uno": false, "gente": "30 talibanes", "hora": 390, "cielo": Clima.Cielo.DESPEJADO, "sopla": 1.3,
+		"texto": "Sales al alba. El helicóptero te deja a 2 km de un caserío en ruinas. Abate a diez talibanes desde los muros rotos de alrededor, metido en la sombra, y vuelve al Mirador. Si te descubren, paga el 70 %."},
 	&"selva_rio": {"nombre": "Río negro", "meta": 10, "mapa": &"selva", "clase": &"despejar", "tipo": "Interdicción en la selva", "guardias": true, "pago": 14500, "por_uno": false,
 		"texto": "Amazonas. El helicóptero te deja en un claro a 2 km. Abate a diez contrabandistas del campamento y del muelle. Los verás recién a 300 m: ve a cubierto entre los helechos."},
 	&"selva_pista": {"nombre": "Pista perdida", "mapa": &"selva", "clase": &"recuperar", "tipo": "Recuperación en la selva", "guardias": true, "pago": 11000, "por_uno": false,
@@ -19,7 +21,7 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. Abate a diez milicianos del puesto del lago helado. Hace bajo cero: lleva ropa térmica y extiende la manta para tirar acostado."},
 	&"nieve_radio": {"nombre": "Última señal", "mapa": &"nieve", "clase": &"recuperar", "tipo": "Recuperación en la nieve", "guardias": true, "pago": 12500, "por_uno": false,
 		"texto": "El helicóptero te deja a 2 km. La radio de un equipo perdido está en el puesto, al otro lado del lago helado. Tráela al claro. Cuidado: dejas huellas."},
-	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true,
+	&"infiltrar": {"nombre": "Luna baja", "tipo": "Infiltración nocturna", "guardias": true, "pago": 18000, "por_uno": false, "noche": true, "hora": 1380,
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 	&"caceria": {"nombre": "Cacería", "tipo": "Buscar a una persona", "guardias": true, "pago": 50000, "por_uno": false, "gente": "200 hombres, de 20 en 20",
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
@@ -30,11 +32,13 @@ const LISTA := {
 const ATERRIZAJE := Vector2(-48, 572)
 const JEFE := Vector2(50, -1440)
 const PUNTO_DE_TIRO := Vector2(-195, 540)
+const CASERIO := Vector2(222, 131.6)   ## el centro de los Escombros: a 2 km justos de la misma bajada que Camino libre
 const LEJOS := 1500.0              ## metros desde los que paga completo
 ## De día y en la selva también te deja a 2 km justos: [clase o encargo] -> [objetivo, dónde baja, hasta dónde se puede adelantar el tiempo]
 const BAJADAS := {
 	&"reconocer": [Vector2(-190, 120), Vector2(-40, 2114.4), 1130.0],
 	&"despejar": [Vector2(-190, 120), Vector2(-40, 2114.4), 1130.0],
+	&"escombros": [CASERIO, Vector2(-40, 2114.4), 990.0],
 	&"recuperar": [Vector2(-118, 262), Vector2(-38, 2260.4), 990.0],
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
 	&"caceria": [Caceria.CAMPAMENTO, ATERRIZAJE, 1580.0],
@@ -44,6 +48,23 @@ const BAJADAS := {
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 	&"nieve_radio": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 }
+## Dónde está cada una en el mapa del mundo: [latitud norte, longitud este, desde qué distancia se suele tirar, qué conviene saber]
+const LUGARES := {
+	&"practica": [35.05, 69.25, "400 – 2000 m", "Sin enemigos: cinco placas para probar rifle y mira."],
+	&"reconocer": [34.90, 71.15, "600 – 1500 m", "Se cumple con el láser, sin tirar un solo tiro."],
+	&"recuperar": [33.25, 70.05, "300 – 900 m", "Hay que entrar hasta la aldea: mejor con poca luz."],
+	&"despejar": [31.61, 65.71, "600 – 1500 m", "Aldea y camino a la vista desde las lomas del sur."],
+	&"escombros": [33.9391, 67.7100, "400 – 950 m", "Posiciones elevadas con muros en ruinas disponibles."],
+	&"infiltrar": [32.37, 62.11, "1500 – 2000 m", "A menos de 1500 m paga la mitad. Lleva visión nocturna."],
+	&"caceria": [32.35, 68.55, "600 – 1000 m", "Pastores cerca del campamento. Después, a correr."],
+	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],
+	&"nieve_puesto": [37.02, 73.35, "300 – 900 m", "Bajo cero. Hay muros en ruinas frente al lago."],
+	&"nieve_radio": [36.45, 71.45, "300 – 900 m", "Dejas huellas en la nieve: pueden seguirte."],
+	&"selva_rio": [-1.95, -61.45, "40 – 300 m", "Selva cerrada: los verás recién a 300 m."],
+	&"selva_pista": [-5.60, -67.10, "40 – 300 m", "Campamento junto al río. Entra y sal sin ruido."],
+}
+const SECTORES := {&"asia": "AFGANISTÁN", &"sur": "SUDAMÉRICA"}
+const PRIMERA := {&"asia": &"escombros", &"sur": &"selva_rio"}
 const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
 
 
@@ -61,6 +82,49 @@ static func clase(cual: StringName) -> StringName:
 
 static func mapa(cual: StringName) -> StringName:
 	return LISTA[cual].get("mapa", &"valle")
+
+
+## De qué lado del mapa del mundo está.
+static func sector(cual: StringName) -> StringName:
+	return &"sur" if mapa(cual) == &"selva" else &"asia"
+
+
+## La latitud y la longitud como se leen: 33.9391° N, 67.7100° E
+static func coordenadas(cual: StringName) -> String:
+	var l: Array = LUGARES[cual]
+	return "%.4f° %s, %.4f° %s" % [absf(l[0]), "N" if l[0] >= 0.0 else "S", absf(l[1]), "E" if l[1] >= 0.0 else "O"]
+
+
+## A qué hora se baja: en unas, siempre a la misma; en el resto, veinte minutos después de salir de la base.
+static func minutos(cual: StringName, c: Campana) -> int:
+	return LISTA[cual].hora if LISTA[cual].has("hora") else (c.minutos + 20) % 1440
+
+
+static func momento(m: int) -> String:
+	for par: Array in [[300, "Noche"], [420, "Alba"], [690, "Mañana"], [840, "Mediodía"], [1080, "Tarde"], [1170, "Ocaso"]]:
+		if m < (par[0] as int):
+			return par[1]
+	return "Noche"
+
+
+## El tiempo con el que se empieza. Es el mismo que dice el informe.
+static func cielo(cual: StringName, c: Campana) -> Clima.Cielo:
+	if LISTA[cual].has("cielo"):
+		return LISTA[cual].cielo
+	if mapa(cual) == &"nieve":
+		return Clima.Cielo.NEVADA if c.lluvia else Clima.Cielo.DESPEJADO
+	return Clima.Cielo.LLUVIA if c.lluvia else Clima.Cielo.NUBLADO
+
+
+## Metros por segundo del aire con el que se empieza.
+static func sopla(cual: StringName, c: Campana) -> float:
+	return (Clima.DATOS[cielo(cual, c)][0] as float) * (LISTA[cual].get("sopla", 1.0) as float)
+
+
+static func gente(cual: StringName) -> String:
+	if not LISTA[cual].guardias:
+		return "Sin enemigos"
+	return {&"selva": "30 contrabandistas", &"nieve": "32 milicianos"}.get(mapa(cual), LISTA[cual].get("gente", "50 talibanes"))
 
 
 ## Dónde está lo que se busca y dónde te deja el helicóptero.
@@ -175,4 +239,6 @@ static func _pago(cual: StringName, juego: Principal) -> int:
 		return roundi(datos.pago * juego.encargo.parte_del_pago())
 	if cual == &"infiltrar":
 		return datos.pago if juego.metros_al_jefe >= LEJOS else datos.pago / 2
+	if cual == &"escombros" and juego.descubierto:
+		return roundi(datos.pago * 0.7)
 	return datos.pago / 2 if cual == &"reconocer" and juego.descubierto else datos.pago

@@ -3,7 +3,7 @@ extends "res://herramientas/demo_tienda.gd"
 ##   xvfb-run godot --path . --fixed-fps 30 -s herramientas/medir.gd -- valle|selva|nieve [q0 q1 q2 q3] [partes] [foto]
 
 const SITIOS := {
-	&"valle": [["Mirador", Vector2(0, 1080), Vector2(-60, 400)], ["Cauce", Vector2(-70, 640), Vector2(-150, 200)], ["Ladera", Vector2(230, 420), Vector2(-120, 60)], ["Aldea", Vector2(-110, 300), Vector2(-190, 120)]],
+	&"valle": [["Mirador", Vector2(0, 1080), Vector2(-60, 400)], ["Cauce", Vector2(-70, 640), Vector2(-150, 200)], ["Ladera", Vector2(230, 420), Vector2(-120, 60)], ["Aldea", Vector2(-110, 300), Vector2(-190, 120)], ["Escombros", Vector2(262, 172), Vector2(224, 126)], ["Adentro", Vector2(523, 729), Vector2(222, 135)]],
 	&"selva": [["Claro", Vector2(0, 1088), Vector2(-20, 470)], ["Bosque", Vector2(38, 700), Vector2(-20, 470)], ["Río", Vector2(-165, 610), Vector2(-150, 300)], ["Campamento", Vector2(-20, 500), Vector2(-20, 400)]],
 	&"nieve": [["Claro", Vector2(0, 1088), Vector2(-40, 420)], ["Pinar", Vector2(60, 1500), Vector2(-40, 420)], ["Lago", Vector2(40, 830), Vector2(-40, 420)], ["Puesto", Vector2(-40, 480), Vector2(-40, 380)]]}
 

@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores", "ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -74,6 +74,7 @@ func correr() -> void:
 			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
 			"aumentos", "reticulas", "vidrio": await Veintitres.new(self).call(parte)
 			"pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores": await Veintiseis.new(self).call(parte)
+			"ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos": await Veintisiete.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()

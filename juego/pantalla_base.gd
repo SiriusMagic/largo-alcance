@@ -138,6 +138,8 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 			if arma_vista == null or not arma_vista in mis_armas():
 				arma_vista = mis_armas()[0] if not mis_armas().is_empty() else null
 			camp.mostrar_arma(arma_vista)
+		&"operaciones":
+			_abrir_mapa()
 		&"suministros":
 			sub = pestana_nueva if pestana_nueva != &"" else &"comprar"
 			filtro = &"todo"
@@ -159,6 +161,7 @@ func _process(delta: float) -> void:
 	_avanzar_tarea(delta)
 	_rodar(delta)
 	_mover_panel(delta)
+	planeta.avanzar(delta)
 	juego.vida.fase = fposmod(juego.vida.fase + delta * juego.vida.pulso / 60.0, 1000.0)
 	queue_redraw()
 
@@ -207,6 +210,7 @@ func _draw() -> void:
 		match modal:
 			&"ficha": _ficha_articulo()
 			&"salida": _salida()
+			&"terreno": _terreno_de_mision()
 			&"informe": _informe()
 			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 400.0 + 74.0 * mini(8, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
 			&"medias": _pantalla_medias(_marco_modal(Vector2(980, 420), "Protector quedó a la mitad"))
@@ -342,7 +346,7 @@ func _entrada() -> void:
 	var pildora := Rect2(caja.position + Vector2(25, 108) * u, Vector2(172, 44) * u)
 	_botones[&"ir_operaciones"] = Rect2(caja.position, caja.size)
 	draw_style_box(_borde(Color(0.30, 0.19, 0.06, 0.92) if _bajo != &"ir_operaciones" else Color(0.45, 0.28, 0.08, 1), ORO, 2, 22), pildora)
-	_titulo("CAMBIAR MAPA", pildora.get_center(), int(22 * u), Color("f0b04e"), true)
+	_titulo("OPERACIONES", pildora.get_center(), int(22 * u), Color("f0b04e"), true)
 	caja = Rect2(x, 858 * u, 214 * u, 62 * u)
 	_cuadro(caja, &"ir_elegir")
 	Iconos.trio(self, caja.position + Vector2(32, 31) * u, 12 * u, APAGADO)
@@ -929,58 +933,355 @@ func _precio_cura() -> int:
 
 # --- Operaciones ---------------------------------------------------------------------------------------------
 
-const PESTANAS_OPERACIONES: Array = [[&"encargos", "Encargos"], [&"misiones", "Misiones"]]
-const MAPAS: Array = [[&"valle", "AFGANISTÁN", "Valle abierto: 400 a 2000 m"], [&"selva", "AMAZONAS", "Selva: calor, hasta 300 m"], [&"nieve", "PASO HELADO", "Nieve: bajo cero, hasta 900 m"]]
+const PESTANAS_OPERACIONES: Array = [[&"encargos", "Mapa"], [&"misiones", "Misiones"]]
 const PRIMERO := {&"valle": &"reconocer", &"selva": &"selva_rio", &"nieve": &"nieve_puesto"}
+const NOMBRE_CIELO := {Clima.Cielo.DESPEJADO: "Despejado", Clima.Cielo.NUBLADO: "Nublado", Clima.Cielo.LLUVIA: "Lluvia ligera", Clima.Cielo.NEVADA: "Nieva"}
+const ANCHO_INFORME := 480.0
+var planeta := MapaMundo.new()
+var _pines: Array = []                ## [centro en pantalla, misiones que junta]: se tocan al soltar, para poder arrastrar desde encima
+var _dedos := {}                      ## los dedos que mueven el mapa: número -> dónde está
+var _corrio := 0.0                    ## cuánto se movió el dedo: si es poco, fue un toque
 
+func _abrir_mapa() -> void:
+	_dedos = {}
+	planeta.cargar()
+	planeta.medir(size, ANCHO_INFORME + _margen.x)
+	planeta.poner(MapaMundo.de(_c.operacion), planeta.lejos() * MapaMundo.AL_ABRIR)
+
+
+## El mapa del mundo con las misiones. A la derecha, el informe de la elegida.
 func _operaciones() -> void:
-	velo(0.80)
+	planeta.medir(size, ANCHO_INFORME + _margen.x)
+	planeta.dibujar(self)
 	var m := _margen.x
-	var lado := size.y - 108 - 36.0
-	var mapa := Rect2(m, 108, minf(lado, size.x * 0.42), lado)
-	panel(mapa, 1.0)
-	_mapa_mision(mapa.grow(-10))
-	var x := mapa.end.x + 26
-	var ancho := size.x - m - x
-	# Primero el lugar, después el encargo
-	var aqui := Operaciones.mapa(_c.operacion)
-	var medio := (ancho - 28) / 3.0
-	for i in 3:
-		var caja := Rect2(x + i * (medio + 14), 108, medio, 92)
-		boton(StringName("mapa_" + MAPAS[i][0]), caja, "", MAPAS[i][0] == aqui)
-		_texto_max_izq(MAPAS[i][1], caja.position + Vector2(20, 32), 31, NARANJA if MAPAS[i][0] == aqui else LETRA, medio - 34)
-		_texto_max_izq(MAPAS[i][2], caja.position + Vector2(20, 68), 21, APAGADO, medio - 34)
-	var ids := Operaciones.LISTA.keys().filter(func(id: StringName) -> bool: return Operaciones.mapa(id) == aqui)
-	# Si son muchos, solo el elegido se abre con su texto
-	var cabe := lado - 104 - 106 - 92 - 14.0 * ids.size()
-	var abre: bool = cabe / ids.size() < 130.0
-	var h := (cabe - 150.0) / (ids.size() - 1) if abre else minf(178.0, cabe / ids.size())
-	var alto_y := 214.0
-	for i in ids.size():
-		var id: StringName = ids[i]
-		var d: Dictionary = Operaciones.LISTA[id]
-		var caja := Rect2(x, alto_y, ancho, 150.0 if abre and id == _c.operacion else h)
-		var corto: bool = abre and id != _c.operacion
-		alto_y = caja.end.y + 14
-		boton(StringName("operacion_" + id), caja, "", id == _c.operacion)
-		_texto_en(d.nombre, caja.position + Vector2(24, 28), 30, LETRA)
-		_texto_en(d.tipo, caja.position + Vector2(34 + _ancho(d.nombre, 30), 29), 22, NARANJA if id == _c.operacion else APAGADO)
-		_texto_der("%s%s" % [dolares(d.pago), " por placa" if d.por_uno else ""], Vector2(caja.end.x - 24, caja.position.y + 30), 28, VERDE)
-		_texto_der("Sin enemigos" if not d.guardias else ({&"selva": "30 contrabandistas", &"nieve": "32 milicianos y una camioneta"}[aqui] if aqui != &"valle" else d.get("gente", "Unos 50 talibanes") + (" • de noche" if d.has("noche") else "")), Vector2(caja.end.x - (230 if corto else 24), caja.position.y + (30 if corto else 62)), 21, APAGADO)
-		if not corto:
-			parrafo(d.texto, caja.position + Vector2(24, 68), ancho - 330, 22, LETRA, 1.24)
-	if aqui != &"valle":
-		_conviene_llevar(Rect2(x, 214 + ids.size() * (h + 14) + 8, ancho, 210))
-	var abajo := Rect2(x, size.y - 36 - 90, ancho, 90)
-	# Dificultad: vale para todos los encargos con enemigos
-	var dy := abajo.position.y - 96
-	var dw := (ancho - 14 * 3) / 4.0
+	_sombra(Rect2(0, 0, size.x, 260), 0.82, 0.0)
+	_sombra(Rect2(0, size.y - 220, size.x, 220), 0.0, 0.75)
+	_reglas()
+	_dibujar_pines()
+	# Arriba: título, volver, sector y coordenadas
+	var w := _titulo("MAPA DE OPERACIONES", Vector2(m, 58), 54, LETRA)
+	var q := Vector2(m + w + 20, 38)
+	draw_colored_polygon(PackedVector2Array([q, q + Vector2(17, 0), q + Vector2(17, 24), q + Vector2(0, 40)]), ORO)
+	_vidrio(Rect2(m, 100, 62, 58), &"volver")
+	Iconos.atras(self, Vector2(m + 31, 129), 16, LETRA)
+	var donde := Operaciones.sector(_c.operacion)
+	_texto_en("%s · Sector activo" % ("Afganistán" if donde == &"asia" else "Amazonas"), Vector2(m + 80, 114), 29, LETRA)
+	_texto_en(Operaciones.coordenadas(_c.operacion), Vector2(m + 80, 146), 24, APAGADO)
+	_dinero(Vector2(size.x - m, 44), 32)
+	var caja := Rect2(size.x - m - 214, 78, 214, 58)
+	_vidrio(caja, &"sub_misiones")
+	icono("cuaderno", caja.position + Vector2(36, 29), 14, ORO)
+	_titulo("MISIONES", caja.position + Vector2(66, 29), 26, LETRA)
+	if Misiones.CATEGORIAS.any(func(c: Array) -> bool: return Misiones.por_cobrar(c[0], _c) > 0):
+		draw_circle(caja.position + Vector2(208, 6), 9, NARANJA)
+	# El otro sector, del lado en que queda
+	var otro := &"sur" if donde == &"asia" else &"asia"
+	var texto := "SECTOR " + (Operaciones.SECTORES[otro] as String)
+	w = letra(true).get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 74
+	caja = Rect2(m if otro == &"sur" else size.x - m - ANCHO_INFORME - 26 - w, size.y * 0.5 - 30, w, 60)
+	_vidrio(caja, StringName("sector_" + otro))
+	var izq := otro == &"sur"
+	_titulo(texto, Vector2(caja.position.x + (54 if izq else 20), caja.get_center().y), 24, LETRA)
+	_flecha(Vector2(caja.position.x + 30 if izq else caja.end.x - 30, caja.get_center().y), -1.0 if izq else 1.0)
+	# Abajo: acercar, alejar, volver al principio y salir
+	caja = Rect2(m, size.y - 36 - 84, 392, 84)
+	_vidrio(caja)
+	for i in 2:
+		var b := Rect2(caja.position + Vector2(12 + i * 74, 11), Vector2(62, 62))
+		_vidrio(b, [&"zoom_mas", &"zoom_menos"][i])
+		draw_line(b.get_center() - Vector2(13, 0), b.get_center() + Vector2(13, 0), LETRA, 4)
+		if i == 0:
+			draw_line(b.get_center() - Vector2(0, 13), b.get_center() + Vector2(0, 13), LETRA, 4)
+	_texto_en("Zoom", caja.position + Vector2(162, 42), 27, LETRA)
+	draw_line(caja.position + Vector2(240, 20), caja.position + Vector2(240, 64), FILO, 1.5)
+	var c := caja.position + Vector2(274, 42)
+	for k in 4:
+		var va := Vector2.from_angle(PI * 0.5 * k)
+		draw_colored_polygon(PackedVector2Array([c + va * 18, c + va * 9 + va.orthogonal() * 7, c + va * 9 - va.orthogonal() * 7]), HUESO)
+	draw_circle(c, 3.5, HUESO)
+	_texto_en("Mover", caja.position + Vector2(304, 42), 27, LETRA)
+	var sale := Rect2(size.x - m - 356, size.y - 36 - 84, 356, 84)
+	_botones[&"desplegar"] = sale
+	draw_style_box(_borde(ORO if _bajo != &"desplegar" else Color("f0ab4e"), Color("f3b04c"), 2, 8), sale)
+	w = _titulo("DESPLEGAR MISIÓN", sale.get_center() - Vector2(16, 0), 33, Color("17130d"), true)
+	var p := sale.get_center() + Vector2(w * 0.5 + 12, 1)
+	draw_polyline(PackedVector2Array([p + Vector2(-5, -12), p + Vector2(7, 0), p + Vector2(-5, 12)]), Color("17130d"), 5, true)
+	caja = Rect2(sale.position.x - 206, sale.position.y, 188, 84)
+	_vidrio(caja, &"reiniciar_mapa")
+	_titulo("REINICIAR", caja.get_center(), 28, LETRA, true)
+	_informe_tactico(Rect2(size.x - m - ANCHO_INFORME, 154, ANCHO_INFORME, minf(size.y - 154 - 140, 790)))
+
+
+## Un recuadro oscuro que deja ver un poco lo de atrás.
+func _vidrio(caja: Rect2, id := &"") -> void:
+	if id != &"":
+		_botones[id] = caja
+	draw_style_box(_borde(Color(0.075, 0.09, 0.10, 0.93) if id == &"" or _bajo != id else Color(0.20, 0.17, 0.13, 0.96), Color(0.62, 0.66, 0.68, 0.30), 1, 8), caja)
+
+
+func _sombra(caja: Rect2, arriba: float, abajo: float) -> void:
+	var a := Color(0.03, 0.04, 0.045, arriba)
+	var b := Color(0.03, 0.04, 0.045, abajo)
+	draw_polygon(PackedVector2Array([caja.position, caja.position + Vector2(caja.size.x, 0), caja.end, caja.position + Vector2(0, caja.size.y)]), PackedColorArray([a, a, b, b]))
+
+
+func _flecha(c: Vector2, lado_f: float) -> void:
+	draw_line(c - Vector2(11, 0), c + Vector2(11, 0), LETRA, 2.5, true)
+	draw_polyline(PackedVector2Array([c + Vector2(lado_f * 3, -7), c + Vector2(lado_f * 11, 0), c + Vector2(lado_f * 3, 7)]), LETRA, 2.5, true)
+
+
+## Las reglas de los costados, como en un visor.
+func _reglas() -> void:
+	for lado_r: float in [0.0, 1.0]:
+		var x := 18.0 if lado_r == 0.0 else size.x - 18.0
+		for k in 41:
+			var y := size.y * 0.29 + size.y * 0.46 * k / 40.0
+			var largo := 13.0 if k % 5 == 0 else 6.0
+			draw_line(Vector2(x, y), Vector2(x + (largo if lado_r == 0.0 else -largo), y), Color(1, 1, 1, 0.20), 1)
+
+
+func _dibujar_pines() -> void:
+	var cerca := planeta.zoom() >= 3.0
+	_pines = []
+	var grupos := planeta.pines(_c.operacion)
+	var c := planeta.a_pantalla(MapaMundo.de(_c.operacion))
+	# Los nombres que se encimarían con otro pin o con otro nombre no se escriben: salen al acercar
+	var ocupado: Array[Rect2] = [Rect2(c - Vector2(44, 44), Vector2(88 + 14 + letra(true).get_string_size(Operaciones.LISTA[_c.operacion].nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 28, 88))]
+	for g: Dictionary in grupos:
+		ocupado.append(Rect2((g.p as Vector2) - Vector2(17, 40), Vector2(34, 44)))
+	for g: Dictionary in grupos:
+		var p: Vector2 = g.p
+		if not Rect2(Vector2.ONE * -60, size + Vector2.ONE * 120).has_point(p):
+			continue
+		var n: int = g.ids.size()
+		_pines.append([p, g.ids])
+		_pin(p, n)
+		if n == 1 and cerca:
+			var nombre: String = Operaciones.LISTA[g.ids[0]].nombre
+			var suyo := Rect2(p + Vector2(-_ancho(nombre, 23) * 0.5 - 4, 12), Vector2(_ancho(nombre, 23) + 8, 28))
+			if not ocupado.any(func(r: Rect2) -> bool: return r.intersects(suyo)):
+				_texto(nombre, suyo.get_center(), 23, LETRA, true)
+				ocupado.append(suyo)
+	_pines.append([c, [_c.operacion]])
+	# La elegida: anillos rojos que laten
+	for k in 7:
+		draw_circle(c, 62.0 - k * 7.5, Color(0.86, 0.13, 0.10, 0.075))
+	for k in 3:
+		var t := fposmod(_tiempo * 0.42 + k / 3.0, 1.0)
+		draw_arc(c, 14.0 + 52.0 * t, 0, TAU, 56, Color(1.0, 0.33, 0.28, (1.0 - t) * 0.95), 2.5, true)
+	draw_arc(c, 25, 0, TAU, 48, Color(1.0, 0.45, 0.40, 0.95), 2.5, true)
+	for k in 4:
+		var va := Vector2.from_angle(PI * 0.5 * k)
+		draw_line(c + va * 19, c + va * 40, Color(1.0, 0.45, 0.40, 0.9), 2.5)
+	draw_circle(c, 7, Color(1, 0.93, 0.90))
+	draw_circle(c, 4, Color("e02b22"))
+	_letrero(Operaciones.LISTA[_c.operacion].nombre if cerca else "%s · SECTOR OBJETIVO" % ("AFGANISTÁN" if Operaciones.sector(_c.operacion) == &"asia" else "AMAZONAS"), c + Vector2(52, 0))
+
+
+func _pin(p: Vector2, n: int) -> void:
+	var r := 15.0 if n == 1 else 20.0
+	var arriba := p - Vector2(0, r * 1.45)
+	draw_circle(p, 4, Color(0, 0, 0, 0.45))
+	for capa: Array in [[3.0, Color(0.05, 0.04, 0.03, 0.75)], [0.0, ORO]]:
+		var g: float = capa[0]
+		draw_circle(arriba, r + g, capa[1])
+		draw_colored_polygon(PackedVector2Array([arriba + Vector2(-r * 0.86 - g, r * 0.5), arriba + Vector2(r * 0.86 + g, r * 0.5), p + Vector2(0, g)]), capa[1])
+	if n == 1:
+		draw_circle(arriba, r * 0.42, Color("1b1611"))
+	else:
+		_titulo(str(n), arriba, 28, Color("1b1611"), true)
+
+
+## El letrero junto a la elegida.
+func _letrero(texto: String, p: Vector2) -> void:
+	var w := letra(true).get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 28
+	var caja := Rect2(p - Vector2(0, 21), Vector2(w, 42))
+	if caja.end.x > size.x - ANCHO_INFORME - _margen.x - 10:
+		caja.position.x = p.x - 104 - w
+	draw_style_box(_borde(Color(0.10, 0.115, 0.125, 0.92), Color(0.7, 0.74, 0.76, 0.40), 1, 6), caja)
+	_titulo(texto, Vector2(caja.position.x + 14, p.y), 23, LETRA)
+
+
+## Los datos de verdad de la misión elegida: los mismos con que empieza.
+func _informe_tactico(caja: Rect2) -> void:
+	var id := _c.operacion
+	var d: Dictionary = Operaciones.LISTA[id]
+	draw_style_box(_borde(Color(0.075, 0.09, 0.10, 0.95), Color(0.62, 0.66, 0.68, 0.34), 1, 9), caja)
+	draw_style_box(_caja_estilo(Color(0.15, 0.17, 0.185, 0.95), 9), Rect2(caja.position + Vector2(1, 1), Vector2(caja.size.x - 2, 68)))
+	draw_line(caja.position + Vector2(0, 69), caja.position + Vector2(caja.size.x, 69), FILO, 1.5)
+	Iconos.reticula(self, caja.position + Vector2(40, 35), 15, ORO)
+	_titulo("INFORME TÁCTICO", caja.position + Vector2(68, 35), 31, LETRA)
+	for i in 2:
+		var b := Rect2(caja.end.x - 122 + i * 60, caja.position.y + 8, 54, 54)
+		_vidrio(b, [&"mision_antes", &"mision_luego"][i])
+		var e := -1.0 if i == 0 else 1.0
+		draw_polyline(PackedVector2Array([b.get_center() + Vector2(-4 * e, -10), b.get_center() + Vector2(5 * e, 0), b.get_center() + Vector2(-4 * e, 10)]), LETRA, 4, true)
+	var minuto := Operaciones.minutos(id, _c)
+	var pide: float = Dificultad.de("paga") if d.guardias else 1.0
+	var filas: Array = [["Misión", d.nombre], ["Tipo", d.tipo], ["Hora", "%02d:%02d · %s" % [minuto / 60, minuto % 60, Operaciones.momento(minuto)]],
+		["Clima", "%s · Viento %s m/s" % [NOMBRE_CIELO[Operaciones.cielo(id, _c)], decimal(Operaciones.sopla(id, _c))]], ["Temperatura", "%d °C" % Operaciones.grados(id, _c)],
+		["Distancia", Operaciones.LUGARES[id][2]], ["Enemigos", Operaciones.gente(id)], ["Pago", "%s USD%s" % [dolares(roundi(d.pago * pide)), " por placa" if d.por_uno else ""]]]
+	var x := caja.position.x + 26
+	var fin := caja.end.x - 26
+	var pie := caja.end.y - 26 - 128
+	var alto := (pie - 14 - caja.position.y - 76) / (filas.size() + 1)
+	var y := caja.position.y + 76
+	for f: Array in filas:
+		_texto_en(f[0] + ":", Vector2(x, y + alto * 0.5), 26, APAGADO)
+		var ancho := fin - x - _ancho(f[0] + ":", 26) - 14
+		var tam := 28
+		while tam > 19 and _ancho(f[1], tam) > ancho:
+			tam -= 1
+		_texto_der(f[1], Vector2(fin, y + alto * 0.5), tam, LETRA if f[0] != "Pago" else VERDE)
+		y += alto
+		draw_line(Vector2(x, y), Vector2(fin, y), Color(1, 1, 1, 0.11), 1)
+	# La dificultad se cambia aquí mismo
+	_texto_en("Dificultad:", Vector2(x, y + alto * 0.5), 26, APAGADO)
+	var cambia := Rect2(fin - 196, y + 6, 196, alto - 12)
+	_vidrio(cambia, StringName("dificultad_%d" % ((_c.dificultad + 1) % 4)))
+	_titulo(Dificultad.NOMBRE[_c.dificultad], cambia.get_center() - Vector2(12, 0), 25, ORO, true)
+	_flechita(Vector2(cambia.end.x - 24, cambia.get_center().y))
+	# Lo que conviene saber, con la foto del sitio. Se toca para ver el terreno
+	var nota := Rect2(x, pie, fin - x, 128)
+	_botones[&"ver_terreno"] = nota
+	draw_style_box(_borde(Color(0.16, 0.125, 0.075, 0.96) if _bajo != &"ver_terreno" else Color(0.26, 0.19, 0.09, 1), Color(ORO, 0.55), 1, 5), nota)
+	draw_rect(Rect2(nota.position, Vector2(6, nota.size.y)), ORO)
+	var foto_de := _foto_de(id)
+	var cabe := nota.size.x - 24 - (178 if foto_de != null else 20)
+	parrafo(Operaciones.LUGARES[id][3], nota.position + Vector2(22, 24), cabe, 25, LETRA, 1.2)
+	if foto_de != null:
+		var marco := Rect2(nota.end.x - 172, nota.position.y + 11, 160, 106)
+		draw_texture_rect(foto_de, marco, false)
+		draw_rect(marco, FILO, false, 1.5)
+		draw_rect(Rect2(marco.position.x, marco.end.y - 27, marco.size.x, 27), Color(0, 0, 0, 0.66))
+		_texto("Ver terreno", Vector2(marco.get_center().x, marco.end.y - 14), 20, LETRA)
+
+
+func _flechita(c: Vector2) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(-3, -7), c + Vector2(4, 0), c + Vector2(-3, 7)]), HUESO, 3, true)
+
+
+var _fotos_de_sitios := {}
+
+## La foto aérea del sitio, sacada del mismo juego.
+func _foto_de(id: StringName) -> Texture2D:
+	if not _fotos_de_sitios.has(id):
+		var ruta := "res://fondos/sitios/%s.webp" % id
+		_fotos_de_sitios[id] = load(ruta) if ResourceLoader.exists(ruta) else null
+	return _fotos_de_sitios[id]
+
+
+## El terreno de la misión, lo que piden y qué conviene llevar.
+func _terreno_de_mision() -> void:
+	var d: Dictionary = Operaciones.LISTA[_c.operacion]
+	var marco := _marco_modal(Vector2(minf(size.x - _margen.x * 2, 1700), minf(size.y - 40, 990)), d.nombre)
+	_texto_der(d.tipo, marco.position + Vector2(marco.size.x - 36, 46), 27, ORO)
+	var alto := marco.size.y - 84 - 36
+	var mapa := Rect2(marco.position + Vector2(36, 102), Vector2(minf(alto - 20, marco.size.x * 0.46), alto - 18))
+	_mapa_mision(mapa)
+	var x := mapa.end.x + 30
+	var ancho := marco.end.x - 36 - x
+	var y := 10.0 + parrafo(d.texto, Vector2(x, marco.position.y + 122), ancho, 27, LETRA, 1.32)
+	for f: Array in [["Enemigos", Operaciones.gente(_c.operacion)], ["Paga", "%s USD%s" % [dolares(roundi(d.pago * (Dificultad.de("paga") if d.guardias else 1.0))), " por placa" if d.por_uno else ""]]]:
+		_texto_en(f[0], Vector2(x, y + 14), 26, APAGADO)
+		_texto_en(f[1], Vector2(x + 150, y + 14), 27, LETRA)
+		y += 44
+	y += 24
+	_texto_en("Dificultad", Vector2(x, y), 26, APAGADO)
+	var w := (ancho - 14 * 3) / 4.0
 	for i in 4:
-		boton(StringName("dificultad_%d" % i), Rect2(x + i * (dw + 14), dy, dw, 52), Dificultad.NOMBRE[i], _c.dificultad == i, 25)
-	_texto_max_izq(Dificultad.DICE[_c.dificultad], Vector2(x + 4, dy + 72), 21, APAGADO, ancho - 8)
-	_texto_en("%s • %s" % [_c.texto_hora(), _clima()], Vector2(x, abajo.get_center().y), 22, APAGADO)
-	_boton_desplegar(Rect2(abajo.end.x - 280, abajo.position.y, 280, 90), &"desplegar")
-	cabecera("OPERACIONES", PESTANAS_OPERACIONES, &"encargos")
+		boton(StringName("dificultad_%d" % i), Rect2(x + i * (w + 14), y + 26, w, 60), Dificultad.NOMBRE[i], _c.dificultad == i, 26)
+	_texto_max_izq(Dificultad.DICE[_c.dificultad], Vector2(x + 4, y + 112), 22, APAGADO, ancho - 8)
+	if Operaciones.mapa(_c.operacion) != &"valle":
+		_conviene_llevar(Rect2(x, y + 142, ancho, 210))
+	elif _foto_de(_c.operacion) != null and marco.end.y - 142 - y - 142 > 150:
+		# La foto del sitio, recortada al hueco que queda
+		var hueco := Rect2(x, y + 142, ancho, marco.end.y - 142 - y - 142)
+		var medida := _foto_de(_c.operacion).get_size()
+		var parte := Vector2(medida.x, minf(medida.y, medida.x * hueco.size.y / hueco.size.x))
+		hueco.size.x = minf(hueco.size.x, hueco.size.y * parte.x / parte.y)
+		draw_texture_rect_region(_foto_de(_c.operacion), hueco, Rect2((medida - parte) * 0.5, parte))
+		draw_rect(hueco, FILO, false, 1.5)
+	boton(&"cerrar_modal", Rect2(x, marco.end.y - 118, 230, 86), "VOLVER", false, 28)
+	_boton_desplegar(Rect2(marco.end.x - 36 - 400, marco.end.y - 118, 400, 86), &"desplegar", "DESPLEGAR MISIÓN")
+
+
+## Elige una misión y, si su pin no se ve, lleva el mapa hasta allá.
+func elegir_mision(id: StringName) -> void:
+	_c.operacion = id
+	var p := planeta.a_pantalla(MapaMundo.de(id))
+	if not Rect2(_margen.x + 60, 190, size.x - _margen.x * 2 - ANCHO_INFORME - 190, size.y - 190 - 170).has_point(p) or planeta.viajando():
+		planeta.ir(MapaMundo.de(id), planeta.ancho)
+
+
+func _paso_de_mision(cuanto: int) -> void:
+	var ids := Operaciones.LISTA.keys()
+	elegir_mision(ids[posmod(ids.find(_c.operacion) + cuanto, ids.size())])
+
+
+## Un toque en el mapa: el pin más cercano. Si junta varias, se acerca hasta que se separan.
+func _tocar_mapa(p: Vector2) -> void:
+	var mejor: Array = []
+	var menor := 52.0
+	for k: Array in _pines:
+		var dist := minf(p.distance_to(k[0]), p.distance_to((k[0] as Vector2) - Vector2(0, 26)))
+		if dist < menor:
+			menor = dist
+			mejor = k
+	if mejor.is_empty():
+		return
+	juego.sonar(&"clic", -14.0)
+	var ids: Array = mejor[1]
+	if ids.size() > 1:
+		var suma := Vector2.ZERO
+		for id: StringName in ids:
+			suma += MapaMundo.de(id)
+		planeta.ir(suma / ids.size(), maxf(planeta.ancho * 1.5, planeta.ancho_para(ids + [_c.operacion] if Operaciones.sector(ids[0]) == Operaciones.sector(_c.operacion) else ids)))
+	elif ids[0] == _c.operacion:
+		modal = &"terreno"
+	else:
+		elegir_mision(ids[0])
+
+
+## En el mapa, un dedo lo mueve y dos lo acercan. Lo demás sigue como en las otras pantallas.
+func _input(evento: InputEvent) -> void:
+	if not visible or seccion != &"operaciones" or sub == &"misiones" or modal != &"":
+		_dedos = {}
+		super(evento)
+		return
+	if evento is InputEventMouseButton and evento.pressed and evento.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		planeta.acercar(1.18 if evento.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.18, evento.position)
+	elif evento is InputEventScreenTouch and evento.pressed:
+		if _sobre_un_boton(evento.position):
+			super(evento)
+			return
+		if _dedos.is_empty():
+			_corrio = 0.0
+		_dedos[evento.index] = evento.position
+	elif evento is InputEventScreenTouch and _dedos.has(evento.index):
+		_dedos.erase(evento.index)
+		if _dedos.is_empty() and _corrio < 18.0:
+			_tocar_mapa(evento.position)
+	elif evento is InputEventScreenDrag and _dedos.has(evento.index):
+		var antes: Vector2 = _dedos[evento.index]
+		if _dedos.size() == 1:
+			_corrio += antes.distance_to(evento.position)
+			if _corrio >= 18.0:
+				planeta.mover(evento.position - antes)
+		else:
+			_corrio = 99.0
+			var quieto: Vector2 = _dedos.values()[0] if _dedos.keys()[0] != evento.index else _dedos.values()[1]
+			planeta.mover((evento.position - antes) * 0.5)
+			planeta.acercar(maxf(30.0, evento.position.distance_to(quieto)) / maxf(30.0, antes.distance_to(quieto)), (evento.position + quieto) * 0.5)
+		_dedos[evento.index] = evento.position
+	else:
+		super(evento)
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _sobre_un_boton(p: Vector2) -> bool:
+	return p.x > size.x - _margen.x - ANCHO_INFORME and p.y > 154 and p.y < size.y - 140 or _botones.values().any(func(r: Rect2) -> bool: return r.grow(3).has_point(p))
 
 
 ## Lo que conviene llevar ahí, y si ya lo tienes puesto.
@@ -1083,14 +1384,21 @@ func _mapa_mision(caja: Rect2) -> void:
 	elif selva:
 		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
 	elif hay:
-		marcas.append([Vector2(-190, 120), "Aldea", LED])
+		if _c.operacion == &"escombros":
+			marcas.append([Operaciones.CASERIO, "Escombros", LED])
+			for r: Array in Ruina.EN_EL_VALLE:
+				var lejos_r := (r[0] as Vector2).distance_to(Operaciones.CASERIO)
+				if lejos_r > 100.0 and lejos_r < 950.0:
+					marcas.append([r[0], "Muros en ruinas" if r[0] == Vector2(523, 729) else "", NARANJA])
+		else:
+			marcas.append([Vector2(-190, 120), "Aldea", LED])
 		if _c.operacion == &"caceria":
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje y salida", LETRA], [Caceria.CAMPAMENTO, "Jefe", LED]])
 		elif Operaciones.clase(_c.operacion) in Hospital.EN:
 			marcas.append([Hospital.LUGAR, "Hospital", VERDE])
 		elif noche:
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje", LETRA], [Operaciones.PUNTO_DE_TIRO, "Punto de tiro, 2 km", NARANJA], [Operaciones.JEFE, "Objetivo", LED]])
-		else:
+		elif _c.operacion != &"escombros":
 			marcas.append([Vector2(Mundo.camino(480.0) + 12, 480), "Camino", LED])
 	else:
 		for b in juego.blancos:
@@ -1208,11 +1516,12 @@ func _salida() -> void:
 		_planear()
 	var marco := _marco_modal(Vector2(minf(size.x - _margen.x * 2, 1640), minf(size.y - 40, 960)), "RESUMEN DE SALIDA")
 	var d: Dictionary = Operaciones.LISTA[_c.operacion]
+	var minuto := Operaciones.minutos(_c.operacion, _c)
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
 	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
-			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.grupo().is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.grupo().size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
+			["Hora", "Bajas a las %02d:%02d" % [minuto / 60, minuto % 60]], ["Clima", "%s, %d °C" % [NOMBRE_CIELO[Operaciones.cielo(_c.operacion, _c)], Operaciones.grados(_c.operacion, _c)]], ["Escuadra", "Vas solo" if _c.grupo().is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.grupo().size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if minuto < 330 or minuto >= 1170 else {&"selva": &"monte", &"nieve": &"nieve"}.get(Operaciones.mapa(_c.operacion), &"arido"))], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, 400)
 		y += 50
@@ -1906,6 +2215,13 @@ func _tocar(id: StringName) -> void:
 			if modal == &"informe":
 				_c.guardar()
 			modal = &""
+		&"zoom_mas", &"zoom_menos":
+			var medio := Vector2((size.x - ANCHO_INFORME) * 0.5, size.y * 0.5)
+			planeta.acercar(1.6 if id == &"zoom_mas" else 1.0 / 1.6, medio)
+		&"reiniciar_mapa": planeta.ir(MapaMundo.de(_c.operacion), planeta.lejos() * MapaMundo.AL_ABRIR)
+		&"mision_antes": _paso_de_mision(-1)
+		&"mision_luego": _paso_de_mision(1)
+		&"ver_terreno": modal = &"terreno"
 		&"desplegar":
 			_sin_marcar.clear()
 			modal = &"salida"
@@ -2177,7 +2493,10 @@ func _tocar(id: StringName) -> void:
 					_c.dificultad = int(String(cual))
 					_c.guardar()
 				"operacion":
-					_c.operacion = cual
+					elegir_mision(cual)
+				"sector":
+					_c.operacion = Operaciones.PRIMERA[cual]
+					planeta.ir(MapaMundo.de(_c.operacion), planeta.lejos() * MapaMundo.AL_ABRIR)
 				"mapa":
 					if Operaciones.mapa(_c.operacion) != cual:
 						_c.operacion = PRIMERO[cual]

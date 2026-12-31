@@ -31,6 +31,9 @@ func desplegar(juego: Principal) -> void:
 	if juego.mundo.selva != null:
 		_en_la_selva()
 		return
+	if campana_de(juego) == &"escombros":
+		_en_los_escombros()
+		return
 	var aldea := Vector2(-190, 120)
 	var rutas: Array[PackedVector2Array] = []
 	# Tres dan vueltas a la aldea, dos recorren el camino y uno vigila más al norte
@@ -76,6 +79,74 @@ func desplegar(juego: Principal) -> void:
 		add_child(camioneta)
 
 
+## Los del caserío en ruinas: rondas entre los muros, otras por fuera, parejas en los dos accesos, centinelas asomados a los boquetes y
+## algunos tras las rocas. Lejos de los muros de donde se tira no hay nadie esperando.
+func _en_los_escombros() -> void:
+	var c := Operaciones.CASERIO
+	var rutas: Array[PackedVector2Array] = []
+	for r: Array in [[0.0, 47.0, 5], [0.0, 66.0, 5], [0.0, 92.0, 4]]:
+		for k: int in r[2]:
+			var vuelta := PackedVector2Array()
+			for q in 7:
+				var a := TAU * (q / 7.0 + float(k) / (r[2] as int)) * (1.0 if k % 2 == 0 else -1.0)
+				vuelta.append(c + Vector2(cos(a), sin(a) * 0.9) * ((r[1] as float) + (k % 3) * 3.0))
+			rutas.append(vuelta)
+	# Los que cruzan por el medio, entre un muro y otro
+	rutas.append(PackedVector2Array([c + Vector2(-2, -6), c + Vector2(0, 14), c + Vector2(-4, 26), c + Vector2(0, 14)]))
+	rutas.append(PackedVector2Array([c + Vector2(26, 0), c + Vector2(4, 0), c + Vector2(-4, -4), c + Vector2(4, 0)]))
+	rutas.append(PackedVector2Array([c + Vector2(-34, 6), c + Vector2(-26, 20), c + Vector2(-12, 32), c + Vector2(-26, 20)]))
+	for d: Vector2 in [Vector2(-150, 40), Vector2(70, 140)]:
+		for k in 2:
+			var tramo := PackedVector2Array()
+			for f: float in [0.0, 0.33, 0.66, 1.0, 0.66, 0.33]:
+				tramo.append(c + d * (0.72 + f * 0.5) + d.orthogonal().normalized() * k * 3.0)
+			rutas.append(tramo)
+	for i in rutas.size():
+		var g := _nuevo(rutas[i], 31 + i)
+		g.placa = i % 6 == 4
+		g.rol = &"lider" if i in [1, 8] else (&"tirador" if i % 7 == 5 else &"fusilero")
+		add_child(g)
+	# Los centinelas miran por el boquete, metidos en la sombra: se ven poco
+	for r in principal.mundo.ruinas:
+		if guardias.size() >= 25 or Vector2(r.position.x, r.position.z).distance_to(c) > 60.0 or r.forma == &"muro":
+			continue
+		var t := r.troneras[0]
+		var ruta := PackedVector2Array()
+		for hondo: float in [2.9, 2.1, 1.35, 2.1]:
+			ruta.append(Vector2(t.centro.x, t.centro.z) - t.sale * hondo)
+		var g := _nuevo(ruta, 60 + guardias.size())
+		g.escondido = true
+		g.vigila = Vector2(t.centro.x, t.centro.z) + t.sale * 200.0
+		g.rol = &"tirador"
+		add_child(g)
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 27
+	var rocas := principal.mundo.guaridas.duplicate()
+	var puestos: Array[Vector2] = []
+	while guardias.size() < EN_LOS_ESCOMBROS and not rocas.is_empty():
+		var k := azar.randi_range(0, rocas.size() - 1)
+		var p := Vector2(rocas[k].x, rocas[k].y)
+		var radio: float = rocas[k].z * 1.35 + 0.35
+		rocas.remove_at(k)
+		if p.distance_to(c) < 55.0 or p.distance_to(c) > 300.0 or puestos.any(func(q: Vector2) -> bool: return q.distance_to(p) < 60.0):
+			continue
+		var fuera := (p - Recogida.LUGAR).normalized()
+		var ruta := PackedVector2Array()
+		for giro: float in [0.0, 0.8, 1.5, 0.8]:
+			ruta.append(p + fuera.rotated(giro) * radio)
+		if not _cabe(ruta):
+			continue
+		puestos.append(p)
+		var g := _nuevo(ruta, 80 + puestos.size())
+		g.escondido = true
+		g.vigila = Recogida.LUGAR
+		add_child(g)
+	camioneta = Camioneta.new()
+	camioneta.juego = principal
+	add_child(camioneta)
+
+
+const EN_LOS_ESCOMBROS := 26
 const EN_LA_NIEVE := 32
 
 ## Milicianos: rondas en el puesto y el aserradero, parejas por la senda, centinelas en los parapetos y otros tras las rocas y los pinos.

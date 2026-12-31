@@ -10,7 +10,8 @@ const PLANTA := 3.24                      ## de un piso al otro
 const GROSOR := 0.32
 const BAJA := 0.45                        ## alto de la repisa para tirar acostado
 const ALTA := 1.0                         ## y agachado
-const HONDO_REPISA := 0.85                ## cuánto entra la repisa desde el centro del muro
+const HONDO_REPISA := 0.55                ## cuánto entra la repisa desde el centro del muro
+const HUNDE := 1.6                        ## cuánto entra en la tierra
 const ABRE := 1.4                         ## ancho útil del boquete
 
 ## Qué hay en cada mapa: [sitio, hacia dónde mira el boquete, forma, alto de la repisa]
@@ -92,25 +93,28 @@ func _armar(m: Mundo) -> void:
 	match forma:
 		&"muro":
 			_boquete(Vector3(0, 0, 0), repisa, false)
+			_cimiento(Vector3.ZERO, 0.08)
 			# Un pedazo del costado, para que no quede solo como un cartón
 			_mordido(Transform3D(Basis(Vector3.UP, PI * 0.5).scaled_local(Vector3(0.6, 0.8, 1.0)), Vector3(-1.84, 0, -1.35)))
 		&"cuarto":
 			_boquete(Vector3(0, 0, d - 0.16), repisa)
-			_cuarto(0.0, 0.0, true)
+			_cuarto(m, 0.0, 0.0, true)
 		&"doble":
 			for lado: float in [-1.0, 1.0]:
 				_boquete(Vector3(lado * d, 0, d - 0.16), ALTA if lado < 0.0 else BAJA)
 				_poner(&"piso", Transform3D(Basis(), Vector3(lado * d, 0, 0)))
+				_cimiento(Vector3(lado * d, 0, 0))
 				_techo(Vector3(lado * d, ALTO, 0))
 			_costados(4.0, 0.0)
 			_mordido(Transform3D(Basis().scaled_local(Vector3(0.85, 1, 1)), Vector3(-2.2, 0, -d + 0.16)))
 			_mordido(Transform3D(Basis().scaled_local(Vector3(0.45, 1, 1)), Vector3(3.0, 0, -d + 0.16)))
 			_muros.bulto(Vector3(8.1, 1.8, 4.1), Transform3D(Basis(), Vector3(0, -0.9, 0)), &"hormigon")
+			_losa(m, Vector3(0.8, 0.0, -2.0), 1.7, 2.3)
 		&"torre":
 			_boquete(Vector3(0, 0, d - 0.16), BAJA)
-			_cuarto(0.0, 0.0, false)
+			_cuarto(m, 0.0, 0.0, false)
 			_boquete(Vector3(0, PLANTA, d - 0.16), ALTA)
-			_cuarto(PLANTA, 0.0, true)
+			_cuarto(m, PLANTA, 0.0, true)
 			_rampa(m)
 	# Escombros alrededor, sin choque
 	var azar := RandomNumberGenerator.new()
@@ -124,10 +128,12 @@ func _armar(m: Mundo) -> void:
 
 
 ## Piso, costados, el pedazo de atrás que deja el paso y, si toca, el techo con su abertura.
-func _cuarto(y: float, x: float, techado: bool) -> void:
+func _cuarto(m: Mundo, y: float, x: float, techado: bool) -> void:
 	_poner(&"piso", Transform3D(Basis(), Vector3(x, y, 0)))
 	if y == 0.0:
+		_cimiento(Vector3(x, 0, 0))
 		_muros.bulto(Vector3(4.1, 1.8, 4.1), Transform3D(Basis(), Vector3(x, -0.9, 0)), &"hormigon")
+		_losa(m, Vector3(x + (0.88 if forma == &"torre" else -0.88), 0.0, -2.0), 1.7, 1.5)
 	else:
 		_muros.bulto(Vector3(4.1, 0.24, 4.1), Transform3D(Basis(), Vector3(x, y - 0.12, 0)), &"hormigon")
 	_costados(2.0, y)
@@ -148,10 +154,11 @@ func _boquete(p: Vector3, alto: float, techada := true) -> void:
 	_poner(&"boquete", Transform3D(Basis(), p))
 	for c: AABB in Kit.choques_boquete():
 		_muros.bulto(c.size, Transform3D(Basis(), p + c.get_center()), &"hormigon")
-	_poner(&"repisa", Transform3D(Basis.from_scale(Vector3(1.0, 1.0 if alto == BAJA else 1.22, 1.0)), p))
+	var fondo := HONDO_REPISA / 0.85       # la pieza mide 85 cm; aquí entra menos, para poder arrimarse
+	_poner(&"repisa", Transform3D(Basis.from_scale(Vector3(1.0, 1.0 if alto == BAJA else 1.22, fondo)), p))
 	if alto > BAJA:
-		_poner(&"repisa", Transform3D(Basis(Vector3.UP, PI), p + Vector3(0, ALTA - BAJA, -0.55)))
-	_muros.bulto(Vector3(2.3, alto + 0.6, HONDO_REPISA + 0.30), Transform3D(Basis(), p + Vector3(0, (alto - 0.6) * 0.5, (0.30 - HONDO_REPISA) * 0.5)), &"hormigon")
+		_poner(&"repisa", Transform3D(Basis(Vector3.UP, PI).scaled_local(Vector3(1, 1, fondo)), p + Vector3(0, ALTA - BAJA, -0.55 * fondo)))
+	_muros.bulto(Vector3(2.3, alto + 0.6, HONDO_REPISA + 0.20), Transform3D(Basis(), p + Vector3(0, (alto - 0.6) * 0.5, (0.20 - HONDO_REPISA) * 0.5)), &"hormigon")
 	var t := Tronera.new()
 	t.centro = transform * p
 	var va := basis * Vector3(0, 0, 1)
@@ -159,6 +166,12 @@ func _boquete(p: Vector3, alto: float, techada := true) -> void:
 	t.repisa = alto
 	t.techada = techada
 	troneras.append(t)
+
+
+## Lo que va del piso al terreno: el mismo piso, de cabeza y estirado hacia abajo.
+func _cimiento(p: Vector3, fondo := 1.0) -> void:
+	_poner(&"piso", Transform3D(Basis(Vector3.RIGHT, PI).scaled_local(Vector3(1.0, (HUNDE - Kit.ZOCALO) / 0.24, fondo)), p - Vector3(0, HUNDE, 0)))
+	_muros.bulto(Vector3(4.0, HUNDE - Kit.ZOCALO, 4.0 * fondo), Transform3D(Basis(), p - Vector3(0, (HUNDE + Kit.ZOCALO) * 0.5, 0)), &"hormigon")
 
 
 func _mordido(lugar: Transform3D) -> void:
@@ -176,17 +189,22 @@ func _techo(p: Vector3) -> void:
 		_muros.bulto(c.size, Transform3D(Basis(), p + c.get_center()), &"hormigon")
 
 
-## Una losa caída por la que se sube al segundo piso.
-func _rampa(m: Mundo) -> void:
-	var arriba := Vector3(-1.15, PLANTA, -2.0)
-	var largo := 5.6
+## Una losa inclinada desde `arriba` hasta el terreno, `largo` metros hacia atrás. Devuelve dónde toca abajo.
+func _losa(m: Mundo, arriba: Vector3, largo: float, ancho: float) -> Vector3:
 	var q := transform * Vector3(arriba.x, 0, arriba.z - largo)
-	var abajo := Vector3(arriba.x, m.altura(q.x, q.z) - position.y - 0.08, arriba.z - largo)
+	var abajo := Vector3(arriba.x, minf(arriba.y - 0.05, m.altura(q.x, q.z) - position.y - 0.08), arriba.z - largo)
 	var va := abajo - arriba
 	var giro := Basis(Vector3.RIGHT, -atan2(-va.y, largo))
 	var centro := (arriba + abajo) * 0.5
-	_poner(&"piso", Transform3D(giro.scaled_local(Vector3(0.36, 1.0, va.length() / 4.1)), centro))
-	_muros.bulto(Vector3(1.45, 0.24, va.length()), Transform3D(giro, centro - giro.y * 0.12), &"hormigon")
+	_poner(&"piso", Transform3D(giro.scaled_local(Vector3(ancho / 4.1, 1.0, va.length() / 4.1)), centro))
+	_muros.bulto(Vector3(ancho, 0.24, va.length()), Transform3D(giro, centro - giro.y * 0.12), &"hormigon")
+	return abajo
+
+
+## Una losa caída por la que se sube al segundo piso.
+func _rampa(m: Mundo) -> void:
+	var arriba := Vector3(-1.15, PLANTA, -2.0)
+	var abajo := _losa(m, arriba, 5.6, 1.45)
 	for k in 2:
 		_poner(&"repisa", Transform3D(Basis(Vector3.UP, PI * 0.5 * (1 + k * 2)).scaled_local(Vector3(0.8, 1.5 - k * 0.7, 0.7)), arriba.lerp(abajo, 0.30 + 0.30 * k) * Vector3(1, 0, 1) + Vector3(0, abajo.y * (0.3 + 0.3 * k), 0)))
 
@@ -225,6 +243,7 @@ class Kit:
 	const FILAS := 8                         ## hiladas de bloques a los lados del boquete
 	const FILA := 0.27
 	const PIE := 0.30                        ## dónde empieza el boquete
+	const ZOCALO := 0.24                     ## lo que baja cada muro del nivel del piso: lo de más abajo es el cimiento
 	const YESO := Color(0.97, 0.90, 0.79)
 	const BLOQUE := Color(0.72, 0.70, 0.66)
 	const HIERRO := Color(0.30, 0.17, 0.11)
@@ -264,7 +283,7 @@ class Kit:
 
 
 	static func choques_boquete() -> Array:
-		var cajas: Array = [AABB(Vector3(-2, -1.6, -0.16), Vector3(4, 1.6 + PIE, 0.32))]
+		var cajas: Array = [AABB(Vector3(-2, -ZOCALO, -0.16), Vector3(4, ZOCALO + PIE, 0.32))]
 		var tope := PIE + FILAS * FILA
 		cajas.append(AABB(Vector3(-2, tope, -0.16), Vector3(4, 3.0 - tope, 0.32)))
 		for k in FILAS / 2:
@@ -283,7 +302,7 @@ class Kit:
 	static func choques_mordido() -> Array:
 		var cajas: Array = []
 		for k in 4:
-			cajas.append(AABB(Vector3(-2.0 + k, -1.6, -0.16), Vector3(1.0, 1.6 + minf(MORDIDA[k * 2], MORDIDA[k * 2 + 1]), 0.32)))
+			cajas.append(AABB(Vector3(-2.0 + k, -ZOCALO, -0.16), Vector3(1.0, ZOCALO + minf(MORDIDA[k * 2], MORDIDA[k * 2 + 1]), 0.32)))
 		return cajas
 
 
@@ -307,11 +326,11 @@ class Kit:
 			orilla.append(Vector2(lado * 0.55, arriba + 0.30))
 			orilla.append(Vector2(0, arriba + 0.22))
 			var contorno := orilla.duplicate()
-			contorno.append_array(PackedVector2Array([Vector2(0, 3.0), Vector2(lado * 2.0, 3.0), Vector2(lado * 2.0, 1.5), Vector2(lado * 2.0, -1.6), Vector2(0, -1.6)]))
+			contorno.append_array(PackedVector2Array([Vector2(0, 3.0), Vector2(lado * 2.0, 3.0), Vector2(lado * 2.0, 1.5), Vector2(lado * 2.0, -ZOCALO), Vector2(0, -ZOCALO)]))
 			o.chapa(contorno, 0.16, YESO)
 			o.canto(orilla, 0.16, 0.10, Vector2(0, 1.35), YESO * 0.62)
-		o.lado(Vector3(-2, -1.6, -0.16), Vector3(-2, 3, 0.16), Vector3.LEFT, YESO * 0.8)
-		o.lado(Vector3(2, -1.6, -0.16), Vector3(2, 3, 0.16), Vector3.RIGHT, YESO * 0.8)
+		o.lado(Vector3(-2, -ZOCALO, -0.16), Vector3(-2, 3, 0.16), Vector3.LEFT, YESO * 0.8)
+		o.lado(Vector3(2, -ZOCALO, -0.16), Vector3(2, 3, 0.16), Vector3.RIGHT, YESO * 0.8)
 		# Los bloques a los lados. Cada hilada corre su junta
 		for k in FILAS:
 			var e := borde(k)
@@ -348,12 +367,12 @@ class Kit:
 			tope.append(Vector2(-1.5 + k * 0.5 - (0.0 if k == 7 else 0.02), MORDIDA[k] - (0.0 if MORDIDA[k] > 2.9 else 0.30) - 0.05 * absf(sin(k * 5.0))))
 		tope[15].x = 2.0
 		var contorno := tope.duplicate()
-		contorno.append_array(PackedVector2Array([Vector2(2, -1.6), Vector2(-2, -1.6)]))
+		contorno.append_array(PackedVector2Array([Vector2(2, -ZOCALO), Vector2(-2, -ZOCALO)]))
 		o.oscuro = 0.62
 		o.chapa(contorno, 0.16, YESO * 0.96)
 		o.canto(tope, 0.16, 0.10, Vector2(0, 6), YESO * 0.66)
-		o.lado(Vector3(-2, -1.6, -0.16), Vector3(-2, 3, 0.16), Vector3.LEFT, YESO * 0.8)
-		o.lado(Vector3(2, -1.6, -0.16), Vector3(2, 3, 0.16), Vector3.RIGHT, YESO * 0.8)
+		o.lado(Vector3(-2, -ZOCALO, -0.16), Vector3(-2, 3, 0.16), Vector3.LEFT, YESO * 0.8)
+		o.lado(Vector3(2, -ZOCALO, -0.16), Vector3(2, 3, 0.16), Vector3.RIGHT, YESO * 0.8)
 		for k in 8:
 			if MORDIDA[k] > 2.9:
 				continue
