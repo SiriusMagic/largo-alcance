@@ -26,10 +26,21 @@ func _ready() -> void:
 	a.background_mode = Environment.BG_CLEAR_COLOR
 	a.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	a.ambient_light_color = Color(0.80, 0.86, 0.95)
-	a.ambient_light_energy = 0.75
+	a.ambient_light_energy = 0.95
+	# Un cielo que solo se refleja: sin nada que reflejar, el acero pavonado sale negro sobre el fondo oscuro
+	var cielo := ProceduralSkyMaterial.new()
+	cielo.sky_top_color = Color(0.95, 0.97, 1.0)
+	cielo.sky_horizon_color = Color(0.62, 0.66, 0.72)
+	cielo.ground_horizon_color = Color(0.40, 0.42, 0.45)
+	cielo.ground_bottom_color = Color(0.25, 0.25, 0.26)
+	cielo.sky_energy_multiplier = 1.6
+	a.sky = Sky.new()
+	a.sky.sky_material = cielo
+	a.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	a.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	mundo.environment = a
 	add_child(mundo)
-	for luz: Array in [[Vector3(-42, -35, 0), 1.35], [Vector3(-10, 120, 0), 0.5]]:
+	for luz: Array in [[Vector3(-42, -35, 0), 1.35], [Vector3(-10, 120, 0), 0.5], [Vector3(-60, 170, 0), 0.7], [Vector3(20, 10, 0), 0.35]]:
 		var sol := DirectionalLight3D.new()
 		sol.rotation_degrees = luz[0]
 		sol.light_energy = luz[1]

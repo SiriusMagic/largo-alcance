@@ -33,7 +33,22 @@ func correr() -> void:
 			mundo.add_child(base)
 			var dentro := Node3D.new()
 			base.add_child(dentro)
-			dentro.rotation_degrees = Maquetas.armar(StringName(id), id.begins_with("rifle"), dentro)
+			if String(id).contains(":"):
+				# arma:camo:pegatina:dije:largo:cargador:acabado
+				var d: PackedStringArray = String(id).split(":")
+				var t := Operador.TRAJE.duplicate()
+				var que := "pistola" if Armeria.ARMAS[StringName(d[0])].ranura == &"pistola" else "larga"
+				t[StringName(que)] = StringName(d[0])
+				t[StringName("cargador_" + que)] = StringName(d[5])
+				if d[6] != "":
+					t[StringName("acabado_" + que)] = StringName(d[6])
+				t[&"apariencia"] = {StringName(que): {"camo": StringName(d[1]), "calcos": [] if d[2] == "" else [StringName(d[2]), StringName(d[2]), StringName(d[2]), StringName(d[2])], "amuleto": StringName(d[3]), "largo": int(d[4])}}
+				var arma := Armeria.del_sitio(t, StringName(que), true)
+				arma.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+				dentro.add_child(arma)
+				dentro.rotation_degrees = Vector3(4, -12, 0)
+			else:
+				dentro.rotation_degrees = Maquetas.armar(StringName(id), id.begins_with("rifle"), dentro)
 			var caja := AABB()
 			var uno := true
 			for n: MeshInstance3D in base.find_children("*", "MeshInstance3D", true, false):

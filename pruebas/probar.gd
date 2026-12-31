@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pruebas automáticas:  godot --headless --path . -s pruebas/probar.gd
-## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar | panel | sentir | lluvia | pausa | bajada | soldado | ruedas | inteligente | blindaje | gente | nevada | caceria | protector | paredes | caminar | sin_bloqueos | desde_la_mochila | punteria | escondite | arranque | modelos | agarre  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
+## Con  -- partida | telemetro | municion | tactil | inicio | mochila | guardias | base | tienda | apoyo | noche | completa | camioneta | escuadra | nocturna | abortar | heridas | casas | selva | misiones | equipar | trece | senas | catorce | quince | paisaje | animales | mover | deposito | salida | francotirar | marcar | panel | sentir | lluvia | pausa | bajada | soldado | ruedas | inteligente | blindaje | gente | nevada | caceria | protector | paredes | caminar | sin_bloqueos | desde_la_mochila | punteria | escondite | arranque | modelos | agarre | junto  corre solo esa parte (cada una con su propio XDG_DATA_HOME, se pueden correr a la vez).
 ## Juegan la partida de verdad: miden con el láser, corrigen, disparan y miran qué pasó.
 
 var fallos := 0
@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa", "arranque", "modelos", "agarre"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa", "arranque", "modelos", "agarre", "junto"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -70,6 +70,7 @@ func correr() -> void:
 			"arranque": await PruebaAbrir.new(self).arranque()
 			"modelos": await Veintiuno.new(self).modelos()
 			"agarre": await Veintiuno.new(self).nieve()
+			"junto": await Veintiuno.new(self).junto()
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1925,7 +1926,7 @@ func base() -> void:
 	revisar(b != null and b.visible and paused, "el juego abre en la base, con el valle en pausa")
 	# Todas las pantallas, sin botones encimados
 	var malas: Array[String] = []
-	for s: Array in [[&"entrada", &""], [&"personaje", &"rapido"], [&"personaje", &"equipamiento"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
+	for s: Array in [[&"entrada", &""], [&"personaje", &"rapido"], [&"personaje", &"ropa"], [&"personaje", &"vida"], [&"personaje", &"paquetes"], [&"contactos", &""], [&"operaciones", &""], [&"armero", &"mantenimiento"], [&"armero", &"recarga"], [&"armero", &"libreta"],
 			[&"suministros", &"comprar"], [&"suministros", &"devolver"], [&"suministros", &"historial"], [&"suministros", &"ropa"], [&"personaje", &"elegir"]]:
 		b.ir(s[0], s[1])
 		await process_frame
@@ -1934,6 +1935,13 @@ func base() -> void:
 		if mal != "":
 			malas.append("%s/%s: %s" % [s[0], s[1], mal])
 	b.ir(&"personaje", &"rapido")
+	b._tocar(&"lado_tienda")
+	await process_frame
+	await process_frame
+	if _encimados() != "":
+		malas.append("tienda al lado: %s" % _encimados())
+	b._tocar(&"lado_deposito")
+	b.ir(&"personaje", &"ropa")
 	await process_frame
 	for d: Array in Ropero.CUADROS:
 		await _pulsar(StringName("cuadro_" + d[0]))
@@ -1982,7 +1990,7 @@ func base() -> void:
 	var gorra: Objeto = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"gorra")[0]
 	var zona: Array = b._zonas.filter(func(z: Array) -> bool: return z[0] == c.deposito)[0]
 	var de: Vector2 = zona[1] + (Vector2(gorra.celda) + Vector2(gorra.medida()) * 0.5) * (zona[2] as float)
-	var hacia: Vector2 = (b._zonas.filter(func(z: Array) -> bool: return z[0] == c.inventario.cabeza)[0][3] as Rect2).get_center()
+	var hacia: Vector2 = b._caja_ranura(EquipoRapido.datos_de(&"casco")).get_center()
 	b._bajar(de)
 	b._apretado = 1.0
 	b._dedo = 0
@@ -2059,7 +2067,7 @@ func base() -> void:
 	# Ropa: efecto y guardar
 	juego.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	revisar(b.seccion == &"entrada", "el botón Atrás del teléfono vuelve a la entrada")
-	b.ir(&"personaje", &"rapido")
+	b.ir(&"personaje", &"ropa")
 	await _pulsar(&"cuadro_patron")
 	var se_ve := c.vestuario.se_ve(&"arido")
 	var tenia := c.presupuesto

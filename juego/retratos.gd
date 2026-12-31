@@ -146,7 +146,7 @@ func _prenda(id: StringName, traje: Dictionary, v: SubViewport, camara: Camera3D
 	o.rotation.y = PI - 0.3
 	var toma: Array = {&"bajo_casco": [Vector3(0, 1.72, 1.35), Vector3(0, 1.70, 0), 15.0], &"accesorio": [Vector3(-0.036, 1.70, 1.0), Vector3(-0.036, 1.69, 0), 14.0], &"bufanda": [Vector3(0, 1.60, 1.5), Vector3(0, 1.49, 0), 15.0],
 		&"collar": [Vector3(-0.045, 1.58, 1.1), Vector3(-0.045, 1.48, 0), 13.0], &"medallon": [Vector3(-0.056, 1.47, 0.9), Vector3(-0.056, 1.425, 0), 11.0], &"torso": [Vector3(0, 1.42, 2.5), Vector3(0, 1.20, 0), 20.0], &"reloj": [Vector3(0.55, 1.12, 0.95), Vector3(0.28, 0.955, 0.02), 13.0], &"guantes": [Vector3(-0.42, 1.02, 1.3), Vector3(-0.28, 0.90, 0.05), 13.0],
-		&"pantalon": [Vector3(0, 0.80, 2.6), Vector3(0, 0.55, 0), 24.0], &"botas": [Vector3(-0.35, 0.75, 1.7), Vector3(0, 0.12, 0.02), 21.0], &"chaleco": [Vector3(0, 1.42, 2.3), Vector3(0, 1.28, 0), 17.0],
+		&"pantalon": [Vector3(0, 0.80, 2.6), Vector3(0, 0.55, 0), 24.0], &"botas": [Vector3(-0.62, 0.62, 1.55), Vector3(0.215, 0.105, 0.03), 13.5], &"chaleco": [Vector3(0, 1.42, 2.3), Vector3(0, 1.28, 0), 17.0],
 		&"parche": [Vector3(0, 1.42, 1.5), Vector3(0, 1.36, 0), 14.0]}.get(ranura, [Vector3(0, 1.4, 2.4), Vector3(0, 1.3, 0), 20.0])
 	if ranura == &"parche":
 		o.rotation.y = 0.0

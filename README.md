@@ -38,6 +38,14 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.21.0
+
+- **Armas rehechas**: las 19 que no son de precisión tienen silueta propia, cantos gastados, tornillos, miras y cargadores (`juego/perfil.gd`, `juego/forja.gd`). Vienen horneadas en `modelos/armas`: después de tocar esos archivos o `juego/filos.gd` hay que correr `herramientas/hornear_armas.gd`.
+- **Cuchillos**: los cuatro de antes con hoja vaciada y seis nuevos de pavonado mate (tanto, daga, garra, kukri, supervivencia y de bota), con seis acabados. Se ven envainados en el muslo.
+- **Pisar la nieve**: las botas tienen agarre en la nieve y en el lago helado. Con malas botas se frena tarde, se va más lento y la ladera te arrastra. Nuevas: con clavos, con crampones, raquetas y altas con polainas (`juego/complementos.gd`). Las raquetas y los crampones frenan fuera de la nieve.
+- **Accesorios**: cinco relojes, siete medallones, dos collares y siete cosas para la cara. Los relojes de antes también tienen esfera.
+- **Una sola pantalla para equiparse**: ranuras a la izquierda, mochila en el medio y depósito o tienda a la derecha. Cada columna se desliza sola y se arrastra de una a otra, también desde y hacia las ranuras. La ropa pasó a su pestaña.
+
 ## Lo que llegó en la 0.20.1
 
 - Si el juego se cierra al abrir, la próxima vez dice en qué paso se quedó, con un informe para copiar y un modo seguro con los gráficos al mínimo (`juego/arranque.gd`).

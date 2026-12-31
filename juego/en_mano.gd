@@ -21,8 +21,8 @@ const AGARRES := {
 	&"ametralladora": {"alza": 0.074, "der": Vector3(0, -0.074, 0.335), "izq": Vector3(0, -0.040, -0.10), "ojo": 0.52},
 	&"ametralladora_762": {"alza": 0.074, "der": Vector3(0, -0.074, 0.335), "izq": Vector3(0, -0.040, -0.10), "ojo": 0.52},
 	&"escopeta_doble": {"alza": 0.040, "der": Vector3(0, -0.036, 0.255), "izq": Vector3(0, -0.032, -0.10), "ojo": 0.50},
-	&"revolver": {"alza": 0.0478, "der": Vector3(0, -0.044, 0.058), "izq": Vector3(-0.010, -0.056, 0.045), "ojo": 0.48},
-	&"pistola": {"alza": 0.0478, "der": Vector3(0, -0.050, 0.060), "izq": Vector3(-0.010, -0.060, 0.045), "ojo": 0.46},
+	&"revolver": {"alza": 0.0478, "der": Vector3(0.002, -0.078, 0.074), "izq": Vector3(-0.010, -0.086, 0.060), "ojo": 0.48},
+	&"pistola": {"alza": 0.0478, "der": Vector3(0.002, -0.080, 0.070), "izq": Vector3(-0.010, -0.088, 0.055), "ojo": 0.46},
 }
 ## Hasta dónde llega el cañón de cada una
 const BOCAS := {&"carabina": -0.485, &"fusil_viejo": -0.485, &"fusil_762": -0.585, &"subfusil": -0.24, &"escopeta": -0.58, &"escopeta_auto": -0.58, &"pistola_sil": -0.27,

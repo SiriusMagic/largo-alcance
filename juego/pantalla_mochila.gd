@@ -345,6 +345,11 @@ func _ubicar() -> void:
 
 # --- La lista del equipo ---------------------------------------------------------
 
+## Las partes de la lista y su orden.
+func secciones() -> Array:
+	return SECCIONES
+
+
 ## Acomoda la lista dentro de `caja`, según cuánto se bajó. El chaleco y la mochila solo tienen celdas si están puestos.
 func _armar_lista(caja: Rect2, celda: float) -> void:
 	var inv := juego.inventario
@@ -355,7 +360,7 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 	corrido[&"equipo"] = clampf(corrido.get(&"equipo", 0.0), 0.0, maxf(0.0, _alto_lista - caja.size.y))
 	var arriba := caja.position.y - (corrido[&"equipo"] as float)
 	var y := arriba
-	for s: Array in SECCIONES:
+	for s: Array in secciones():
 		_puntos[s[0]] = y - arriba
 		_letreros.append([Vector2(caja.position.x, y + 20), s[1], 26, LETRA])
 		y += 42
@@ -465,9 +470,10 @@ func _boton_de_lista(id: StringName, caja: Rect2) -> void:
 
 
 func _riel(caja: Rect2) -> void:
-	var paso := caja.size.y / SECCIONES.size()
-	for i in SECCIONES.size():
-		_botones[StringName("riel_" + SECCIONES[i][0])] = Rect2(caja.position.x, caja.position.y + i * paso, caja.size.x, minf(caja.size.x, paso - 8))
+	var partes := secciones()
+	var paso := caja.size.y / partes.size()
+	for i in partes.size():
+		_botones[StringName("riel_" + partes[i][0])] = Rect2(caja.position.x, caja.position.y + i * paso, caja.size.x, minf(caja.size.x, paso - 8))
 
 
 ## La parte que se está viendo.
@@ -476,9 +482,9 @@ func parte_a_la_vista() -> StringName:
 		return _parte
 	var va: float = corrido.get(&"equipo", 0.0)
 	if va > 1.0 and va >= _alto_lista - _caja_lista.size.y - 1.0:
-		return &"llavero"
-	var cual := &"puesto"
-	for s: Array in SECCIONES:
+		return secciones()[-1][0]
+	var cual: StringName = secciones()[0][0]
+	for s: Array in secciones():
 		if _puntos.get(s[0], 0.0) <= va + minf(_caja_lista.size.y * 0.3, 240.0):
 			cual = s[0]
 	return cual
@@ -569,11 +575,11 @@ func _dibujar_lista(fondo: Color) -> void:
 
 
 func _dibujar_riel() -> void:
-	var primera: Rect2 = _botones[&"riel_puesto"]
-	var ultima: Rect2 = _botones[&"riel_llavero"]
+	var primera: Rect2 = _botones[StringName("riel_" + secciones()[0][0])]
+	var ultima: Rect2 = _botones[StringName("riel_" + secciones()[-1][0])]
 	draw_line(primera.get_center(), ultima.get_center(), Color(LINEA, 0.55), 2)
 	var cual := parte_a_la_vista()
-	for r: Array in SECCIONES:
+	for r: Array in secciones():
 		var caja: Rect2 = _botones[StringName("riel_" + r[0])]
 		var activo: bool = cual == r[0]
 		draw_style_box(_borde(Color(0.24, 0.13, 0.07, 1) if activo else Color(0.12, 0.14, 0.155, 1), NARANJA if activo else LINEA, 2), caja)

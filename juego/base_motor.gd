@@ -195,6 +195,10 @@ func deposito(caja: Rect2, marcados: Array = []) -> void:
 	boton(&"ordenar_deposito", Rect2(caja.position + Vector2(caja.size.x - 98 - 162, 8), Vector2(150, 46)), "Ordenar", false, 24)
 	if c.alto < Campana.FILAS_TOPE:
 		boton(&"mas_filas", Rect2(caja.position + Vector2(caja.size.x - 98 - 162 - 136, 8), Vector2(126, 46)), "+ Filas", false, 24)
+	_riel_de_filtros(caja, riel)
+
+
+func _riel_de_filtros(caja: Rect2, riel: float) -> void:
 	var paso := (caja.size.y - 8) / FILTROS.size()
 	for i in FILTROS.size():
 		var f: Array = FILTROS[i]

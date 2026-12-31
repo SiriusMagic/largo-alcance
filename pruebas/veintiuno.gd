@@ -102,3 +102,115 @@ func nieve() -> void:
 	t.revisar(juego.campana.vestuario.estorbo() < 1.0, "fuera de la nieve los crampones estorban")
 	juego.campana.vestuario.puesto[&"botas"] = &"suaves"
 	juego._aviso_de_botas()
+
+
+# --- Todo en una pantalla -------------------------------------------------------------------------
+
+func _arrastrar(de: Vector2, a: Vector2) -> void:
+	var b := juego.base
+	b._bajar(de)
+	b._apretado = 1.0
+	b._dedo = 0
+	for k in 8:
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.position = de.lerp(a, (k + 1) / 8.0)
+		e.relative = (a - de) / 8.0
+		b._input(e)
+		await t.process_frame
+	b._soltar(a)
+	b._dedo = -1
+	await t.process_frame
+	await t.process_frame
+
+
+func _zona_de(c: Contenedor) -> Array:
+	return juego.base._zonas.filter(func(z: Array) -> bool: return z[0] == c)[0]
+
+
+func _en_deposito(o: Objeto) -> Vector2:
+	var z := _zona_de(Principal.campana.deposito)
+	return (z[1] as Vector2) + (Vector2(o.celda) + Vector2(o.medida()) * 0.5) * (z[2] as float)
+
+
+func junto() -> void:
+	Principal.campana = Campana.new()
+	Principal.en_base = true
+	await t._abrir_escena()
+	juego = t.juego
+	var b := juego.base
+	var c := Principal.campana
+	var inv := juego.inventario
+	c.presupuesto = 9000
+	b.ir(&"personaje")
+	await t.process_frame
+	await t.process_frame
+	t.revisar(b.sub == &"rapido" and b._botones.has(&"ranura_primaria") and b._botones.has(&"riel_mochila") and b._botones.has(&"filtro_todo"), "ranuras, mochila y depósito se ven a la vez")
+	b.ir(&"personaje", &"equipamiento")
+	t.revisar(b.sub == &"rapido", "MOCHILA Y DEPÓSITO lleva a la misma pantalla")
+	await t.process_frame
+	await t.process_frame
+	# Del depósito a la ranura
+	var gorra: Objeto = c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.id == &"gorra")[0]
+	var casco: Objeto = inv.cabeza.objetos[0]
+	await _arrastrar(_en_deposito(gorra), b._caja_ranura(EquipoRapido.datos_de(&"casco")).get_center())
+	t.revisar(inv.cabeza.objetos[0] == gorra and c.deposito.objetos.has(casco), "la gorra se arrastra del depósito a la cabeza y el casco queda guardado")
+	# De la ranura al depósito
+	await _arrastrar(b._caja_ranura(EquipoRapido.datos_de(&"cuchillo")).get_center(), (_zona_de(c.deposito)[3] as Rect2).get_center() + Vector2(0, 150))
+	t.revisar(inv.filo.objetos.is_empty(), "el cuchillo se arrastra de su ranura al depósito")
+	# Algo que no va
+	await _arrastrar(_en_deposito(casco), b._caja_ranura(EquipoRapido.datos_de(&"pistola")).get_center())
+	t.revisar(c.deposito.objetos.has(casco) and inv.pistolera.objetos[0].id == &"pistola", "un casco no entra en la pistolera")
+	# Del depósito a la mochila, soltando en la ranura de la mochila y en sus celdas
+	c.deposito.guardar(Objeto.nuevo(&"venda")) if c.deposito.has_method("guardar") else c.comprar(&"venda")
+	await t.process_frame
+	await t.process_frame
+	var venda: Objeto = null
+	for o in c.deposito.objetos:
+		if o.id in [&"venda", &"botiquin", &"racion", &"torniquete"] and _en_deposito(o).y < (_zona_de(c.deposito)[3] as Rect2).end.y:
+			venda = o
+			break
+	if venda != null:
+		var habia := inv.cuantos(venda.id)
+		await _arrastrar(_en_deposito(venda), b._caja_ranura(EquipoRapido.datos_de(&"mochila")).get_center())
+		t.revisar(inv.cuantos(venda.id) > habia, "%s: soltada sobre la mochila, va adentro" % venda.nombre())
+	else:
+		t.revisar(false, "no hay nada suelto a la vista en el depósito")
+	# La lista del medio y la del depósito se deslizan cada una por su lado
+	var x_medio := b._caja_lista.get_center().x
+	b.corrido[&"equipo"] = 0.0
+	b.corrido[&"deposito"] = 0.0
+	b._bajar(Vector2(x_medio, b._caja_lista.position.y + 4.0))
+	b._agarrado = null
+	b._bajo = &""
+	b._dedo = 0
+	for k in 6:
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.position = Vector2(x_medio, b._caja_lista.position.y + 4.0 - k * 30.0)
+		e.relative = Vector2(0, -30)
+		b._input(e)
+	b._soltar(b._donde)
+	b._dedo = -1
+	t.revisar((b.corrido[&"equipo"] as float) > 60.0 and (b.corrido[&"deposito"] as float) == 0.0, "la mochila se desliza sin mover el depósito")
+	# La tienda al lado
+	await t._pulsar(&"lado_tienda")
+	t.revisar(b._botones.has(&"articulo_brujula") and not b._zonas.any(func(z: Array) -> bool: return z[0] == c.deposito), "la tienda sale en lugar del depósito")
+	await t._pulsar(&"filtro_medicina")
+	t.revisar(b._botones.has(&"articulo_venda") and not b._botones.has(&"articulo_casco"), "y se filtra igual")
+	await t._pulsar(&"articulo_venda")
+	t.revisar(b.modal == &"ficha" and b.articulo == &"venda", "tocar algo abre su ficha")
+	var plata := c.presupuesto
+	await t._pulsar(&"pedir")
+	t.revisar(c.presupuesto < plata, "y se compra sin salir de aquí")
+	await t._pulsar(&"cerrar_modal")
+	t.revisar(b.seccion == &"personaje" and b.sub == &"rapido", "al cerrar sigues en la misma pantalla")
+	# Con el panel de una ranura abierto no se toca lo de abajo
+	await t._pulsar(&"ranura_pecho")
+	for k in 20:
+		await t.process_frame
+	t.revisar(b.ranura_abierta == &"pecho" and b._zonas.is_empty() and not b._botones.has(&"rellenar"), "el panel de la ranura tapa la mochila y el depósito %s %d %s" % [b.ranura_abierta, b._zonas.size(), b._abierto])
+	b.cerrar_ranura()
+	for k in 20:
+		await t.process_frame
+	t.revisar(b.ranura_abierta == &"" and not b._zonas.is_empty(), "y al cerrarlo vuelven %s %d %s" % [b.ranura_abierta, b._zonas.size(), b._abierto])

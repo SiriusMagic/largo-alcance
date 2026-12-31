@@ -105,7 +105,11 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 	camp.posar(true)
 	match donde:
 		&"personaje":
-			sub = pestana_nueva if pestana_nueva != &"" else &"rapido"
+			# La mochila y el depósito ya son parte de Equipar rápido
+			sub = pestana_nueva if not pestana_nueva in [&"", &"equipamiento"] else &"rapido"
+			if pestana_nueva == &"equipamiento":
+				lado = &"deposito"
+				_puntos.clear()
 			filtro = &"todo"
 			camp.encuadrar(&"equipar")
 			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id) if sub == &"elegir" else Escuadra.ROLES, {})
@@ -157,8 +161,8 @@ func _draw() -> void:
 				&"elegir": _elegir()
 				&"vida": _vida()
 				&"paquetes": _paquetes()
-				&"equipamiento": _equipamiento()
-				_: _pantalla_rapida()
+				&"ropa": _pantalla_ropa()
+				_: _todo_junto()
 		&"contactos": _contactos()
 		&"cuaderno": _cuaderno()
 		&"operaciones":
@@ -203,6 +207,13 @@ func _draw() -> void:
 
 
 func _arrastre_base() -> void:
+	# Las ranuras donde entra lo que llevas en el dedo se encienden
+	if seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"":
+		var sobre := _ranura_en(_donde)
+		for r: Array in RANURAS:
+			var va := contenedores_de(r[0])[0].es_para(_agarrado.dato("ranura"))
+			if va or r[0] == sobre:
+				draw_rect(_caja_ranura(r), Color(NARANJA if va else HUESO, 1.0 if r[0] == sobre else 0.55), false, 4 if r[0] == sobre else 2)
 	var directo := _celda_en(_donde)
 	if not directo.is_empty():
 		var a: Contenedor = directo[0]
@@ -364,46 +375,167 @@ func _clima() -> String:
 
 # --- Personaje: equipamiento --------------------------------------------------------------------
 
-const PESTANAS_PERSONAJE: Array = [[&"elegir", "Elegir personaje"], [&"rapido", "Equipar rápido"], [&"equipamiento", "Mochila y depósito"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
+const PESTANAS_PERSONAJE: Array = [[&"elegir", "Elegir personaje"], [&"rapido", "Equipar rápido"], [&"ropa", "Ropa y aspecto"], [&"vida", "Vida"], [&"paquetes", "Paquetes"]]
+## En Equipar rápido lo puesto ya está a la izquierda: la lista del medio empieza por lo que se usa y lo que se llena.
+const DEL_MEDIO: Array[StringName] = [&"rapido", &"bolsillos", &"chaleco", &"mochila", &"fuerte", &"llavero", &"armas"]
+var lado := &"deposito"              ## a la derecha: deposito o tienda
 
-func _pantalla_rapida() -> void:
+
+func _pantalla_ropa() -> void:
 	_rapido()
-	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"rapido")
+	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"ropa")
 
 
-## La misma lista que en el valle, junto al depósito.
-func _equipamiento() -> void:
+func secciones() -> Array:
+	return DEL_MEDIO.map(func(id: StringName) -> Array: return SECCIONES.filter(func(s: Array) -> bool: return s[0] == id)[0])
+
+
+## Todo en una pantalla: las ranuras a la izquierda, lo que llevas adentro en el medio y el depósito o la tienda a la derecha.
+## Cada columna se desliza por su cuenta y las cosas se arrastran de una a otra.
+func _todo_junto() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LISO)
-	var m := _margen.x
+	var m := _izquierda_rapida().end.x + 12.0
+	var fin := size.x - _margen.x
 	var abajo := size.y - 92.0
-	var celda := (size.x - m * 2 - 250.0) / 15.0
-	var ancho := celda * 7 + 114.0
-	deposito(Rect2(m + ancho + 16, 104, size.x - m * 2 - ancho - 16, abajo - 104 - 8))
+	var celda := (fin - m - 240.0) / 15.0
+	var ancho := celda * 7 + 110.0
+	var derecha := Rect2(m + ancho + 12, 96, fin - m - ancho - 12, abajo - 96 - 8)
+	_lado_derecho(derecha)
 	_celda = celda
-	var caja := Rect2(m, 104, ancho, abajo - 104 - 8)
+	var caja := Rect2(m, 96, ancho, abajo - 96 - 8)
 	draw_rect(caja, LISO)
-	var inv := juego.inventario
-	if abierta != null and inv.contenedor_de(abierta) == null:
+	if abierta != null and juego.inventario.contenedor_de(abierta) == null:
 		abierta = null
 	if abierta != null:
 		_contenedor_abierto(caja)
-		cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
-		_acciones_abajo(abajo)
-		return
-	_armar_lista(Rect2(caja.position.x + 92, caja.position.y + 70, celda * 7, caja.size.y - 78), celda)
-	_areas.append([&"equipo", _caja_lista, _alto_lista])
-	_dibujar_lista(LISO)
+	else:
+		_armar_lista(Rect2(caja.position.x + 92, caja.position.y + 66, celda * 7, caja.size.y - 74), celda)
+		_areas.append([&"equipo", _caja_lista, _alto_lista])
+		_dibujar_lista(LISO)
+		draw_rect(caja, LINEA, false, 1)
+		_riel(Rect2(caja.position.x + 8, caja.position.y + 68, 70, caja.size.y - 72))
+		_dibujar_riel()
+		var bw := (caja.size.x - 16 - 16) / 3.0
+		boton(&"rellenar", Rect2(caja.position.x + 8, caja.position.y + 8, bw, 48), "Rellenar", true, 23)
+		boton(&"guardar_kit", Rect2(caja.position.x + 16 + bw, caja.position.y + 8, bw, 48), "Guardar paquete", false, 23)
+		boton(&"vaciar", Rect2(caja.position.x + 24 + bw * 2, caja.position.y + 8, bw, 48), "Vaciar equipo", false, 23)
+	_acciones_abajo(abajo, m)
+	# Las ranuras van al final: tapan lo que asome de las listas
+	_ranuras_rapidas()
+	if ranura_abierta != &"":
+		# Con el panel encima no se toca lo de abajo
+		_zonas = []
+		_areas = []
+		for id: StringName in _botones.keys():
+			if not String(id).begins_with("ranura_") and not String(id).begins_with("rapido_"):
+				_botones.erase(id)
+		_panel_que_desliza()
+	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"rapido")
+
+
+## Dos pestañas grandes: lo que tienes guardado o lo que se compra.
+func _lado_derecho(caja: Rect2) -> void:
+	var dentro := Rect2(caja.position + Vector2(0, 58), caja.size - Vector2(0, 58))
+	if lado == &"tienda":
+		_tienda_al_lado(dentro)
+	else:
+		deposito(dentro)
+	draw_rect(Rect2(caja.position - Vector2(6, 12), Vector2(caja.size.x + 12, 70)), LISO)
+	for k in 2:
+		var d: Array = [[&"deposito", "Depósito"], [&"tienda", "Tienda"]][k]
+		var b := Rect2(caja.position.x + k * caja.size.x * 0.5, caja.position.y, caja.size.x * 0.5 - (6 if k == 0 else 0), 52)
+		var si: bool = lado == d[0]
+		_botones[StringName("lado_" + d[0])] = b
+		draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if si else Color(0.10, 0.12, 0.135, 1), NARANJA if si else LINEA, 2 if si else 1, 4), b)
+		_texto(d[1], b.get_center(), 28, NARANJA if si else HUESO)
+
+
+## La tienda sin salir de aquí: con el mismo riel de filtros. Al tocar algo se abre su ficha, y lo comprado queda en el depósito.
+func _tienda_al_lado(caja: Rect2) -> void:
+	var riel := 98.0
+	var dentro := Rect2(caja.position + Vector2(8, 8), Vector2(caja.size.x - riel - 22, caja.size.y - 16))
+	var ids := favoritos_primero(Campana.PRECIO.keys().filter(func(id: StringName) -> bool: return _del_filtro(_de_muestra(id), filtro)))
+	var columnas := 3
+	var w := (dentro.size.x - (columnas - 1) * 10) / columnas
+	var h := 190.0
+	var sube := lista(&"tienda_lado", dentro, ceilf(ids.size() / float(columnas)) * (h + 10))
+	for i in ids.size():
+		var id: StringName = ids[i]
+		var c := Rect2(dentro.position.x + (i % columnas) * (w + 10), dentro.position.y + (i / columnas) * (h + 10) - sube, w, h)
+		if c.end.y < dentro.position.y or c.position.y > dentro.end.y:
+			continue
+		boton(StringName("articulo_" + id), c)
+		_recortes[StringName("articulo_" + id)] = dentro
+		_foto_en(id, Rect2(c.position + Vector2(14, 30), Vector2(w - 28, h - 96)))
+		_estrellas(id, c.position + Vector2(24, 24), 12, dentro)
+		if id == _c.oferta():
+			_texto_der("−30 %", c.position + Vector2(w - 10, 22), 21, VERDE)
+		_texto_max_izq(Objeto.CATALOGO[id].nombre, Vector2(c.position.x + 10, c.end.y - 48), 21, LETRA, w - 20)
+		var cuesta := _c.precio_de(id, condicion)
+		_texto_en(dolares(cuesta), Vector2(c.position.x + 10, c.end.y - 19), 22, LETRA if _c.presupuesto >= cuesta else LED)
+		var hay := _cuantos_tengo(id)
+		if hay > 0:
+			_texto_der("Tienes %d" % hay, Vector2(c.end.x - 10, c.end.y - 19), 19, VERDE)
+	tapar(dentro)
 	draw_rect(caja, LINEA, false, 1)
-	_riel(Rect2(caja.position.x + 8, caja.position.y + 72, 70, caja.size.y - 76))
-	_dibujar_riel()
-	var kilos := inv.kilos()
-	_texto_en("%s / %s kg" % [decimal(kilos), decimal(inv.limite())], caja.position + Vector2(16, 34), 30, VERDE if kilos <= inv.limite() * 0.85 else (AMBAR if kilos <= inv.limite() else LED))
-	var bw := (caja.size.x - 250 - 24) / 3.0
-	boton(&"rellenar", Rect2(caja.end.x - 8 - bw * 3 - 16, caja.position.y + 10, bw, 50), "Rellenar", true, 23)
-	boton(&"guardar_kit", Rect2(caja.end.x - 8 - bw * 2 - 8, caja.position.y + 10, bw, 50), "Guardar paquete", false, 23)
-	boton(&"vaciar", Rect2(caja.end.x - 8 - bw, caja.position.y + 10, bw, 50), "Vaciar equipo", false, 23)
-	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"equipamiento")
-	_acciones_abajo(abajo)
+	_riel_de_filtros(caja, riel)
+
+
+func _cuantos_tengo(id: StringName) -> int:
+	return (juego.inventario.todo() + _c.deposito.objetos).reduce(func(n: int, o: Objeto) -> int: return n + (o.cantidad if o.id == id else 0), 0)
+
+
+static var _muestras := {}
+
+static func _de_muestra(id: StringName) -> Objeto:
+	if not _muestras.has(id):
+		_muestras[id] = Objeto.nuevo(id)
+	return _muestras[id]
+
+
+## La ranura de la izquierda bajo ese punto.
+func _ranura_en(p: Vector2) -> StringName:
+	if seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and modal == &"":
+		for r: Array in RANURAS:
+			if _caja_ranura(r).has_point(p):
+				return r[0]
+	return &""
+
+
+## Lo puesto también se arrastra: de la ranura a la mochila o al depósito.
+func _bajar(p: Vector2) -> void:
+	super(p)
+	var cual := _ranura_en(p)
+	if cual != &"" and _bajo == StringName("ranura_" + cual):
+		for c in contenedores_de(cual):
+			if _agarrado == null and not c.objetos.is_empty():
+				_agarrado = c.objetos[0]
+				_agarre = Vector2(_agarrado.medida()) * _celda * 0.5
+
+
+## Soltado sobre una ranura, se pone; sobre la mochila o el chaleco puestos, va adentro.
+func _dejar_en(p: Vector2) -> void:
+	var cual := _ranura_en(p)
+	if cual == &"":
+		super(p)
+		return
+	var o := _agarrado
+	var suyos := contenedores_de(cual)
+	if juego.inventario.contenedor_de(o) in suyos:
+		return
+	if suyos[0].es_para(o.dato("ranura")):
+		if equipar(o, cual):
+			avisar("%s: puesto" % o.nombre(), VERDE)
+			elegido = null
+	elif cual in [&"mochila", &"pecho"] and not suyos[0].objetos.is_empty():
+		var a: Contenedor = juego.inventario.mochila if cual == &"mochila" else juego.inventario.chaleco
+		if juego.inventario.pasar(o, a) > 0:
+			_c.guardar()
+			avisar("%s: %s" % [o.nombre(), "en la mochila" if cual == &"mochila" else "en el chaleco"], VERDE)
+		else:
+			avisar(SIN_SITIO + (" en la mochila" if cual == &"mochila" else " en el chaleco"), LED)
+	else:
+		avisar("%s no va en %s" % [o.nombre(), (datos_de(cual)[1] as String).to_lower()], AMBAR)
 
 
 var abierta: Objeto                  ## la mochila, el chaleco o la caja que se está llenando junto al depósito
@@ -428,15 +560,23 @@ func _contenedor_abierto(caja: Rect2) -> void:
 
 
 ## Franja de abajo: qué es lo elegido y qué se puede hacer con ello.
-func _acciones_abajo(y: float) -> void:
-	var m := _margen.x
+func _acciones_abajo(y: float, m: float) -> void:
+	var fin := size.x - _margen.x
+	draw_rect(Rect2(m - 6, y - 4, fin - m + 20, size.y - y + 4), LISO)
 	if elegido == null:
-		_texto_en("Toca algo para ver qué hacer. Arrástralo para moverlo; en el depósito, sostenlo un momento.", Vector2(m, y + 40), 25, APAGADO)
+		_boton_siguiente(Rect2(fin - 280, y + 4, 280, 76), 34)
+		var auto := minf(640.0, fin - 296 - m)
+		_casilla_auto(Rect2(fin - 296 - auto, y + 12, auto, 60))
+		if fin - 312 - auto - m > 420.0:
+			_texto_max_izq("Toca algo, o arrástralo de una columna a otra", Vector2(m, y + 42), 23, APAGADO, fin - 320 - auto - m)
 		return
 	var o := elegido
 	draw_style_box(_borde(Color(0.13, 0.15, 0.165, 1), LINEA), Rect2(m, y, 76, 76))
 	_foto_en(Maquetas.clave(o), Rect2(m + 4, y + 4, 68, 68))
-	_texto_en(o.nombre(), Vector2(m + 92, y + 22), 28, LETRA)
+	var lista := _acciones_de(o)
+	var ancho := minf(158.0, (fin - m - 400.0) / maxi(lista.size(), 1) - 8.0)
+	var libre := fin - m - 104.0 - lista.size() * (ancho + 8)
+	_texto_max_izq(o.nombre(), Vector2(m + 92, y + 22), 27, LETRA, libre)
 	var detalle := "%d×%d • %s kg" % [o.medida().x, o.medida().y, _centesimas(o.kilos())]
 	if o.caben() > 0 and o.balas > 0:
 		detalle += " • sale %s" % Objeto.BALAS[o.tiros.back()].nombre
@@ -444,13 +584,11 @@ func _acciones_abajo(y: float) -> void:
 		detalle += " • %s" % Objeto.BALAS[o.tipo_de_caja()].hace
 	elif o.dato("hace_ver") != null or o.dato("hace") != null:
 		detalle += " • %s" % (o.dato("hace_ver") if o.dato("hace_ver") != null else o.dato("hace"))
-	_texto_en(detalle, Vector2(m + 92, y + 56), 23, APAGADO)
-	var lista := _acciones_de(o)
-	var ancho := 158.0
-	var x := size.x - m - lista.size() * (ancho + 10) + 10
+	_texto_max_izq(detalle, Vector2(m + 92, y + 56), 21, APAGADO, libre)
+	var x := fin - lista.size() * (ancho + 8) + 8
 	for a: StringName in lista:
-		boton(StringName("hacer_" + a), Rect2(x, y + 6, ancho, 64), ACCIONES_BASE.get(a, ACCIONES.get(a, "")), a in [&"llevar", &"poner"], 24)
-		x += ancho + 10
+		boton(StringName("hacer_" + a), Rect2(x, y + 6, ancho, 64), ACCIONES_BASE.get(a, ACCIONES.get(a, "")), a in [&"llevar", &"poner"], 23)
+		x += ancho + 8
 
 
 const ACCIONES_BASE := {&"llevar": "LLEVAR", &"dejar": "AL DEPÓSITO", &"separar": "SEPARAR", &"favorito": "FAVORITO", &"sacar_1": "SACAR 1", &"vender_1": "VENDER 1", &"vender_todo": "VENDER TODO"}
@@ -1633,7 +1771,7 @@ func _comprar_ropa_vista() -> void:
 func _operador_en(p: Vector2) -> bool:
 	if seccion == &"entrada":
 		return not juego.campamento.sentado and absf(p.x - size.x * 0.5) < size.x * 0.17 and p.y > size.y * 0.12
-	return (seccion == &"personaje" and sub == &"rapido" and ranura_abierta == &"" and p.x > size.x * 0.38)
+	return (seccion == &"personaje" and sub == &"ropa" and ranura_abierta == &"" and p.x > size.x * 0.34)
 
 
 func _girar_operador(x: float) -> void:
@@ -1739,6 +1877,10 @@ func _tocar(id: StringName) -> void:
 			_c.operacion = &"practica"
 			_sin_marcar.clear()
 			modal = &"salida"
+		&"lado_deposito", &"lado_tienda":
+			lado = cual
+			filtro = &"todo"
+			elegido = null
 		&"cerrar_ranura", &"listo_ranura": cerrar_ranura()
 		&"rapido_conviene": equipar_lo_que_conviene()
 		&"kit_nieve": equipar_nieve()

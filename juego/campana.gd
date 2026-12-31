@@ -420,7 +420,7 @@ var dificultad := 1               ## 0 fácil, 1 media, 2 difícil, 3 Ranger: ve
 var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
 var insignias: Array = []         ## las que ganaste: solo se lucen, no dan nada
 var temor := false                ## dejaste ir al último: en la próxima misión patrullan nerviosos
-var estreno := 20                 ## la versión con la que se guardó por última vez
+var estreno := 21                 ## la versión con la que se guardó por última vez
 const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
@@ -480,7 +480,7 @@ static func de_texto(texto: String) -> Campana:
 		for par: Array in [[&"bufanda", &"sin_bufanda", &"bufanda_verde"], [&"accesorio", &"sin_accesorio", &"gafas_claras"]]:
 			if c.vestuario.puesto[par[0]] == par[1]:
 				c.vestuario.puesto[par[0]] = par[2]
-	c.estreno = 20
+	c.estreno = 21
 	return c
 
 

@@ -27,6 +27,7 @@ const CONVIENE := {
 		&"primaria": [&"rifle", &"rifle_300"], &"trasera": [&"carabina", &"fusil_762"], &"pistola": [&"pistola_sil", &"pistola"], &"cuchillo": [&"bayoneta", &"cuchillo"],
 		&"pecho": [&"chaleco"], &"mochila": [&"mochila_grande", &"mochila_media"], &"nocturna": [&"gafas_blancas", &"gafas_verdes"], &"clip": [&"clip_blanco", &"clip_termico"], &"laser": [&"laser_ir", &"laser_rojo"], &"telemetro": [&"telemetro_3000", &"telemetro_2000"],
 		&"ghillie": [&"ghillie_nieve"], &"panel": [&"panel_solar"]}}
+const PARTE_IZQUIERDA := 0.325       ## de la pantalla, lo que ocupan las ranuras
 const ABRE := 0.22
 const CIERRA := 0.18
 const SE_VA := 0.07
@@ -336,7 +337,7 @@ func _otro_panel() -> bool:
 
 
 func _izquierda_rapida() -> Rect2:
-	return Rect2(0, 84, size.x * 0.365, size.y - 84)
+	return Rect2(0, 84, size.x * PARTE_IZQUIERDA, size.y - 84)
 
 
 func _caja_ranura(r: Array) -> Rect2:
@@ -348,7 +349,8 @@ func _caja_ranura(r: Array) -> Rect2:
 	return Rect2(_margen.x + (r[5] as int) * doce, arriba + (r[7] as int) * alto, (r[6] as int) * doce - 8.0, alto - 8.0)
 
 
-func _rapido() -> void:
+## Las ranuras, el peso y los dos botones de equipar: están a la izquierda en Equipar rápido y en Ropa.
+func _ranuras_rapidas() -> void:
 	var z := _izquierda_rapida()
 	draw_rect(z, Color(0.05, 0.06, 0.07, 0.93))
 	draw_line(Vector2(z.end.x, z.position.y), z.end, LINEA, 1)
@@ -366,6 +368,38 @@ func _rapido() -> void:
 	var ancho := barra.size.x + 8.0
 	boton(&"rapido_conviene", Rect2(_margen.x, y, ancho, 60), "Equipar rápido: lo recomendado", true, 27)
 	boton(&"rapido_anterior", Rect2(_margen.x, y + 70, ancho, 60), "Equipar rápido: lo anterior", false, 27)
+
+
+## La casilla de volver a equiparse solo.
+func _casilla_auto(marca: Rect2) -> void:
+	_botones[&"auto_equipar"] = marca
+	draw_style_box(_borde(Color(0.05, 0.06, 0.07, 0.86), LINEA, 1, 4), marca)
+	var cuadro := Rect2(marca.position + Vector2(14, marca.size.y * 0.5 - 17), Vector2(34, 34))
+	draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if _c.auto_equipar else Color(0.08, 0.09, 0.10, 1), NARANJA if _c.auto_equipar else HUESO, 2, 4), cuadro)
+	if _c.auto_equipar:
+		Iconos.visto(self, cuadro.get_center(), 14, NARANJA)
+	_texto_max_izq("Equipar configuración anterior automáticamente", marca.position + Vector2(64, marca.size.y * 0.5), 25, LETRA, marca.size.x - 80)
+
+
+func _boton_siguiente(b: Rect2, tam := 40) -> void:
+	_botones[&"siguiente"] = b
+	draw_style_box(_borde(NARANJA.darkened(0.12) if _bajo != &"siguiente" else NARANJA, NARANJA.lightened(0.15), 2, 4), b)
+	_texto("Siguiente", b.get_center(), tam, LETRA)
+
+
+## El panel de la ranura tocada, que entra desde la derecha y tapa todo menos las ranuras.
+func _panel_que_desliza() -> void:
+	var z := _izquierda_rapida()
+	var sale := 1.0 - pow(1.0 - _abierto, 3.0)
+	draw_rect(z, Color(0, 0, 0, 0.60 * minf(1.0, _abierto * ABRE / 0.18)))
+	_dibujar_casilla(datos_de(_sigue if _sigue != &"" else ranura_abierta), true)
+	_panel_rapido(size.x - (size.x - z.end.x - 10.0) * sale)
+
+
+## Ropa y aspecto: el operador con sus prendas alrededor.
+func _rapido() -> void:
+	_ranuras_rapidas()
+	var z := _izquierda_rapida()
 	if _otro_panel():
 		return
 	var der := size.x - _margen.x
@@ -376,24 +410,10 @@ func _rapido() -> void:
 		panel(letrero, 0.8)
 		_texto_max_izq(Operaciones.LISTA[_c.operacion].nombre, letrero.position + Vector2(20, 25), 27, NARANJA, 380)
 		_texto_en({&"valle": "Afganistán", &"selva": "Amazonas", &"nieve": "Paso helado"}[Operaciones.mapa(_c.operacion)], letrero.position + Vector2(20, 54), 21, APAGADO)
-		var marca := Rect2(der - 640, size.y - 208, 640, 60)
-		_botones[&"auto_equipar"] = marca
-		draw_style_box(_borde(Color(0.05, 0.06, 0.07, 0.86), LINEA, 1, 4), marca)
-		var cuadro := Rect2(marca.position + Vector2(14, 13), Vector2(34, 34))
-		draw_style_box(_borde(Color(0.30, 0.17, 0.09, 1) if _c.auto_equipar else Color(0.08, 0.09, 0.10, 1), NARANJA if _c.auto_equipar else HUESO, 2, 4), cuadro)
-		if _c.auto_equipar:
-			Iconos.visto(self, cuadro.get_center(), 14, NARANJA)
-		_texto_max_izq("Equipar configuración anterior automáticamente", marca.position + Vector2(64, 30), 25, LETRA, 560)
-		var b := Rect2(der - 400, size.y - 132, 400, 100)
-		_botones[&"siguiente"] = b
-		draw_style_box(_borde(NARANJA.darkened(0.12) if _bajo != &"siguiente" else NARANJA, NARANJA.lightened(0.15), 2, 4), b)
-		_texto("Siguiente", b.get_center(), 40, LETRA)
+		_casilla_auto(Rect2(der - 640, size.y - 208, 640, 60))
+		_boton_siguiente(Rect2(der - 400, size.y - 132, 400, 100))
 	else:
-		var sale := 1.0 - pow(1.0 - _abierto, 3.0)
-		draw_rect(z, Color(0, 0, 0, 0.60 * minf(1.0, _abierto * ABRE / 0.18)))
-		var elegida := datos_de(_sigue if _sigue != &"" else ranura_abierta)
-		_dibujar_casilla(elegida, true)
-		_panel_rapido(size.x - size.x * 0.62 * sale)
+		_panel_que_desliza()
 
 
 func _dibujar_casilla(r: Array, marcada := false) -> void:
@@ -465,7 +485,7 @@ func _sellos(o: Objeto, p: Vector2) -> void:
 
 
 func _panel_rapido(x: float) -> void:
-	var p := Rect2(x, 84, size.x * 0.62, size.y - 84)
+	var p := Rect2(x, 84, size.x - _izquierda_rapida().end.x - 10.0, size.y - 84)
 	draw_rect(p, LISO)
 	draw_line(p.position, Vector2(x, p.end.y), Color(NARANJA, 0.7), 2)
 	var r := datos_de(ranura_abierta)
