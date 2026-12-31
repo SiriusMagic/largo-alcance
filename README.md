@@ -38,6 +38,13 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.28.0
+
+- **Mira 4×24 con escala** (`Reticula.con_escala`): 4 aumentos fijos, $1 450 en ARMERÍA. Punta encendida al centro (con el color de tu retícula), tres puntas debajo, rayas a los lados y arriba, y anillo graduado. Es un dibujo propio.
+- **Medir a ojo:** los pies de un enemigo de pie en la línea de abajo y la cabeza en la curva dan 2, 3, 4, 5 o 6, en cientos de metros. Está hecha para el alto de los enemigos del juego, 1,87 m con turbante o gorra (`ALTO_ENEMIGO`), y se dibuja en milésimas, a la misma escala que el mundo. Según el tocado se equivoca hasta un 3 %.
+- **Las puntas de abajo** son 600, 1000 y 1400 m con la misma cuenta que las demás miras; al subir la elevación pasan a las siguientes.
+- **CÓMO MEDIR**, en el sitio de − y +, abre la ayuda. Mientras mides, la marca de un enemigo no tapa los números.
+
 ## Lo que llegó en la 0.27.0
 
 - **Ruinas para esconderse y disparar** (`juego/ruina.gd`): 19 en el valle, 4 en la nieve y 3 en la selva. Se arman con cinco mallas que se repiten (muro con boquete, muro mordido, repisa de escombros, techo con abertura y piso) y cada una se dibuja de una vez para todas las de un cuadro. No se rompen; los muros de las casas, sí, como antes.

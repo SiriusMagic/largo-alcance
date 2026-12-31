@@ -2,6 +2,8 @@ class_name Veintitres
 extends RefCounted
 ## Pruebas de las miras por etapas: 0.23.0, los aumentos de cada una; 0.24.0, su dibujo; 0.25.0, el vidrio.
 
+const CON_ZOOM: Array[StringName] = [&"mira_525", &"mira_636", &"mira_110"]       ## la 4×24 es fija: se prueba en Veintiocho
+
 var t: Object           ## pruebas/probar.gd
 var juego: Principal
 
@@ -129,7 +131,7 @@ class Papel extends Control:
 func reticulas() -> void:
 	var papel := Papel.new()
 	t.root.add_child(papel)
-	for id: StringName in Armeria.AUMENTOS:
+	for id: StringName in CON_ZOOM:
 		var pasos := Armeria.aumentos(id)
 		var bien := true
 		var antes := 0.0
@@ -150,7 +152,7 @@ func reticulas() -> void:
 	await t.esperar(0.6)
 	var o := juego.inventario.puesto
 	o.reticula = &"aro:verde"
-	for id: StringName in Armeria.AUMENTOS:
+	for id: StringName in CON_ZOOM:
 		juego.apuntar(false)
 		_con_mira(id)
 		juego.apuntar(true)
@@ -179,7 +181,7 @@ func vidrio() -> void:
 	Principal.campana.minutos = 13 * 60
 	await t.esperar(0.6)
 	# Luz: toda en el más bajo, y menos en cada paso
-	for id: StringName in Armeria.AUMENTOS:
+	for id: StringName in CON_ZOOM:
 		juego.apuntar(false)
 		_con_mira(id)
 		juego.apuntar(true)

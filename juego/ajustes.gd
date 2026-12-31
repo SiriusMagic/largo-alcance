@@ -35,6 +35,7 @@ static var ocultos: Array = Mando.ESCONDIDOS.duplicate()       ## los que no se 
 static var perfil := 0                        ## cuál de las tres distribuciones guardadas está puesta
 static var perfiles := {}                     ## las otras: número -> {distribucion, botones, opacidad_general, ocultos}
 static var ofrecer := false                   ## avisar una vez que hay una distribución nueva
+static var sabe_medir := false                ## ya abrió la ayuda de la mira con escala
 static var botones := {}                      ## id -> [x, y, tamaño, opacidad], con x e y de 0 a 1
 
 # Sensibilidad fina: cada una rinde como siempre en su valor de fábrica
@@ -82,7 +83,7 @@ static var _de_fabrica := {}                  ## se llena sola la primera vez co
 const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones", "distribucion", "opacidad_general", "ocultos", "perfil", "perfiles", "ofrecer",
 	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "por_modo",
 	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "voces", "charlas", "oye_observador", "oye_base", "inicio_mudo",
-	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos"]
+	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos", "sabe_medir"]
 
 ## Lo que se ve en el panel: [ajuste, categoría, nombre, tipo, datos, ayuda]. Una barra puede llevar un SÍ/NO en `usa`.
 const FILAS: Array = [

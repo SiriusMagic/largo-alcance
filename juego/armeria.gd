@@ -168,6 +168,7 @@ const EQUIPO := {
 	&"mira_525": {"nombre": "Mira 5-25×56", "categoria": &"tactico", "kilos": 1.10, "w": 2, "h": 1, "pieza": &"mira", "corto": "5-25×56", "hace_ver": "De 5 a 25 aumentos. La de todo uso: cerca y lejos", "precio": 3900},
 	&"mira_636": {"nombre": "Mira 6-36×56", "categoria": &"tactico", "kilos": 1.35, "w": 2, "h": 1, "pieza": &"mira", "corto": "6-36×56", "hace_ver": "De 6 a 36 aumentos. La que más acerca, y la más pesada", "precio": 3000},
 	&"mira_110": {"nombre": "Mira 1-10×24", "categoria": &"tactico", "kilos": 0.62, "w": 2, "h": 1, "pieza": &"mira", "corto": "1-10×24", "hace_ver": "De 1 a 10 aumentos. En 1 ves como sin mira: para la selva y las casas", "precio": 2500},
+	&"mira_4": {"nombre": "Mira 4×24 con escala", "categoria": &"tactico", "kilos": 0.58, "w": 2, "h": 1, "pieza": &"mira", "corto": "4×24 escala", "hace_ver": "4 aumentos fijos. Su escala te dice a cuántos metros está un enemigo de pie", "precio": 1450},
 	&"montura_34": {"nombre": "Montura de 34 mm", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "pieza": &"montura", "corto": "34 mm", "hace_ver": "Las anillas que sujetan la mira al riel. Sin ella no se puede poner una mira", "precio": 230},
 	&"bipode": {"nombre": "Bípode plegable", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "pieza": &"bipode", "corto": "plegable", "hace_ver": "Acostado, el rifle salta menos y ves el lente más grande", "precio": 340},
 	&"supresor": {"nombre": "Supresor", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "pieza": &"boca", "corto": "puesto", "hace_ver": "El tiro se oye desde un tercio menos de distancia. No entra en los .50", "precio": 1250},
@@ -286,7 +287,8 @@ static func de_cerrojo(id: StringName) -> bool:
 const AUMENTOS := {
 	&"mira_525": [5.0, 10.0, 15.0, 20.0, 25.0],
 	&"mira_636": [6.0, 12.0, 18.0, 24.0, 36.0],
-	&"mira_110": [1.0, 2.0, 4.0, 6.0, 10.0]}
+	&"mira_110": [1.0, 2.0, 4.0, 6.0, 10.0],
+	&"mira_4": [4.0]}
 
 static func aumentos(mira: StringName) -> Array[float]:
 	var pasos: Array[float] = []
@@ -295,7 +297,7 @@ static func aumentos(mira: StringName) -> Array[float]:
 
 
 ## Cuánta luz deja pasar cada una en su aumento más alto. En el más bajo pasa toda.
-const LUZ := {&"mira_525": 0.80, &"mira_636": 0.72, &"mira_110": 0.86}
+const LUZ := {&"mira_525": 0.80, &"mira_636": 0.72, &"mira_110": 0.86, &"mira_4": 0.90}
 
 
 ## Las que no llevan mira de aumento también acercan al apuntar, cada una lo suyo: grados de campo, y menos es más cerca.
@@ -512,11 +514,11 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 		m.poner(Molde.tubo([[ancho * 0.62, 0.070, 0.070], [ancho * 0.86, 0.045, 0.045], [ancho * 0.97, 0.008, 0.008]], 2.0, 14), Colores.liso(BALAS[CARGADORES[id].tipos[0]].punta, 0.35, 0.4), arriba)
 		return Vector3(12, -26, 0)
 	match id:
-		&"mira_525", &"mira_636", &"mira_110":
+		&"mira_525", &"mira_636", &"mira_110", &"mira_4":
 			var gris: Material = Colores.liso(Color("6d5a44"), 0.55, 0.3) if id == &"mira_636" else negro
-			var corta := 0.80 if id == &"mira_110" else 1.0
+			var corta: float = {&"mira_110": 0.80, &"mira_4": 0.66}.get(id, 1.0)
 			var acostada := Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(corta, 1, 1)), Vector3.ZERO)
-			var ancha := 0.17 if id == &"mira_110" else 0.30
+			var ancha: float = {&"mira_110": 0.17, &"mira_4": 0.21}.get(id, 0.30)
 			m.poner(Molde.tubo([[-1.05, 0.23, 0.23], [-1.02, 0.25, 0.25], [-0.66, 0.24, 0.24], [-0.52, 0.16, 0.16], [0.42, 0.16, 0.16], [0.66, ancha, ancha], [1.05, ancha, ancha]], 2.0, 26), gris, acostada)
 			m.poner(Molde.tubo([[1.051, ancha * 0.86, ancha * 0.86], [1.06, ancha * 0.85, ancha * 0.85]], 2.0, 26), Colores.liso(Color("5a7f96"), 0.1, 0.4), acostada)
 			for lugar: Array in [[Vector3(0.08, 0.10, 0), Basis(), 0.30 if id == &"mira_636" else 0.24], [Vector3(0.08, 0, 0.10), Basis(Vector3.RIGHT, PI * 0.5), 0.22]]:

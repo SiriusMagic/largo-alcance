@@ -2589,6 +2589,14 @@ func _al_tocar(id: StringName) -> void:
 			curar_rapido()
 		&"cuerpo":
 			hud.cuerpo_abierto = true
+		&"como_medir":
+			hud.medir_abierto = true
+			sonar(&"clic", -14.0)
+			if not Ajustes.sabe_medir:
+				Ajustes.sabe_medir = true
+				Ajustes.guardar()
+		&"medir_cerrar":
+			hud.medir_abierto = false
 		&"cuerpo_cerrar":
 			hud.cuerpo_abierto = false
 		&"minimapa":

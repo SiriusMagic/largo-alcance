@@ -218,7 +218,7 @@ func aumentos() -> Array[float]:
 ## En qué parte de su recorrido está la mira: 0 en el aumento más bajo, 1 en el más alto.
 func parte_del_zoom() -> float:
 	var pasos := aumentos()
-	return clampf(inverse_lerp(pasos[0], pasos[-1], zoom()), 0.0, 1.0) if con_lente() else 0.0
+	return clampf(inverse_lerp(pasos[0], pasos[-1], zoom()), 0.0, 1.0) if con_lente() and pasos.size() > 1 else 0.0
 
 
 ## Cuánto se mueve el cuerpo al andar, de 0 a 1, y en qué punto del paso va.

@@ -43,6 +43,7 @@ var inventario: Inventario
 var fotos: Maquetas
 var bulto_cerca: Inventario.Bulto
 var energia_abierta := false
+var medir_abierto := false        ## la ayuda de la mira con escala
 var cuerpo_abierto := false       ## el panel con la silueta y la temperatura
 var puerta := &""                  ## ABRIR o CERRAR, si hay una al lado
 var companero_cerca := false
@@ -152,6 +153,11 @@ func poner_tarjeta(filas: Array[Vector2]) -> void:
 ## Con el rifle de precisión en la cara: los mismos botones de siempre y, por el ocular, la vista aumentada.
 func con_mira() -> bool:
 	return jugador.vista == Jugador.Vista.MIRA
+
+
+## Mirando por la que trae la escala para medir a ojo.
+func con_escala() -> bool:
+	return con_mira() and inventario.puesto.mira == Reticula.CON_ESCALA
 
 
 ## La mira deja ver el mundo alrededor del lente. La ventana del telémetro ocupa casi todo el alto.
@@ -293,6 +299,16 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 		if k[1] != &"zoom_texto":
 			_botones[k[1]] = Rect2(caja.position.x + b + 5 * u, y, caja.size.x - 2 * b - 10 * u, fila)
 		_botones[k[2]] = Rect2(caja.end.x - b, y, b, fila)
+	if con_escala():
+		# Aumento fijo: en vez de − y +, la ayuda para leer la escala
+		var alto_b := (_botones[&"mas"] as Rect2)
+		_botones.erase(&"menos")
+		_botones.erase(&"mas")
+		var ayuda := Rect2(caja.position.x, alto_b.position.y, caja.size.x, fila)
+		var otro: Rect2 = _botones.get(&"recargar_valle", Rect2())
+		if otro.has_area() and Mando.chocan(&"como_medir", ayuda, &"recargar_valle", otro) and otro.position.x > caja.position.x + 90 * u:
+			ayuda.size.x = otro.position.x - 4 * u - ayuda.position.x        # en la distribución clásica no hay más sitio
+		_botones[&"como_medir"] = ayuda
 	# La distancia va fuera del vidrio, debajo de este cuadro: adentro tapaba las marcas de abajo. Con deriva puesta, comparten la fila
 	var mide := Vector2(caja.size.x, 44 * u)
 	var en := _hueco_libre(mide, [Vector2(caja.position.x, caja.end.y + 6 * u) / size, (caja.position - Vector2(0, mide.y + 6 * u)) / size, Vector2(0.612, 0.50), Vector2(0.625, 0.44), Vector2(0.27, 0.60), Vector2(0.30, 0.50), Vector2(0.24, 0.80)])
@@ -342,7 +358,11 @@ func _ubicar_motivos() -> void:
 
 ## Los paneles van primero: sus botones mandan sobre lo que tapan.
 func _ubicar_paneles() -> void:
-	if cuerpo_abierto:
+	medir_abierto = medir_abierto and con_escala()
+	if medir_abierto:
+		_tapado = _marco_medir()
+		_botones[&"medir_cerrar"] = _tapado
+	elif cuerpo_abierto:
 		_tapado = _marco_cuerpo()
 		_botones[&"cuerpo_cerrar"] = _tapado
 	if canal:
@@ -382,6 +402,56 @@ func _marco_energia() -> Rect2:
 
 func _marco_cuerpo() -> Rect2:
 	return Rect2(_margen.x - 34, _margen.y - 18, 424, 286)
+
+
+func _marco_medir() -> Rect2:
+	var u := minf(1.0, size.x / 1920.0)
+	return Rect2(size * 0.5 - Vector2(480, 250) * u, Vector2(960, 500) * u)
+
+
+## Cómo leer la escala: el dibujo con un hombre a 400 m y tres pasos. Se toca y se va.
+func _panel_medir() -> void:
+	var marco := _marco_medir()
+	var u := marco.size.x / 960.0
+	draw_style_box(_caja_estilo(Color(0.04, 0.05, 0.06, 0.95), 14), marco)
+	var x := marco.position.x + 32 * u
+	_texto_en("MEDIR A OJO", Vector2(x, marco.position.y + 42 * u), int(34 * u), LETRA)
+	_texto("×", Vector2(marco.end.x - 40 * u, marco.position.y + 40 * u), int(44 * u), HUESO)
+	var lado := Rect2(x, marco.position.y + 84 * u, 400 * u, 356 * u)
+	draw_style_box(_caja_estilo(Color("b3b09a"), 10), lado)
+	# La misma curva del vidrio, más grande
+	var por_mil := 17.0 * u
+	var cero := Vector2(lado.position.x + 32 * u, lado.end.y - 60 * u) + Vector2(6.0 * Reticula.PASO_LADO, -Reticula.BASE_Y) * por_mil
+	var pies := cero + Vector2(Reticula.en_la_curva(400.0).x, Reticula.BASE_Y) * por_mil
+	var cabeza := cero + Reticula.en_la_curva(400.0) * por_mil
+	var alto := pies.y - cabeza.y
+	_hombrecito(pies, alto, Color("3a4a3a"))
+	Reticula.escala_de_alto(self, cero, por_mil, Color("15181a"), 2.4 * u, int(30 * u))
+	draw_circle(cabeza, 6 * u, LED, true, -1.0, true)
+	draw_circle(pies, 6 * u, LED, true, -1.0, true)
+	_texto("Toca en el 4: 400 m", Vector2(lado.get_center().x + 40 * u, lado.position.y + 34 * u), int(26 * u), Color("7a1f14"))
+	var y := marco.position.y + 104 * u
+	var xt := lado.end.x + 30 * u
+	for f: Array in [["1", "Busca un enemigo de pie", "Si está agachado, parece más lejos"], ["2", "Pon sus pies en la línea de abajo", "Sube o baja la mira"], ["3", "Mueve la mira de lado hasta que", "la curva toque su cabeza"], ["4", "Lee el número: 2, 4 o 6", "Son cientos: 4 quiere decir 400 m"]]:
+		draw_circle(Vector2(xt + 18 * u, y + 14 * u), 19 * u, NARANJA_MEDIR, true, -1.0, true)
+		_texto(f[0], Vector2(xt + 18 * u, y + 14 * u), int(24 * u), Color("15181a"))
+		_texto_max_izq(f[1], Vector2(xt + 52 * u, y), int(26 * u), LETRA, marco.end.x - xt - 74 * u)
+		_texto_max_izq(f[2], Vector2(xt + 52 * u, y + 31 * u), int(26 * u) if f[0] == "3" else int(22 * u), LETRA if f[0] == "3" else APAGADO, marco.end.x - xt - 74 * u)
+		y += 80 * u
+	_texto_max_izq("Las tres puntas de abajo: dónde pega la", Vector2(xt, y + 4 * u), int(22 * u), DORADO, marco.end.x - xt - 24 * u)
+	_texto_max_izq("bala a los metros que dice su número", Vector2(xt, y + 32 * u), int(22 * u), DORADO, marco.end.x - xt - 24 * u)
+
+
+const NARANJA_MEDIR := Color("d99a35")
+
+## Uno de pie, de frente, para el dibujo de la ayuda.
+func _hombrecito(pies: Vector2, alto: float, color: Color) -> void:
+	var p := func(x: float, y: float) -> Vector2: return pies + Vector2(x, -y) * alto
+	draw_circle(p.call(0, 0.925), alto * 0.075, color, true, -1.0, true)
+	draw_colored_polygon(PackedVector2Array([p.call(-0.13, 0.82), p.call(0.13, 0.82), p.call(0.12, 0.42), p.call(-0.12, 0.42)]), color)
+	for s: float in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([p.call(0.015 * s, 0.44), p.call(0.115 * s, 0.44), p.call(0.095 * s, 0.0), p.call(0.025 * s, 0.0)]), color)
+		draw_line(p.call(0.15 * s, 0.79), p.call(0.17 * s, 0.45), color, alto * 0.05, true)
 
 
 func _marco_trato() -> Rect2:
@@ -1010,6 +1080,8 @@ func _dibujar_valle() -> void:
 	_abajo()
 	if canal:
 		_canal()
+	elif medir_abierto:
+		_panel_medir()
 	elif cuerpo_abierto:
 		_panel_cuerpo()
 	if energia_abierta:
@@ -2508,6 +2580,9 @@ func _avisos_guardias() -> void:
 		if _tapa_un_boton(p):
 			# Ni encima de los botones ni de los paneles: el arco de alrededor ya dice de qué lado está
 			continue
+		if con_escala() and Reticula.sobre_la_escala((p - centro_mira()) / pixeles_por_mil()):
+			# Midiéndolo a ojo, su marca taparía los números
+			continue
 		if g.marcado:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(-10, -22), p + Vector2(10, -22)]), AMBAR)
 			if escritas.all(func(q: Vector2) -> bool: return absf(q.x - p.x) > 62.0 or absf(q.y - p.y) > 24.0):
@@ -2561,7 +2636,7 @@ func _dibujar_mira() -> void:
 		_reticula(centro_mira(), radio_vivo())
 		_marca_del_observador()
 	_dibujar_valle()
-	if not _botones.has(&"menos") or hoja != &"":
+	if not _botones.has(&"bajar") or hoja != &"":
 		return
 	_torretas()
 	if _pasivos.has(&"distancia"):
@@ -2581,6 +2656,10 @@ func _torretas() -> void:
 	var digital := juego.zoom_digital() > 1.0
 	var lado := lado_de_deriva()
 	for k: Array in [[&"menos", &"mas", "%d×%s" % [int(jugador.zoom()), " digital" if digital else ""], "", 34], [&"bajar", &"subir", decimal(torreta), "elevación", 30], [&"izquierda", &"derecha", decimal(absf(deriva)) + (" " + lado if lado != "" else ""), "deriva", 30]]:
+		if not _botones.has(k[0]):
+			_panel(_botones[&"como_medir"], not Ajustes.sabe_medir)
+			_texto_max("4× · CÓMO MEDIR", _centro(&"como_medir"), 27, LETRA, (_botones[&"como_medir"] as Rect2).size.x - 20)
+			continue
 		var a: Rect2 = _botones[k[0]]
 		var z: Rect2 = _botones[k[1]]
 		var medio := Rect2(a.end.x + 5, a.position.y, z.position.x - a.end.x - 10, a.size.y)
@@ -2596,6 +2675,8 @@ func _torretas() -> void:
 			var pide: bool = k[0] == &"bajar" and distancia > 0.0 and not is_nan(correccion_ideal) and Dificultad.de("marcas")
 			_texto("%s m: %s" % [miles(roundi(distancia)), decimal(correccion_ideal)] if pide else k[3], c + Vector2(0, 18), 19, DORADO if pide else Color(LETRA, 0.65), true)
 	for f: Array in [[&"menos", "−"], [&"mas", "+"]]:
+		if not _botones.has(f[0]):
+			continue
 		_boton_de_torreta(f[0])
 		_texto(f[1], _centro(f[0]), 44, LETRA)
 	for f: Array in [[&"bajar", Vector2.DOWN], [&"subir", Vector2.UP], [&"izquierda", Vector2.LEFT], [&"derecha", Vector2.RIGHT]]:
@@ -2696,6 +2777,9 @@ func _reticula(c: Vector2, r: float) -> void:
 	var tinta := tinta_mira()
 	# La forma y el color del centro son de la personalización
 	var suya := Apariencia.de_reticula(inventario.cargado(arma))
+	if con_escala():
+		Reticula.con_escala(self, c, r, pixeles_por_mil(), tinta, suya[1], Reticula.puntas_de(caidas, torreta))
+		return
 	if suya[0] == &"punto":
 		draw_circle(c, 2.2, suya[1], true, -1.0, true)
 	else:

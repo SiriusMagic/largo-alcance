@@ -110,7 +110,7 @@ func tengo_suelto(id: StringName) -> Objeto:
 ## Seis números de 0 a 100 para comparar. `cambio`: una pieza distinta de la que tiene, por probar.
 const NUMEROS: Array[String] = ["DAÑO", "CADENCIA", "PRECISIÓN", "MOVILIDAD", "ALCANCE", "CONTROL"]
 
-const MIRA_SUMA := {&"mira_110": 8.0, &"mira_525": 14.0, &"mira_636": 17.0}
+const MIRA_SUMA := {&"mira_4": 6.0, &"mira_110": 8.0, &"mira_525": 14.0, &"mira_636": 17.0}
 
 func numeros(o: Objeto, cambio := {}) -> Array[int]:
 	var largo: int = cambio.get(&"largo", o.largo)
@@ -491,6 +491,8 @@ func _panel_opciones(p: Rect2) -> void:
 				px += largo_d
 			if px == caja.position.x + 124 and fila == 0:
 				_texto_max_izq(d[2], caja.position + Vector2(124, 54), 18, APAGADO, w - 144)
+			elif d[0] == Reticula.CON_ESCALA and fila == 0:
+				_texto_en("Mide la distancia a ojo", caja.position + Vector2(124, 75), 18, APAGADO)
 		else:
 			var filas := _partir(d[2], w - (205 if pieza == &"mira" else 150), 18)
 			for k in mini(2, filas.size()):
