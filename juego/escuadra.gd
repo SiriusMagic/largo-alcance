@@ -147,6 +147,32 @@ func formar() -> void:
 		c.rotation.y = _rumbo
 
 
+func a_datos() -> Dictionary:
+	return {"curas": curas, "perdidos": perdidos.duplicate(), "gente": gente.filter(func(c: Companero) -> bool: return not c.de_escolta).map(func(c: Companero) -> Dictionary:
+		return {"rol": c.rol, "vida": c.vida if c.en_forma() else 25.0, "placas": c.placas.duplicate(), "repuestos": c.repuestos, "caidas": c.caidas, "cosas": c.cosas.duplicate(), "p": c.global_position})}
+
+
+## Los que ya no estaban, se fueron con la gente o se perdieron, no vuelven a aparecer.
+func de_datos(d: Dictionary) -> void:
+	curas = d.get("curas", curas)
+	perdidos.assign(d.get("perdidos", []))
+	var suyos := {}
+	for k: Dictionary in d.get("gente", []):
+		suyos[k.rol] = k
+	for c in gente.duplicate():
+		if not suyos.has(c.rol):
+			gente.erase(c)
+			c.queue_free()
+			continue
+		var k: Dictionary = suyos[c.rol]
+		c.vida = k.vida
+		c.placas.assign(k.placas)
+		c.repuestos = k.repuestos
+		c.caidas = k.caidas
+		c.cosas = k.cosas
+		c.poner(k.p)
+
+
 func quien(rol: StringName) -> Companero:
 	for c in gente:
 		if c.rol == rol:
@@ -473,7 +499,7 @@ func les_tiran(g: Guardia) -> void:
 
 ## Los que atacan también les tiran a ellos, no solo a ti: unos pocos a la vez, y se paran a hacerlo.
 func _fuego_enemigo() -> void:
-	var tiran := juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.visible and g.a_bordo == null and not g.en_panico and not (g.te_ve and g.turno) \
+	var tiran := juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and not g.sujeto and g.visible and g.a_bordo == null and not g.en_panico and not (g.te_ve and g.turno) \
 			and (g.estado == Guardia.Estado.ALERTA or (g.oleada and juego.patrullas.oleada)) and not g.estado in [Guardia.Estado.HUYE, Guardia.Estado.CUBRE])
 	# Cuantos más son, más seguido; con un tope para que no sea una lluvia
 	_fuego = randf_range(0.7, 1.3) / clampf(tiran.size() * 0.16, 0.35, 2.2 + 0.5 * Dificultad.nivel())

@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "a_medias", "imposible", "compatibles", "operadores"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -73,7 +73,7 @@ func correr() -> void:
 			"junto": await Veintiuno.new(self).junto()
 			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
 			"aumentos", "reticulas", "vidrio": await Veintitres.new(self).call(parte)
-			"pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "a_medias", "imposible", "compatibles", "operadores": await Veintiseis.new(self).call(parte)
+			"pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores": await Veintiseis.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1354,7 +1354,9 @@ func apoyo() -> void:
 	g.rotation.y = 0.0
 	juego.recarga = 0.0
 	juego.usar_filo()
-	revisar(not g.en_pie, "y lo abate en silencio")
+	for i in 90:
+		await physics_frame
+	revisar(not g.en_pie, "y lo neutraliza en silencio")
 	# Telémetro
 	revisar(juego.alcance_laser() == 3000.0, "el telémetro militar llega a 3000 m")
 	inv.visor.objetos.assign([Objeto.nuevo(&"telemetro_500")])

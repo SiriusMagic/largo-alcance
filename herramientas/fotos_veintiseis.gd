@@ -45,3 +45,83 @@ func toma_vistas() -> void:
 		h.alumbrar_piso((v[1] as Vector3) - Vector3(0, 1.4, 0))
 		await esperar(0.4)
 		await guardar("26v-" + (v[0] as String))
+
+
+## La neutralización por la espalda, en tres momentos, y arrastrando el cuerpo.
+func toma_sigilo() -> void:
+	await _llega()
+	juego.poner_hora(10.0)
+	juego.escuadra.visible = false
+	e.set_physics_process(false)
+	e.fase = Protector.Fase.DIA
+	e._quedan = 5
+	var a := _en(27, 0, 3)
+	a.y = juego.mundo.altura(a.x, a.z) + 0.1
+	_parar(a, a + Vector3(0, 1.4, -6))
+	juego.jugador.postura = Jugador.Postura.AGACHADO
+	var g := e._nace(Vector2(a.x, a.z - 1.6))
+	g.oleada = false
+	g.estado = Guardia.Estado.PATRULLA
+	g._espera = 60.0
+	g.rotation.y = juego.jugador.guinada
+	juego.inventario.filo.objetos.assign([Objeto.nuevo(&"cuchillo")] as Array[Objeto])
+	await esperar(0.8)
+	juego.jugador.cabeceo = 0.1
+	await esperar(0.2)
+	await guardar("26s-1-boton")
+	juego.recarga = 0.0
+	juego._al_tocar(&"filo")
+	for k in 3:
+		await esperar(0.35 if k < 2 else 0.5)
+		await guardar("26s-%d" % (k + 2))
+	await esperar(1.6)
+	await guardar("26s-5-caido")
+	juego._al_tocar(&"arrastrar")
+	for k in 14:
+		juego.hud.palanca = Vector2(0, 1)
+		await esperar(0.2)
+	juego.hud.palanca = Vector2.ZERO
+	juego.jugador.cabeceo = -0.5
+	await esperar(0.3)
+	await guardar("26s-6-arrastra")
+	soltar_ojo()
+	var c := Arrastre._centro(g)
+	mirar(c + Vector3(3.2, 1.8, 1.0), c + Vector3(0, 0.4, 0.6))
+	await esperar(0.4)
+	await guardar("26s-7-afuera")
+
+
+## La base: el paquete, lo que falta, las marcas y la escuadra completa.
+func toma_equipo() -> void:
+	var b := await _en_la_base()
+	var c := Principal.campana
+	c.presupuesto = 900000
+	c.operacion = &"protector"
+	b.ir(&"personaje", &"paquetes")
+	await create_timer(0.8).timeout
+	await guardar("26e-paquetes")
+	b._tocar(&"kit_imposible")
+	await create_timer(1.2).timeout
+	await guardar("26e-faltan")
+	b._tocar(&"faltas_comprar")
+	await create_timer(0.6).timeout
+	b.ir(&"personaje", &"rapido")
+	await create_timer(1.6).timeout
+	await guardar("26e-puesto")
+	b.ir(&"personaje", &"equipamiento")
+	b.filtro = &"municion"
+	await create_timer(1.0).timeout
+	await guardar("26e-deposito")
+	b._ir_a_estante(&"g_municion")
+	await create_timer(1.2).timeout
+	await guardar("26e-tienda")
+	b.ir(&"personaje", &"elegir")
+	await create_timer(1.2).timeout
+	await guardar("26e-escuadra")
+	b.ir(&"operaciones")
+	await create_timer(0.8).timeout
+	await guardar("26e-mision")
+	b._medias = {"encargo": {"fase": 1, "salieron": 312, "salvados": 0, "adentro": [true, true, true, true, true, true, true, true, true, true, true, false]}, "escuadra": {"gente": range(11)}}
+	b.modal = &"medias"
+	await create_timer(0.4).timeout
+	await guardar("26e-medias")

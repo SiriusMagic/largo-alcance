@@ -633,7 +633,7 @@ func _empujar() -> void:
 func _borrar(g: Guardia) -> void:
 	guardias.erase(g)
 	for b: Inventario.Bulto in principal.inventario.bultos.duplicate():
-		if b.cuerpo != &"" and b.lugar.distance_to(g.global_position) < 0.6 and principal.pantalla_mochila.ventana_bulto != b:
+		if b.quien == g and principal.pantalla_mochila.ventana_bulto != b:
 			principal.inventario.bultos.erase(b)
 	g.queue_free()
 
@@ -643,23 +643,24 @@ func _al_caer(caido: Guardia) -> void:
 		caidos_oleada += 1
 		_deben = minf(_deben + (1.5 if caidos_oleada > 6 else 1.0), TOPE_ACTIVOS)
 	for g in guardias:
-		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)):
+		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)) and (not caido.callado or g._mira_hacia(caido.global_position)):
 			g.oir_tiro(principal.jugador.global_position, 45.0, 85.0)
 			g.asustar(0.36 if caido.rol == &"lider" else 0.24, principal.jugador.global_position, randf_range(5.0, 9.0))
 	if caido.a_bordo == null:
 		principal.dejar_cuerpo(caido)
+		caido.se_ve_a = Arrastre.TAPA[Arrastre.que_lo_tapa(principal, caido.global_position)][0]
 
 
 ## Quien ve un cuerpo se pone a buscar y avisa por radio a los que están cerca.
 func _mirar_cuerpos() -> void:
 	for c in guardias:
-		if c.en_pie or c.hallado or c.a_bordo != null:
+		if c.en_pie or c.hallado or c.a_bordo != null or principal.arrastre.quien == c and principal.jugador.entre_matas:
 			continue
 		for g in guardias:
 			if not g.en_pie or g.a_bordo != null or not g.estado in [Guardia.Estado.PATRULLA, Guardia.Estado.SOSPECHA]:
 				continue
 			var de := c.global_position - g.global_position
-			if de.length() > 55.0 or (de.length() > 4.0 and absf(Vector2(de.x, de.z).angle_to(Vector2(-g.global_basis.z.x, -g.global_basis.z.z))) > 1.1) or not g.hay_linea(c.global_position + Vector3(0, 0.5, 0)):
+			if de.length() > (maxf(c.se_ve_a, 24.0) if g.linterna else c.se_ve_a) or (de.length() > 4.0 and absf(Vector2(de.x, de.z).angle_to(Vector2(-g.global_basis.z.x, -g.global_basis.z.z))) > 1.1) or not g.hay_linea(c.global_position + Vector3(0, 0.5, 0)):
 				continue
 			c.hallado = true
 			for otro in guardias:

@@ -69,6 +69,7 @@ class Bulto extends RefCounted:
 	var dentro: Contenedor
 	var nodo: Node3D
 	var cuerpo := &""                ## de un enemigo: su rol
+	var quien: Node3D                ## y él mismo, por si lo llevan a otro sitio
 	var mueble := &""                ## de una casa: qué es
 
 	func por_revisar() -> bool:

@@ -240,6 +240,31 @@ func _repartir() -> void:
 			juego.escuadra.decir(quien.rol, "Subimos las cajas al tercer piso", true)
 
 
+func a_datos() -> Dictionary:
+	return {"tiempo": tiempo, "lista": lista.map(func(c: Caja) -> Dictionary: return {"en": En.SUELO if c.en == En.BRAZOS else c.en, "quedan": c.quedan, "p": c.lugar, "dentro": c.bulto.dentro.objetos.map(Campana._a_datos)})}
+
+
+func de_datos(d: Dictionary) -> void:
+	tiempo = d.tiempo
+	for i in mini(lista.size(), d.lista.size()):
+		var c := lista[i]
+		var k: Dictionary = d.lista[i]
+		c.quedan = k.quedan
+		c.bulto.dentro.objetos.assign((k.dentro as Array).map(Campana._de_datos))
+		if k.en == En.AIRE:
+			continue
+		c.en = k.en
+		c.mover(c.destino if k.en == En.SITIO else k.p)
+		if not c.bulto in juego.inventario.bultos:
+			juego.inventario.bultos.append(c.bulto)
+	_dicho = arriba() > 0
+	# A medio bajar: la bajada empieza otra vez
+	if lista[0].en == En.AIRE:
+		tiempo = 0.0
+	else:
+		tiempo = maxf(tiempo, LLEGA + BAJA + 14.0)
+
+
 func arriba() -> int:
 	return lista.filter(func(c: Caja) -> bool: return c.en == En.SITIO).size()
 

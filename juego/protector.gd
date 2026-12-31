@@ -46,6 +46,8 @@ var _rumbo_ := 0.0
 var _perdido := false
 var _llevo := 0.0                         ## minutos del juego desde que empezó
 var _luz := 0.0
+var _puestos_dados := false
+var _adelanto := 0                        ## los minutos que se saltaron para empezar al amanecer
 
 
 func _init() -> void:
@@ -57,7 +59,8 @@ func _init() -> void:
 func _ready() -> void:
 	hospital = juego.mundo.hospital
 	# Se empieza al amanecer, sea la hora que sea cuando sales de la base
-	juego.campana.minutos += posmod(roundi(HORAS[Fase.LLEGADA][0] * 60.0) - juego.campana.minutos % 1440, 1440)
+	_adelanto = posmod(roundi(HORAS[Fase.LLEGADA][0] * 60.0) - juego.campana.minutos % 1440, 1440)
+	juego.campana.minutos += _adelanto
 	for i in Hospital.CIVILES:
 		_poner_civil(i)
 	_ruinas()
@@ -204,6 +207,53 @@ func al_volver(cumplio: bool) -> void:
 			c.insignias.append(&"leyenda_fantasma")
 
 
+# --- Guardarla a la mitad ------------------------------------------------------------------
+
+## Los que están en pie vuelven a la cola, y quien iba en brazos de alguno o subiendo al helicóptero, al hospital.
+func a_datos() -> Dictionary:
+	var dentro: Array = civiles.map(func(c: Civil) -> bool: return c.visible)
+	for g in juego.patrullas.guardias:
+		if g.en_pie and g.lleva != null and civiles.has(g.lleva):
+			dentro[civiles.find(g.lleva)] = true
+	var arriba := 0 if vuelo == null else vuelo.gente.size()
+	for i in dentro.size():
+		if arriba > 0 and not dentro[i]:
+			dentro[i] = true
+			arriba -= 1
+	return {"fase": fase, "reloj": reloj, "quedan": _quedan + vivos(), "salieron": salieron - vivos(), "adentro": dentro, "salvados": salvados, "decidido": decidido,
+		"surtidos": _surtidos, "viajes": _viajes - (0 if vuelo == null else 1), "llevo": _llevo, "puestos": _puestos_dados, "caja": _caja.dentro.objetos.map(Campana._a_datos), "cajas": cajas.a_datos()}
+
+
+func de_datos(d: Dictionary) -> void:
+	fase = d.fase
+	reloj = d.reloj
+	_quedan = d.quedan
+	salieron = d.salieron
+	salvados = d.salvados
+	decidido = d.decidido
+	_surtidos = d.surtidos
+	_viajes = d.viajes
+	_llevo = d.llevo
+	_puestos_dados = false
+	for i in civiles.size():
+		civiles[i].visible = d.adentro[i]
+	llevados = civiles.size() - salvados - civiles.filter(func(c: Civil) -> bool: return c.visible).size()
+	# La hora ya venía en la partida: no se vuelve al amanecer
+	juego.campana.minutos -= _adelanto
+	_caja.dentro.objetos.assign((d.caja as Array).map(Campana._de_datos))
+	cajas.de_datos(d.cajas)
+	_saldra = 6.0                             # un respiro antes de los primeros
+	var p := juego.patrullas
+	en_marcha = fase != Fase.LLEGADA
+	p.oleada = fase in [Fase.DIA, Fase.EVACUA, Fase.APAGON]
+	p.meta_oleada = hospital.global_position if p.oleada else Vector3.INF
+	if fase >= Fase.EVACUA:
+		batalla.empezar()
+	if fase >= Fase.APAGON:
+		hospital.apagar()
+	juego.hud.avisar("Sigues donde quedaste", Colores.VERDE, 4.0)
+
+
 # --- Cómo va -----------------------------------------------------------------------------
 
 func menos() -> int:
@@ -300,12 +350,13 @@ func avanzar(delta: float) -> void:
 		hospital.alumbrar_piso(juego.jugador.camara_activa().global_position - Vector3(0, 1.4, 0))
 		if is_instance_valid(juego.escuadra):
 			juego.escuadra.cambiar_de_hora(juego.campana.es_noche() or fase >= Fase.EVACUA)
+	if reloj > 1.0 and not _puestos_dados and is_instance_valid(juego.escuadra):
+		_puestos_dados = true
+		if not juego.escuadra.defiende and fase < Fase.FIN:
+			juego.escuadra.defender(fase >= Fase.APAGON)
+			juego.escuadra.decir(juego.escuadra._quien_habla(), "Cada uno a su puesto", true)
 	match fase:
 		Fase.LLEGADA:
-			if reloj > 1.0 and is_instance_valid(juego.escuadra) and not juego.escuadra.defiende and not _puestos_dados:
-				_puestos_dados = true
-				juego.escuadra.defender()
-				juego.escuadra.decir(juego.escuadra._quien_habla(), "Cada uno a su puesto", true)
 			if reloj >= PREPARAS:
 				_pasar(Fase.DIA)
 		Fase.DIA:
@@ -332,8 +383,6 @@ func avanzar(delta: float) -> void:
 			_silencio(delta)
 
 
-var _puestos_dados := false
-
 
 func _oleadas(_delta: float) -> void:
 	pass                                      # aquí salen con _surgir
@@ -347,6 +396,7 @@ func _pasar(nueva: Fase) -> void:
 	reloj = 0.0
 	_quedan = VIENEN.get(nueva, 0)
 	_saldra = 0.0
+	Punto.guardar.call_deferred(juego)
 	var p := juego.patrullas
 	match nueva:
 		Fase.DIA:
@@ -402,6 +452,7 @@ func _ver_surtido() -> void:
 	if menos() / SURTEN_CADA > _surtidos:
 		_surtidos = menos() / SURTEN_CADA
 		_surtir()
+		Punto.guardar.call_deferred(juego)
 		for c in cajas.lista:
 			c.quedan = maxi(c.quedan, {&"curas": Cajas.VENDAS / 2, &"placas": Cajas.PLACAS / 2}.get(c.que, 0))
 		juego.hud.avisar("Van %d de %d. Hay suministros nuevos en la planta baja" % [menos(), total], Hud.AMBAR, 5.0)

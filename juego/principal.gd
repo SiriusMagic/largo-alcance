@@ -25,6 +25,8 @@ static var en_base := true        ## al abrir, primero la base
 static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 
 var clima := Clima.new()
+var sigilo := Sigilo.new(self)     ## neutralizar por la espalda
+var arrastre := Arrastre.new(self) ## llevar a rastras a un caído
 var vista_mira := VistaMira.new()    ## el lente, el tubo y el mundo alrededor al apuntar
 var vainas := Vainas.new()
 var guarda_vaina := false            ## el cerrojo despacio: la vaina se queda en la mano, no cae ni brilla
@@ -68,6 +70,7 @@ var campamento: Campamento
 var placas_caidas := 0          ## en esta salida
 var descubierto := false
 var encargo: Encargo            ## los encargos con su propia historia: Cacería y Protector
+var caidos_antes := 0            ## los de antes de guardar la misión a la mitad
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
@@ -328,7 +331,9 @@ func _ready() -> void:
 	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Pantalla.add_child(panel_ajustes)
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
-	if en_encargo():
+	if not Punto.pendiente.is_empty() and encargo is Protector:
+		Punto.poner(self)
+	elif en_encargo():
 		insercion = Insercion.new()
 		insercion.juego = self
 		var baja := Operaciones.bajada(campana.operacion)
@@ -434,7 +439,7 @@ func transmitir(cuanto := 1.0) -> void:
 
 
 func caidos() -> int:
-	return patrullas.guardias.size() - patrullas.en_pie()
+	return caidos_antes + patrullas.guardias.size() - patrullas.en_pie()
 
 
 ## Confirma los abatidos y cómo está la escuadra. Cada confirmado se paga al volver.
@@ -1014,12 +1019,14 @@ func desplegar() -> void:
 	con_guardias = Operaciones.LISTA[campana.operacion].guardias
 	foto = campana.a_texto()
 	campana.guardar()
+	Punto.borrar()
 	en_base = false
 	_recargar_escena()
 
 
 ## `a_salvo`: subió al helicóptero, o era práctica. Si no, abandona y no cobra.
 func volver_a_base(a_salvo: bool) -> void:
+	Punto.borrar()
 	var datos: Dictionary = Operaciones.LISTA[campana.operacion]
 	var a := Operaciones.avance(campana.operacion, self)
 	var cumplio := a_salvo and Operaciones.cumplida(campana.operacion, self)
@@ -1059,6 +1066,10 @@ func volver_a_base(a_salvo: bool) -> void:
 
 
 func reintentar() -> void:
+	if hud.hoja != &"abatido":
+		Punto.borrar()                   # EMPEZAR DE NUEVO, desde la pausa
+	elif campana.operacion == &"protector" and Punto.seguir(self):
+		return
 	if foto != "":
 		var salvado: Array = inventario.fuerte.objetos + inventario.llavero.objetos
 		campana = Campana.de_texto(foto)
@@ -1084,6 +1095,8 @@ func _notification(que: int) -> void:
 		return
 	if que == NOTIFICATION_APPLICATION_PAUSED and en_base:
 		campana.guardar()
+	elif que == NOTIFICATION_APPLICATION_PAUSED or que == NOTIFICATION_WM_CLOSE_REQUEST:
+		Punto.guardar(self)
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if panel_ajustes.visible:
 			panel_ajustes.atras()
@@ -1303,10 +1316,13 @@ func _physics_process(delta: float) -> void:
 		if _baja_en <= 0.0:
 			apuntar(false)
 	_marchar(delta)
-	if en_escena():
+	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+	sigilo.avanzar(delta)
+	if en_escena() or sigilo.activo():
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
-	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
+		hud.carrera = false
+		teclas = Vector2.ZERO if sigilo.activo() else teclas
 	_pasar_el_tiempo(delta)
 	mundo.mover_aire(clima.viento())
 	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente() and _techo < 0.98
@@ -1347,7 +1363,10 @@ func _physics_process(delta: float) -> void:
 	volante.avanzar(palanca, delta)
 	hud.vehiculo = volante.ofrece()
 	hud.conduce = -1.0 if volante.lleva == null else absf(volante.lleva.rapidez) * 3.6
+	if arrastre.activo():
+		jugador.aguante *= Arrastre.LENTO
 	jugador.mover(palanca, delta, hud.carrera)
+	arrastre.avanzar(delta)
 	mundo.cesped.seguir(jugador.global_position)
 	mundo.pisar(jugador.global_position, [0.0, 1.0, 1.7][jugador.postura])
 	if fauna != null and not en_escena():
@@ -1418,6 +1437,9 @@ func _physics_process(delta: float) -> void:
 	if recolector != null:
 		recolector.avanzar(delta, lo_que_cae())
 	hud.filo_cerca = al_alcance_del_filo() != null
+	hud.caido_cerca = arrastre.cerca() != null and revisando == null
+	hud.arrastrando = arrastre.activo()
+	hud.derribando = sigilo.parte() if sigilo.activo() else -1.0
 	hud.abertura = abertura()
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
@@ -2177,6 +2199,7 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 		fauna.ruido_fuerte(p, 500.0)
 	if d < 9.0:
 		hud.recibir_golpe(p - jugador.global_position)
+		sigilo.cancelar()
 		if vida.herir(inventario.aliviar_explosion(46.0 * (1.0 - d / 10.0)), &"torax"):
 			_caer()
 
@@ -2192,6 +2215,7 @@ func dejar_cuerpo(g: Guardia) -> void:
 	var b := Inventario.Bulto.new()
 	b.lugar = g.global_position
 	b.cuerpo = g.rol
+	b.quien = g
 	b.dentro = Botin.de_enemigo(g, patrullas.guardias.find(g) + 1)
 	inventario.bultos.append(b)
 
@@ -2453,9 +2477,13 @@ func _se_ve(b: Blanco) -> bool:
 
 
 const BAJAN_LA_MIRA: Array[StringName] = [&"mochila", &"minimapa", &"menu", &"menu_2", &"ver_chaleco", &"ver_cargadores", &"ver_granadas", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama",
-	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"trato", &"atender", &"abordar", &"placas"]
+	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"arrastrar", &"trato", &"atender", &"abordar", &"placas"]
 
 func _al_tocar(id: StringName) -> void:
+	if sigilo.activo() and not id in CON_ALGUIEN:
+		return
+	if arrastre.activo() and id in Arrastre.SUELTAN:
+		arrastre.soltar()
 	if String(id).begins_with("rueda_"):
 		Ruedas.elegir(self, StringName(String(id).get_slice(":", 0).trim_prefix("rueda_")), StringName(String(id).get_slice(":", 1)))
 		return
@@ -2570,6 +2598,10 @@ func _al_tocar(id: StringName) -> void:
 				hud.moviendose = true
 		&"filo":
 			usar_filo()
+		&"arrastrar":
+			arrastre.empezar()
+		&"soltar_cuerpo":
+			arrastre.soltar()
 		&"mira":
 			_mira_abajo()
 		&"fuego", &"fuego_izq":
@@ -2637,6 +2669,14 @@ func _al_tocar(id: StringName) -> void:
 				patrullas.retirar()
 		&"reiniciar":
 			reintentar()
+		&"guardar_y_salir":
+			if Punto.guardar(self):
+				campana = Campana.de_texto(foto)
+				en_base = true
+				_recargar_escena()
+			else:
+				_abrir(&"")
+				hud.avisar("Ahora no se puede guardar", Hud.AMBAR, 3.0)
 		&"a_la_base":
 			volver_a_base(not Operaciones.LISTA[campana.operacion].guardias)
 		&"radio":
@@ -3127,6 +3167,7 @@ func _abrir_mochila(bulto: Inventario.Bulto) -> void:
 ## El menú detiene el juego mientras está abierto.
 func _abrir(cual: StringName) -> void:
 	hud.hoja = cual
+	hud._hay_punto = cual == &"abatido" and campana.operacion == &"protector" and Punto.hay()
 	hud.soltar_todo()
 	get_tree().paused = cual != &""
 	sonar(&"clic", -10.0)
@@ -3297,7 +3338,7 @@ func _rehacer_tarjeta() -> void:
 # --- Disparo --------------------------------------------------------------
 
 func disparar(con_toque := true) -> void:
-	if inventario.cargado(arma) == null or _bajar_visor():
+	if sigilo.activo() or inventario.cargado(arma) == null or _bajar_visor():
 		return
 	if con_toque and recargando > 0.0 and cargador > 0:
 		cancelar_recarga()
@@ -3479,30 +3520,29 @@ func cambiar_arma() -> void:
 
 ## Un guardia al alcance del cuchillo que todavía no sabe que estás ahí. Nada si no hay.
 func al_alcance_del_filo() -> Guardia:
-	if inventario.filo.objetos.is_empty() or jugador.con_lente():
-		return null
-	var llega: float = Armeria.ARMAS[inventario.filo.objetos[0].id].alcance
-	for g in patrullas.guardias:
-		if g.en_pie and g.estado != Guardia.Estado.ALERTA and g.global_position.distance_to(jugador.global_position) < llega:
-			# Solo por la espalda: el guardia mira hacia su -Z
-			var hacia_mi := g.global_position.direction_to(jugador.global_position)
-			if hacia_mi.dot(-g.global_basis.z) < 0.2:
-				return g
-	return null
+	return sigilo.objetivo()
 
 
 func usar_filo() -> void:
-	var g := al_alcance_del_filo()
-	if g == null or recarga > 0.0:
-		return
-	_ciclo = Armeria.ARMAS[inventario.filo.objetos[0].id].cada
+	sigilo.empezar()
+
+
+## Ya cayó. Se revisa como a cualquier otro.
+func al_neutralizar(g: Guardia) -> void:
+	_ciclo = Armeria.ARMAS[inventario.filo.objetos[0].id].cada if not inventario.filo.objetos.is_empty() else 0.9
 	recarga = _ciclo
-	sonar(&"tajo", -12.0, randf_range(0.95, 1.05))
+	sonar(&"tajo", -15.0, randf_range(0.95, 1.05))
 	impactos += 1
 	con_cuchillo += 1
+	g.callado = true
 	g.caer()
-	_a_mi_cuaderno(-1, inventario.filo.objetos[0].id, Cuaderno.En.FILO)
-	hud.avisar("Talibán abatido en silencio", Colores.VERDE, 3.0)
+	if not inventario.filo.objetos.is_empty():
+		_a_mi_cuaderno(-1, inventario.filo.objetos[0].id, Cuaderno.En.FILO)
+	hud.avisar("Neutralizado en silencio", Colores.VERDE, 3.0)
+
+
+## Lo que se puede tocar con las manos ocupadas en alguien.
+const CON_ALGUIEN: Array[StringName] = [&"menu", &"menu_2", &"seguir", &"config", &"dejar", &"a_la_base", &"guardar_y_salir", &"reiniciar"]
 
 
 func empunar(cual: StringName) -> void:
@@ -3551,7 +3591,7 @@ func _fogonazo(rumbo: Vector3) -> void:
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
 func disparar_apoyo(con_toque: bool) -> void:
-	if inventario.cargado(arma) == null or (not de_mira() and _bajar_visor()):
+	if sigilo.activo() or inventario.cargado(arma) == null or (not de_mira() and _bajar_visor()):
 		return
 	if con_toque and recargando > 0.0 and inventario.cargado(arma).balas > 0 and not de_mira():
 		cancelar_recarga()
@@ -3830,6 +3870,8 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 	dano *= tiro.parte
 	sonar(&"golpe", -3.0)
 	hud.recibir_golpe(de)
+	sigilo.cancelar()
+	arrastre.soltar(false)
 	revisando = null
 	if pantalla_mochila.visible and en_vivo:
 		pantalla_mochila.cerrar()

@@ -108,8 +108,10 @@ func vestir(traje: Dictionary) -> void:
 	en_mano.rehacer(traje)
 
 
+var a_la_fuerza := false       ## mientras neutralizas a alguien se ve desde tus ojos, elijas la cámara que elijas
+
 func en_primera() -> bool:
-	return Ajustes.primera
+	return Ajustes.primera or a_la_fuerza
 
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.

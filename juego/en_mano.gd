@@ -303,7 +303,62 @@ func _colgar(nodo: Node3D, delta: float) -> void:
 	nodo.rotation = Vector3(_pende.x, clampf(_pende.y, -0.1, 0.9), 0)
 
 
+# --- Neutralizar por la espalda ---------------------------------------------------------
+
+const AGARRE_FILO := {"alza": 0.05, "der": Vector3(0.0, -0.04, 0.0), "izq": Vector3(-0.010, -0.05, 0.0), "ojo": 0.46}
+var _filo: Node3D
+var _t_filo := 0.0
+var _dura_filo := 0.0
+
+func derribar(id: StringName, dura: float) -> void:
+	terminar_derribo()
+	_filo = Node3D.new()
+	var hoja := Forja.filo(id, &"pavonado")
+	hoja.basis = Basis(Vector3.RIGHT, PI * 0.5 + 0.35)
+	hoja.position = Vector3(0.0, -0.035, -0.01)
+	_filo.add_child(hoja)
+	add_child(_filo)
+	for n: GeometryInstance3D in _filo.find_children("*", "GeometryInstance3D", true, false):
+		n.layers = VistaMira.CAPA_ARMA
+	_t_filo = 0.0
+	_dura_filo = dura
+	for r: StringName in _armas:
+		(_armas[r].nodo as Node3D).visible = false
+
+
+func terminar_derribo() -> void:
+	if _filo != null:
+		_filo.queue_free()
+		_filo = null
+		_dura_filo = 0.0
+		_saque = -0.2                      # el arma vuelve a subir
+		_ver()
+
+
+## La izquierda va adelante y sujeta; la derecha acompaña. Al final las dos vuelven.
+func _mover_derribo(delta: float) -> void:
+	_t_filo += delta
+	var k := clampf(_t_filo / _dura_filo, 0.0, 1.0)
+	var sube := smoothstep(0.0, 0.22, k)
+	var sujeta := smoothstep(0.10, 0.34, k)
+	var baja := smoothstep(0.74, 0.92, k)
+	var vuelve := smoothstep(0.86, 1.0, k)
+	var lugar := Vector3(0.24, -0.46, -0.22).lerp(Vector3(0.17, -0.17, -0.42), sube).lerp(Vector3(0.07, -0.15, -0.52), smoothstep(0.34, 0.56, k))
+	lugar += Vector3(0.02, -0.16, 0.02) * baja + Vector3(0.12, -0.34, 0.20) * vuelve
+	lugar += Vector3(sin(_t_filo * 21.0) * 0.003, cos(_t_filo * 17.0) * 0.003, 0) * sujeta * (1.0 - baja)
+	_filo.transform = Transform3D(Basis.from_euler(Vector3(0.10, 0.30 * sube, 0.25 * sube)), lugar)
+	var izq := Vector3(-0.10, -0.16, 0.16).lerp(Vector3(-0.17, 0.05, -0.04), sujeta) + Vector3(0.0, -0.06, 0.02) * baja + Vector3(-0.05, -0.16, 0.10) * vuelve
+	_brazos.visible = true
+	_brazos.agarrar(_filo.transform, AGARRE_FILO, true, 0.0, Transform3D(Basis.from_euler(Vector3(0.25 * sujeta, -0.25 * sujeta, -0.35 * sujeta)), izq))
+	_brazos.listo(true)
+
+
 func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
+	if _filo != null:
+		arrastre = Vector2.ZERO
+		gesto.visible = false
+		_mover_derribo(delta)
+		return
 	gesto.visible = gesto.activo()
 	if not _armas.has(arma):
 		_sin_arma(j, corriendo, delta)

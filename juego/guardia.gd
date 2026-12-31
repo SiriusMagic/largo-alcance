@@ -50,6 +50,9 @@ var rol := &"fusilero":                  ## fusilero, tirador o lider: dice qué
 		rol = cual
 		llenar_vida()
 var moral := 1.0                         ## de 0 a 1; con poca, huye
+var se_ve_a := 55.0                      ## ya caído: a cuántos metros lo ve una patrulla
+var tirado := 0.0                        ## segundos desde que cayó, hasta uno
+var callado := false                     ## cayó sin ruido: solo se entera quien lo esté mirando
 var hallado := false                     ## ya caído: otro encontró el cuerpo
 var gastadas := 0                        ## balas que disparó
 var a_la_cabeza := false                 ## dónde le pegó el tiro que lo bajó
@@ -157,6 +160,10 @@ func ojos() -> Vector3:
 func avanzar(delta: float, oido: float, tapa: float) -> void:
 	if not en_pie or a_bordo != null:
 		return
+	if sujeto:
+		_postura = 0
+		_mostrar(0.0, delta)
+		return
 	_lento = maxf(0.0, _lento - delta)
 	if _aturdido > 0.0:
 		# Encogido y sin saber hacia dónde mira
@@ -201,11 +208,38 @@ func tirar_a(c: Companero) -> void:
 	gastadas += 1
 
 
+var sujeto := false                      ## lo tienen por la espalda: no ve, no tira y no avisa
+
+func sujetar() -> void:
+	sujeto = true
+	te_ve = false
+	turno = false
+	suprime = false
+	_otro_t = 0.0
+	moviendose = false
+
+
+## Se va quedando sin fuerzas, de 0 a 1.
+func vencer(cuanto: float) -> void:
+	_pose.rotation.x = -0.15 * cuanto
+	_pose.position.y = -0.10 * cuanto
+
+
+## Se soltó: se da vuelta y avisa.
+func soltar(donde: Vector3) -> void:
+	sujeto = false
+	_pose.rotation.x = 0.0
+	_pose.position.y = 0.0
+	if estado == Estado.HUYE:
+		_pasar(Estado.BUSCA)
+	alertar(donde, true)
+
+
 var _aturdido := 0.0                     ## segundos sin ver ni disparar
 var _lento := 0.0                        ## y después, un rato caminando a medias
 
 func aturdir(segundos: float, despues: float) -> void:
-	if not en_pie or a_bordo != null:
+	if sujeto or not en_pie or a_bordo != null:
 		return
 	_aturdido = maxf(_aturdido, segundos)
 	_lento = maxf(_lento, segundos + despues) if despues > 0.0 else _lento
@@ -213,6 +247,11 @@ func aturdir(segundos: float, despues: float) -> void:
 	turno = false
 	_gatillo = _azar.randf_range(0.8, 1.6)
 	sospecha = maxf(sospecha, 60.0)
+
+
+func _mira_hacia(p: Vector3) -> bool:
+	var va := p - global_position
+	return absf(Vector2(va.x, va.z).angle_to(Vector2(-global_basis.z.x, -global_basis.z.z))) < 1.1
 
 
 ## El gas: tose, pierde el ánimo y sale corriendo de la nube.
@@ -342,7 +381,7 @@ func _cerca_de(p: Vector3, error: float) -> Vector3:
 
 ## Un tiro que se oye, o una bala que pega cerca. `error` en metros.
 func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
-	if not en_pie or a_bordo != null or estado in [Estado.ALERTA, Estado.HUYE]:
+	if sujeto or not en_pie or a_bordo != null or estado in [Estado.ALERTA, Estado.HUYE]:
 		return
 	sospecha = clampf(maxf(sospecha, cuanto), 0.0, 95.0)
 	ultimo = _cerca_de(origen, minf(error, 45.0))
@@ -357,7 +396,7 @@ func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
 
 ## Corre hacia un sitio, aunque esté lejos, y al llegar busca.
 func acudir(donde: Vector3) -> void:
-	if not en_pie or estado in [Estado.ALERTA, Estado.HUYE]:
+	if sujeto or not en_pie or estado in [Estado.ALERTA, Estado.HUYE]:
 		return
 	ultimo = _cerca_de(donde, 14.0)
 	sospecha = maxf(sospecha, 45.0)
@@ -384,7 +423,7 @@ func bajar(donde: Vector3) -> void:
 
 
 func alertar(donde: Vector3, avisar: bool) -> void:
-	if not en_pie or a_bordo != null or estado == Estado.HUYE:
+	if sujeto or not en_pie or a_bordo != null or estado == Estado.HUYE:
 		return
 	ultimo = donde
 	sospecha = 100.0
@@ -648,7 +687,7 @@ func _cubrirse(delta: float) -> void:
 
 ## Corre cuesta abajo, lejos de `de`. Al calmarse vuelve a su ronda.
 func huir(de: Vector3, segundos: float) -> void:
-	if not en_pie or a_bordo != null:
+	if sujeto or not en_pie or a_bordo != null:
 		return
 	_pasar(Estado.HUYE)
 	_dura = segundos
@@ -807,6 +846,7 @@ func caer() -> void:
 	if not en_pie:
 		return
 	en_pie = false
+	sujeto = false
 	estado = Estado.CAIDO
 	sospecha = 0.0
 	te_ve = false
@@ -815,4 +855,5 @@ func caer() -> void:
 	var t := create_tween().set_parallel()
 	t.tween_property(_pose, "rotation:x", PI * 0.47, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(_pose, "position:y", 0.16, 0.75)
+	t.tween_property(self, "tirado", 1.0, 1.0)
 	cayo.emit(self)

@@ -78,6 +78,23 @@ func entrar() -> void:
 			_c.equipar_kit(_c.anterior)
 			vestir()
 		modal = &"informe"
+	_medias = Punto.leer()
+	if not _medias.is_empty():
+		modal = &"medias"
+
+
+var _medias := {}                    ## la misión que quedó a la mitad
+
+func _pantalla_medias(marco: Rect2) -> void:
+	var dice := Punto.resumen(_medias)
+	var y := marco.position.y + 134
+	for k in 2:
+		_texto_max_izq(dice[k], Vector2(marco.position.x + 36, y), 31 - k * 3, LETRA if k == 0 else HUESO, marco.size.x - 72)
+		y += 48
+	_texto_max_izq("Si la dejas, no la cobras y vuelves con lo que tenías al salir.", Vector2(marco.position.x + 36, y + 8), 25, APAGADO, marco.size.x - 72)
+	var w := (marco.size.x - 72 - 20) * 0.5
+	boton(&"medias_dejar", Rect2(marco.position.x + 36, marco.end.y - 116, w, 84), "DEJARLA", false, 28)
+	boton(&"medias_seguir", Rect2(marco.position.x + 56 + w, marco.end.y - 116, w, 84), "CONTINUAR", true, 30)
 
 
 func ir(donde: StringName, pestana_nueva := &"") -> void:
@@ -192,6 +209,7 @@ func _draw() -> void:
 			&"salida": _salida()
 			&"informe": _informe()
 			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 400.0 + 74.0 * mini(8, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
+			&"medias": _pantalla_medias(_marco_modal(Vector2(980, 420), "Protector quedó a la mitad"))
 			&"cambio": _pantalla_cambio(_marco_modal(Vector2(1180, 640), "Tu escuadra está completa"))
 	if not tarea.is_empty() and cargando == null:
 		var donde := size * 0.5
@@ -1823,6 +1841,8 @@ func _volver() -> void:
 
 ## El botón Atrás del teléfono. Devuelve falso si ya no hay a dónde volver.
 func atras() -> bool:
+	if modal == &"medias":
+		return false                     # hay que decidir; Atrás cierra el juego y mañana vuelve a preguntar
 	if modal != &"":
 		_tocar(&"cerrar_modal")
 	elif ranura_abierta != &"" and not _cerrando:
@@ -1859,6 +1879,16 @@ func _tocar(id: StringName) -> void:
 		return
 	match id:
 		&"volver": _volver()
+		&"medias_seguir":
+			if not Punto.seguir(juego):
+				modal = &""
+				avisar("No se pudo abrir lo guardado", LED)
+		&"medias_dejar":
+			Punto.borrar()
+			_medias = {}
+			modal = &""
+			_c.anotar("Protector: abandonada", 0)
+			_c.guardar()
 		&"sonido":
 			Ajustes.inicio_mudo = not Ajustes.inicio_mudo
 			Ajustes.aplicar_sonido()

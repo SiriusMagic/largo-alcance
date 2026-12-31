@@ -76,6 +76,9 @@ var puede_marchar := false
 var marcha := false
 var objetivo := -1.0              ## metros al objetivo de noche; -1 si no hay
 var filo_cerca := false          ## hay un guardia de espaldas al alcance del cuchillo
+var caido_cerca := false         ## hay un caído que puedes arrastrar
+var arrastrando := false
+var derribando := -1.0             ## de 0 a 1 mientras neutralizas a alguien; -1 = no
 var abertura := 0.0              ## radianes que se puede abrir el tiro de apoyo
 
 var seguro := 0.0                  ## segundos para confirmar ABORTAR con otro toque
@@ -448,7 +451,11 @@ func _ubicar_valle(todo := false) -> void:
 	var ep := Mando.escala(&"palanca") * (Mando.achica(size) if Mando.es_nueva() else 1.0)
 	_poner(&"carrera", Rect2(p.x + 124 * ep, p.y - 146 * ep, 90, 72) if Mando.es_nueva() else Rect2(p.x - 45, p.y - 125 * ep - 74, 90, 72))
 	# Lo que aparece según dónde estés, abajo al centro
-	if bulto_cerca != null:
+	if arrastrando:
+		_poner(&"soltar_cuerpo", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
+	elif caido_cerca:
+		_poner(&"arrastrar", Rect2(w * 0.5 - 130 - 204, h * 0.775 - 32, 190, 64))
+	if bulto_cerca != null and not arrastrando:
 		_poner(&"registrar", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	elif puerta != &"":
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
@@ -580,7 +587,7 @@ const MENU_CHICO: Array = [[&"lluvia", "CIELO"], [&"sonido", "SONIDO"], [&"guard
 func _marco_hoja() -> Rect2:
 	if hoja == &"menu":
 		return Rect2(Vector2.ZERO, size)
-	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(760, 430)
+	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -601,8 +608,12 @@ func _ubicar_hoja() -> void:
 			_botones[juego.encargo.hoja_texto[2][i][0]] = Rect2(size.x * 0.5 + (i - n * 0.5) * 560 * u + 10 * u, size.y - _margen.y - 210 * u, 540 * u, 170 * u)
 		return
 	if hoja == &"dejar":
-		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(40, 290), Vector2(330, 100))
-		_botones[&"menu"] = Rect2(marco.position + Vector2(390, 290), Vector2(330, 100))
+		var y := 290.0
+		if se_guarda():
+			_botones[&"guardar_y_salir"] = Rect2(marco.position + Vector2(40, 290), Vector2(680, 100))
+			y = 410.0
+		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(40, y), Vector2(330, 100))
+		_botones[&"menu"] = Rect2(marco.position + Vector2(390, y), Vector2(330, 100))
 		return
 	var u := size.y / 1080.0
 	for i in MENU.size():
@@ -1571,7 +1582,11 @@ func _abajo() -> void:
 	if _botones.has(&"filo"):
 		_panel(_botones[&"filo"], true)
 		_foto(inventario.filo.objetos[0].id, Rect2(_centro(&"filo") - Vector2(82, 34), Vector2(164, 42)))
-		_texto("EN SILENCIO", _centro(&"filo") + Vector2(0, 23), 20, LETRA)
+		_texto("NEUTRALIZAR", _centro(&"filo") + Vector2(0, 23), 20, LETRA)
+	if derribando >= 0.0:
+		var barra := Rect2(size.x * 0.5 - 130, size.y * 0.80, 260, 8)
+		draw_rect(barra, Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(barra.position, Vector2(260 * derribando, 8)), AMBAR)
 	if _botones.has(&"limpiar_cerrojo"):
 		_boton_de_limpiar(&"limpiar_cerrojo", "LIMPIAR CERROJO", juego.limpiando_cerrojo / Principal.TARDA_CERROJO)
 	if _botones.has(&"marcha"):
@@ -1595,6 +1610,12 @@ func _abajo() -> void:
 		_texto_max(vehiculo, _centro(&"vehiculo"), 27, LETRA, (_botones[&"vehiculo"] as Rect2).size.x - 18)
 	if conduce >= 0.0:
 		_texto("%d km/h" % roundi(conduce), Vector2(size.x * 0.5, size.y * 0.775 - 70), 38, LETRA, true)
+	if _botones.has(&"arrastrar"):
+		_panel(_botones[&"arrastrar"])
+		_texto("ARRASTRAR", _centro(&"arrastrar"), 25, LETRA)
+	if _botones.has(&"soltar_cuerpo"):
+		_panel(_botones[&"soltar_cuerpo"], true)
+		_texto("SOLTAR", _centro(&"soltar_cuerpo"), 29, LETRA)
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		var que := "REGISTRAR"
@@ -2392,13 +2413,21 @@ func _hoja_menu() -> void:
 const ORO_PAUSA := Color("eaa540")
 
 ## Dejar un encargo a medias no se cobra: se pregunta antes.
+var _hay_punto := false              ## al caer: hay de dónde seguir
+
+## La misión larga se puede guardar a la mitad.
+func se_guarda() -> bool:
+	return juego != null and Punto.se_puede(juego)
+
+
 func _hoja_dejar() -> void:
 	var marco := _fondo_hoja("¿SALIR A LA BASE?")
-	_texto("Abandonas el encargo y no lo cobras.", Vector2(marco.get_center().x, marco.position.y + 150), 29, APAGADO)
-	_texto("Lo que llevas encima vuelve contigo.", Vector2(marco.get_center().x, marco.position.y + 194), 29, APAGADO)
-	for fila: Array in [[&"a_la_base", "SALIR"], [&"menu", "SEGUIR AQUÍ"]]:
+	var guarda := _botones.has(&"guardar_y_salir")
+	_texto("Guárdala y sigue otro día desde aquí mismo." if guarda else "Abandonas el encargo y no lo cobras.", Vector2(marco.get_center().x, marco.position.y + 150), 29, LETRA if guarda else APAGADO)
+	_texto("Si la abandonas, no la cobras." if guarda else "Lo que llevas encima vuelve contigo.", Vector2(marco.get_center().x, marco.position.y + 194), 29, APAGADO)
+	for fila: Array in [[&"guardar_y_salir", "GUARDAR Y SALIR"], [&"a_la_base", "ABANDONAR" if guarda else "SALIR"], [&"menu", "SEGUIR AQUÍ"]]:
 		if _botones.has(fila[0]):
-			_panel(_botones[fila[0]], fila[0] == &"menu")
+			_panel(_botones[fila[0]], fila[0] == (&"guardar_y_salir" if guarda else &"menu"))
 			_titulo(fila[1], _centro(fila[0]), 32, LETRA, true)
 
 
@@ -2407,7 +2436,7 @@ func _hoja_abatido() -> void:
 	var medio := marco.position.x + marco.size.x * 0.5
 	_texto("Acércate acostado, con la lluvia a favor,", Vector2(medio, marco.position.y + 140), 28, APAGADO)
 	_texto("y cambia de sitio después de cada tiro.", Vector2(medio, marco.position.y + 180), 28, APAGADO)
-	for fila: Array in [[&"reiniciar", "REINTENTAR"], [&"guardias", "TALIBANES: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
+	for fila: Array in [[&"reiniciar", "DESDE LO GUARDADO" if _hay_punto else "REINTENTAR"], [&"guardias", "TALIBANES: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
 		if _botones.has(fila[0]):
 			_panel(_botones[fila[0]], fila[0] == &"reiniciar")
 			_texto(fila[1], _centro(fila[0]), 30, LETRA)
