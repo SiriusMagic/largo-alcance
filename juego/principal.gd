@@ -28,6 +28,7 @@ var clima := Clima.new()
 var sigilo := Sigilo.new(self)     ## neutralizar por la espalda
 var arrastre := Arrastre.new(self) ## llevar a rastras a un caído
 var vista_mira := VistaMira.new()    ## el lente, el tubo y el mundo alrededor al apuntar
+var corporal := Corporal.new()        ## la cámara corporal
 var vainas := Vainas.new()
 var guarda_vaina := false            ## el cerrojo despacio: la vaina se queda en la mano, no cae ni brilla
 const LENTO_CON_VAINA := 1.6
@@ -206,6 +207,9 @@ func _ready() -> void:
 		blancos.clear()
 	vista_mira.juego = self
 	vista_mira.colocar($Pantalla)
+	corporal.juego = self
+	corporal.colocar($Pantalla)
+	jugador.corporal = corporal
 	vainas.juego = self
 	add_child(vainas)
 	hud.jugador = jugador
@@ -803,9 +807,10 @@ func _laser(delta: float) -> void:
 	var datos: Color = inventario.laser.objetos[0].dato("punto")
 	var de := jugador.en_mano.boca() if jugador.en_primera() and not jugador.con_lente() else jugador.boca()
 	var ojo := jugador.camara_activa().global_position
-	var va := _hacia_la_cruz(jugador.ojos())
-	var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(jugador.ojos(), jugador.ojos() + va * 350.0, 1 | Guardia.CAPA))
-	var fin: Vector3 = toca.position if not toca.is_empty() else jugador.ojos() + va * 350.0
+	var sale := _boca_libre() if jugador.con_corporal() else jugador.ojos()
+	var va := jugador.rumbo_del_arma() if jugador.con_corporal() else _hacia_la_cruz(sale)
+	var toca := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(sale, sale + va * 350.0, 1 | Guardia.CAPA))
+	var fin: Vector3 = toca.position if not toca.is_empty() else sale + va * 350.0
 	_punto.visible = not toca.is_empty()
 	var lejos := ojo.distance_to(fin) * jugador.campo() if jugador.con_lente() else ojo.distance_to(fin)
 	_punto.global_transform = Transform3D(Basis().scaled(Vector3.ONE * maxf(0.006, lejos * 0.0030)), fin + (ojo - fin).normalized() * 0.03)
@@ -3396,7 +3401,7 @@ func disparar(con_toque := true) -> void:
 	var previsto := _resultado_previsto(elevar) if jugador.con_lente() else ""
 	if not jugador.con_lente():
 		# Desde la cadera no hay mira: sale más o menos hacia la cruz
-		va = _hacia_la_cruz(jugador.ojos())
+		va = jugador.rumbo_del_arma() if jugador.con_corporal() else _hacia_la_cruz(jugador.ojos())
 		va = va.rotated(va.cross(Vector3.UP).normalized(), abertura() * sqrt(randf())).rotated(va, randf() * TAU)
 		jugador.encarado = 1.8
 		_fogonazo(va)
@@ -3404,7 +3409,9 @@ func disparar(con_toque := true) -> void:
 	var desde := jugador.ojos()
 	var mira := jugador.direccion() if jugador.con_lente() else va
 	var ahogada := false
-	if not cobijo.canon_tapado(desde, mira, va).is_empty():
+	if jugador.con_corporal():
+		desde = _boca_libre()            # sale del cañón de verdad: si hay un muro delante, pega ahí sola
+	elif not cobijo.canon_tapado(desde, mira, va).is_empty():
 		desde += Cobijo.bajo_la_mira(mira)
 		ahogada = true
 		previsto = "Cañón bloqueado: la bala pegó en el muro"
@@ -3428,6 +3435,8 @@ func disparar(con_toque := true) -> void:
 	deslumbrar(0.22 if Objeto.BALAS[tipo].has("traza") else 0.12)
 	# Agachado y acostado, el rifle salta menos
 	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * (0.028 if cobijo.apoyado else [0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
+	if jugador.con_corporal():
+		corporal.patear(jugador.golpe_retroceso)
 
 
 ## Con arena en el cerrojo, un tiro de cada cinco lo traba un momento.
@@ -3439,6 +3448,9 @@ func _se_traba_por_arena() -> bool:
 
 
 func _expulsar(tipo: StringName) -> void:
+	if jugador.con_corporal():
+		vainas.soltar(jugador.en_mano.ventana(), jugador.rumbo_del_cuerpo(), tipo)      # salta delante de la cámara, a la derecha
+		return
 	vainas.soltar(jugador.ojos() + Basis(Vector3.UP, jugador.guinada) * Vector3(0.16, -0.12, -0.25), jugador.guinada, tipo)
 
 
@@ -3595,7 +3607,14 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
+	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando or jugador.con_corporal() else 1.0) * (1.0 if quieto or jugador.con_corporal() else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
+
+
+## La boca del arma dibujada. Con la punta metida en una pared, el tiro sale de este lado.
+func _boca_libre() -> Vector3:
+	var boca := jugador.en_mano.boca()
+	var ojo := jugador.ojos()
+	return boca if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, boca + ojo.direction_to(boca) * 0.06, 1)).is_empty() else ojo
 
 
 ## Desde un punto, hacia lo que hay bajo la cruz.
@@ -3653,6 +3672,12 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var visto := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * 600.0, 1 | Guardia.CAPA))
 	var meta: Vector3 = visto.position if not visto.is_empty() else desde + hacia * 600.0
 	var boca := jugador.boca()
+	if jugador.con_corporal():
+		# Sin cruz: sale de la boca del arma y sigue su eje
+		boca = _boca_libre()
+		meta = boca + jugador.rumbo_del_arma() * 600.0
+		visto = espacio.intersect_ray(PhysicsRayQueryParameters3D.create(boca, meta, 1 | Guardia.CAPA))
+		meta = visto.position if not visto.is_empty() else meta
 	# Pegado a una pared, la punta del arma queda del otro lado: el tiro sale de este
 	if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(jugador.ojos(), boca + jugador.ojos().direction_to(boca) * 0.06, 1)).is_empty():
 		boca = jugador.ojos()
@@ -3660,6 +3685,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 	_fogonazo(rumbo)
 	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
 	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
+	if jugador.con_corporal():
+		corporal.patear((datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
 	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()

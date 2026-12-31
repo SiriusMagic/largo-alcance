@@ -53,6 +53,7 @@ static var giro_h := 40
 static var giro_v := 40
 static var invertir_y := false
 static var campo_vista := 64                  ## grados de alto en primera persona
+static var corporal := false                  ## la cámara corporal
 static var por_modo := {}                     ## modo -> {ajuste: valor}: lo que cambia en el campo de tiro o en las operaciones
 static var modo := &"campana"                 ## el que se está jugando; no se guarda
 
@@ -81,7 +82,7 @@ static var _leido := false
 static var _de_fabrica := {}                  ## se llena sola la primera vez con lo de arriba
 
 const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones", "distribucion", "opacidad_general", "ocultos", "perfil", "perfiles", "ofrecer",
-	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "por_modo",
+	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "corporal", "por_modo",
 	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "voces", "charlas", "oye_observador", "oye_base", "inicio_mudo",
 	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos", "sabe_medir"]
 
@@ -96,6 +97,7 @@ const FILAS: Array = [
 	[&"sens_disparo", &"sensibilidad", "SENSIBILIDAD DE DISPARO", &"barra", {"usa": &"usa_disparo"}, "Mientras tienes el dedo en FUEGO. En NO, no cambia al disparar."],
 	[&"selector", &"sensibilidad", "SELECTOR DE SENSIBILIDAD", &"lista", {"de": ["CAMBIAR AL ABRIR MIRA (ADS)", "SIEMPRE LA DE CÁMARA"]}, "Cuándo entran las sensibilidades de apuntado y de mira."],
 	[&"campo_vista", &"sensibilidad", "ALCANCE DE VISIÓN (FOV EN 1.ª PERSONA)", &"barra", {"min": 60, "max": 90, "fin": "°"}, "Más grados: ves más a los lados y todo queda un poco más chico."],
+	[&"corporal", &"sensibilidad", "CÁMARA CORPORAL (1.ª PERSONA)", &"sino", {}, "Sin punto central: la bala sale del cañón y va a donde apunta el arma. Pruébala en CAMPO DE TIRO."],
 	[&"seguir_zoom", &"sensibilidad", "SINCRONIZAR SENSIBILIDAD CON ZOOM", &"sino", {}, "El dedo mueve la imagen lo mismo a cualquier aumento."],
 	[&"giroscopio", &"sensibilidad", "GIROSCOPIO", &"sino", {}, "Apuntas inclinando el teléfono."],
 	[&"giro_h", &"sensibilidad", "GIROSCOPIO HORIZONTAL", &"barra", {"pide": &"giroscopio"}, "Cuánto gira hacia los lados."],

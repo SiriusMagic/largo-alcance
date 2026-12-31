@@ -38,6 +38,14 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.29.0
+
+- **Cámara corporal** (`juego/corporal.gd`): en CONFIGURACIÓN > SENSIBILIDAD, apagada al principio. Se puede encender en todo o solo en CAMPO DE TIRO. Solo en primera persona.
+- **Sin punto central ni ayuda:** la bala nace en la boca del arma dibujada y sigue su eje. Si está ladeada 8°, el tiro va 8° ladeado. Casi todo el azar de la cadera se va: lo reemplazan la respiración y el retroceso, que se ven.
+- **El arma suelta:** el dedo la mueve primero, hasta 8,5° a los lados y 6° en alto, y en el borde gira el cuerpo. Quieto, el cuerpo la alcanza sin mover la puntería. Con el arma en la cara el margen baja a 1,5°, y con bípode a la cuarta parte.
+- **La imagen** (`juego/corporal.gdshader`): gran angular curvo, bordes con el color separado, cielo quemado, colores apagados y esquinas oscuras. Los botones van encima, sin curvar, y las marcas del mundo siguen la curva. En BAJA solo se oscurecen las esquinas.
+- La mira de aumento y el telémetro se ven y tiran como siempre.
+
 ## Lo que llegó en la 0.28.0
 
 - **Mira 4×24 con escala** (`Reticula.con_escala`): 4 aumentos fijos, $1 450 en ARMERÍA. Punta encendida al centro (con el color de tu retícula), tres puntas debajo, rayas a los lados y arriba, y anillo graduado. Es un dibujo propio.
@@ -170,6 +178,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/ropero.gd`, `juego/taller.gd` | Los cuadros de ropa de PERSONAJE y la armería |
 | `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
+| `juego/corporal.gd`, `juego/corporal.gdshader` | La cámara corporal: el margen del arma, la respiración, el ladeo y la curva |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |

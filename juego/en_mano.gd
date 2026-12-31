@@ -272,6 +272,18 @@ func boca() -> Vector3:
 	return (a.nodo as Node3D).global_transform * Vector3(0, 0.0, a.boca)
 
 
+## Por donde saltan los casquillos.
+func ventana() -> Vector3:
+	return (_armas[arma].nodo as Node3D).global_transform * Vector3(0.035, 0.030, 0.05) if _armas.has(arma) else global_position
+
+
+## El eje del arma, en el mundo. Recogida contra una pared o corriendo no apunta a nada: vale a dónde miras.
+func rumbo(j: Jugador) -> Vector3:
+	if not _armas.has(arma) or _corre > 0.05 or _pared * (1.0 - j.cuanto_apunta()) > 0.05 or _saque < 0.98 or gesto.activo():
+		return j.direccion()
+	return -(_armas[arma].nodo as Node3D).global_basis.z.normalized()
+
+
 ## Las manos libres: quietas no se ven, corriendo se balancean a los lados. Las señas y lo que comes salen igual.
 func _sin_arma(j: Jugador, corriendo: bool, delta: float) -> void:
 	var rapidez := Vector2(j.velocity.x, j.velocity.z).length()
@@ -374,7 +386,8 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	_respira += delta
 	_anda = lerpf(_anda, clampf(rapidez / Jugador.PASO, 0.0, 1.8) if j.is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_fase += rapidez * delta * 1.45
-	_corre = lerpf(_corre, 1.0 if corriendo and rapidez > 5.0 else 0.0, 1.0 - exp(-9.0 * delta))
+	var libre := j.con_corporal()
+	_corre = lerpf(_corre, 1.0 if corriendo and rapidez > 5.0 and not (libre and j.encarado > 0.0) else 0.0, 1.0 - exp(-9.0 * delta))
 	_patada = lerpf(_patada, 0.0, 1.0 - exp(-13.0 * delta))
 	_demora = _demora.lerp(arrastre.limit_length(40.0) * 0.0009, 1.0 - exp(-12.0 * delta))
 	arrastre = Vector2.ZERO
@@ -403,6 +416,10 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 		# El ocular queda justo donde el vidrio mide lo que toca
 		lugar = CADERA_RIFLE.lerp(Vector3(0, -VistaMira.OCULAR.y, -VistaMira.OCULAR.z - _lejos), apunta)
 		suelto *= 0.35
+	if libre and not por_la_mira:
+		# En el pecho, el arma queda más cerca y más alta: se la ve grande, desde abajo
+		lugar += Vector3(-0.055, 0.055, 0.19) * (1.0 - apunta)
+		suelto = maxf(0.0, 1.0 - 2.0 * apunta)
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
 	lugar += Vector3(-_demora.x * 0.55, _demora.y * 0.55, 0) * suelto
 	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada * (0.35 if por_la_mira else 1.0)
@@ -421,7 +438,17 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	giro += Vector3(0.22, 0.10, -0.42) * mete
 	giro += Vector3(-0.75, 0.15, 0.2) * maxf(baja, gesto.arriba)
 	giro += Vector3(-0.62, 0.45, 0.10) * recoge
-	nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
+	if libre and not por_la_mira:
+		# Lo que gira el arma aquí es a dónde va la bala: solo el margen, el retroceso y la respiración, y un ladeo que no la desvía
+		giro = Vector3(-0.28, 0.75, 0.20) * _corre * (1.0 - apunta) + Vector3(0.22, 0.10, -0.42) * mete + Vector3(-0.75, 0.15, 0.2) * maxf(baja, gesto.arriba) + Vector3(-0.62, 0.45, 0.10) * recoge
+		giro.z += 0.13 * (1.0 - apunta)
+		var va := j.corporal.del_arma()
+		var gira := Basis.from_euler(Vector3(va.y, va.x, 0))
+		# Gira en el hombro desde la cadera, y en el ojo con el arma en la cara: así las miras siguen alineadas
+		var eje := Vector3(0.12, -0.16, -0.05).lerp(Vector3.ZERO, apunta)
+		nodo.transform = Transform3D(gira, eje) * Transform3D(Basis.from_euler(giro), lugar - eje)
+	else:
+		nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
 	# La izquierda va por el cargador y vuelve
 	var ida := smoothstep(0.15, 0.6, mete)
 	_brazos.visible = nodo.visible

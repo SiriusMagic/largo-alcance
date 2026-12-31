@@ -1039,7 +1039,7 @@ func _dibujar_valle() -> void:
 		var b := blancos[i]
 		if not b.en_pie or not b.detectado or camara.is_position_behind(b.centro()) or _en_el_vidrio(camara, b.centro()):
 			continue
-		var p := camara.unproject_position(b.centro()) - Vector2(0, 34)
+		var p := juego.corporal.curvar(camara.unproject_position(b.centro())) - Vector2(0, 34)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, 14), p + Vector2(-11, -4), p + Vector2(11, -4)]), LED)
 		_texto(str(i + 1), p - Vector2(0, 26), 30, LETRA, true)
 	# Mochilas tiradas cerca, con los metros que faltan
@@ -1049,7 +1049,7 @@ func _dibujar_valle() -> void:
 		var metros := b.lugar.distance_to(jugador.global_position)
 		if metros > 70.0 or metros < 2.6 or camara.is_position_behind(b.lugar) or _en_el_vidrio(camara, b.lugar + Vector3(0, 0.75, 0)):
 			continue
-		var p := camara.unproject_position(b.lugar + Vector3(0, 0.75, 0))
+		var p := juego.corporal.curvar(camara.unproject_position(b.lugar + Vector3(0, 0.75, 0)))
 		if not Rect2(Vector2.ZERO, size).grow(40).has_point(p) or _tapa_un_boton(p + Vector2(0, 40)):
 			continue
 		draw_circle(p, 23, Color(0.09, 0.11, 0.13, 0.78))
@@ -1064,14 +1064,19 @@ func _dibujar_valle() -> void:
 	if conduce >= 0.0 or con_mira():
 		pass
 	elif not (jugador.en_primera() and jugador.apuntando):
-		_cruz_pequena(size * 0.5, abertura)
+		if not jugador.con_corporal():
+			_cruz_pequena(size * 0.5, abertura)
 	elif juego.datos_arma().has("punto"):
 		var suya := Apariencia.de_reticula(inventario.cargado(arma))
+		# Con la cámara corporal el punto va en la mira, y la mira va con el arma
+		var en := size * 0.5
+		if jugador.con_corporal():
+			en = juego.corporal.a_donde_apunta(camara, jugador.rumbo_del_arma())
 		if suya[0] == &"punto":
-			draw_circle(size * 0.5, 5, Color(suya[1], 0.35), true, -1.0, true)
-			draw_circle(size * 0.5, 2.6, suya[1], true, -1.0, true)
+			draw_circle(en, 5, Color(suya[1], 0.35), true, -1.0, true)
+			draw_circle(en, 2.6, suya[1], true, -1.0, true)
 		else:
-			Apariencia.reticula(self, size * 0.5, 17, suya[0], suya[1])
+			Apariencia.reticula(self, en, 17, suya[0], suya[1])
 	_marca_de_impacto()
 	_arcos()
 	_barra_superior()
@@ -2576,7 +2581,7 @@ func _avisos_guardias() -> void:
 			_flecha_hacia(de, 205.0, Color(color, 0.85 if alerta else 0.25 + g.sospecha * 0.006), 0.05 + 0.13 * g.sospecha / 100.0, 9)
 		if camara.is_position_behind(g.centro()):
 			continue
-		var p := camara.unproject_position(g.global_position + Vector3(0, 2.25, 0))
+		var p := juego.corporal.curvar(camara.unproject_position(g.global_position + Vector3(0, 2.25, 0)))
 		if _tapa_un_boton(p):
 			# Ni encima de los botones ni de los paneles: el arco de alrededor ya dice de qué lado está
 			continue
@@ -2615,6 +2620,8 @@ func _marca_de_impacto() -> void:
 	if _dio_hace > dura:
 		return
 	var c := centro_mira() if con_mira() else size * 0.5
+	if jugador.con_corporal():
+		c = Vector2(size.x * 0.5, size.y * 0.27)      # arriba, para que no haga de punto central
 	var a := 1.0 - smoothstep(dura * 0.55, dura, _dio_hace)
 	var salta := 1.0 + 0.5 * maxf(0.0, 1.0 - _dio_hace / 0.10)
 	var color: Color = [LETRA, Color("8fc7ea"), LED][_dio]

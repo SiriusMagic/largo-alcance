@@ -67,6 +67,7 @@ signal aterrizo                ## al terminar un salto
 var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; con el corto, menos
 var a_bordo: Camioneta        ## la camioneta que manejas
 var manos_ocupadas := false   ## con el visor de mano
+var corporal: Corporal         ## la cámara corporal, si está puesta; la pone Principal
 var en_mano := EnMano.new()    ## el arma y las manos que se ven en primera persona
 var saltando := false
 var _salta := false            ## lo pidió, y sale en el próximo paso de física
@@ -201,6 +202,20 @@ func direccion(elevar := 0.0) -> Vector3:
 	return Basis.from_euler(Vector3(cabeceo + elevar, guinada, 0)) * Vector3.FORWARD
 
 
+func con_corporal() -> bool:
+	return corporal != null and corporal.activa()
+
+
+## Hacia dónde está girado el cuerpo. Con la cámara corporal, el arma va un poco por delante.
+func rumbo_del_cuerpo() -> float:
+	return guinada - (corporal.suelto.x if corporal != null else 0.0)
+
+
+## Por dónde sale el tiro desde la cadera o con el arma en la cara: el eje del arma tal como se ve dibujada.
+func rumbo_del_arma() -> Vector3:
+	return en_mano.rumbo(self)
+
+
 ## En primera persona, desde la cadera: lo que elijas en AJUSTES.
 static func campo_primera() -> float:
 	return Ajustes.en(&"campo_vista")
@@ -252,7 +267,7 @@ func ambiente_mira() -> Environment:
 func cambiar_vista(nueva: Vista) -> void:
 	if nueva == vista:
 		return
-	if vista == Vista.VALLE:
+	if vista == Vista.VALLE and not con_corporal():
 		# El lente se abre justo sobre lo que estaba en el centro de la pantalla
 		var desde := _camara.global_position
 		var hacia := -_camara.global_basis.z
@@ -288,15 +303,21 @@ func girar(giro: Vector2, delta := 1.0 / 60.0) -> void:
 	var por_pixel := campo() / 1080.0 * (1.0 if Ajustes.en(&"seguir_zoom") else 0.7) if con_lente() else lerpf(0.0032, 0.0016, _apunta)
 	por_pixel *= Ajustes.factor(_apunta, zoom() if con_lente() else 0.0, disparando, giro.length() / maxf(delta, 0.001))
 	en_mano.arrastre += giro
-	guinada = wrapf(guinada - giro.x * por_pixel, -PI, PI)
-	cabeceo = clampf(cabeceo - giro.y * por_pixel * (-1.0 if Ajustes.en(&"invertir_y") else 1.0), -1.2, 1.0)
+	_apuntar_mas(-giro.x * por_pixel, -giro.y * por_pixel * (-1.0 if Ajustes.en(&"invertir_y") else 1.0))
+
+
+func _apuntar_mas(lado: float, alto: float) -> void:
+	var antes := cabeceo
+	guinada = wrapf(guinada + lado, -PI, PI)
+	cabeceo = clampf(cabeceo + alto, -1.2, 1.0)
+	if con_corporal():
+		corporal.arrastrar(Vector2(lado, cabeceo - antes))
 
 
 ## Giroscopio: girar el teléfono, en radianes.
 func inclinar_telefono(giro: Vector2) -> void:
 	var cuanto := 1.0 / sqrt(zoom()) if con_lente() else 1.0
-	guinada = wrapf(guinada + giro.x * cuanto, -PI, PI)
-	cabeceo = clampf(cabeceo + giro.y * cuanto, -1.2, 1.0)
+	_apuntar_mas(giro.x * cuanto, giro.y * cuanto)
 
 
 ## Gira solo la cabeza. Al soltar, vuelve sola al frente.
@@ -355,7 +376,9 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if a_bordo != null:
 		_viajar(delta)
 		return
-	var rumbo := Basis(Vector3.UP, guinada) * Vector3(palanca.x, 0, palanca.y)
+	if corporal != null:
+		corporal.avanzar(delta)
+	var rumbo := Basis(Vector3.UP, rumbo_del_cuerpo()) * Vector3(palanca.x, 0, palanca.y)
 	var fuerza := minf(palanca.length(), 1.0)
 	# De pie hay tres pasos seguidos: silencioso, normal y carrera
 	var tope := TOPE[postura]
@@ -447,8 +470,8 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
 	_figura.position = Vector3.ZERO
 	if desde_dentro:
-		_figura.rotation.y = guinada
-		_figura.position = Basis(Vector3.UP, guinada) * Vector3(0, 0, 0.26 + 0.10 * clampf(1.6 - _ojos, 0.0, 0.5))
+		_figura.rotation.y = rumbo_del_cuerpo()
+		_figura.position = Basis(Vector3.UP, rumbo_del_cuerpo()) * Vector3(0, 0, 0.26 + 0.10 * clampf(1.6 - _ojos, 0.0, 0.5))
 		en_mano.avanzar(self, corriendo, delta)
 	elif vista == Vista.MIRA:
 		en_mano.avanzar(self, false, delta)
@@ -517,9 +540,15 @@ func _camara_en_los_ojos() -> void:
 	var sube := absf(sin(_paso_fase)) * 0.026 * _andar
 	var lado := cos(_paso_fase) * 0.012 * _andar
 	var giro := Vector3(clampf(cabeceo + mirada.y + golpe_retroceso - _hundido * 0.5, -1.35, 1.2), guinada + mirada.x, -_ladeo * 0.10 - lado * 0.25)
+	var corporal_va := con_corporal()
+	if corporal_va:
+		# La cámara va en el cuerpo: el arma apunta por delante y el retroceso casi no la mueve
+		giro.x -= corporal.suelto.y + golpe_retroceso * 0.7
+		giro.y -= corporal.suelto.x
+		giro.z += corporal.ladeo
 	var base := Basis.from_euler(giro)
 	var centro := global_position + Vector3(0, _ojos, 0)
-	var lugar := ojos() + Vector3(0, sube * (1.0 - _apunta) - _hundido, 0) + base * Vector3(lado, 0, 0)
+	var lugar := ojos() + Vector3(0, sube * (1.0 - _apunta) - _hundido - (Corporal.BAJA * (1.0 - _apunta) if corporal_va else 0.0), 0) + base * Vector3(lado, 0, 0)
 	# Al asomarse, la cabeza no atraviesa la pared
 	if absf(_ladeo) > 0.02:
 		var hacia := (lugar - centro).normalized()
@@ -528,7 +557,7 @@ func _camara_en_los_ojos() -> void:
 			lugar = pared.position - hacia * 0.15
 	# Al encarar, lo que queda pegado al ojo (la culata) no se dibuja: solo estorba
 	_camara.near = lerpf(0.05, 0.20, _apunta)
-	_camara.fov = lerpf(campo_primera(), campo_encarado, _apunta)
+	_camara.fov = lerpf(corporal.campo() if corporal_va else campo_primera(), campo_encarado, _apunta)
 	_camara.global_transform = Transform3D(base, lugar)
 
 
