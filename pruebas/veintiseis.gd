@@ -580,7 +580,34 @@ func derribo() -> void:
 	t.revisar(jefe.en_pie, "a un jefe le cuesta más")
 	await t.esperar(0.9)
 	t.revisar(not jefe.en_pie, "y también cae")
-	t.revisar(y0 < 9999.0, "listo")
+	# Llegarle de verdad: agachado y despacio se puede; corriendo, no
+	jefe.global_position += Vector3(0, 0, 500)
+	juego.rotura.montones.clear()
+	var llega := {}
+	for modo: Array in [["agachado", Jugador.Postura.AGACHADO, 0.55, false], ["agachado a fondo", Jugador.Postura.AGACHADO, 1.0, false], ["corriendo", Jugador.Postura.DE_PIE, 1.0, true]]:
+		var g := p.guardias[5 + llega.size()]
+		j.postura = modo[1]
+		j.guinada = 0.0
+		j.velocity = Vector3.ZERO
+		juego.vida.ruido = 0.0
+		await t.esperar(1.5)
+		pon.call(g, 0.0, -9.0)
+		g.vigila = Vector2.ZERO
+		var s := 0.0
+		while juego.al_alcance_del_filo() != g and g.estado != Guardia.Estado.ALERTA and s < 14.0:
+			var cara := g.global_position - j.global_position
+			j.guinada = atan2(-cara.x, -cara.z)
+			juego.hud.carrera = modo[3]
+			juego.hud.palanca = Vector2(0, -modo[2])
+			await t.esperar(0.05)
+			s += 0.05
+		juego.hud.palanca = Vector2.ZERO
+		juego.hud.carrera = false
+		llega[modo[0]] = juego.al_alcance_del_filo() == g
+		print("  %s: %s en %.1f s, sospecha %d, estado %d, oye %.1f m" % [modo[0], llega[modo[0]], s, g.sospecha, g.estado, juego.vida.alcance_ruido()])
+		g.global_position += Vector3(0, 0, 500)
+	t.revisar(llega["agachado"], "agachado y despacio se le llega por la espalda")
+	t.revisar(not llega["corriendo"], "corriendo te descubre antes")
 
 
 ## Al caer la noche: la evacuación y el apagón.

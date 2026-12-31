@@ -115,7 +115,7 @@ func avanzar(delta: float) -> void:
 	if not _cayo:
 		# Te pegas a su espalda y lo miras
 		var frente := -quien.global_basis.z
-		var sitio := quien.global_position - Vector3(frente.x, 0, frente.z).normalized() * 0.80
+		var sitio := quien.global_position - Vector3(frente.x, 0, frente.z).normalized() * 0.90
 		var va := sitio - j.global_position
 		va.y = 0.0
 		j.move_and_collide(va.limit_length(2.6 * delta))

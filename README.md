@@ -38,6 +38,19 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.26.0
+
+- **Protector y Última guardia son una sola misión, Protector:** 800 hombres (640 de día, 60 en la evacuación, 80 en el apagón y 20 al final), nunca más de 20 a la vez. Paga $160 000. Las partidas viejas con cualquiera de las dos abren igual.
+- **Hospital de tres pisos** y azotea, con escaleras que suben también los compañeros (`juego/pasos.gd`). Los civiles están en el segundo piso y no son un blanco. Afuera, trincheras de sacos (`juego/trincheras.gd`); la ametralladora es decorado.
+- **Van todos los operadores:** en Protector, los doce que no eres tú, menos los que marques para quedarse.
+- **Cajas del helicóptero** (`juego/cajas.gd`): 3 de munición para tus armas en sus cargadores más grandes, 2 de curas y 1 de placas. La escuadra las sube al tercer piso.
+- **Guardar a la mitad** (`juego/punto.gd`): GUARDAR Y SALIR en el menú. También se guarda sola al cambiar de fase, cada 100 hombres y al salir de la app.
+- **La escuadra se cubre** (en todas las misiones): busca muros, sacos y rocas, se asoma a tirar, se venda, cambia la placa por una de repuesto y va por más a las cajas. Al caer dice que le dieron y hay unos segundos para salvarlo; si no, se pierde esa misión.
+- **Neutralizar por la espalda** (`juego/sigilo.gd`): a menos de 2 m, en el mismo piso, a su espalda, mirándolo y agachado o despacio. 1,4 s en primera persona (2 s un jefe), se oye a 3,5 m y se corta si te dan. Nadie ve ya con la nuca: por la espalda te delata el ruido.
+- **Arrastrar a los caídos** (`juego/arrastre.gd`): entre las matas, bajo techo o a oscuras las patrullas tardan más en hallarlos.
+- **Paquete Misión imposible** (`juego/imposible.gd`) y **carretes**: .50 semiautomático de 50, 5,56 de 100 y 7,62 de 60.
+- **SIRVE:** la munición y los cargadores de las armas que llevas salen en verde en la tienda y en el depósito.
+
 ## Lo que llegó en la 0.25.0
 
 - **Sombra del ojo:** al girar, al andar y con el retroceso, la sombra entra por un lado del vidrio y vuelve sola al centro. Con poco aumento casi no estorba; con mucho, entra más.
@@ -155,7 +168,12 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/blindaje.gd`, `juego/estante.gd` | Qué cubre cada chaleco, cuánto carga cada mochila y su vitrina en la tienda |
 | `juego/nube.gd` | El humo y el gas |
 | `juego/encargo.gd`, `juego/caceria.gd`, `juego/protector.gd`, `juego/hospital.gd`, `juego/civil.gd` | Los encargos por oleadas. `A_LA_VEZ` es cuántos enemigos hay a la vez |
-| `juego/asedio.gd` | Última guardia: las tres fases, los vuelos, la radio, el pánico y la batalla de lejos. `VIENEN` y `A_LA_VEZ_AHORA` son cuántos salen |
+| `juego/protector.gd` | Protector: las fases, los 800, la evacuación, el apagón y el último. `VIENEN` y `PREPARAS` son cuántos salen y cuánto tardan |
+| `juego/hospital.gd`, `pasos.gd`, `trincheras.gd` | El hospital de tres pisos, por dónde se camina y los sacos de afuera |
+| `juego/cajas.gd`, `vuelo.gd`, `batalla.gd` | Lo que baja el helicóptero, los vuelos con la gente y la guerra que se oye de lejos |
+| `juego/punto.gd` | La misión larga guardada a la mitad |
+| `juego/sigilo.gd`, `arrastre.gd` | Neutralizar por la espalda y llevar a rastras a un caído |
+| `juego/imposible.gd` | El paquete Misión imposible: `SIEMPRE` y `EXTRAS` |
 | `juego/muralla.gd`, `juego/rotura.gd` | Cuánto aguanta cada material y cuánto atraviesa cada bala; los huecos, las grietas y los escombros |
 | `juego/exposicion.gd` | Cuánta luz te da, cuánto te ocultas y taparse en el suelo |
 | `juego/figura_enemigo.gd` | El modelo nuevo de los enemigos cercanos; los lejanos usan `figura_guardia.gd` |

@@ -49,46 +49,52 @@ func toma_vistas() -> void:
 
 ## La neutralización por la espalda, en tres momentos, y arrastrando el cuerpo.
 func toma_sigilo() -> void:
-	await _llega()
-	juego.poner_hora(10.0)
-	juego.escuadra.visible = false
-	e.set_physics_process(false)
-	e.fase = Protector.Fase.DIA
-	e._quedan = 5
-	var a := _en(27, 0, 3)
-	a.y = juego.mundo.altura(a.x, a.z) + 0.1
-	_parar(a, a + Vector3(0, 1.4, -6))
-	juego.jugador.postura = Jugador.Postura.AGACHADO
-	var g := e._nace(Vector2(a.x, a.z - 1.6))
-	g.oleada = false
-	g.estado = Guardia.Estado.PATRULLA
-	g._espera = 60.0
-	g.rotation.y = juego.jugador.guinada
+	await llegar(&"despejar", 38.0, 700.0, 10 * 60)
+	Ajustes.primera = true
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(1.0)
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.hide()
+	var j := juego.jugador
+	j.guinada = 0.0
+	j.postura = Jugador.Postura.AGACHADO
+	juego.patrullas.process_mode = Node.PROCESS_MODE_ALWAYS
+	var g := juego.patrullas.guardias[0]
+	g.sujeto = true
+	g.global_position = j.global_position + Vector3(0, 0, -1.7)
+	g.global_position.y = juego.mundo.altura(g.global_position.x, g.global_position.z)
+	g.rotation = Vector3.ZERO
 	juego.inventario.filo.objetos.assign([Objeto.nuevo(&"cuchillo")] as Array[Objeto])
+	j.cabeceo = 0.1
 	await esperar(0.8)
-	juego.jugador.cabeceo = 0.1
-	await esperar(0.2)
 	await guardar("26s-1-boton")
 	juego.recarga = 0.0
 	juego._al_tocar(&"filo")
-	for k in 3:
-		await esperar(0.35 if k < 2 else 0.5)
+	for k in 4:
+		await esperar(0.3)
 		await guardar("26s-%d" % (k + 2))
 	await esperar(1.6)
-	await guardar("26s-5-caido")
+	j.cabeceo = -0.6
+	await esperar(0.2)
+	await guardar("26s-6-caido")
 	juego._al_tocar(&"arrastrar")
 	for k in 14:
 		juego.hud.palanca = Vector2(0, 1)
 		await esperar(0.2)
 	juego.hud.palanca = Vector2.ZERO
-	juego.jugador.cabeceo = -0.5
 	await esperar(0.3)
-	await guardar("26s-6-arrastra")
+	await guardar("26s-7-arrastra")
+	juego.hud.hide()
+	Ajustes.primera = false
+	await esperar(0.2)
 	soltar_ojo()
-	var c := Arrastre._centro(g)
-	mirar(c + Vector3(3.2, 1.8, 1.0), c + Vector3(0, 0.4, 0.6))
+	juego.jugador.show()
+	juego.patrullas.show()
+	var c := Arrastre._centro(g).lerp(j.global_position, 0.5)
+	mirar(c + Vector3(3.6, 1.7, 1.0), c + Vector3(0, 0.4, 0))
 	await esperar(0.4)
-	await guardar("26s-7-afuera")
+	await guardar("26s-8-afuera")
 
 
 ## La base: el paquete, lo que falta, las marcas y la escuadra completa.
@@ -112,7 +118,7 @@ func toma_equipo() -> void:
 	b.filtro = &"municion"
 	await create_timer(1.0).timeout
 	await guardar("26e-deposito")
-	b._ir_a_estante(&"g_municion")
+	b._ir_a_estante(&"g_balas")
 	await create_timer(1.2).timeout
 	await guardar("26e-tienda")
 	b.ir(&"personaje", &"elegir")
@@ -125,3 +131,45 @@ func toma_equipo() -> void:
 	b.modal = &"medias"
 	await create_timer(0.4).timeout
 	await guardar("26e-medias")
+
+
+## La escuadra peleando desde sus puestos, las cajas arriba y las órdenes en pantalla.
+func toma_pelea() -> void:
+	await _llega()
+	juego.campana.dificultad = 0
+	e.cajas.tiempo = 60.0
+	for c in e.cajas.lista:
+		c.en = Cajas.En.SITIO
+		c.mover(c.destino)
+	juego.escuadra.defender()
+	e._puestos_dados = true
+	for c in juego.escuadra.gente:
+		if not c.puesto.is_empty():
+			c.poner(c.puesto.p)
+	e._pasar(Protector.Fase.DIA)
+	_parar(_en(-2.5, 7.0, 3.6), _en(2.0, 6.9, -3.0))
+	for k in 16:
+		e._saldra = 0.0
+		await esperar(1.0)
+		juego.vida.salud = 100.0
+	await guardar("26p-tercer-piso")
+	juego.hud.hide()
+	soltar_ojo()
+	juego.escuadra.show()
+	juego.patrullas.show()
+	var n := 0
+	for c in juego.escuadra.gente:
+		if c.cubierta.is_empty() or n >= 5:
+			continue
+		var p := c.global_position
+		var va := -c.global_basis.z
+		var lado := va.cross(Vector3.UP).normalized()
+		mirar(p - va * 1.6 + lado * 2.3 + Vector3(0, 1.7, 0), p + va * 0.8 + Vector3(0, 0.75, 0))
+		await esperar(0.5)
+		await guardar("26p-cubierto-%d" % n)
+		n += 1
+	for v: Array in [["cajas", _en(1.0, 8.6, 3.0), _en(-3.0, 7.0, -2.0)], ["conjunto", _en(24, 6, 30), _en(4, 3, 8)]]:
+		mirar(v[1], v[2])
+		h.alumbrar_piso((v[1] as Vector3) - Vector3(0, 1.4, 0))
+		await esperar(0.4)
+		await guardar("26p-" + (v[0] as String))

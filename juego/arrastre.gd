@@ -48,7 +48,7 @@ func cerca() -> Guardia:
 
 
 static func _centro(g: Guardia) -> Vector3:
-	return g.global_position - g.global_basis.z * LARGO * 0.5
+	return g.global_position + g.hacia_la_cabeza() * LARGO * 0.5
 
 
 func empezar() -> void:
@@ -88,7 +88,7 @@ func avanzar(delta: float) -> void:
 	var va := hombros - botas
 	if Vector2(va.x, va.z).length() > 0.25:
 		quien.global_position = quien.global_position.lerp(botas, 1.0 - exp(-14.0 * delta) if _entra >= 1.0 else _entra * 0.25)
-		quien.global_basis = quien.global_basis.slerp(Basis.looking_at(va.normalized()), 1.0 - exp(-10.0 * delta)).orthonormalized()
+		quien.global_basis = quien.global_basis.slerp(Basis.looking_at(va.normalized() * (1.0 if quien.callado else -1.0)), 1.0 - exp(-10.0 * delta)).orthonormalized()
 	_llevar_bulto()
 	var rapidez := Vector2(j.velocity.x, j.velocity.z).length()
 	if rapidez > 0.25:

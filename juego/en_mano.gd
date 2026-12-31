@@ -347,9 +347,9 @@ func _mover_derribo(delta: float) -> void:
 	lugar += Vector3(0.02, -0.16, 0.02) * baja + Vector3(0.12, -0.34, 0.20) * vuelve
 	lugar += Vector3(sin(_t_filo * 21.0) * 0.003, cos(_t_filo * 17.0) * 0.003, 0) * sujeta * (1.0 - baja)
 	_filo.transform = Transform3D(Basis.from_euler(Vector3(0.10, 0.30 * sube, 0.25 * sube)), lugar)
-	var izq := Vector3(-0.10, -0.16, 0.16).lerp(Vector3(-0.17, 0.05, -0.04), sujeta) + Vector3(0.0, -0.06, 0.02) * baja + Vector3(-0.05, -0.16, 0.10) * vuelve
+	var izq := Vector3(-0.10, -0.16, 0.16).lerp(Vector3(-0.150, 0.165, -0.045), sujeta) + Vector3(0.0, -0.06, 0.02) * baja + Vector3(-0.05, -0.16, 0.10) * vuelve
 	_brazos.visible = true
-	_brazos.agarrar(_filo.transform, AGARRE_FILO, true, 0.0, Transform3D(Basis.from_euler(Vector3(0.25 * sujeta, -0.25 * sujeta, -0.35 * sujeta)), izq))
+	_brazos.agarrar(_filo.transform, AGARRE_FILO, true, 0.0, Transform3D(Basis.from_euler(Vector3(-0.27 * sujeta, -0.23 * sujeta, 0.27 * sujeta)), izq))
 	_brazos.listo(true)
 
 

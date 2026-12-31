@@ -313,7 +313,9 @@ func _lo_ve(d: float, tapa: float) -> bool:
 	var hacia := jugador.global_position - global_position
 	var frente := -global_basis.z
 	var abierto := 1.9 if estado == Estado.ALERTA else 1.05      # radianes a cada lado
-	if d > 4.0 and absf(Vector2(hacia.x, hacia.z).angle_to(Vector2(frente.x, frente.z))) > abierto:
+	var giro := absf(Vector2(hacia.x, hacia.z).angle_to(Vector2(frente.x, frente.z)))
+	# Pegado a él te nota de reojo, pero nunca con la nuca: por la espalda solo te delata el ruido
+	if giro > (abierto if d > 4.0 else maxf(abierto, 2.05)):
 		return false
 	return not Nube.tapa(ojos(), jugador.ojos()) and hay_linea(jugador.ojos())
 
@@ -841,6 +843,11 @@ func recibir_bala(zona: StringName, dano: float, de_precision := false, perforan
 	return r
 
 
+## Ya en el suelo: hacia dónde queda la cabeza. De un tiro cae de espaldas; por la espalda, de bruces.
+func hacia_la_cabeza() -> Vector3:
+	return global_basis.z * (-1.0 if callado else 1.0)
+
+
 ## Cae y se queda en el suelo. Sin sangre.
 func caer() -> void:
 	if not en_pie:
@@ -853,7 +860,7 @@ func caer() -> void:
 	_cuerpo.collision_layer = 0
 	_ver_haz()
 	var t := create_tween().set_parallel()
-	t.tween_property(_pose, "rotation:x", PI * 0.47, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(_pose, "rotation:x", PI * (-0.47 if callado else 0.47), 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_property(_pose, "position:y", 0.16, 0.75)
 	t.tween_property(self, "tirado", 1.0, 1.0)
 	cayo.emit(self)

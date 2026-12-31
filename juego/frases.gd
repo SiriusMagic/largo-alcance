@@ -5,6 +5,11 @@ extends RefCounted
 ## Lo que se repite mucho se dice de varias maneras.
 const VARIAS := {
 	"¡Me dieron! No puedo caminar": ["¡Me dieron! No puedo caminar", "¡Estoy herido! Ayúdenme", "¡Me dieron! Sigo aquí, en el suelo"],
+	"¡Me dieron!": ["¡Me dieron!", "¡Me dieron! Sigo vivo", "¡Me dieron! Vengan rápido", "¡Me dieron! No me dejen"],
+	"¡Me cubro!": ["¡Me cubro!", "¡Voy a cubierto!", "¡Me tapo!"],
+	"Me estoy vendando. Cúbreme": ["Me estoy vendando. Cúbreme", "Me curo y sigo"],
+	"Cambio la placa": ["Cambio la placa", "Placa nueva. Un segundo"],
+	"Lo perdimos": ["Lo perdimos", "No llegamos a tiempo"],
 	"Me rompieron la placa": ["Me rompieron la placa", "La placa aguantó, pero se rompió"],
 	"¡Me quedé sin placas!": ["¡Me quedé sin placas!", "¡Ya no tengo placas!"],
 	"Voy. Quédate quieto": ["Voy. Quédate quieto", "Ya voy. No te muevas"],
@@ -65,10 +70,12 @@ const PARECIDAS: Array = [
 	["Abrimos por el", "Abrimos por un lado"], ["Blanco marcado", "Blanco marcado"], ["Punto marcado", "Punto marcado"], ["Listo: vida", "Listo. Ya estás mejor"], ["Voy con ", "Voy con el herido"], ["Tengo a ", "Los tengo en el mapa"],
 	["En dos minutos", "En dos minutos cambia el tiempo"], ["Fuego libre", "Fuego libre"], ["Emboscada", "Emboscada. Tiramos cuando entren"], ["Más lejos te perdemos", "Más lejos te perdemos. Acércate"], ["Civiles", "Civiles. No disparen"],
 	["Confirmo", "Confirmado"], ["Recibido", "Recibido"], ["Copiado", "Copiado"], ["Te recojo", "Te recojo. Aguanta"], ["Te tengo", "Te tengo"], ["Ahí no puede bajar", "Ahí no puede bajar"], ["Apagón", "Apagón. Ponte las gafas"],
-	["Mucho fuego", "Mucho fuego en la zona"], ["Sale el primer", "Sale el primer helicóptero"]]
+	["Mucho fuego", "Mucho fuego en la zona"], ["Sale el primer", "Sale el primer helicóptero"], ["Cae la noche", "Cae la noche. Sale el primer helicóptero"], ["Va a contar lo que vio", "Va a contar lo que vio. Llama al helicóptero"], ["salió con ellos", "Salió con ellos. Está bien"]]
 const RUMBOS: Array[String] = ["al norte", "al noreste", "al este", "al sureste", "al sur", "al suroeste", "al oeste", "al noroeste"]
 ## Más frases sueltas que también se graban.
-const SUELTAS: Array[String] = ["Ahí no veo nada que medir", "Voy con ellos. Nos vemos en la base", "Te alejas mucho. Volvemos contigo", "Ya no me quedan curas", "Estás bien, no hace falta", "Solo tiramos si nos ven", "No hay dónde cubrirse. ¡Al suelo!",
+const SUELTAS: Array[String] = ["Entro a curarme", "Voy por vendas", "Voy por placas", "Subimos las cajas al tercer piso", "Cada uno a su puesto",
+	"No pueden volver a aterrizar. Los que quedan bajan al sótano: ahí están a salvo", "Quedan veinte dando vueltas al hospital. De a uno y en silencio", "Vas sin escolta para la gente: los enfermeros los llevan. Tú cubre la pista",
+	"Ahí no veo nada que medir", "Voy con ellos. Nos vemos en la base", "Te alejas mucho. Volvemos contigo", "Ya no me quedan curas", "Estás bien, no hace falta", "Solo tiramos si nos ven", "No hay dónde cubrirse. ¡Al suelo!",
 	"Todos con el rifle de precisión. Que vengan", "Gracias, doc. Ya puedo seguir", "Ya va en camino", "Está en tierra. Sube", "Pasada rasante. ¡Cúbranse!", "Negativo, estoy sin reservas", "No me queda", "¡Ay!", "¡Ah, mi pierna!", "¡Ah, mi brazo!", "¡Me hirieron!"]
 
 
