@@ -196,10 +196,11 @@ func _alambrada(h: Hospital) -> void:
 				var al := postes[k + 1] + Vector3(0, alto, 0)
 				var medio := (de + al) * 0.5 - Vector3(0, 0.05, 0)
 				for par: Array in [[de, medio], [medio, al]]:
-					var linea := Molde.barra(par[0], par[1], 0.010, 0.010, 3)
-					_molde.poner(linea[0], hilo, linea[1])
+					var linea := BoxMesh.new()
+					linea.size = Vector3(0.011, 0.011, (par[0] as Vector3).distance_to(par[1]))
+					_molde.poner(linea, hilo, Transform3D(Basis.looking_at(par[1] - par[0]), (par[0] + par[1]) * 0.5))
 				for q in 5:
 					var p := de.lerp(medio, (q + 0.5) / 2.5) if q < 2 else medio.lerp(al, (q - 1.5) / 3.0)
 					var pua := BoxMesh.new()
-					pua.size = Vector3(0.012, 0.085, 0.012)
+					pua.size = Vector3(0.008, 0.060, 0.008)
 					_molde.poner(pua, hilo, Transform3D(Basis.from_euler(Vector3(0.7, 0, 0.7 * (1 - 2 * (q % 2)))), p))
