@@ -39,6 +39,7 @@ class Tronera:
 	var sale: Vector2                       ## hacia afuera, en planta (x, z)
 	var repisa := 0.0                       ## alto de la repisa sobre el piso
 	var techada := true
+	var alza := Cobijo.ALZA                 ## cuánto quedan los ojos por encima de la repisa: más, si lo de abajo está muy abajo
 
 	## Metros hacia adentro (negativos afuera) y corrido de lado.
 	func donde(p: Vector3) -> Vector2:
@@ -58,6 +59,8 @@ var _piezas: Dictionary                   ## pieza -> lugares, en el mundo
 # --- Ponerlas en el mapa -----------------------------------------------------------------------
 
 static func de(mapa: StringName) -> Array:
+	if mapa == &"selva" and Selva.con_finca:
+		return [[Selva.POSTE, Selva.FINCA, &"cuarto", ALTA]]
 	return {&"valle": EN_EL_VALLE, &"nieve": EN_LA_NIEVE, &"selva": EN_LA_SELVA}[mapa]
 
 

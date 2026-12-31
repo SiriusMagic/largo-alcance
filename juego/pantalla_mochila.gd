@@ -1860,7 +1860,7 @@ func _dibujar_mapa() -> void:
 			draw_circle(p, 9, NEGRO)
 			draw_circle(p, 7, d[2])
 			_texto_en(d[1], p + Vector2(15, 0), 22, LETRA, true)
-	if encargo and not todo:
+	if encargo and not todo and not juego.encargo is Identificar:
 		var baja := Operaciones.bajada(juego.campana.operacion)
 		var p: Vector2 = a_mapa.call(Vector3(baja.x, 0, baja.y))
 		draw_circle(p, 9, NEGRO)
@@ -1873,7 +1873,7 @@ func _dibujar_mapa() -> void:
 				draw_circle(p, 7, d[2])
 				_texto_en(d[1], p + Vector2(15, 0), 22, LETRA, true)
 	if selva:
-		for d: Array in [[Selva.CLARO, "Claro de extracción", VERDE], [Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]]:
+		for d: Array in [[Selva.FINCA, "La finca", LED], [Selva.POSTE, "Tu puesto y la salida", NARANJA]] if Selva.con_finca else [[Selva.CLARO, "Claro de extracción", VERDE], [Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]]:
 			var p: Vector2 = a_mapa.call(Vector3(d[0].x, 0, d[0].y))
 			draw_circle(p, 9, NEGRO)
 			draw_circle(p, 7, d[2])
@@ -1919,4 +1919,4 @@ func _dibujar_mapa() -> void:
 
 
 func _hacer_mapa() -> ImageTexture:
-	return Mundo.hacer_mapa(juego.mundo.datos, juego.mundo.mapa)
+	return Mundo.hacer_mapa(juego.mundo.datos, &"finca" if Selva.con_finca else juego.mundo.mapa)

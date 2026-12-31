@@ -25,6 +25,10 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 	&"caceria": {"nombre": "Cacería", "tipo": "Buscar a una persona", "guardias": true, "pago": 50000, "por_uno": false, "gente": "200 hombres, de 20 en 20",
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
+	&"buscado": {"nombre": "El hombre de la foto", "clase": &"identificar", "tipo": "Identificar a un hombre", "guardias": true, "pago": 15000, "por_uno": false, "gente": "5 talibanes, entre civiles", "hora": 570, "cielo": Clima.Cielo.DESPEJADO,
+		"texto": "Empiezas en un cuarto en ruinas frente a la aldea, con tu observador. Zarif Kandor sale y entra de las casas, y hay hombres que se le parecen. Compáralos con la foto de la repisa y sostén la mira 2 s en uno: el observador confirma o descarta. Si le das a otro, el buscado corre. Si le das a un civil, la misión falla."},
+	&"finca": {"nombre": "La finca de Quimera", "mapa": &"selva", "clase": &"identificar", "tipo": "Identificar a un hombre", "guardias": true, "pago": 18000, "por_uno": false, "gente": "6 hombres armados, entre civiles", "hora": 540, "cielo": Clima.Cielo.DESPEJADO,
+		"texto": "Amazonas. Empiezas en una loma, con tu observador, a 570 m de la finca de la banda Los Faros. Su jefe, Baltasar Quimera, sale cada 15 a 20 s. Compara con la foto y sostén la mira 2 s en uno: el observador confirma o descarta. Si fallas, la escolta echa humo y él huye en camioneta. Si le das a un civil, la misión falla."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
@@ -43,6 +47,8 @@ const BAJADAS := {
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
 	&"caceria": [Caceria.CAMPAMENTO, ATERRIZAJE, 1580.0],
 	&"protector": [Hospital.LUGAR, Protector.LZ, 99999.0],
+	&"buscado": [Identificar.ALDEA, Identificar.PUESTO_DEL_VALLE, 99999.0],
+	&"finca": [Selva.FINCA, Selva.POSTE, 99999.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
@@ -57,6 +63,8 @@ const LUGARES := {
 	&"escombros": [33.9391, 67.7100, "400 – 950 m", "Posiciones elevadas con muros en ruinas disponibles."],
 	&"infiltrar": [32.37, 62.11, "1500 – 2000 m", "A menos de 1500 m paga la mitad. Lleva visión nocturna."],
 	&"caceria": [32.35, 68.55, "600 – 1000 m", "Pastores cerca del campamento. Después, a correr."],
+	&"buscado": [34.62, 65.05, "370 – 600 m", "Sin gorra, barba larga canosa, chaqueta oscura abierta y un escolta."],
+	&"finca": [-9.40, -64.30, "540 – 620 m", "Sin sombrero, perilla canosa, camisa oscura abierta, radio y dos escoltas."],
 	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],
 	&"nieve_puesto": [37.02, 73.35, "300 – 900 m", "Bajo cero. Hay muros en ruinas frente al lago."],
 	&"nieve_radio": [36.45, 71.45, "300 – 900 m", "Dejas huellas en la nieve: pueden seguirte."],
@@ -82,6 +90,11 @@ static func clase(cual: StringName) -> StringName:
 
 static func mapa(cual: StringName) -> StringName:
 	return LISTA[cual].get("mapa", &"valle")
+
+
+## Qué terreno se arma: la finca es otra cara del mapa de la selva.
+static func terreno(cual: StringName) -> StringName:
+	return &"finca" if clase(cual) == &"identificar" and mapa(cual) == &"selva" else mapa(cual)
 
 
 ## De qué lado del mapa del mundo está.
@@ -124,7 +137,7 @@ static func sopla(cual: StringName, c: Campana) -> float:
 static func gente(cual: StringName) -> String:
 	if not LISTA[cual].guardias:
 		return "Sin enemigos"
-	return {&"selva": "30 contrabandistas", &"nieve": "32 milicianos"}.get(mapa(cual), LISTA[cual].get("gente", "50 talibanes"))
+	return LISTA[cual].get("gente", {&"selva": "30 contrabandistas", &"nieve": "32 milicianos"}.get(mapa(cual), "50 talibanes"))
 
 
 ## Dónde está lo que se busca y dónde te deja el helicóptero.
@@ -173,6 +186,8 @@ static func donde_esta_el_alijo(cual: StringName) -> Vector3:
 
 ## Dónde baja a recogerte: en el Mirador, salvo en los encargos que tienen su propio sitio.
 static func recogida(cual: StringName) -> Vector2:
+	if clase(cual) == &"identificar" and mapa(cual) == &"valle":
+		return Identificar.RECOGIDA_DEL_VALLE
 	return bajada(cual) if clase(cual) == &"caceria" or clase(cual) in Hospital.EN else Recogida.LUGAR
 
 
@@ -182,6 +197,8 @@ static func salida(cual: StringName) -> String:
 		return "sitio donde bajaste"
 	if clase(cual) in Hospital.EN:
 		return "frente del hospital"
+	if clase(cual) == &"identificar":
+		return "claro detrás de tu puesto"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
 
 

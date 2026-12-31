@@ -317,7 +317,9 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 		_botones[&"deriva_cero"] = Rect2(en.end.x - cede, en.position.y, cede, en.size.y)
 		en.size.x -= cede + 6 * u
 	_pasivos[&"distancia"] = en
-	if hay_escuadra():
+	if juego.encargo is Identificar and (juego.encargo as Identificar).puede_ver_la_foto():
+		_botones[&"ver_foto"] = _hueco_libre(Vector2(190, 58) * u, [Vector2(0.335, 0.360), Vector2(0.352, 0.41), Vector2(0.345, 0.30), Vector2(0.24, 0.62)])
+	if hay_escuadra() or juego.hay_observador():
 		_botones[&"marcar"] = _hueco_libre(Vector2.ONE * 118 * u, [Vector2(0.366, 0.660), Vector2(0.345, 0.70), Vector2(0.355, 0.60), Vector2(0.335, 0.52), Vector2(0.30, 0.45)])
 	if juego.vista_mira.sucio() > VistaMira.SUCIO or juego.vista_mira.limpiando >= 0.0:
 		_botones[&"limpiar_lente"] = _hueco_libre(Vector2(230, 60) * u, [Vector2(0.455, 0.205), Vector2(0.395, 0.205), Vector2(0.350, 0.225), Vector2(0.350, 0.300), Vector2(0.335, 0.360)])
@@ -538,6 +540,8 @@ func _ubicar_valle(todo := false) -> void:
 	if juego != null and juego.recolector_cerca():
 		_poner(&"sacar_agua", Rect2(w * 0.5 - 130, h * 0.775 - 176, 260, 64))
 		_poner(&"guardar_recolector", Rect2(w * 0.5 + 144, h * 0.775 - 176, 190, 64))
+	if juego != null and juego.encargo is Identificar and (juego.encargo as Identificar).puede_ver_la_foto():
+		_poner(&"ver_foto", Rect2(w * 0.5 + 420, h * 0.775 - 52, 230, 70) if juego.viendo_la_foto() else Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if filo_cerca:
 		_poner(&"filo", Rect2(w * 0.64 - 90, h * 0.775 - 38, 180, 76))
 	elif agua_cerca:
@@ -657,7 +661,7 @@ const MENU_CHICO: Array = [[&"lluvia", "CIELO"], [&"sonido", "SONIDO"], [&"guard
 func _marco_hoja() -> Rect2:
 	if hoja == &"menu":
 		return Rect2(Vector2.ZERO, size)
-	var medida := Vector2(620, 640) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
+	var medida := Vector2(620, 640 if not juego.encargo is Identificar else 530) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -668,8 +672,10 @@ func _ubicar_hoja() -> void:
 		return
 	if hoja == &"abatido":
 		_botones[&"reiniciar"] = Rect2(marco.position + Vector2(50, 268), Vector2(520, 100))
-		_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
-		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 508), Vector2(520, 100))
+		var fallida := juego.encargo is Identificar      # aquí los enemigos no se quitan
+		if not fallida:
+			_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
+		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 388 if fallida else 508), Vector2(520, 100))
 		return
 	if hoja == &"pastores":
 		var u := minf(1.0, size.y / 1080.0)
@@ -819,6 +825,8 @@ func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 		palanca = Vector2.ZERO
 	else:
 		_dedos[dedo] = &"vista"
+	if hoja == &"":
+		_toque = {"dedo": dedo, "en": donde, "cuando": Time.get_ticks_msec()}
 
 
 ## El botón justo debajo del dedo; si no hay, el que esté a un pelo.
@@ -864,8 +872,16 @@ func sosteniendo_mira() -> bool:
 ## Lo que importa también al soltarlo, y que sigue vivo aunque cambie la vista.
 const SE_MANTIENEN: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"agacharse", &"acostarse"]
 
+var toque_en := Vector2.ZERO             ## dónde fue el último toque corto fuera de los botones
+var _toque := {}
+
 func _levantar_dedo(dedo: int) -> void:
 	var que: StringName = _dedos.get(dedo, &"")
+	if not _toque.is_empty() and _toque.dedo == dedo:
+		if que in [&"vista", &"palanca"] and Time.get_ticks_msec() - (_toque.cuando as int) < 350:
+			toque_en = _toque.en
+			boton.emit(&"toque")
+		_toque = {}
 	_dedos.erase(dedo)
 	if que == &"palanca":
 		palanca = Vector2.ZERO
@@ -903,6 +919,8 @@ func _levantar_dedo(dedo: int) -> void:
 
 
 func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
+	if not _toque.is_empty() and _toque.dedo == dedo and donde.distance_to(_toque.en) > 16.0:
+		_toque = {}
 	var que: StringName = _dedos.get(dedo, &"")
 	if not _sosten.is_empty() and _sosten.dedo == dedo:
 		# Correr el dedo desde el botón abre la rueda y elige hacia ese lado
@@ -964,6 +982,14 @@ func soltar_todo(menos: Array[StringName] = []) -> void:
 
 func _draw() -> void:
 	if _botones.is_empty():
+		return
+	if juego.viendo_la_foto() and hoja == &"":
+		# La foto se mira sin nada encima
+		if _mapa_chico != null:
+			_mapa_chico.visible = false
+		_boton_foto()
+		if voz_texto != "":
+			_cartel(voz_texto, Vector2(size.x * 0.5, size.y - _margen.y - 34), 27, LETRA)
 		return
 	match jugador.vista:
 		Jugador.Vista.VALLE:
@@ -1342,11 +1368,12 @@ func _tarjeta_de_arma(id: StringName, ranura: StringName) -> void:
 	var e := caja.size.y / 114.0
 	var suya := ranura == arma
 	var puesta := inventario.cargado(ranura)
+	var quemado := jugador.con_corporal()      # con la cámara corporal, fondo más oscuro: el cielo sale blanco
 	if puesta == null:
-		draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.34), 6), caja)
+		draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.34 if not quemado else 0.74), 6), caja)
 		_texto("VACÍA", caja.get_center(), int(24 * e), APAGADO)
 		return
-	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.66 if suya else 0.44), 6), caja)
+	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.66 if suya else 0.44) if not quemado else Color(0.03, 0.04, 0.05, 0.80), 6), caja)
 	draw_rect(caja, Color(1, 1, 1, 0.95) if suya else Color(BORDE, 0.35), false, 4.0 if suya else 1.5)
 	_foto(Maquetas.clave(puesta), Rect2(caja.position + Vector2(caja.size.x * 0.24, 5 * e), Vector2(caja.size.x * 0.73, 62 * e)), 1.0 if suya else 0.75, 2.1)
 	var y := caja.end.y - 24 * e
@@ -1697,6 +1724,7 @@ func _abajo() -> void:
 	if _botones.has(&"soltar_cuerpo"):
 		_panel(_botones[&"soltar_cuerpo"], true)
 		_texto("SOLTAR", _centro(&"soltar_cuerpo"), 29, LETRA)
+	_boton_foto()
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		var que := "REGISTRAR"
@@ -2296,6 +2324,10 @@ func _brujula() -> void:
 	var medio := size.x * 0.068
 	var por_grado := 4.2
 	var fondo := Color(0.12, 0.14, 0.16, 0.36)
+	if jugador.con_corporal():
+		# La cámara corporal quema el cielo: aquí arriba lo blanco necesita un fondo oscuro
+		fondo = Color(0.03, 0.04, 0.05, 0.74)
+		draw_style_box(_caja_estilo(fondo, 8), Rect2(c.x - 108, c.y + 34, 216, 32))
 	var nada := Color(fondo, 0.0)
 	for lado: float in [-1.0, 1.0]:
 		draw_polygon(PackedVector2Array([c + Vector2(0, -32), c + Vector2(lado * medio * 0.6, -32), c + Vector2(lado * medio * 0.6, 32), c + Vector2(0, 32)]), PackedColorArray([fondo, fondo, fondo, fondo]))
@@ -2513,10 +2545,12 @@ func _hoja_dejar() -> void:
 
 
 func _hoja_abatido() -> void:
-	var marco := _fondo_hoja("TE ABATIERON")
+	var fallo: Array = Identificar.FALLOS.get((juego.encargo as Identificar).fallo, []) if juego.encargo is Identificar else []
+	var marco := _fondo_hoja("TE ABATIERON" if fallo.is_empty() else "MISIÓN FALLIDA")
 	var medio := marco.position.x + marco.size.x * 0.5
-	_texto("Acércate acostado, con la lluvia a favor,", Vector2(medio, marco.position.y + 140), 28, APAGADO)
-	_texto("y cambia de sitio después de cada tiro.", Vector2(medio, marco.position.y + 180), 28, APAGADO)
+	var dice: Array = ["Acércate acostado, con la lluvia a favor,", "y cambia de sitio después de cada tiro."] if fallo.is_empty() else fallo
+	for k in 2:
+		_texto_max(dice[k], Vector2(medio, marco.position.y + 140 + k * 40), 28, APAGADO, marco.size.x - 40)
 	for fila: Array in [[&"reiniciar", "DESDE LO GUARDADO" if _hay_punto else "REINTENTAR"], [&"guardias", "TALIBANES: %s" % ("SÍ" if con_guardias else "NO")], [&"a_la_base", "VOLVER A LA BASE"]]:
 		if _botones.has(fila[0]):
 			_panel(_botones[fila[0]], fila[0] == &"reiniciar")
@@ -2651,6 +2685,8 @@ func _dibujar_mira() -> void:
 		draw_style_box(_caja_estilo(Color(0.05, 0.06, 0.07, 0.72), 8), donde)
 		_texto_max(_texto_de_distancia(), donde.get_center(), int(donde.size.y * 0.80), LED, donde.size.x - 20)
 	_boton_marcar()
+	_boton_foto()
+	_sosteniendo(centro_mira(), radio_mira())
 	if _botones.has(&"fijar_mira"):
 		_panel(_botones[&"fijar_mira"], true)
 		_texto("FIJAR", _centro(&"fijar_mira"), 26, LETRA, true)
@@ -2855,6 +2891,28 @@ func _lectura(c: Vector2, r: float) -> void:
 
 
 ## MARCAR: se lo pides al observador. Sin él queda apagado y mides tú con el telémetro.
+func _boton_foto() -> void:
+	if _botones.has(&"ver_foto"):
+		_panel(_botones[&"ver_foto"], true)
+		_texto_max("VOLVER" if juego.viendo_la_foto() else "VER FOTO", _centro(&"ver_foto"), 27, LETRA, (_botones[&"ver_foto"] as Rect2).size.x - 20)
+
+
+## Mientras sostienes la mira en alguien: una barra corta bajo el centro. No dice quién es.
+func _sosteniendo(c: Vector2, r: float) -> void:
+	if not juego.encargo is Identificar:
+		return
+	var cuanto := 0.0
+	for v in (juego.encargo as Identificar).vecinos:
+		if not v.juzgado:
+			cuanto = maxf(cuanto, v.mirado / Identificar.SOSTIENE)
+	if cuanto < 0.12:
+		return
+	var e := clampf(r / 460.0, 0.66, 1.0)
+	var caja := Rect2(c + Vector2(-80, r * 0.60 / e) * e, Vector2(160, 7) * e)
+	draw_rect(caja.grow(2.0), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(caja.position, Vector2(caja.size.x * minf(cuanto, 1.0), caja.size.y)), AMBAR)
+
+
 func _boton_marcar() -> void:
 	if not _botones.has(&"marcar"):
 		return

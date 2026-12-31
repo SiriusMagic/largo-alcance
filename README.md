@@ -38,6 +38,16 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.30.0
+
+- **Dos misiones de identificar** (`juego/identificar.gd`): *El hombre de la foto*, en la aldea del valle (370 a 600 m), y *La finca de Quimera*, en el Amazonas (540 a 620 m). Empiezas ya en el puesto, un cuarto en ruinas, sin helicóptero ni escuadra.
+- **La foto de papel** (`juego/foto_papel.gd`): en la repisa, junto al bípode, bajo una piedra. Tocarla o VER FOTO baja la cámara sin abrir un menú. El retrato, de 512 × 682, sale del mismo modelo que camina allá abajo, y la esquina suelta se mueve con el viento que mueve el pasto.
+- **El observador** (`juego/telescopista.gd`): de rodillas, con el telescopio en su trípode. Gira hacia lo que sigue y por radio da la casa, la distancia y el viento. Solo sabe lo que alcanza a ver.
+- **Reconocerlo:** el buscado y dos o tres parecidos, que cambian de casa y de turno en cada partida, entre civiles y hombres armados. Todos son inventados. Sostener la mira 2,2 s en uno hace que el observador confirme o descarte y diga por qué. Ninguna marca lo señala.
+- **Lo que sale mal:** darle a otro, o fallar cerca, y el buscado corre. En la finca, además, hay humo y una camioneta: si le rompes el motor, sigue a pie. Darle a un civil termina la misión con la pantalla apagada.
+- **La finca** es la misma selva con otro terreno: potrero, cinco casas, corral y un corredor despejado hasta la loma.
+- Con la cámara corporal, la brújula y las tarjetas de las armas llevan fondo oscuro: el cielo quemado no las borra.
+
 ## Lo que llegó en la 0.29.0
 
 - **Cámara corporal** (`juego/corporal.gd`): en CONFIGURACIÓN > SENSIBILIDAD, apagada al principio. Se puede encender en todo o solo en CAMPO DE TIRO. Solo en primera persona.

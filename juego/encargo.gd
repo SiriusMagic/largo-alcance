@@ -30,6 +30,7 @@ static func de(j: Principal) -> Encargo:
 	match Operaciones.clase(j.campana.operacion):
 		&"caceria": return Caceria.new()
 		&"protector": return Protector.new()
+		&"identificar": return Identificar.new()
 	return null
 
 
@@ -64,6 +65,11 @@ func parte_del_pago() -> float:
 ## Minutos de más que pasan por cada segundo.
 func apura() -> float:
 	return 0.0
+
+
+## Una bala dio en el suelo o en un muro, por ahí.
+func pego_cerca(_punto: Vector3) -> void:
+	pass
 
 
 func responder(_cual: StringName) -> void:

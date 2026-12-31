@@ -15,7 +15,18 @@ const MEDIO := 768.0                        ## se dibuja hasta aquí a cada lado
 const NORTE := -256.0
 const SUR := 2816.0
 
+## La otra cara del mismo mapa: una finca con potrero, y una loma con un cuarto en ruinas desde donde se la ve entera.
+const FINCA := CAMPO
+const POSTE := Vector2(12, 1036)            ## donde se levanta el cuarto: a unos 570 m de la casa
+const CLAROS_FINCA: Array = [[CLARO, 44.0], [FINCA, 72.0], [Vector2(-16, 575), 56.0], [Vector2(-12, 660), 54.0], [Vector2(-8, 745), 52.0], [Vector2(-4, 830), 48.0], [Vector2(2, 910), 42.0], [Vector2(8, 980), 36.0],
+	[Vector2(66, 462), 15.0], [Vector2(96, 455), 13.0], [Vector2(128, 446), 13.0], [Vector2(160, 436), 13.0], [Vector2(192, 428), 13.0]]
+const SE_VE_LA_FINCA := 690.0               ## metros: desde la loma, hasta la fila de árboles que cierra el potrero
+## Tierra pisada: el patio, delante de cada casa y por donde salen los carros. [x, z, radio]
+const PATIO: Array[Vector3] = [Vector3(-36, 455, 9), Vector3(-7, 451, 9), Vector3(20, 459, 8), Vector3(41, 483, 9), Vector3(-64, 479, 7), Vector3(-16, 466, 15), Vector3(12, 470, 13), Vector3(33, 494, 8), Vector3(52, 476, 6), Vector3(68, 463, 6), Vector3(84, 457, 5), Vector3(100, 453, 5)]
+
+static var con_finca := false               ## la elige Principal antes de armar el terreno
 static var _datos: TerrenoDatos
+static var _de_finca: TerrenoDatos
 var mundo: Mundo
 
 
@@ -25,11 +36,21 @@ static func rio(z: float) -> float:
 
 
 ## Altura del terreno, calculada una sola vez.
-static func datos() -> TerrenoDatos:
-	if _datos != null:
-		return _datos
-	_datos = TerrenoDatos.new()
-	_datos.alturas.resize((TerrenoDatos.LADO + 1) * (TerrenoDatos.LARGO + 1))
+static func claros(finca := con_finca) -> Array:
+	return CLAROS_FINCA if finca else CLAROS
+
+
+static func datos(finca := con_finca) -> TerrenoDatos:
+	var hechos := _de_finca if finca else _datos
+	if hechos != null:
+		return hechos
+	hechos = TerrenoDatos.new()
+	if finca:
+		_de_finca = hechos
+	else:
+		_datos = hechos
+	var limpios := claros(finca)
+	hechos.alturas.resize((TerrenoDatos.LADO + 1) * (TerrenoDatos.LARGO + 1))
 	var lomas := FastNoiseLite.new()
 	lomas.seed = SEMILLA
 	lomas.frequency = 1.0 / 240.0
@@ -43,22 +64,24 @@ static func datos() -> TerrenoDatos:
 			if absf(x) > MEDIO + 40.0:
 				continue
 			var h := 5.0 + 13.0 * maxf(-0.25, lomas.get_noise_2d(x, z)) + 9.0 * smoothstep(120.0, 420.0, absf(x - rio(z)))
-			for c: Array in CLAROS:
+			for c: Array in limpios:
 				var d := Vector2(x, z).distance_to(c[0])
 				h = lerpf(3.4 if c[0] != CLARO else 7.0, h, smoothstep((c[1] as float) * 0.8, (c[1] as float) * 1.9, d))
+			if finca:
+				h = lerpf(17.0, h, smoothstep(9.0, 44.0, Vector2(x, z).distance_to(POSTE)))
 			var orilla := absf(x - rio(z))
 			h = lerpf(-2.1, h, smoothstep(ANCHO * 0.55, ANCHO * 3.0, orilla))
 			# Los bordes suben para que no se vea dónde acaba el mapa
 			h += 34.0 * smoothstep(MEDIO - 170.0, MEDIO, absf(x)) + 34.0 * maxf(smoothstep(NORTE + 170.0, NORTE, z), smoothstep(SUR - 170.0, SUR, z))
-			_datos.alturas[iz * (TerrenoDatos.LADO + 1) + ix] = h
-	return _datos
+			hechos.alturas[iz * (TerrenoDatos.LADO + 1) + ix] = h
+	return hechos
 
 
 func cielo_abierto(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z)
 	if absf(p.x - rio(p.z)) < ANCHO + 5.0:
 		return 0.85
-	for c: Array in CLAROS:
+	for c: Array in claros():
 		if q.distance_to(c[0]) < (c[1] as float) - 4.0:
 			return 1.0
 	return 0.25
@@ -67,12 +90,15 @@ func cielo_abierto(p: Vector3) -> float:
 func construir(m: Mundo) -> void:
 	mundo = m
 	m.datos = datos()
-	m.aire_espeso = 16.0
+	m.aire_espeso = 16.0 if not con_finca else 1.25
 	m.menudo_hasta = [95.0, 220.0]
 	m.limite = MEDIO - 130.0
 	_terreno()
 	_agua()
-	_cabanas()
+	if con_finca:
+		_finca()
+	else:
+		_cabanas()
 	mundo.levantar_ruinas()
 	_plantas()
 	_rocas()
@@ -90,10 +116,16 @@ func _terreno() -> void:
 	var imagen := ruido.get_seamless_image(256, 256)
 	imagen.generate_mipmaps()
 	material.set_shader_parameter("grano", ImageTexture.create_from_image(imagen))
-	var claros := PackedVector3Array()
-	for c: Array in CLAROS:
-		claros.append(Vector3((c[0] as Vector2).x, (c[0] as Vector2).y, c[1]))
-	material.set_shader_parameter("claros", claros)
+	var redondos := PackedVector3Array()
+	for c: Array in claros():
+		redondos.append(Vector3((c[0] as Vector2).x, (c[0] as Vector2).y, c[1]))
+	while redondos.size() < 14:
+		redondos.append(Vector3(0, -9999.0, 0))
+	material.set_shader_parameter("claros", redondos)
+	if con_finca:
+		material.set_shader_parameter("cuantos", claros().size())
+		material.set_shader_parameter("pisados", PATIO.size())
+		material.set_shader_parameter("patio", PackedVector3Array(PATIO))
 	mundo._material_suelo = material
 	var n := TerrenoDatos.CELDAS_TROZO
 	for tz in range(int((NORTE + TerrenoDatos.MITAD) / 256.0), int((SUR + TerrenoDatos.MITAD) / 256.0)):
@@ -164,6 +196,83 @@ func _cabanas() -> void:
 		mundo.abrir_casa(lista[i][0], lista[i][1], lista[i][2], lista[i][3], 20 + i, true)
 
 
+## Las casas de la finca, con el nombre que les da el observador: [sitio, giro, muebles, con tejas, nombre].
+const CASAS_FINCA: Array = [
+	[Vector2(-36, 446), 0.06, [&"cama", &"despensa"], true, "la casa grande"], [Vector2(-8, 440), -0.05, [&"cajones", &"cama"], true, "la cocina"],
+	[Vector2(20, 450), -0.12, [&"despensa"], false, "el galpón"], [Vector2(42, 474), -0.22, [&"cajones"], false, "la bodega"], [Vector2(-66, 470), 0.20, [&"cama"], false, "la casa del corral"]]
+const CAMIONETA_FINCA := Vector2(33, 497)
+## Por dónde sale la camioneta: el camino de tierra hacia el este, hasta que lo tapa el monte.
+const SALIDA_FINCA: Array[Vector2] = [Vector2(44, 487), Vector2(56, 470), Vector2(72, 461), Vector2(96, 455), Vector2(128, 446), Vector2(160, 436), Vector2(196, 427)]
+
+func _finca() -> void:
+	for i in CASAS_FINCA.size():
+		var d: Array = CASAS_FINCA[i]
+		mundo._cajas.append(d[0])
+		var c := mundo.abrir_casa(d[0], d[1], d[2], false, 60 + i, not d[3], d[3])
+		mundo.puertas.append({"p": Vector2(c.puerta().x, c.puerta().z), "sale": Vector2(c.basis.z.x, c.basis.z.z).normalized(), "centro": d[0], "alto": 3.4 if d[3] else 3.0, "ancho": Casa.MEDIDA.x, "casa": c, "nombre": d[4]})
+	_corral(Vector2(-62, 505), Vector2(13, 9))
+	_cerca([Vector2(56, 520), Vector2(20, 541), Vector2(-26, 546), Vector2(-70, 530)])
+	_trastos()
+
+
+## Lo que hay en un patio: el tanque en su torre, leña, tambores y la ropa tendida. Todo a un lado de las casas, sin tapar puertas.
+func _trastos() -> void:
+	var m := Molde.new()
+	var palo := Colores.madera()
+	var en := func(x: float, z: float, y := 0.0) -> Vector3: return Vector3(x, mundo.altura(x, z) + y, z)
+	# El tanque de agua, junto a la cocina
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var pata := Molde.barra(en.call(5.5 + x, 441 + z, -0.3), en.call(5.5 + x * 0.8, 441 + z * 0.8, 4.2), 0.09, 0.08, 6)
+			m.poner(pata[0], palo, pata[1])
+	m.poner(Molde.bloque(Vector3(2.2, 0.12, 2.2)), palo, Transform3D(Basis(), en.call(5.5, 441, 4.25)))
+	m.poner(Molde.tubo([[0.0, 0.95, 0.95], [0.15, 1.0, 1.0], [1.5, 1.0, 1.0], [1.75, 0.55, 0.55], [1.82, 0.3, 0.3]], 2.0, 14), Colores.liso(Color("2f3d49"), 0.75), Transform3D(Basis(), en.call(5.5, 441, 4.3)))
+	# Tambores y leña junto al galpón
+	for d: Array in [[12.4, 452.0, Color("7a3524")], [12.6, 453.1, Color("35506a")], [49.6, 477.0, Color("35506a")], [50.0, 478.1, Color("6d6a58")]]:
+		m.poner(Molde.tubo([[0.0, 0.29, 0.29], [0.3, 0.30, 0.30], [0.58, 0.30, 0.30], [0.88, 0.29, 0.29]], 2.0, 12), Colores.liso(d[2], 0.7), Transform3D(Basis(), en.call(d[0], d[1])))
+	for k in 12:
+		var x := -28.6 + (k % 4) * 0.30 + (0.15 if (k >> 2) % 2 == 1 else 0.0)
+		m.poner(Molde.tubo([[0.0, 0.14, 0.14], [1.6, 0.13, 0.13]], 2.0, 7), palo, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), en.call(x, 445.0, 0.14 + (k >> 2) * 0.25)))
+	# La ropa tendida
+	var a: Vector3 = en.call(-22, 447.0, 1.9)
+	var b: Vector3 = en.call(-15.5, 446.0, 1.9)
+	for q: Vector3 in [a, b]:
+		var poste := Molde.barra(q - Vector3(0, 2.2, 0), q, 0.06, 0.05, 6)
+		m.poner(poste[0], palo, poste[1])
+	var cuerda := Molde.barra(a, b, 0.012, 0.012, 4)
+	m.poner(cuerda[0], palo, cuerda[1])
+	var tonos := [Color("d9d4c6"), Color("7f3b34"), Color("4f6a80"), Color("c9b98c"), Color("d9d4c6")]
+	for k in 5:
+		var q := a.lerp(b, 0.14 + k * 0.18)
+		m.poner(Molde.bloque(Vector3(0.75, 0.8 + 0.2 * (k % 2), 0.02)), Colores.mate(tonos[k]), Transform3D(Basis(Vector3.UP, 0.15), q - Vector3(0, 0.42 + 0.1 * (k % 2), 0)))
+	m.en(mundo)
+
+
+## Cuatro lados de postes con dos trancas. No detiene balas ni pasos: es baja y abierta.
+func _corral(c: Vector2, medio: Vector2) -> void:
+	_cerca([c + Vector2(-medio.x, -medio.y), c + Vector2(medio.x, -medio.y), c + medio, c + Vector2(-medio.x, medio.y), c + Vector2(-medio.x, -medio.y)])
+
+
+func _cerca(puntos: Array) -> void:
+	var m := Molde.new()
+	var palo := Colores.madera()
+	for k in puntos.size() - 1:
+		var a: Vector2 = puntos[k]
+		var b: Vector2 = puntos[k + 1]
+		var n := maxi(1, roundi(a.distance_to(b) / 2.6))
+		for i in n:
+			var p := a.lerp(b, float(i) / n)
+			var q := a.lerp(b, float(i + 1) / n)
+			var de := Vector3(p.x, mundo.altura(p.x, p.y), p.y)
+			var al := Vector3(q.x, mundo.altura(q.x, q.y), q.y)
+			var poste := Molde.barra(de - Vector3(0, 0.3, 0), de + Vector3(0, 1.25, 0), 0.075, 0.065, 6)
+			m.poner(poste[0], palo, poste[1])
+			for alto: float in [0.55, 1.02]:
+				var tranca := Molde.barra(de + Vector3(0, alto, 0), al + Vector3(0, alto, 0), 0.045, 0.045, 5)
+				m.poner(tranca[0], palo, tranca[1])
+	m.en(mundo)
+
+
 ## Árboles altos de tronco recto, palmeras, helechos y matorral. Tres copas, todas opacas.
 func _plantas() -> void:
 	var m := mundo
@@ -178,7 +287,7 @@ func _plantas() -> void:
 	var sitio := func(x: float, z: float, tam: float) -> bool:
 		if absf(x - rio(z)) < ANCHO + 5.0 + tam or m._casa_ahi(x, z, tam):
 			return false
-		return not CLAROS.any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
+		return not claros().any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
 	# Una cuadrícula movida al azar: tupido sin que dos troncos queden pegados
 	var z := 40.0
 	var orden := azar
@@ -237,6 +346,10 @@ func _plantas() -> void:
 			if m._estorba_a_una_ruina(px, pz, 0.5):
 				continue
 			(altos[2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, gira).scaled(Vector3(alto * 1.25, alto, alto * 1.25)), Vector3(px, m.altura(px, pz) - 0.1, pz)))
+	if con_finca:
+		for q: Vector2 in [Vector2(-50, 440), Vector2(-21, 434), Vector2(33, 441), Vector2(8, 431), Vector2(55, 466), Vector2(-79, 462), Vector2(-46, 432)]:
+			var alto := 7.0 + 2.5 * absf(sin(q.x))
+			(altos[2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, q.x).scaled(Vector3(alto * 1.1, alto, alto * 1.1)), Vector3(q.x, m.altura(q.x, q.y) - 0.1, q.y)))
 	# Sotobosque
 	azar = orden
 	for i in 44000:
@@ -266,8 +379,10 @@ func _plantas() -> void:
 func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
 	if absf(x - rio(z)) < ANCHO + 3.0 or mundo._hay_casa(x, z, -2.2):
 		return false
+	if con_finca and PATIO.any(func(p: Vector3) -> bool: return Vector2(x - p.x, z - p.y).length() < p.z + (ruido - 0.5) * 5.0):
+		return false
 	var claro := 0.0
-	for c: Array in CLAROS:
+	for c: Array in claros():
 		claro = maxf(claro, 1.0 - smoothstep((c[1] as float) - 6.0, (c[1] as float) + 8.0, Vector2(x, z).distance_to(c[0])))
 	return lerpf(0.17 + ruido * 0.9, 0.52 + ruido * 0.5, claro) > suerte
 
@@ -293,7 +408,7 @@ func _rocas() -> void:
 	var poner := func(x: float, z: float, tam: float) -> void:
 		if mundo._casa_ahi(x, z, tam + 0.6) or absf(x) > MEDIO - 140.0:
 			return
-		for c: Array in CLAROS:
+		for c: Array in claros():
 			if Vector2(x, z).distance_to(c[0]) < (c[1] as float) * (0.72 if tam < 0.5 else 1.0) + tam:
 				return
 		var estira := Vector3(azar.randf_range(0.8, 1.9), azar.randf_range(0.7, 1.35), azar.randf_range(0.8, 1.5)) * tam

@@ -16,6 +16,7 @@ uniform float relieve = 0.75;
 uniform float aspereza = 0.92;
 uniform float brillo = 0.22;
 uniform float sombrero = 0.0;
+uniform float claro = 0.0;        // tope a la sombra calculada: la del pecho se pensó con un chaleco encima
 uniform float encoge = 0.0;      // metros hacia adentro, o hacia afuera si es negativo: la gorra sobre el pelo
 
 void vertex() {
@@ -33,7 +34,7 @@ void fragment() {
 	c = mix(mix(tono_a, (tono_a + tono_b + tono_c + tono_d) * 0.25, 1.0 - liso), c, mix(0.66, 1.0, liso));
 	c = mix(c, vec3(dot(c, vec3(0.34, 0.40, 0.26))), 0.16) * vec3(0.80, 0.765, 0.725);
 	c *= 0.95 + 0.07 * fina.r + 0.04 * fina.g;
-	float som = mix(COLOR.r, COLOR.b, sombrero);
+	float som = max(mix(COLOR.r, COLOR.b, sombrero), claro);
 	float filo = smoothstep(0.58, 0.95, COLOR.g);
 	c = mix(c, c * 1.35 + 0.02, filo * 0.45);
 	c *= mix(0.42, 1.0, smoothstep(0.0, 0.85, som));

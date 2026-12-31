@@ -141,6 +141,7 @@ func _ready() -> void:
 	var lugar_es := &"valle" if en_base else Operaciones.mapa(campana.operacion)
 	mundo.mapa = lugar_es
 	clima.mapa = lugar_es
+	Selva.con_finca = not en_base and Operaciones.terreno(campana.operacion) == &"finca"
 	if lugar_es == &"selva":
 		mundo.datos = Selva.datos()
 	elif lugar_es == &"nieve":
@@ -231,7 +232,7 @@ func _ready() -> void:
 			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
-	if en_encargo() and not campana.grupo().is_empty():
+	if en_encargo() and not campana.grupo().is_empty() and not encargo is Identificar:      # ahí van solo tú y tu observador
 		escuadra = Escuadra.new()
 		escuadra.juego = self
 		escuadra.de_noche = de_noche()
@@ -341,6 +342,8 @@ func _ready() -> void:
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
 	if not Punto.pendiente.is_empty() and encargo is Protector:
 		Punto.poner(self)
+	elif encargo is Identificar:
+		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
 	elif en_encargo():
 		insercion = Insercion.new()
 		insercion.juego = self
@@ -383,6 +386,11 @@ func puede_marchar() -> bool:
 	if not en_encargo() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
 		return false
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
+
+
+## Con la cabeza metida en la foto de la repisa.
+func viendo_la_foto() -> bool:
+	return encargo is Identificar and (encargo as Identificar).viendo_la_foto()
 
 
 ## Mientras manda una cámara de escena: la llegada o la salida en helicóptero.
@@ -636,7 +644,7 @@ var _dibujando := -1
 
 ## El relieve visto desde arriba. La primera vez se dibuja aparte, para que el juego no se detenga.
 func mapa() -> Texture2D:
-	var cual := mundo.mapa
+	var cual := &"finca" if Selva.con_finca else mundo.mapa
 	if _mapas.has(cual):
 		if _mapas[cual] is Image:
 			_mapas[cual] = ImageTexture.create_from_image(_mapas[cual])
@@ -1327,7 +1335,7 @@ func _physics_process(delta: float) -> void:
 	_marchar(delta)
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	sigilo.avanzar(delta)
-	if en_escena() or sigilo.activo():
+	if en_escena() or sigilo.activo() or viendo_la_foto():
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
 		hud.carrera = false
@@ -1964,6 +1972,15 @@ func _caer() -> void:
 	_abrir(&"abatido")
 
 
+## Se perdió el encargo sin que te abatieran: la misma hoja, con lo que pasó.
+func fallar() -> void:
+	_cambiar_vista(Jugador.Vista.VALLE)
+	pantalla_mochila.visible = false
+	trato = null
+	revisando = null
+	_abrir(&"abatido")
+
+
 func _puede_correr(carga: float) -> bool:
 	if jugador.con_lente() or jugador.postura != Jugador.Postura.DE_PIE:
 		return false
@@ -2518,6 +2535,16 @@ func _al_tocar(id: StringName) -> void:
 	# Apuntar, acostarse o disparar corta la carrera
 	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"menu_2", &"registrar"]:
 		hud.carrera = false
+	if encargo is Identificar:
+		if id == &"ver_foto":
+			(encargo as Identificar).ver_la_foto(not (encargo as Identificar)._mirando)
+			return
+		if id == &"toque":
+			(encargo as Identificar).toque(hud.toque_en)
+			return
+		if viendo_la_foto():
+			(encargo as Identificar).ver_la_foto(false)
+			return
 	match id:
 		&"mochila":
 			_abrir_mochila(null)
@@ -3266,7 +3293,7 @@ func medir() -> void:
 			b.detectado = true
 			hud.blanco_medido = blancos.find(b) + 1
 		elif eco.collider.has_meta(&"guardia"):
-			(eco.collider.get_meta(&"guardia") as Guardia).marcado = true
+			(eco.collider.get_meta(&"guardia") as Guardia).marcado = not eco.collider.get_meta(&"guardia") is Vecino
 			hud.avisar("Talibán marcado", Hud.AMBAR, 2.0)
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
@@ -3282,7 +3309,7 @@ var _donde_marque := Vector3.INF
 
 
 func hay_observador() -> bool:
-	return is_instance_valid(escuadra) and escuadra.activo(&"observador") != null
+	return encargo is Identificar or is_instance_valid(escuadra) and escuadra.activo(&"observador") != null
 
 
 ## Dónde va la marca ahora. INF si no hay ninguna.
@@ -3310,7 +3337,7 @@ func marcar() -> void:
 	if not eco.is_empty():
 		_donde_marque = eco.position
 		for clase: StringName in [&"blanco", &"guardia"]:
-			if eco.collider.has_meta(clase):
+			if eco.collider.has_meta(clase) and not eco.collider.get_meta(clase) is Vecino:      # a la gente no se le pone marca: solo a cuánto está
 				_marcado = eco.collider.get_meta(clase)
 	if _marcado == null:                    # la cruz casi encima también vale
 		var menor := 0.0035
@@ -3330,14 +3357,22 @@ func marcar() -> void:
 	sonar(&"clic_radio", -8.0)
 	var punto := punto_marcado()
 	if punto == Vector3.INF:
-		escuadra.decir(&"observador", "Ahí no veo nada que medir", true)
+		_dice_el_observador("Ahí no veo nada que medir", true)
 		return
 	metros_marcados = roundi(punto.distance_to(jugador.ojos()))
 	if _marcado is Guardia:
 		(_marcado as Guardia).marcado = true
 	elif _marcado is Blanco:
 		(_marcado as Blanco).detectado = true
-	escuadra.decir(&"observador", "%s, %s metros" % ["Blanco marcado" if _marcado != null else "Punto marcado", Hud.miles(metros_marcados)], true)
+	_dice_el_observador("%s, %s metros" % ["Blanco marcado" if _marcado != null else "Punto marcado", Hud.miles(metros_marcados)], true)
+
+
+## El de la escuadra o, en las misiones de identificar, el del telescopio.
+func _dice_el_observador(texto: String, urgente := false) -> void:
+	if encargo is Identificar:
+		(encargo as Identificar).decir(texto, urgente)
+	else:
+		escuadra.decir(&"observador", texto, urgente)
 
 
 ## Sin medir, la tarjeta cubre todo el alcance. Al medir, se acerca a esa distancia.
@@ -3769,6 +3804,9 @@ func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int
 
 func _golpear_guardia(g: Guardia, fuerza: float, zona: StringName, metros: int, perfora: bool) -> void:
 	impactos += 1
+	if g is Vecino:
+		(encargo as Identificar).dieron(g as Vecino, zona, fuerza * 100.0, metros, false, perfora)
+		return
 	var r := g.recibir_bala(zona, fuerza * 100.0, false, perfora)
 	if r.cayo:
 		_a_mi_cuaderno(metros, inventario.cargado(arma).id if inventario.cargado(arma) != null else &"", Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
@@ -3856,6 +3894,12 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		impactos += 1
 		# Entera, del torso hacia arriba tumba de un tiro. Si antes cruzó una pared, llega con menos
 		var entera := bala.cruzo == 0 or bala.parte > 0.75
+		if g is Vecino:
+			(encargo as Identificar).dieron(g as Vecino, g.zona_de(punto, punto - bala.origen), 62.0, metros, entera, Objeto.BALAS[bala.tipo].get("perfora", false))
+			mejor_tiro = maxi(mejor_tiro, metros)
+			if not g.en_pie and g == (encargo as Identificar).buscado:
+				_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
+			return
 		var r := g.recibir_bala(g.zona_de(punto, punto - bala.origen), 62.0 * (1.0 if bala.cruzo == 0 else bala.parte * 1.5), entera, Objeto.BALAS[bala.tipo].get("perfora", false))
 		if not r.cayo:
 			_quedo_en_pie(g, r, metros, "" if bala.cruzo == 0 else " a través de la pared")
@@ -3875,6 +3919,8 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		explotar(contra)
 		return
 	patrullas.pego_una_bala(punto, bala.origen)
+	if encargo != null:
+		encargo.pego_cerca(punto)
 	if contra.has_meta(&"camioneta"):
 		_golpear_camioneta(contra.get_meta(&"camioneta"), punto, 1.0 if Objeto.BALAS[bala.tipo].get("perfora", false) or datos_arma().get("fuerte", 1.0) > 1.5 else 0.5, metros)
 		return

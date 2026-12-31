@@ -232,11 +232,12 @@ func _casas_abiertas() -> void:
 		abrir_casa(_sitio_llano(Caceria.CAMPAMENTO + Vector2(-24, -20), 9.0), -0.6, [&"armario", &"despensa", &"cama"], false, 9)
 
 
-func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int, madera := false) -> Casa:
+func abrir_casa(p: Vector2, giro: float, muebles: Array, gas: bool, semilla: int, madera := false, tejas := false) -> Casa:
 	var c := Casa.new()
 	c.mundo = self
 	c.semilla = semilla
 	c.de_madera = madera
+	c.de_tejas = tejas
 	c.nevada = nevado
 	c.con_gas = gas
 	c.lleva.assign(muebles)
@@ -280,6 +281,7 @@ func _sitio_llano(p: Vector2, radio: float) -> Vector2:
 	return mejor
 
 
+var puertas: Array[Dictionary] = []   ## las de las casas macizas: p, hacia dónde sale, centro, alto y ancho de la casa
 var _cajas: Array[Vector2] = []       ## dónde hay casas
 
 func _hay_casa(x: float, z: float, tam: float) -> bool:
@@ -937,7 +939,8 @@ static func hacer_mapa(relieve: TerrenoDatos, de := &"valle") -> ImageTexture:
 
 
 static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
-	var de_selva := de == &"selva"
+	var de_selva := de in [&"selva", &"finca"]
+	var limpios := Selva.claros(de == &"finca")
 	var de_nieve := de == &"nieve"
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
@@ -956,7 +959,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
 			var c := Color("7d7a58").lerp(Color("a08a68"), smoothstep(40.0, 160.0, h)).lerp(Color("c9c6c0"), smoothstep(300.0, 620.0, h))
 			if de_selva:
 				c = Color("3f5a2e").lerp(Color("6d7f45"), smoothstep(4.0, 30.0, h))
-				if Selva.CLAROS.any(func(k: Array) -> bool: return Vector2(x, z).distance_to(k[0]) < (k[1] as float)):
+				if limpios.any(func(k: Array) -> bool: return Vector2(x, z).distance_to(k[0]) < (k[1] as float)):
 					c = Color("a5a562")
 			if de_nieve:
 				c = Color("c3ccd6").lerp(Color("a9b2bd"), smoothstep(60.0, 200.0, h)).lerp(Color("dfe5ea"), smoothstep(230.0, 380.0, h))
@@ -1041,6 +1044,9 @@ func _casa(p: Vector2, medida: Vector3, giro: float, azar: RandomNumberGenerator
 	if azar.randf() < 0.6:
 		_caja(m, Vector3(1.8, 1.7 + 1.2, 0.5), Vector3(medida.x * 0.5 + 1.3, suelo + 0.25, frente - 0.8), adobe)
 	m.en(casa)
+	var sale := casa.basis * Vector3(0, 0, 1)
+	var umbral := casa.transform * Vector3(medida.x * 0.2, 0, frente)
+	puertas.append({"p": Vector2(umbral.x, umbral.z), "sale": Vector2(sale.x, sale.z).normalized(), "centro": p, "alto": medida.y, "ancho": medida.x})
 	var forma := CollisionShape3D.new()
 	var caja := BoxShape3D.new()
 	caja.size = medida + Vector3(0, 3.4, 0)
@@ -1110,15 +1116,17 @@ func reflejar(cielo: Color) -> void:
 	_material_agua.set_shader_parameter("cielo", cielo)
 
 
+var lente_entero := Vector2.ZERO          ## con lente: metros hasta donde árboles y matas van con todas sus hojas; en 0, sin límite
+
 ## Con lente se ve todo entero. En la selva la bruma no deja ver lejos, así que solo se estira un poco.
 func ver_detalle_lejano(si: bool) -> void:
 	_con_lente = si
 	for m: ShaderMaterial in [_material_hierba, _material_cesped, Planta.material(), Planta.material(&"mata"), Planta.material(&"arbol")]:
 		if m != null:
 			m.set_shader_parameter("despeje", 16.0 if si else 0.0)
-	var todo := si and selva == null
-	var arbol := 0.0 if todo else (180.0 if si else hasta_arbol)
-	var mata := 0.0 if todo else (110.0 if si else hasta_mata)
+	var todo := si and selva == null and lente_entero == Vector2.ZERO
+	var arbol := 0.0 if todo else ((180.0 if selva != null else lente_entero.x) if si else hasta_arbol)
+	var mata := 0.0 if todo else ((110.0 if selva != null else lente_entero.y) if si else hasta_mata)
 	Planta.material(&"arbol").set_shader_parameter("hasta", arbol)
 	Planta.material(&"mata").set_shader_parameter("hasta", mata)
 	Tarjetas.material().set_shader_parameter("desde", arbol)
@@ -1154,7 +1162,7 @@ func calidad(cual: int) -> void:
 	_lejos_hierba = c.hierba
 	var matas_lejos: float = c.matas_lejos if selva == null else (c.matas_lejos as float) * 0.45
 	Tarjetas.material().set_shader_parameter("hasta_matas", matas_lejos)
-	var bruma: float = 0.0 if selva == null else c.bruma
+	var bruma: float = 0.0 if selva == null else (c.bruma if not Selva.con_finca else maxf(c.bruma, Selva.SE_VE_LA_FINCA))
 	Tarjetas.material().set_shader_parameter("hasta", bruma if bruma > 0.0 else 20000.0)
 	for nodo in _fotos:
 		if nodo.get_meta(&"mata"):

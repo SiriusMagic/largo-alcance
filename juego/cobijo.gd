@@ -76,7 +76,7 @@ func _apoyar(hondo: float) -> void:
 				apoyado = Vector2(j.velocity.x, j.velocity.z).length() < (1.0 if antes else 0.5)
 		elif de_frente and cerca and not antes:
 			_decir(&"postura", "Repisa %s: %s y el bípode se apoya solo" % ["alta" if tronera.repisa > 0.7 else "baja", "agáchate" if tronera.repisa > 0.7 else "acuéstate"], Hud.LETRA)
-	j.alza = tronera.repisa + ALZA - Jugador.OJOS[j.postura] if apoyado else 0.0
+	j.alza = tronera.repisa + tronera.alza - Jugador.OJOS[j.postura] if apoyado else 0.0
 	if apoyado and not antes:
 		juego.sonar(&"clic", -9.0, 0.7)
 		_decir(&"apoyado", "Bípode apoyado en la repisa: el rifle salta menos", Colores.VERDE)

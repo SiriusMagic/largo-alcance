@@ -1355,10 +1355,10 @@ var _otros_mapas := {}                ## el de la selva y el nevado: se dibujan 
 func _mapa_mision(caja: Rect2) -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
-	var cual := Operaciones.mapa(_c.operacion)
+	var cual := Operaciones.terreno(_c.operacion)
 	var selva := cual != &"valle"
 	if selva and not _otros_mapas.has(cual):
-		_otros_mapas[cual] = Mundo.hacer_mapa(Selva.datos() if cual == &"selva" else Nieve.datos(), cual)
+		_otros_mapas[cual] = Mundo.hacer_mapa(Nieve.datos() if cual == &"nieve" else Selva.datos(cual == &"finca"), cual)
 	var dibujo: Texture2D = _otros_mapas[cual] if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion in [&"infiltrar", &"caceria"]
@@ -1381,6 +1381,8 @@ func _mapa_mision(caja: Rect2) -> void:
 	var marcas: Array = [[Vector2(0, 1078), "Claro de extracción" if selva else "Mirador", VERDE]]
 	if cual == &"nieve":
 		marcas.append_array([[Nieve.CAMPO, "Puesto", LED], [Nieve.ASERRADERO, "Aserradero", LED], [Nieve.LAGO, "Lago helado", Color("7fb6d6")], [Nieve.REFUGIO, "", LETRA]])
+	elif cual == &"finca":
+		marcas = [[Selva.FINCA, "La finca", LED], [Selva.POSTE, "Tu puesto y la salida", NARANJA]]
 	elif selva:
 		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
 	elif hay:
@@ -1392,6 +1394,8 @@ func _mapa_mision(caja: Rect2) -> void:
 					marcas.append([r[0], "Muros en ruinas" if r[0] == Vector2(523, 729) else "", NARANJA])
 		else:
 			marcas.append([Vector2(-190, 120), "Aldea", LED])
+			if Operaciones.clase(_c.operacion) == &"identificar":
+				marcas.append([Identificar.PUESTO_DEL_VALLE, "Tu puesto", NARANJA])
 		if _c.operacion == &"caceria":
 			marcas.append_array([[Operaciones.ATERRIZAJE, "Aterrizaje y salida", LETRA], [Caceria.CAMPAMENTO, "Jefe", LED]])
 		elif Operaciones.clase(_c.operacion) in Hospital.EN:
@@ -1403,7 +1407,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
-	if hay and not noche and _c.operacion != &"caceria" and not Operaciones.clase(_c.operacion) in Hospital.EN:
+	if hay and not noche and _c.operacion != &"caceria" and Operaciones.clase(_c.operacion) != &"identificar" and not Operaciones.clase(_c.operacion) in Hospital.EN:
 		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])

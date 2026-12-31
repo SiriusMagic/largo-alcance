@@ -16,6 +16,7 @@ const MUEBLES := {
 	&"cajon_municion": [Vector3(-2.9, 0, 1.75), 0.35, Vector3(0.95, 0.45, 0.55)]}
 
 var de_madera := false                  ## cabaña de la selva
+var de_tejas := false                   ## casa de campo: muros encalados y techo de tejas
 var hecha_de := &""                     ## de qué son los muros, si no son de adobe ni de madera
 var nevada := false                     ## con un palmo de nieve en el techo
 var semilla := 1
@@ -32,7 +33,7 @@ var _molde := Molde.new()
 
 func _ready() -> void:
 	add_child(_muros)
-	var muro: Material = Colores.madera() if de_madera else Colores.adobe(fposmod(semilla * 0.37, 1.0))
+	var muro: Material = Colores.madera() if de_madera else (Colores.liso(Color("d9cdb4"), 0.95) if de_tejas else Colores.adobe(fposmod(semilla * 0.37, 1.0)))
 	var palo := Colores.madera()
 	var w := MEDIDA.x * 0.5
 	var f := MEDIDA.z * 0.5
@@ -54,7 +55,7 @@ func _ready() -> void:
 	_muro(Vector3(1.9, -1.4, -f), Vector3(w, h, -f + g), muro)
 	_muro(Vector3(-w, -1.4, -f), Vector3(-w + g, h, f), muro)
 	_muro(Vector3(w - g, -1.4, -f), Vector3(w, h, f), muro)
-	if de_madera:
+	if de_madera or de_tejas:
 		_techo_de_palma(w, f, h)
 	else:
 		_muro(Vector3(-w - 0.1, h, -f - 0.1), Vector3(w + 0.1, h + 0.28, f + 0.1), muro, &"adobe", true)
@@ -104,7 +105,7 @@ func _chocar(medida: Vector3, lugar: Transform3D, tipo := &"madera") -> void:
 
 ## Dos aguas de palma seca.
 func _techo_de_palma(w: float, f: float, h: float) -> void:
-	var palma: Material = Colores.tela(Color("8a7a4c"), 2.0) if not nevada else Colores.madera()
+	var palma: Material = Colores.liso(Color("a5573a"), 0.9) if de_tejas else (Colores.tela(Color("8a7a4c"), 2.0) if not nevada else Colores.madera())
 	for lado: float in [-1.0, 1.0]:
 		var giro := Basis(Vector3.RIGHT, lado * 0.50)
 		var lugar := Transform3D(giro, Vector3(0, h + 0.75, lado * (f * 0.5 + 0.25)))
@@ -119,7 +120,7 @@ func _techo_de_palma(w: float, f: float, h: float) -> void:
 		for k in 5:
 			var tira := BoxMesh.new()
 			tira.size = Vector3(MEDIDA.x + 1.4, 0.07, 0.30)
-			_molde.poner(tira, Colores.tela(Color("6f6139"), 2.0), lugar * Transform3D(Basis(), Vector3(0, 0.12, lerpf(-1.6, 1.6, k / 4.0))))
+			_molde.poner(tira, Colores.liso(Color("8c452d"), 0.9) if de_tejas else Colores.tela(Color("6f6139"), 2.0), lugar * Transform3D(Basis(), Vector3(0, 0.12, lerpf(-1.6, 1.6, k / 4.0))))
 	for x: float in [-w + 0.15, w - 0.15]:
 		_muro(Vector3(x - 0.10, h, -1.6), Vector3(x + 0.10, h + 0.75, 1.6), Colores.madera(), &"madera", true)
 

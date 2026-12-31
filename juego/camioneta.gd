@@ -16,7 +16,13 @@ enum Marcha { QUIETA, ANDA, PARADA }
 const MANEJA := 17.0                     ## metros por segundo cuando la llevas tú
 const TARDA_REPARAR := 36.0              ## segundos; con un mecánico, la mitad
 
+signal llego                              ## la de la finca salió del mapa
+signal se_paro                            ## o se quedó a medio camino, sin motor
+
 var juego: Principal
+var sitio := Vector2.INF                  ## donde espera, si no es junto al camino
+var ruta_libre: Array[Vector2] = []       ## por dónde se va
+var _se_va := false
 var tirada := false                      ## abandonada junto al camino: no anda hasta que la reparen
 var contigo := false                     ## la estás manejando
 var marcha := Marcha.QUIETA
@@ -58,6 +64,10 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_nubes_y_voz()
+	if sitio != Vector2.INF:
+		var va := (ruta_libre[0] - sitio) if not ruta_libre.is_empty() else Vector2(0, -1)
+		_apoyar(Vector3(sitio.x, 0, sitio.y), Vector3(va.x, 0, va.y))
+		return
 	if juego.mundo.nevado:
 		_z = EN_LA_NIEVE
 	_posar()
@@ -195,6 +205,10 @@ func _process(delta: float) -> void:
 		_oir(delta)
 		return
 	_reloj += delta
+	if _se_va:
+		_por_su_ruta(delta)
+		_oir(delta)
+		return
 	if marcha == Marcha.ANDA:
 		_andar(delta)
 	elif _bajan < tropa.size() and _reloj > 0.9 + 0.55 * _bajan:
@@ -202,6 +216,39 @@ func _process(delta: float) -> void:
 		_bajan += 1
 	_llevar(delta)
 	_oir(delta)
+
+
+## Arranca y se va por su ruta, con alguien adentro.
+func irse() -> void:
+	_se_va = true
+	marcha = Marcha.ANDA
+	_voz.play()
+
+
+func _por_su_ruta(delta: float) -> void:
+	if marcha != Marcha.ANDA:
+		return
+	rapidez = move_toward(rapidez, RAPIDEZ if motor > 0.0 else 0.0, (ACELERA * 1.3 if motor > 0.0 else FRENA) * delta)
+	if motor <= 0.0 and rapidez < 0.05:
+		marcha = Marcha.PARADA
+		_polvo.emitting = false
+		se_paro.emit()
+		return
+	var aqui := Vector2(global_position.x, global_position.z)
+	var va := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	var gira := clampf(va.angle_to(ruta_libre[0] - aqui), -1.5 * delta, 1.5 * delta) * clampf(rapidez / 3.0, 0.0, 1.0)
+	va = va.rotated(gira)
+	aqui += va * rapidez * delta
+	_apoyar(Vector3(aqui.x, 0, aqui.y), Vector3(va.x, 0, va.y))
+	for r in _ruedas:
+		r.rotate_x(-rapidez * delta / 0.36)
+	_polvo.emitting = rapidez > 3.0
+	if aqui.distance_to(ruta_libre[0]) < 4.0:
+		ruta_libre.remove_at(0)
+		if ruta_libre.is_empty():
+			marcha = Marcha.PARADA
+			visible = false
+			llego.emit()
 
 
 func _andar(delta: float) -> void:
