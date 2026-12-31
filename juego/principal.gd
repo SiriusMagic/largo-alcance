@@ -173,6 +173,8 @@ func _ready() -> void:
 	jugador.suelo = mundo.altura
 	jugador.mundo = mundo
 	jugador.poner_ambiente(($Ambiente as WorldEnvironment).environment)
+	if campana.operacion == &"duelo" and not en_base:
+		($Sol as Node3D).look_at_from_position(Vector3.ZERO, -Duelo.HACIA_EL_SOL)
 	# Las sombras pintadas siguen al sol de la escena
 	var luz: Vector3 = -($Sol as Node3D).global_basis.z
 	mundo.rumbo_sombra = Vector3(luz.x, 0, luz.z).normalized()
@@ -232,7 +234,7 @@ func _ready() -> void:
 			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
-	if en_encargo() and not campana.grupo().is_empty() and not encargo is Identificar:      # ahí van solo tú y tu observador
+	if en_encargo() and not campana.grupo().is_empty() and not encargo is EnPuesto:      # ahí van solo tú y tu observador
 		escuadra = Escuadra.new()
 		escuadra.juego = self
 		escuadra.de_noche = de_noche()
@@ -342,7 +344,7 @@ func _ready() -> void:
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
 	if not Punto.pendiente.is_empty() and encargo is Protector:
 		Punto.poner(self)
-	elif encargo is Identificar:
+	elif encargo is EnPuesto:
 		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
 	elif en_encargo():
 		insercion = Insercion.new()
@@ -3293,7 +3295,7 @@ func medir() -> void:
 			b.detectado = true
 			hud.blanco_medido = blancos.find(b) + 1
 		elif eco.collider.has_meta(&"guardia"):
-			(eco.collider.get_meta(&"guardia") as Guardia).marcado = not eco.collider.get_meta(&"guardia") is Vecino
+			(eco.collider.get_meta(&"guardia") as Guardia).marcado = not (eco.collider.get_meta(&"guardia") is Vecino or eco.collider.get_meta(&"guardia") is Rival)
 			hud.avisar("Talibán marcado", Hud.AMBAR, 2.0)
 		hud.correccion_ideal = maxf(0.0, Balistica.correccion(Vector2(d.x, d.z).length(), d.y))
 	_rehacer_tarjeta()
@@ -3309,7 +3311,7 @@ var _donde_marque := Vector3.INF
 
 
 func hay_observador() -> bool:
-	return encargo is Identificar or is_instance_valid(escuadra) and escuadra.activo(&"observador") != null
+	return encargo is EnPuesto or is_instance_valid(escuadra) and escuadra.activo(&"observador") != null
 
 
 ## Dónde va la marca ahora. INF si no hay ninguna.
@@ -3337,7 +3339,7 @@ func marcar() -> void:
 	if not eco.is_empty():
 		_donde_marque = eco.position
 		for clase: StringName in [&"blanco", &"guardia"]:
-			if eco.collider.has_meta(clase) and not eco.collider.get_meta(clase) is Vecino:      # a la gente no se le pone marca: solo a cuánto está
+			if eco.collider.has_meta(clase) and not eco.collider.get_meta(clase) is Vecino and not eco.collider.get_meta(clase) is Rival:      # a la gente no se le pone marca: solo a cuánto está
 				_marcado = eco.collider.get_meta(clase)
 	if _marcado == null:                    # la cruz casi encima también vale
 		var menor := 0.0035
@@ -3369,8 +3371,8 @@ func marcar() -> void:
 
 ## El de la escuadra o, en las misiones de identificar, el del telescopio.
 func _dice_el_observador(texto: String, urgente := false) -> void:
-	if encargo is Identificar:
-		(encargo as Identificar).decir(texto, urgente)
+	if encargo is EnPuesto:
+		(encargo as EnPuesto).decir(texto, urgente)
 	else:
 		escuadra.decir(&"observador", texto, urgente)
 
@@ -3898,6 +3900,12 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 			(encargo as Identificar).dieron(g as Vecino, g.zona_de(punto, punto - bala.origen), 62.0, metros, entera, Objeto.BALAS[bala.tipo].get("perfora", false))
 			mejor_tiro = maxi(mejor_tiro, metros)
 			if not g.en_pie and g == (encargo as Identificar).buscado:
+				_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
+			return
+		if g is Rival:
+			(encargo as Duelo).dieron(g as Rival, g.zona_de(punto, punto - bala.origen), metros, entera, Objeto.BALAS[bala.tipo].get("perfora", false))
+			mejor_tiro = maxi(mejor_tiro, metros)
+			if not g.en_pie:
 				_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 			return
 		var r := g.recibir_bala(g.zona_de(punto, punto - bala.origen), 62.0 * (1.0 if bala.cruzo == 0 else bala.parte * 1.5), entera, Objeto.BALAS[bala.tipo].get("perfora", false))

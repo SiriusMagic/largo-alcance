@@ -81,15 +81,15 @@ static func estudio(de: Dictionary) -> SubViewport:
 	a.background_color = Color(0.50, 0.50, 0.50)
 	a.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	a.ambient_light_color = Color(0.85, 0.87, 0.90)
-	a.ambient_light_energy = 0.42
+	a.ambient_light_energy = 0.34
 	aire.environment = a
 	v.add_child(aire)
-	for luz: Array in [[Vector3(-30, -42, 0), 1.35], [Vector3(-10, 130, 0), 0.5]]:
+	for luz: Array in [[Vector3(-38, -34, 0), 1.05], [Vector3(-14, 48, 0), 0.30], [Vector3(-12, 150, 0), 0.32]]:
 		var sol := DirectionalLight3D.new()
 		sol.rotation_degrees = luz[0]
 		sol.light_energy = luz[1]
 		v.add_child(sol)
-	var quien := FiguraVecino.new(de)
+	var quien := FiguraVecino.new(de, true)
 	v.add_child(quien)
 	quien.posar(false)
 	quien.rotation.y = PI - 0.16 * signf((de.get("cicatriz", 1) as float) + 0.1)

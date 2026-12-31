@@ -661,7 +661,7 @@ const MENU_CHICO: Array = [[&"lluvia", "CIELO"], [&"sonido", "SONIDO"], [&"guard
 func _marco_hoja() -> Rect2:
 	if hoja == &"menu":
 		return Rect2(Vector2.ZERO, size)
-	var medida := Vector2(620, 640 if not juego.encargo is Identificar else 530) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
+	var medida := Vector2(620, 640 if not juego.encargo is EnPuesto else 530) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -672,7 +672,7 @@ func _ubicar_hoja() -> void:
 		return
 	if hoja == &"abatido":
 		_botones[&"reiniciar"] = Rect2(marco.position + Vector2(50, 268), Vector2(520, 100))
-		var fallida := juego.encargo is Identificar      # aquí los enemigos no se quitan
+		var fallida := juego.encargo is EnPuesto      # aquí los enemigos no se quitan
 		if not fallida:
 			_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 388 if fallida else 508), Vector2(520, 100))
@@ -2545,7 +2545,7 @@ func _hoja_dejar() -> void:
 
 
 func _hoja_abatido() -> void:
-	var fallo: Array = Identificar.FALLOS.get((juego.encargo as Identificar).fallo, []) if juego.encargo is Identificar else []
+	var fallo: Array = (juego.encargo as EnPuesto).por_que_fallo() if juego.encargo is EnPuesto else []
 	var marco := _fondo_hoja("TE ABATIERON" if fallo.is_empty() else "MISIÓN FALLIDA")
 	var medio := marco.position.x + marco.size.x * 0.5
 	var dice: Array = ["Acércate acostado, con la lluvia a favor,", "y cambia de sitio después de cada tiro."] if fallo.is_empty() else fallo

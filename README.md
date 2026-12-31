@@ -38,6 +38,15 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.31.0
+
+- **Contra-francotirador** (`juego/duelo.gd`, `juego/rival.gd`): un duelo a 1 500 – 2 300 m, de ladera a ladera, por la tarde y con el sol a tu espalda. Hay siete sitios donde puede estar, con cuatro piedras cada uno.
+- **Las pistas, sin iconos:** su lente brilla de 1 a 2 s antes de tirar, solo si le da el sol; su tiro levanta polvo casi 3 s; la bala golpea cerca de ti y el estampido llega después (distancia / 343). El destello y el polvo nunca miden menos de unos 4 píxeles (`juego/brillo_lejano.gdshader`).
+- **El observador** solo dice de qué lado, en qué parte de la ladera y una franja de 400 m.
+- **Él se mueve:** tras uno o dos tiros, o si le pasas cerca, cambia a otra piedra de 8 a 15 m más allá. Si te quedas quieto, cada tiro te cae más cerca; si te apartas 7 m, empieza de nuevo. Hay un segundo muro a 33 m.
+- El tiro usa el mismo cálculo de siempre.
+- **Las fotos de papel** llevan pelo de hebras, cejas, arrugas y una cicatriz que se nota (`juego/pelaje.gd`). El letrero de arriba ya no queda bajo los botones.
+
 ## Lo que llegó en la 0.30.0
 
 - **Dos misiones de identificar** (`juego/identificar.gd`): *El hombre de la foto*, en la aldea del valle (370 a 600 m), y *La finca de Quimera*, en el Amazonas (540 a 620 m). Empiezas ya en el puesto, un cuarto en ruinas, sin helicóptero ni escuadra.
@@ -65,7 +74,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 
 ## Lo que llegó en la 0.27.0
 
-- **Ruinas para esconderse y disparar** (`juego/ruina.gd`): 19 en el valle, 4 en la nieve y 3 en la selva. Se arman con cinco mallas que se repiten (muro con boquete, muro mordido, repisa de escombros, techo con abertura y piso) y cada una se dibuja de una vez para todas las de un cuadro. No se rompen; los muros de las casas, sí, como antes.
+- **Ruinas para esconderse y disparar** (`juego/ruina.gd`): 21 en el valle, 4 en la nieve y 3 en la selva. Se arman con cinco mallas que se repiten (muro con boquete, muro mordido, repisa de escombros, techo con abertura y piso) y cada una se dibuja de una vez para todas las de un cuadro. No se rompen; los muros de las casas, sí, como antes.
 - **La sombra esconde** (`juego/cobijo.gd`): de 1,1 a 2,6 m detrás del boquete te ven casi a la mitad de distancia (+45 %) y no se ve el fogonazo; entre medio, +25 %; con el cañón asomado, +8 %. Solo cuenta para quien mira de frente. Un muro sin techo da la mitad.
 - **Bípode en la repisa:** agachado frente a la de 1 m, o acostado frente a la de 45 cm, mirando afuera y quieto, se apoya solo. El rifle salta menos y el lente perdona más.
 - **Cañón bloqueado:** el lente va 7 cm más arriba que el cañón. Si el muro tapa solo el cañón, sale el aviso y la bala se queda en la piedra.

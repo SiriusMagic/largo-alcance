@@ -13,18 +13,20 @@ const PIELES: Array[Color] = [Color("8a654d"), Color("9a7258"), Color("7a5641"),
 const CICATRIZ := {-1: Vector4(0.546, 0.402, 0.618, 0.492), 1: Vector4(0.450, 0.418, 0.372, 0.520)}
 
 var aspecto := {}
+var con_hebras := false                   ## para el retrato: pelo suelto encima de la forma lisa
 
 
 static func ropa_de(a: Dictionary) -> Dictionary:
 	var suya := Operador.TRAJE.duplicate()
 	suya.merge({&"cabeza": &"", &"bajo_casco": &"nada_bajo", &"oidos": &"", &"cara": &"", &"rifle": &"", &"pistola": &"", &"larga": &"", &"portaplacas": &"", &"filo": &"", &"mochila": &"",
 		&"accesorio": &"sin_accesorio", &"reloj": &"sin_reloj", &"parche": &"sin_parche", &"guantes": &"sin_guantes", &"pantalon": &"termico", &"torso": &"negra", &"bufanda": &"sin_bufanda", &"gafas": &"",
-		&"piel": a.get("piel", PIELES[0]), &"pelo": a.get("pelo", NEGRO_PELO), &"barba": a.get("sombra", 0.0), &"cicatriz": a.get("cicatriz", 0), &"rostro": a.get("rostro", Vector3.ONE)}, true)
+		&"piel": a.get("piel", PIELES[0]), &"pelo": a.get("pelo", NEGRO_PELO), &"barba": a.get("sombra", 0.0), &"cicatriz": a.get("cicatriz", 0), &"rostro": a.get("rostro", Vector3.ONE), &"edad": 1.0}, true)
 	return suya
 
 
-func _init(con := {}) -> void:
+func _init(con := {}, de_retrato := false) -> void:
 	aspecto = con
+	con_hebras = de_retrato
 	traje = ropa_de(con)
 	arma = &"manos"
 
@@ -46,6 +48,8 @@ func _accesorios() -> void:
 	_cubrir(m, Color(aspecto.get("tono_sombrero", Color("26231f"))))
 	_anteojos(m)
 	m.en(_tocado)
+	if con_hebras:
+		_peluquear()
 	var t := Molde.new()
 	_vestir(t)
 	t.en(_encima)
@@ -78,7 +82,7 @@ static func _a_la_cabeza() -> Transform3D:
 ## El pelo es una cáscara abierta por delante: la abertura de cada altura dibuja dónde nace.
 func _peinar(m: Molde) -> void:
 	var a := _a_la_cabeza()
-	var tela := Soldado.tela(aspecto.get("pelo", NEGRO_PELO), &"", {"hilos": 9.0, "relieve": 1.6, "aspereza": 0.75, "brillo": 0.3})
+	var tela := Soldado.tela((aspecto.get("pelo", NEGRO_PELO) as Color).darkened(0.45 if con_hebras else 0.20), &"", {"hilos": 9.0, "relieve": 1.6, "aspereza": 0.75, "brillo": 0.3})
 	match String(aspecto.get("corte", "")):
 		"entradas":
 			# Corto y con entradas: nace alto y se retira a los lados
@@ -92,7 +96,7 @@ func _peinar(m: Molde) -> void:
 
 func _barbar(m: Molde) -> void:
 	var a := _a_la_cabeza()
-	var pelo: Color = aspecto.get("pelo", NEGRO_PELO)
+	var pelo: Color = (aspecto.get("pelo", NEGRO_PELO) as Color).darkened(0.45 if con_hebras else 0.16)
 	var tela := Soldado.tela(pelo, &"", {"hilos": 8.0, "relieve": 1.9, "aspereza": 0.85, "brillo": 0.2})
 	var cana := Soldado.tela(pelo.lightened(0.16), &"", {"hilos": 8.0, "relieve": 1.9, "aspereza": 0.85, "brillo": 0.2})
 	var cual := String(aspecto.get("barba", ""))
@@ -100,23 +104,96 @@ func _barbar(m: Molde) -> void:
 		# El bigote, en dos mitades que caen hacia los lados
 		for lado: float in [-1.0, 1.0]:
 			var antes := Vector3(0, 1.6635, -0.1690)
-			for paso: Array in [[0.012, 1.6620, -0.1680, 0.0068], [0.024, 1.6560, -0.1600, 0.0062], [0.033, 1.6440, -0.1510, 0.0040]]:
+			for paso: Array in [[0.012, 1.6620, -0.1665, 0.0056], [0.024, 1.6560, -0.1585, 0.0050], [0.033, 1.6440, -0.1500, 0.0034]]:
 				var al := Vector3(lado * (paso[0] as float), paso[1], paso[2])
-				var b := Molde.barra(antes, al, 0.0066, paso[3], 8)
+				var b := Molde.barra(antes, al, 0.0054, paso[3], 8)
 				m.poner(b[0], tela, a * (b[1] as Transform3D))
 				antes = al
 	match cual:
 		"larga":
 			# Densa y hasta el pecho
-			m.poner(Molde.tubo([[1.470, 0.018, 0.012, 0, -0.158], [1.495, 0.038, 0.024, 0, -0.152], [1.535, 0.054, 0.036, 0, -0.142], [1.575, 0.064, 0.050, 0, -0.122], [1.608, 0.068, 0.064, 0, -0.098], [1.640, 0.074, 0.060, 0, -0.080], [1.668, 0.0765, 0.046, 0, -0.062]], 2.2, 20), tela, a)
-			_mechones(m, a, 34, 1.612, 1.462, 0.064, tela, cana)
+			m.poner(Molde.tubo([[1.488, 0.008, 0.006, 0, -0.158], [1.510, 0.022, 0.015, 0, -0.154], [1.545, 0.036, 0.026, 0, -0.146], [1.580, 0.050, 0.042, 0, -0.126], [1.610, 0.062, 0.058, 0, -0.102], [1.640, 0.071, 0.058, 0, -0.080], [1.668, 0.0755, 0.045, 0, -0.062]], 2.2, 20), tela, a)
+			_mechones(m, a, 34, 1.612, 1.476, 0.052, tela, cana)
 		"media":
 			m.poner(Molde.tubo([[1.545, 0.024, 0.016, 0, -0.140], [1.565, 0.046, 0.034, 0, -0.130], [1.595, 0.062, 0.056, 0, -0.108], [1.625, 0.070, 0.062, 0, -0.088], [1.660, 0.0755, 0.048, 0, -0.064]], 2.2, 18), tela, a)
 		"perilla":
-			m.poner(Molde.tubo([[1.560, 0.008, 0.007, 0, -0.146], [1.570, 0.019, 0.013, 0, -0.146], [1.590, 0.023, 0.014, 0, -0.147], [1.604, 0.018, 0.009, 0, -0.151]], 2.3, 14), tela, a)
+			m.poner(Molde.tubo([[1.566, 0.006, 0.005, 0, -0.147], [1.575, 0.015, 0.010, 0, -0.147], [1.592, 0.021, 0.013, 0, -0.147], [1.606, 0.017, 0.008, 0, -0.151]], 2.3, 14), tela, a)
 			for lado: float in [-1.0, 1.0]:
 				var b := Molde.barra(Vector3(lado * 0.030, 1.630, -0.152), Vector3(lado * 0.021, 1.588, -0.146), 0.0044, 0.0062, 7)
 				m.poner(b[0], tela, a * (b[1] as Transform3D))
+
+
+## Las hebras, cada una donde nace: la textura de la cara dice qué parte es cada punto.
+func _peluquear() -> void:
+	var cabeza := (soldado.piezas[&"cabeza"] as MeshInstance3D).mesh
+	var pelo: Color = aspecto.get("pelo", NEGRO_PELO)
+	var canas := clampf((pelo.v - 0.16) * 1.6, 0.0, 0.62)
+	var h := Pelaje.new(pelo, canas, 41)
+	var cual := String(aspecto.get("barba", ""))
+	# Las cejas: pobladas, hacia afuera
+	h.sembrar(cabeza, 0, 420, func(_p: Vector3, _n: Vector3, u: Vector2) -> Array:
+		var x := absf(u.x - 0.5)
+		var alto := 0.2655 - 0.010 * sin(clampf((x - 0.018) / 0.070, 0.0, 1.0) * 2.6)
+		if x < 0.017 or x > 0.088 or absf(u.y - alto - 0.004) > lerpf(0.0105, 0.0045, (x - 0.017) / 0.071):
+			return []
+		return [Vector3(signf(_p.x), lerpf(0.55, -0.25, (x - 0.017) / 0.071), 0.0), 0.0105, 0.0011, 0.0022, 0.1, 0.18])
+	# El bigote cae hacia los lados y tapa el labio de arriba
+	if cual in ["larga", "media", "perilla", "bigote"]:
+		h.sembrar(cabeza, 0, 1100, func(p: Vector3, _n: Vector3, u: Vector2) -> Array:
+			var x := absf(u.x - 0.5)
+			var arriba := x < 0.050 and u.y > 0.4515 + x * 0.35 and u.y < 0.484
+			var lado := x > 0.034 and x < 0.054 and u.y >= 0.478 and u.y < 0.535
+			if not (arriba or lado):
+				return []
+			return [Vector3(signf(p.x) * (0.75 if arriba else 0.10), -0.8, -0.1), 0.0165 if arriba else 0.014, 0.0012, 0.0062, 0.35, 0.05])
+	if cual in ["perilla"]:
+		h.sembrar(cabeza, 0, 2200, func(p: Vector3, _n: Vector3, u: Vector2) -> Array:
+			var x := absf(u.x - 0.5)
+			var mosca := x < 0.012 and u.y > 0.532 and u.y < 0.56
+			var menton := x < 0.046 and u.y >= 0.556 and u.y < 0.650
+			var union := x > 0.033 and x < 0.050 and u.y >= 0.525 and u.y < 0.60
+			if not (mosca or menton or union):
+				return []
+			return [Vector3(-p.x * 5.0, -1.0, -0.12), 0.012 if mosca or union else 0.030, 0.0012, 0.0050, 0.2, 0.0])
+	if cual in ["larga", "media"]:
+		var baja := 0.090 if cual == "larga" else 0.030
+		h.sembrar(cabeza, 0, 7000 if cual == "larga" else 3000, func(p: Vector3, n: Vector3, u: Vector2) -> Array:
+			var x := absf(u.x - 0.5)
+			if n.y < -0.45 and x > 0.05 or n.y < -0.62 or absf(p.x) > 0.042 and p.y < 1.602:
+				return []                 # por debajo de la quijada saldrían disparadas
+			var linea := 0.315 if x > 0.20 else (0.3425 if x > 0.135 else (lerpf(0.482, 0.3425, clampf((x - 0.045) / 0.090, 0.0, 1.0))))
+			if x > 0.245 or u.y < linea or u.y > 0.70 or p.y < 1.575 or (x < 0.040 and u.y < 0.535):
+				return []
+			var menton := (1.0 - smoothstep(0.03, 0.15, x)) * smoothstep(0.50, 0.58, u.y)
+			return [Vector3(-p.x * (1.0 + 5.0 * menton), -1.0, -0.30 * menton), lerpf(0.026, baja, menton * (1.0 - smoothstep(0.030, 0.052, absf(p.x)))), 0.0014, lerpf(0.007, 0.018, menton), 0.3, 0.0])
+	_tocado.add_child(h.nodo(_a_la_cabeza()))
+	# La cabeza, sobre la cáscara del peinado
+	var corte := String(aspecto.get("corte", ""))
+	if not corte in ["entradas", "atras"]:
+		return
+	var k := Pelaje.new(pelo, canas * 0.8, 42)
+	var caspa := Molde.new()
+	_peinar(caspa)
+	for material: Material in caspa._partes:
+		k.sembrar((caspa._partes[material] as SurfaceTool).commit(), 0, 9000, func(p: Vector3, n: Vector3, _u: Vector2) -> Array:
+			var q := _a_la_cabeza().affine_inverse() * p
+			var alto := smoothstep(1.70, 1.80, q.y)
+			if corte == "atras":
+				return [Vector3(p.x * 2.5, -0.55 * (1.0 - alto) + 0.10 * alto, 1.0), 0.034, 0.0013, 0.0035, 0.10, 0.04]
+			return [Vector3(p.x * 4.0, -1.0 * (1.0 - alto), -0.65 * alto + 0.25 * (1.0 - alto)), 0.013, 0.0012, 0.0045, 0.0, 0.04])
+	_tocado.add_child(k.nodo(Transform3D.IDENTITY))
+	# El nacimiento, sobre la piel: así la cáscara no termina en un borde
+	var r := Pelaje.new(pelo, canas * 0.6, 43)
+	r.sembrar(cabeza, 0, 2600, func(p: Vector3, _n: Vector3, u: Vector2) -> Array:
+		var x := absf(u.x - 0.5)
+		var hasta := (lerpf(0.128, 0.075, clampf(x / 0.055, 0.0, 1.0)) if x < 0.055 else lerpf(0.075, 0.150, clampf((x - 0.055) / 0.075, 0.0, 1.0))) if corte == "entradas" else (0.118 - 0.10 * x if x < 0.10 else lerpf(0.108, 0.150, clampf((x - 0.10) / 0.04, 0.0, 1.0)))
+		if x > 0.130:
+			hasta = 0.300
+		if u.y > hasta or u.y < hasta - 0.07 or x > 0.24:
+			return []
+		var arriba := x < 0.13
+		return [Vector3(p.x * 2.0, 0.5 if arriba else -0.8, 0.9) if corte == "atras" else Vector3(p.x * 6.0, 0.4 if arriba else -1.0, 0.1), 0.026 if corte == "atras" else 0.012, 0.0011, 0.007, 0.0, 0.10])
+	_tocado.add_child(r.nodo(_a_la_cabeza()))
 
 
 ## Mechones de largo parejo que caen por delante de la barba, unos más canosos que otros.

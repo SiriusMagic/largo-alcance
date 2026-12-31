@@ -1,5 +1,5 @@
 class_name Identificar
-extends Encargo
+extends EnPuesto
 ## Reconocer a un hombre por su foto, entre otros que se le parecen, desde un puesto fijo. Sirve a dos misiones: la aldea del valle y la finca.
 ## Nada lo señala en la pantalla: lo encuentras tú, lo sostienes un par de segundos en la mira y el observador confirma o descarta por radio.
 
@@ -11,22 +11,16 @@ const CERCA_DE_LA_BALA := 45.0
 const TARDA_LA_FOTO := 0.4
 const FALLOS := {&"civil": ["Le diste a un civil.", "Mira bien quién es antes de tirar."], &"escapo": ["El buscado escapó.", "Espera a que confirme el observador y tira una sola vez."]}
 
-static var semilla := 0                   ## para las pruebas: siempre la misma partida. En 0, al azar
-
 var mapa := &"valle"
 var datos := {}                           ## el buscado: nombre, señas y aspecto
 var buscado: Vecino
 var vecinos: Array[Vecino] = []
-var ruina: Ruina
-var tronera: Ruina.Tronera
-var observador := Telescopista.new()
 var foto := FotoPapel.new()
 var camioneta: Camioneta
 var puertas: Array[Dictionary] = []       ## las casas que se ven desde el puesto, con nombre
 var alarma := false
 var confirmado := false                   ## el observador ya dijo cuál es
 var fallo := &""                          ## por qué se perdió
-var _azar := RandomNumberGenerator.new()
 var _sigue: Vecino                        ## a quién sigue el telescopio
 var _reloj_radio := 3.0
 var _reloj_sigue := 0.0
@@ -50,40 +44,18 @@ func _init() -> void:
 # --- Armar la escena ---------------------------------------------------------------------------
 
 func desplegar(p: Patrullas) -> void:
-	if semilla == 0:
-		_azar.randomize()
-	else:
-		_azar.seed = semilla
 	mapa = &"selva" if Selva.con_finca else &"valle"
 	datos = GenteDelLugar.BUSCADO[mapa]
-	var sitio := Selva.POSTE if mapa == &"selva" else PUESTO_DEL_VALLE
-	for r in juego.mundo.ruinas:
-		if ruina == null or Vector2(r.position.x, r.position.z).distance_to(sitio) < Vector2(ruina.position.x, ruina.position.z).distance_to(sitio):
-			ruina = r
-	tronera = ruina.troneras[0]
-	if mapa == &"valle":
-		tronera.alza = 0.29              # la aldea queda 50 m más abajo: las patas del bípode van largas
+	ocupar(Selva.POSTE if mapa == &"selva" else PUESTO_DEL_VALLE, 0.29 if mapa == &"valle" else Cobijo.ALZA)      # la aldea queda 50 m más abajo: las patas del bípode van largas
 	juego.mundo.lente_entero = Vector2(640, 420)      # el puesto domina todo el valle: más allá de la aldea bastan los de lejos
-	_poner_el_puesto()
+	_poner_la_foto()
 	_elegir_puertas(p)
 	_poblar(p)
 	_guardias(p)
 
 
-## Tú detrás del boquete, el observador a tu derecha y la foto en la repisa, a la izquierda del bípode.
-func _poner_el_puesto() -> void:
-	var j := juego.jugador
-	j.global_position = desde_el_boquete(-0.18, 1.42)
-	j.velocity = Vector3.ZERO
-	j.postura = Jugador.Postura.DE_PIE
-	_inicio_mira()
-	juego._inicio = j.position
-	observador.juego = juego
-	observador.repisa = tronera.repisa
-	add_child(observador)
-	observador.global_position = desde_el_boquete(0.74, 0.98)
-	observador.global_rotation.y = atan2(-tronera.sale.x, -tronera.sale.y)
-	observador._rumbo = observador.global_rotation.y
+## La foto en la repisa, a la izquierda del bípode.
+func _poner_la_foto() -> void:
 	foto.juego = juego
 	foto.aspecto = datos.aspecto
 	add_child(foto)
@@ -93,18 +65,6 @@ func _poner_el_puesto() -> void:
 	_camara.far = 6000.0
 	_camara.fov = 46.0
 	add_child(_camara)
-
-
-## Un punto del cuarto: `lado` metros a la derecha del centro del boquete y `hondo` hacia adentro.
-func desde_el_boquete(lado: float, hondo: float) -> Vector3:
-	var derecha := Vector2(-tronera.sale.y, tronera.sale.x)
-	var p := Vector2(tronera.centro.x, tronera.centro.z) - tronera.sale * hondo + derecha * lado
-	return Vector3(p.x, tronera.centro.y, p.y)
-
-
-func _inicio_mira() -> void:
-	var o := Operaciones.objetivo(juego.campana.operacion)
-	juego.jugador.mirar_a(Vector3(o.x, juego.mundo.altura(o.x, o.y) + 1.2, o.y))
 
 
 ## Solo cuentan las casas cuya puerta se ve desde el puesto. Cada una recibe el nombre con que la llama el observador.
@@ -128,14 +88,6 @@ func _elegir_puertas(p: Patrullas) -> void:
 		if not suya.plazas.is_empty():
 			puertas.append(suya)
 	_nombrar_casas(de)
-
-
-func _ojo_del_puesto() -> Vector3:
-	return desde_el_boquete(-0.18, 1.45) + Vector3(0, tronera.repisa + tronera.alza, 0)
-
-
-func _se_ve(de: Vector3, q: Vector2) -> bool:
-	return juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, Vector3(q.x, juego.mundo.altura(q.x, q.y) + 1.1, q.y), 1)).is_empty()
 
 
 func _nombrar_casas(de: Vector3) -> void:
@@ -304,8 +256,12 @@ func guia() -> String:
 	if alarma:
 		return "¡Se va! Alcánzalo antes de que salga" if buscado.hace != Vecino.Hace.SUBIDO else "¡Se va en la camioneta! Dale al motor"
 	if confirmado:
-		return "Confirmado: %s está adentro. Espera que salga" % datos.nombre if buscado.adentro() else "Confirmado: está %s" % donde_esta(buscado)
-	return "Busca a %s: sostén la mira 2 s en alguien y el observador te dice" % datos.nombre
+		return "Confirmado. Está adentro: espera a que salga" if buscado.adentro() else "Confirmado: está %s" % donde_esta(buscado)
+	return "Busca a %s: mira 2 s a cada hombre" % datos.nombre
+
+
+func por_que_fallo() -> Array:
+	return FALLOS.get(fallo, [])
 
 
 func parte_del_pago() -> float:
@@ -403,14 +359,6 @@ func juzgar(v: Vecino) -> void:
 			decir("Es gente del lugar. No tires" if not otra_vez else "Civil. Busca a otro", true)
 
 
-## Lo dice el observador, por la radio de siempre.
-func decir(texto: String, urgente := false) -> bool:
-	if juego.hud.hablar("Observador", texto, Escuadra.VOZ[&"observador"], urgente):
-		juego.voces.decir(&"observador", juego.hud.voz_texto, urgente, observador)
-		return true
-	return false
-
-
 func _metros(v: Vecino) -> int:
 	return roundi(v.global_position.distance_to(juego.jugador.global_position))
 
@@ -423,18 +371,6 @@ func donde_esta(v: Vecino) -> String:
 		if aqui.distance_squared_to(k.p) < aqui.distance_squared_to(mejor.p):
 			mejor = k
 	return "%s %s" % ["frente a" if aqui.distance_to(mejor.p) < 14.0 else "cerca de", mejor.nombre]
-
-
-## Cuánto viento hay y de qué lado entra, visto desde el puesto.
-func viento() -> String:
-	var aire := juego.clima.viento()
-	var derecha := Vector3(-tronera.sale.y, 0, tronera.sale.x)
-	var lado := aire.dot(derecha)
-	if aire.length() < 1.0:
-		return "Sin viento"
-	if absf(lado) < 0.8:
-		return "Viento de frente" if aire.dot(Vector3(tronera.sale.x, 0, tronera.sale.y)) < 0.0 else "Viento de espaldas"
-	return "Viento de la %s, %s metros por segundo" % ["izquierda" if lado > 0.0 else "derecha", Hud.decimal(absf(lado))]
 
 
 ## El telescopio sigue a uno; mientras no haya confirmado, va cambiando entre los que ve. De vez en cuando, da referencias.

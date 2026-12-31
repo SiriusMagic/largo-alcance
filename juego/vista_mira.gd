@@ -152,7 +152,7 @@ func ensuciar(delta: float) -> void:
 	# Con frío o humedad, el aliento empaña mientras tienes el ojo puesto. Aguantando el aire no sube
 	var humedo := juego.mundo.selva != null or juego.clima.lluvia != Clima.Lluvia.NADA or juego.clima.grados < 10
 	if mirando and humedo and not juego.vida.aguantando:
-		vaho = minf(1.0, vaho + delta / (55.0 if not juego.encargo is Identificar else 150.0))      # en un puesto fijo se mira mucho rato
+		vaho = minf(1.0, vaho + delta / (55.0 if not juego.encargo is EnPuesto else 150.0))      # en un puesto fijo se mira mucho rato
 	elif not mirando:
 		vaho = maxf(0.0, vaho - delta / 14.0)
 	polvo = minf(1.0, polvo + delta * juego.clima.arena() * abierto * malla / (45.0 if mirando else 120.0))

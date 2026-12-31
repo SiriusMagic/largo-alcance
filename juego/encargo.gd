@@ -31,6 +31,7 @@ static func de(j: Principal) -> Encargo:
 		&"caceria": return Caceria.new()
 		&"protector": return Protector.new()
 		&"identificar": return Identificar.new()
+		&"duelo": return Duelo.new()
 	return null
 
 

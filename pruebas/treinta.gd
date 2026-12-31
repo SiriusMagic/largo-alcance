@@ -81,6 +81,17 @@ func _puesto(op: StringName, de: float, hasta: float, casas: int) -> void:
 	for k in e.puertas:
 		nombres[k.nombre] = true
 	t.revisar(nombres.size() == e.puertas.size() or nombres.size() >= 6, "cada una con su nombre: %s" % ", ".join(nombres.keys()))
+	# El letrero de arriba cabe entre los botones redondos, sea cual sea
+	var h := juego.hud
+	var libre := 9999.0
+	for id: StringName in h._botones:
+		var caja: Rect2 = h._botones[id]
+		if caja.position.y < h.size.y * 0.276 + 21 and caja.end.y > h.size.y * 0.276 - 21:
+			libre = minf(libre, minf(absf(caja.position.x - h.size.x * 0.5), absf(caja.end.x - h.size.x * 0.5)))
+	var largo := 0.0
+	for texto: String in [e.guia(), "¡Se va! Alcánzalo antes de que salga", "Confirmado: está frente a la casa de la izquierda", "Confirmado. Está adentro: espera a que salga"]:
+		largo = maxf(largo, h._ancho(texto, 25) + 40.0)
+	t.revisar(largo * 0.5 < libre, "el letrero de arriba cabe: %d de %d px" % [largo * 0.5, libre])
 	await _apostarse()
 	t.revisar(juego.cobijo.apoyado and juego.cobijo.tronera == e.tronera, "agachado, el bípode queda en la repisa")
 	var lejos := []

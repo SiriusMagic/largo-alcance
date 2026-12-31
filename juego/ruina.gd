@@ -27,7 +27,9 @@ const EN_EL_VALLE: Array = [
 	[Vector2(407, -668), Vector2(50, -1440), &"doble", ALTA], [Vector2(535, -952), Vector2(50, -1440), &"cuarto", ALTA],
 	# El caserío: lo que queda en pie
 	[Vector2(200, 108), Vector2(150, 250), &"cuarto", ALTA], [Vector2(230, 98), Vector2(222, 300), &"muro", ALTA], [Vector2(252, 116), Vector2(420, 160), &"cuarto", BAJA], [Vector2(206, 142), Vector2(60, 180), &"doble", ALTA],
-	[Vector2(238, 150), Vector2(330, 420), &"torre", ALTA], [Vector2(262, 146), Vector2(400, 60), &"muro", ALTA], [Vector2(184, 124), Vector2(20, 60), &"muro", BAJA], [Vector2(220, 172), Vector2(180, 420), &"muro", ALTA]]
+	[Vector2(238, 150), Vector2(330, 420), &"torre", ALTA], [Vector2(262, 146), Vector2(400, 60), &"muro", ALTA], [Vector2(184, 124), Vector2(20, 60), &"muro", BAJA], [Vector2(220, 172), Vector2(180, 420), &"muro", ALTA],
+	# El duelo: dos puestos en la ladera del oeste, con la otra ladera a dos kilómetros
+	[Vector2(-764, 1298), Vector2(509, 25), &"cuarto", ALTA], [Vector2(-790, 1315), Vector2(509, 25), &"muro", ALTA]]
 const EN_LA_NIEVE: Array = [[Vector2(-340, 316), Vector2(-40, 420), &"cuarto", ALTA], [Vector2(472, 366), Vector2(-40, 420), &"doble", ALTA], [Vector2(-357, 749), Vector2(-40, 420), &"torre", ALTA], [Vector2(394, 758), Vector2(-40, 420), &"cuarto", BAJA]]
 const EN_LA_SELVA: Array = [[Vector2(119, 573), Vector2(-20, 470), &"cuarto", ALTA], [Vector2(134, 446), Vector2(-20, 470), &"doble", ALTA], [Vector2(123, 277), Vector2(-20, 470), &"cuarto", BAJA]]
 const TONOS := {&"valle": Color("cdbfa6"), &"nieve": Color("c3c8cc"), &"selva": Color("a3ab86")}

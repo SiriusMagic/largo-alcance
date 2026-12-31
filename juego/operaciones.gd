@@ -29,6 +29,8 @@ const LISTA := {
 		"texto": "Empiezas en un cuarto en ruinas frente a la aldea, con tu observador. Zarif Kandor sale y entra de las casas, y hay hombres que se le parecen. Compáralos con la foto de la repisa y sostén la mira 2 s en uno: el observador confirma o descarta. Si le das a otro, el buscado corre. Si le das a un civil, la misión falla."},
 	&"finca": {"nombre": "La finca de Quimera", "mapa": &"selva", "clase": &"identificar", "tipo": "Identificar a un hombre", "guardias": true, "pago": 18000, "por_uno": false, "gente": "6 hombres armados, entre civiles", "hora": 540, "cielo": Clima.Cielo.DESPEJADO,
 		"texto": "Amazonas. Empiezas en una loma, con tu observador, a 570 m de la finca de la banda Los Faros. Su jefe, Baltasar Quimera, sale cada 15 a 20 s. Compara con la foto y sostén la mira 2 s en uno: el observador confirma o descarta. Si fallas, la escolta echa humo y él huye en camioneta. Si le das a un civil, la misión falla."},
+	&"duelo": {"nombre": "Contra-francotirador", "clase": &"duelo", "tipo": "Duelo a larga distancia", "guardias": true, "pago": 18000, "por_uno": false, "gente": "1 francotirador", "hora": 990, "cielo": Clima.Cielo.DESPEJADO,
+		"texto": "Un francotirador te espera en la ladera de enfrente, de 1 500 a 2 300 m. No hay marcas: brilla su lente antes de tirar, su tiro levanta polvo y el estampido llega después del golpe, un segundo por cada 600 m. Tu observador solo dice por qué lado. Él se cambia de piedra tras uno o dos tiros. Si te quedas quieto, cada bala te cae más cerca: hay otro muro a tu izquierda."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
@@ -49,6 +51,7 @@ const BAJADAS := {
 	&"protector": [Hospital.LUGAR, Protector.LZ, 99999.0],
 	&"buscado": [Identificar.ALDEA, Identificar.PUESTO_DEL_VALLE, 99999.0],
 	&"finca": [Selva.FINCA, Selva.POSTE, 99999.0],
+	&"duelo": [Duelo.FRENTE, Duelo.PUESTO, 99999.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
@@ -64,6 +67,7 @@ const LUGARES := {
 	&"infiltrar": [32.37, 62.11, "1500 – 2000 m", "A menos de 1500 m paga la mitad. Lleva visión nocturna."],
 	&"caceria": [32.35, 68.55, "600 – 1000 m", "Pastores cerca del campamento. Después, a correr."],
 	&"buscado": [34.62, 65.05, "370 – 600 m", "Sin gorra, barba larga canosa, chaqueta oscura abierta y un escolta."],
+	&"duelo": [34.95, 62.95, "1 500 – 2 300 m", "Destello, polvo, golpe y estampido. No tires dos veces desde el mismo muro."],
 	&"finca": [-9.40, -64.30, "540 – 620 m", "Sin sombrero, perilla canosa, camisa oscura abierta, radio y dos escoltas."],
 	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],
 	&"nieve_puesto": [37.02, 73.35, "300 – 900 m", "Bajo cero. Hay muros en ruinas frente al lago."],
@@ -188,6 +192,8 @@ static func donde_esta_el_alijo(cual: StringName) -> Vector3:
 static func recogida(cual: StringName) -> Vector2:
 	if clase(cual) == &"identificar" and mapa(cual) == &"valle":
 		return Identificar.RECOGIDA_DEL_VALLE
+	if clase(cual) == &"duelo":
+		return Duelo.RECOGIDA
 	return bajada(cual) if clase(cual) == &"caceria" or clase(cual) in Hospital.EN else Recogida.LUGAR
 
 
@@ -197,7 +203,7 @@ static func salida(cual: StringName) -> String:
 		return "sitio donde bajaste"
 	if clase(cual) in Hospital.EN:
 		return "frente del hospital"
-	if clase(cual) == &"identificar":
+	if clase(cual) in [&"identificar", &"duelo"]:
 		return "claro detrás de tu puesto"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
 

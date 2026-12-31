@@ -1393,7 +1393,9 @@ func _mapa_mision(caja: Rect2) -> void:
 				if lejos_r > 100.0 and lejos_r < 950.0:
 					marcas.append([r[0], "Muros en ruinas" if r[0] == Vector2(523, 729) else "", NARANJA])
 		else:
-			marcas.append([Vector2(-190, 120), "Aldea", LED])
+			marcas.append([Vector2(-190, 120), "Aldea", LED] if _c.operacion != &"duelo" else [Duelo.FRENTE, "Por ahí está", LED])
+			if _c.operacion == &"duelo":
+				marcas.append([Duelo.PUESTO, "Tu puesto", NARANJA])
 			if Operaciones.clase(_c.operacion) == &"identificar":
 				marcas.append([Identificar.PUESTO_DEL_VALLE, "Tu puesto", NARANJA])
 		if _c.operacion == &"caceria":
@@ -1407,7 +1409,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
-	if hay and not noche and _c.operacion != &"caceria" and Operaciones.clase(_c.operacion) != &"identificar" and not Operaciones.clase(_c.operacion) in Hospital.EN:
+	if hay and not noche and _c.operacion != &"caceria" and not Operaciones.clase(_c.operacion) in [&"identificar", &"duelo"] and not Operaciones.clase(_c.operacion) in Hospital.EN:
 		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])

@@ -25,8 +25,8 @@ void fragment() {
 	float margen = smoothstep(0.034, 0.040, b.x) * smoothstep(0.026, 0.031, b.y);
 	vec3 c = texture(foto, (u - vec2(0.037, 0.028)) / vec2(0.926, 0.944)).rgb;
 	float g = dot(c, vec3(0.30, 0.59, 0.11));
-	g = clamp((g - 0.02) * 1.55, 0.0, 1.0);
-	g = pow(g, 0.62);
+	g = clamp((g - 0.015) * 1.30, 0.0, 1.0);
+	g = pow(g, 0.66);
 	float ruido = fract(sin(dot(floor(u * vec2(240.0, 320.0)), vec2(12.9898, 78.233))) * 43758.5453);
 	g = g * 0.86 + 0.05 + (ruido - 0.5) * 0.035;
 	// Dos dobleces: por ahí se peló la tinta

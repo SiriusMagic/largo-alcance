@@ -78,6 +78,7 @@ func correr() -> void:
 			"escala", "escala_ayuda": await Veintiocho.new(self).call(parte)
 			"corporal": await Veintinueve.new(self).call(parte)
 			"puesto_valle", "puesto_finca", "buscado_valle", "buscado_finca", "otro_hombre", "un_civil", "huye", "foto", "parecidos": await Treinta.new(self).call(parte)
+			"nidos", "pistas", "te_afina", "duelo": await TreintaYUno.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()

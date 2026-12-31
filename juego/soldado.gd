@@ -207,7 +207,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 			return tela(Color.WHITE, patron, {"escala": 2.2, "hilos": 17.0, "relieve": 1.1}) if t.get(&"mochila", &"") != &"mochila_simple" else tela(Color("5c5a42"), &"", {"hilos": 17.0})
 		&"piel", &"piel_mano":
 			var piel: Color = t.get(&"piel", Color("8a654d"))
-			return _guardar([cual, piel, t.get(&"pelo", Color("2c211a")), t.get(&"barba", true), _es_ala(t), t.get(&"cicatriz", 0)], func() -> Material:
+			return _guardar([cual, piel, t.get(&"pelo", Color("2c211a")), t.get(&"barba", true), _es_ala(t), t.get(&"cicatriz", 0), t.get(&"edad", 0.0)], func() -> Material:
 				var m := ShaderMaterial.new()
 				m.shader = preload("res://juego/piel.gdshader")
 				m.set_shader_parameter("facciones", _textura("piel"))
@@ -215,6 +215,7 @@ static func material(cual: StringName, t: Dictionary) -> Material:
 				m.set_shader_parameter("tono", piel.lightened(0.14))
 				m.set_shader_parameter("pelo", t.get(&"pelo", Color("2c211a")))
 				m.set_shader_parameter("barba", float(t.get(&"barba", true)))
+				m.set_shader_parameter("edad", t.get(&"edad", 0.0) if cual == &"piel" else 0.0)
 				if cual == &"piel" and t.get(&"cicatriz", 0) != 0:
 					m.set_shader_parameter("cicatriz", FiguraVecino.CICATRIZ[t[&"cicatriz"]])
 				m.set_shader_parameter("sombrero", _es_ala(t) if cual == &"piel" else 0.0)
