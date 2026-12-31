@@ -120,6 +120,7 @@ var _entra: Objeto               ## el cargador que va a entrar; nada = de una e
 var _tarda := 2.2
 var _clic_previo := 0
 var _voces := {}
+var voces: Voces
 
 
 func _ready() -> void:
@@ -537,13 +538,23 @@ func abortar() -> void:
 	recogida.juego = self
 	recogida.urgente = true
 	recogida.lugar = claro
-	recogida.llega = tarda_la_urgente()
+	recogida.llega = tarda_la_urgente() * _con_apoyo()
 	add_child(recogida)
 	var hasta := claro - jugador.global_position
 	charlie_bravo("Copiado, cota %s. Llega en %d s, a %d m al %s. Busca el humo verde" % [Hud.miles(hud.cota()), roundi(recogida.llega), roundi(Vector2(hasta.x, hasta.z).length()), Escuadra.rumbo_de(hasta)])
 
 
 ## De 90 a 150 segundos: más con poca señal y con lluvia.
+## Con Gonzalo en la salida, el helicóptero ya espera cerca.
+func _con_apoyo() -> float:
+	return 0.55 if campana.viene(&"apoyo") else 1.0
+
+
+## Con Ramiro en la salida, las armas se ensucian la mitad.
+func _con_armero() -> float:
+	return 0.5 if campana.viene(&"armero") else 1.0
+
+
 func tarda_la_urgente() -> float:
 	return clampf((90.0 + 40.0 * (1.0 - senal / 100.0)) * (1.25 if clima.lluvia != Clima.Lluvia.NADA else 1.0), 90.0, 150.0)
 
@@ -584,8 +595,9 @@ func llamar_helicoptero() -> void:
 		recogida.queue_free()
 	recogida = Recogida.new()
 	recogida.juego = self
+	recogida.llega *= _con_apoyo()
 	add_child(recogida)
-	hud.avisar("Piloto: recibido, dos minutos. Aguanta en el %s" % Operaciones.salida(campana.operacion), Colores.VERDE, 5.0)
+	hud.avisar("Piloto: recibido, %s. Aguanta en el %s" % ["un minuto" if _con_apoyo() < 1.0 else "dos minutos", Operaciones.salida(campana.operacion)], Colores.VERDE, 5.0)
 	var quedan := cargadores_tirados()
 	if quedan.x > 0:
 		charlie_bravo("Te quedan %d cargador%s en el suelo: valen %s" % [quedan.x, "" if quedan.x == 1 else "es", Hud.dolares(quedan.y)])
@@ -929,9 +941,11 @@ func traje() -> Dictionary:
 	t[&"gafas"] = &"arriba" if not inventario.nocturnas.objetos.is_empty() and not inventario.nocturnas.objetos[0].dato("de_mano") else &""
 	if campana.personaje != &"francotirador":
 		var suya: Dictionary = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return c.id == campana.personaje)[0].cara
-		for que: StringName in [&"piel", &"pelo", &"barba"]:
+		for que: StringName in [&"piel", &"pelo", &"barba", &"rostro", &"lentes"]:
 			if suya.has(que):
 				t[que] = suya[que]
+		if t.get(&"cabeza", &"") == &"" and suya.cabeza in [&"coleta", &"rizos"]:
+			t[&"cabeza"] = suya.cabeza
 		t[&"rol"] = campana.personaje
 	var primera: Objeto = inventario.cargado(&"rifle")
 	t[&"arma"] = primera.acabado if primera != null and primera.acabado != &"" else &"fabrica"
@@ -975,8 +989,11 @@ func _medir_ropa() -> void:
 		se_ve *= 0.96
 	if Inventario.en_ranura(inventario.cabeza) == &"boonie":
 		se_ve *= 0.94
-	jugador.se_nota = se_ve / 0.96
-	vida.ropa_frio = ropa.frio() * (1.0 if not inventario.cara.objetos.is_empty() else 1.06)
+	jugador.se_nota = se_ve / 0.96 * (0.88 if campana.personaje == &"intel" else 1.0)
+	vida.ropa_frio = ropa.frio() * (1.0 if not inventario.cara.objetos.is_empty() else 1.06) * (0.5 if campana.personaje == &"temporada" else (0.67 if campana.viene(&"temporada") else 1.0))
+	vida.gasto = 0.67 if campana.personaje == &"temporada" else 1.0
+	vida.sangrado = 0.6 if campana.personaje == &"medico" else 1.0
+	vida.rinde = 1.5 if campana.personaje == &"medico" else 1.0
 	vida.ropa_moja = ropa.moja()
 	vida.ropa_ruido = ropa.ruido()
 	jugador.agarre = ropa.agarre()
@@ -1339,7 +1356,7 @@ func _physics_process(delta: float) -> void:
 	jugador.delata = exposicion.delata()
 	jugador.tope_oculto = exposicion.tope()
 	jugador.delata *= _hojarasca() * _brillo_del_lente() * _brillo_de_vainas()
-	jugador.delata *= clima.vista() * (1.3 if energia.destello > 0.6 else 1.0)
+	jugador.delata *= pow(clima.vista(), 1.5 if campana.personaje == &"meteorologo" else 1.0) * (1.3 if energia.destello > 0.6 else 1.0)
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
 	if linterna_puesta:
@@ -1360,13 +1377,14 @@ func _physics_process(delta: float) -> void:
 	var puerta := casa_a_la_mano()
 	hud.puerta = &"" if puerta == null else (&"CERRAR" if puerta.abierta else &"ABRIR")
 	vista_mira.ensuciar(delta)
+	jugador.en_mano.acercar_ocular(vista_mira.a_que_distancia())
 	vainas.avanzar(delta)
 	_cuidar_cerrojo(delta)
 	_revisar(delta)
 	_avanzar_pase(delta)
 	_avanzar_uso(delta)
 	_cuidar_la_cama(delta)
-	inventario.de_mas = 10.0 if vida.fuerza > 0.0 else 0.0
+	inventario.de_mas = (10.0 if vida.fuerza > 0.0 else 0.0) + (12.0 if campana.personaje == &"intendente" else 0.0)
 	hud.bulto_cerca = inventario.bulto_cerca(jugador.global_position)
 	hud.revisando = revisado / TARDA_REVISAR if revisando != null else -1.0
 	recarga = maxf(0.0, recarga - delta)
@@ -1403,7 +1421,7 @@ func _physics_process(delta: float) -> void:
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
 	hud.salida = paso_de_salida()
-	if en_escena() or jugador.con_lente():
+	if en_escena() or jugador.vista == Jugador.Vista.TELEMETRO:
 		hud.canal = false
 		hud.ordenes = false
 		hud.energia_abierta = false
@@ -1453,7 +1471,14 @@ func _pasar_el_tiempo(delta: float) -> void:
 	if en_base:
 		clima.tiempo += delta
 		return
-	if clima.avanzar(delta):
+	var sabia := clima.avisado
+	var cambio := clima.avanzar(delta)
+	if clima.avisado and not sabia and campana.viene(&"meteorologo"):
+		if is_instance_valid(escuadra) and escuadra.activo(&"meteorologo") != null:
+			escuadra.aviso_del_tiempo(clima.viene)
+		elif campana.personaje == &"meteorologo":
+			hud.avisar("En dos minutos: %s" % (Clima.NOMBRE[clima.viene] as String).to_lower(), Hud.LETRA, 5.0)
+	if cambio:
 		poner_lluvia(clima.lluvia)
 		hud.avisar({Clima.Cielo.DESPEJADO: "El cielo se despeja", Clima.Cielo.NUBLADO: "Se nubla", Clima.Cielo.LLUVIA: "Empieza a llover: tapa tus pasos", Clima.Cielo.TORMENTA: "Viene una tormenta: verán menos, pero enfría", Clima.Cielo.NIEBLA: "Baja la niebla: verán la mitad de lejos", Clima.Cielo.ARENA: "Tormenta de arena: cúbrete la cara",
 			Clima.Cielo.NEVADA: "Empieza a nevar: verán menos y tus huellas se borran antes", Clima.Cielo.VENTISCA: "Viene una ventisca: ponte a cubierto o extiende la manta"}[clima.cielo], Hud.LETRA, 5.0)
@@ -2301,6 +2326,8 @@ func empezar_a_recargar(con: Objeto = null, apuro := false) -> void:
 		hud.avisar("De apuro: el cargador cae al suelo", Hud.AMBAR, 2.0)
 	if not de_mira():
 		jugador.apuntando = false
+	if campana.personaje == &"armero":
+		_tarda *= 0.85
 	recargando = _tarda * vida.torpeza()
 	sonar((&"recarga_corta" if arma == &"pistola" else (&"recarga" if de_mira() else &"recarga_fusil")) if _entra != null else (&"recarga_escopeta" if Armeria.clase(puesta.id) == &"escopeta" else &"clic"), -6.0)
 
@@ -2424,6 +2451,9 @@ func _se_ve(b: Blanco) -> bool:
 	return not visto.is_empty() and visto.collider.has_meta(&"blanco")
 
 
+const BAJAN_LA_MIRA: Array[StringName] = [&"mochila", &"minimapa", &"menu", &"menu_2", &"ver_chaleco", &"ver_cargadores", &"ver_granadas", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama",
+	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"trato", &"atender", &"abordar", &"placas"]
+
 func _al_tocar(id: StringName) -> void:
 	if String(id).begins_with("rueda_"):
 		Ruedas.elegir(self, StringName(String(id).get_slice(":", 0).trim_prefix("rueda_")), StringName(String(id).get_slice(":", 1)))
@@ -2443,6 +2473,9 @@ func _al_tocar(id: StringName) -> void:
 		escuadra.ordenar(id)
 		jugador.en_mano.senalar(id)
 		return
+	# Con el rifle en la cara todos los botones siguen ahí. Lo que pide las manos o los ojos primero baja la mira, como con la carabina
+	if id in BAJAN_LA_MIRA and jugador.vista == Jugador.Vista.MIRA:
+		_cambiar_vista(Jugador.Vista.VALLE)
 	# Apuntar, acostarse o disparar corta la carrera
 	if id in [&"mira", &"telemetro", &"acostarse", &"agacharse", &"mochila", &"menu", &"menu_2", &"registrar"]:
 		hud.carrera = false
@@ -2665,9 +2698,6 @@ func _al_tocar(id: StringName) -> void:
 			_se_para = jugador.postura == Jugador.Postura.ACOSTADO
 			if not _se_para:
 				jugador.postura = Jugador.Postura.ACOSTADO
-		&"ayuda":
-			hud.ayuda = not hud.ayuda
-			sonar(&"clic", -10.0)
 		&"menos", &"mas":
 			var antes := jugador.aumento
 			var tope := (Jugador.AUMENTOS[jugador.vista] as Array).size()
@@ -3113,11 +3143,13 @@ func _cambiar_vista(vista: Jugador.Vista) -> void:
 	if vista == Jugador.Vista.VALLE:
 		_fija = false
 	jugador.apuntando = false
+	var antes := jugador.vista
 	jugador.cambiar_vista(vista)
 	mundo.ver_detalle_lejano(jugador.con_lente())
 	# El dedo que abrió la mira la sigue sosteniendo
-	var siguen: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"aire"]
-	hud.soltar_todo(siguen if vista == Jugador.Vista.MIRA else ([] as Array[StringName]))
+	var siguen: Array[StringName] = [&"mira", &"fuego", &"fuego_izq", &"aire", &"palanca", &"vista"]
+	# Entre el valle y la mira los botones no se mueven: quien camina o gira sigue sin levantar el dedo
+	hud.soltar_todo(siguen if vista != Jugador.Vista.TELEMETRO and antes != Jugador.Vista.TELEMETRO else ([] as Array[StringName]))
 
 
 # --- Telémetro ------------------------------------------------------------
@@ -3277,8 +3309,8 @@ func disparar(con_toque := true) -> void:
 	disparos += 1
 	exposicion.disparaste()
 	# El rifle se ensucia: con el cerrojo seco se acciona más lento, y con el cañón sucio a veces se traba
-	campana.canon = maxf(0.0, campana.canon - 1.0)
-	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6))
+	campana.canon = maxf(0.0, campana.canon - _con_armero())
+	campana.cerrojo = maxf(0.0, campana.cerrojo - (0.9 if clima.lluvia != Clima.Lluvia.NADA else 0.6) * _con_armero())
 	var con_supresor := inventario.puesto.boca != &""
 	if con_supresor:
 		campana.supresor = minf(100.0, campana.supresor + 0.3)
@@ -3466,6 +3498,8 @@ func usar_filo() -> void:
 func empunar(cual: StringName) -> void:
 	if cual == arma:
 		return
+	if jugador.vista == Jugador.Vista.MIRA:
+		_cambiar_vista(Jugador.Vista.VALLE)      # la mira es de la que sueltas
 	if arma != &"manos":
 		_ultima = arma
 	arma = cual
@@ -3524,8 +3558,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var tipo: StringName = puesta.tiros.pop_back()
 	disparos += 1
 	_ciclo = datos.cada
-	puesta.canon = maxf(0.0, puesta.canon - 0.35)
-	puesta.cerrojo = maxf(0.0, puesta.cerrojo - (0.35 if clima.lluvia != Clima.Lluvia.NADA else 0.22))
+	puesta.canon = maxf(0.0, puesta.canon - 0.35 * _con_armero())
+	puesta.cerrojo = maxf(0.0, puesta.cerrojo - (0.35 if clima.lluvia != Clima.Lluvia.NADA else 0.22) * _con_armero())
 	if puesta.canon < 30.0 and randf() < 0.06:
 		_ciclo += 1.5
 		hud.avisar("Se trabó: está sucia, límpiala en la base", Hud.AMBAR, 2.5)
@@ -3563,7 +3597,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var perdigones := 8 if tipo == &"perdigon" else 1
 	var unica := tipo == &"posta"
 	var alcance: float = 90.0 if unica else datos.alcance
-	var golpes := {}              # guardia -> [cuántos, a la cabeza, metros]
+	var golpes := {}              # guardia -> [cuántos, dónde, metros]
 	var cruzo := 0
 	var suelo: Array = []
 	for i in perdigones:
@@ -3577,9 +3611,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 		golpe.muro = tiro.muro
 		if golpe.collider.has_meta(&"guardia"):
 			var g := golpe.collider.get_meta(&"guardia") as Guardia
-			var alto: float = golpe.position.y - g.global_position.y
-			var suyo: Array = golpes.get(g, [0.0, false, 0])
-			golpes[g] = [suyo[0] + tiro.parte, suyo[1] or (perdigones == 1 and alto > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)), roundi(golpe.position.distance_to(boca))]
+			var suyo: Array = golpes.get(g, [0.0, &"torso" if perdigones > 1 else g.zona_de(golpe.position, va), 0])
+			golpes[g] = [suyo[0] + tiro.parte, suyo[1], roundi(golpe.position.distance_to(boca))]
 		else:
 			suelo.append(golpe)
 	for g: Guardia in golpes:
@@ -3632,17 +3665,26 @@ func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int
 		hud.avisar("Le diste al motor: falta otro tiro" if al_motor else "Le diste a la camioneta: el motor está adelante", Hud.AMBAR, 4.0)
 
 
-func _golpear_guardia(g: Guardia, fuerza: float, a_la_cabeza: bool, metros: int, perfora: bool) -> void:
+func _golpear_guardia(g: Guardia, fuerza: float, zona: StringName, metros: int, perfora: bool) -> void:
 	impactos += 1
-	var tenia_placa := g.placa
-	if g.recibir_bala(perfora, fuerza, a_la_cabeza):
+	var r := g.recibir_bala(zona, fuerza * 100.0, false, perfora)
+	if r.cayo:
 		_a_mi_cuaderno(metros, inventario.cargado(arma).id if inventario.cargado(arma) != null else &"", Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
+		hud.dio(Hud.Dio.CAYO)
 		hud.avisar("Talibán abatido a %d m" % metros, Colores.VERDE, 3.0)
 		return
-	var paro := tenia_placa and not g.placa
-	sonar(&"roce" if paro else &"golpe", -10.0)
-	hud.avisar("Su placa paró el tiro" if paro else "Le diste a %d m" % metros, Hud.AMBAR, 1.6)
+	_quedo_en_pie(g, r, metros)
 	g.alertar(jugador.global_position, true)
+
+
+## Le diste y sigue en pie: dónde le pegó, o que lo paró su placa.
+func _quedo_en_pie(g: Guardia, r: Dictionary, metros: int, por := "") -> void:
+	hud.dio(Hud.Dio.PLACA if r.placa else Hud.Dio.HERIDO)
+	sonar(&"roce" if r.placa else &"golpe", -10.0)
+	var dice := "Su placa paró la bala, a %s m" if r.placa else "Herido %s%s, a %%s m" % [Guardia.DONDE[r.zona], por]
+	hud.avisar(dice % Hud.miles(metros), Hud.AMBAR, 1.8)
+	if not r.placa and g.global_position.distance_to(jugador.global_position) < 160.0:
+		voces.grito(g)
 
 
 ## Hacia dónde sale la bala: la línea de la mira, más la elevación y la deriva.
@@ -3701,11 +3743,14 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 	if contra.has_meta(&"guardia"):
 		var g := contra.get_meta(&"guardia") as Guardia
 		impactos += 1
-		if not g.recibir_bala(Objeto.BALAS[bala.tipo].get("perfora", false), 1.0 if bala.cruzo == 0 else bala.parte, punto.y - g.global_position.y > (1.48 if g.centro().y - g.global_position.y > 0.9 else 1.0)):
-			sonar(&"roce", -10.0)
-			hud.avisar(("Su placa paró la bala a %s m" if bala.cruzo == 0 else "Le diste a través de la pared, a %s m: sigue en pie") % Hud.miles(metros), Hud.AMBAR, 4.0)
+		# Entera, del torso hacia arriba tumba de un tiro. Si antes cruzó una pared, llega con menos
+		var entera := bala.cruzo == 0 or bala.parte > 0.75
+		var r := g.recibir_bala(g.zona_de(punto, punto - bala.origen), 62.0 * (1.0 if bala.cruzo == 0 else bala.parte * 1.5), entera, Objeto.BALAS[bala.tipo].get("perfora", false))
+		if not r.cayo:
+			_quedo_en_pie(g, r, metros, "" if bala.cruzo == 0 else " a través de la pared")
 			g.alertar(bala.origen, true)
 			return
+		hud.dio(Hud.Dio.CAYO)
 		mejor_tiro = maxi(mejor_tiro, metros)
 		_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 		if g == patrullas.jefe:
@@ -3944,5 +3989,5 @@ func _guia() -> String:
 	if hud.distancia <= 0.0:
 		return "1. Mide la placa: toca TELÉMETRO y luego MEDIR"
 	if absf(torreta - hud.correccion_ideal) > 0.35:
-		return "2. Busca %s m en la tarjeta y pon ese número en elevación" % Hud.miles(roundi(hud.distancia))
+		return "2. Para %s m, pon la elevación en %s" % [Hud.miles(roundi(hud.distancia)), Hud.decimal(hud.correccion_ideal)]
 	return "3. Cruz sobre la placa y FUEGO"

@@ -95,3 +95,28 @@ static func bola(rx: float, ry: float, rz: float) -> ArrayMesh:
 		var a := lerpf(-1.45, 1.45, i / 6.0)
 		anillos.append([sin(a) * ry, cos(a) * rx, cos(a) * rz])
 	return tubo(anillos, 2.0, 12)
+
+
+## Tela abierta por delante, para pelo y capuchas. Cada fila es [altura, medio ancho, medio fondo, corrido z, abertura]:
+## la abertura va del frente a cada borde, en radianes. Se ve por dentro y por fuera.
+static func abierto(filas: Array, lados := 22) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rejilla: Array[PackedVector3Array] = []
+	for f: Array in filas:
+		var fila := PackedVector3Array()
+		for i in lados + 1:
+			var a := lerpf(f[4], TAU - (f[4] as float), i / float(lados))
+			fila.append(Vector3(sin(a) * f[1], f[0], -cos(a) * f[2] + f[3]))
+		rejilla.append(fila)
+	for cara: int in [0, 1]:
+		st.set_smooth_group(cara)
+		for k in rejilla.size() - 1:
+			for i in lados:
+				var tri: Array[Vector3] = [rejilla[k][i], rejilla[k + 1][i], rejilla[k][i + 1], rejilla[k][i + 1], rejilla[k + 1][i], rejilla[k + 1][i + 1]]
+				if cara == 1:
+					tri.reverse()
+				for p in tri:
+					st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()

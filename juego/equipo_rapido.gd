@@ -51,10 +51,10 @@ static func datos_de(cual: StringName) -> Array:
 	return RANURAS[0]
 
 
-func contenedores_de(cual: StringName) -> Array[Contenedor]:
+func contenedores_de(cual: StringName, inv: Inventario = juego.inventario) -> Array[Contenedor]:
 	var lista_c: Array[Contenedor] = []
 	for n: StringName in datos_de(cual)[2]:
-		lista_c.append(juego.inventario.get(n))
+		lista_c.append(inv.get(n))
 	return lista_c
 
 
@@ -162,138 +162,308 @@ func _mover_panel(delta: float) -> void:
 ## Lo pone donde va. Las placas llenan primero el lado vacío, y si no, el más gastado.
 ## `cual`: en qué ranura, si entra en más de una. Sin decirlo, la suya de siempre.
 func equipar(o: Objeto, cual := &"") -> bool:
+	if o.dato("ranura") == &"placa" and not juego.inventario.frente.sostiene():
+		avisar("Primero ponte un chaleco que lleve placas" if juego.inventario.torso.objetos.is_empty() else "Este chaleco no lleva placas", AMBAR)
+		return false
+	if _poner(_c, o, cual):
+		if o.es_arma():
+			Dotacion.cargar(juego.inventario, o)
+		vestir()
+		_c.guardar()
+		return true
+	if o.dato("ranura") != null:
+		avisar(_estorban() if juego.inventario.faltan > 0 else SIN_SITIO, LED)
+	return false
+
+
+## Lo mismo, sin avisar ni guardar, en la partida que se diga: también sirve para probar en una copia.
+func _poner(c: Campana, o: Objeto, cual := &"") -> bool:
 	for r: Array in RANURAS:
-		var suyos := contenedores_de(r[0])
-		if not (suyos[0].es_para(o.dato("ranura")) if cual == r[0] else (suyos[0].ranura == o.dato("ranura") and (cual == &"" or not contenedores_de(cual)[0].es_para(o.dato("ranura"))))):
+		var suyos := contenedores_de(r[0], c.inventario)
+		if not (suyos[0].es_para(o.dato("ranura")) if cual == r[0] else (suyos[0].ranura == o.dato("ranura") and (cual == &"" or not contenedores_de(cual, c.inventario)[0].es_para(o.dato("ranura"))))):
 			continue
 		var en := suyos[0]
-		for c in suyos:
-			if c.objetos.is_empty():
-				en = c
+		for d in suyos:
+			if d.objetos.is_empty():
+				en = d
 				break
-			elif not en.objetos.is_empty() and c.objetos[0].estado * (c.objetos[0].dato("protege", 1.0) as float) < en.objetos[0].estado * (en.objetos[0].dato("protege", 1.0) as float):
-				en = c
-		if juego.inventario.cambiar_pieza(o, en):
-			vestir()
-			_c.guardar()
-			return true
-		avisar(_estorban() if juego.inventario.faltan > 0 else SIN_SITIO, LED)
-		return false
+			elif not en.objetos.is_empty() and d.objetos[0].estado * (d.objetos[0].dato("protege", 1.0) as float) < en.objetos[0].estado * (en.objetos[0].dato("protege", 1.0) as float):
+				en = d
+		return c.inventario.cambiar_pieza(o, en)
 	return false
 
 
 ## Una cosa suelta del depósito a la mochila.
-func llevar(id: StringName) -> bool:
-	for o in _c.deposito.objetos:
+func llevar(id: StringName, c: Campana = _c) -> bool:
+	for o in c.deposito.objetos:
 		if o.id == id:
-			var pasan := juego.inventario.pasar(o, null, mini(o.cantidad, 2) if o.dato("max") > 1 else 1)
-			if pasan > 0:
-				_c.guardar()
-			return pasan > 0
+			return c.inventario.pasar(o, null, mini(o.cantidad, 2) if o.dato("max") > 1 else 1) > 0
 	return false
 
 
 ## Sin estas ranuras se sale igual de bien: no se compran solas.
 const SOBRAN: Array[StringName] = [&"auricular", &"mascara", &"nocturna", &"clip", &"laser", &"ghillie", &"panel", &"cuchillo", &"pistola"]
 var _otra_vez := []                   ## lo que se pide confirmar con un segundo toque: [qué, objeto]
-var _por_comprar: Array = []          ## lo que le faltó al último Equipar rápido: [[id, cuántos]]
-
 
 
 ## Pone de una vez lo que conviene en ese mapa, con lo que ya tienes, y mete comida, agua, medicinas y cargadores llenos sin pasar del
-## peso. Las armas solo si falta una. Lo que no hay se compra con otro toque.
-func equipar_lo_que_conviene(mapa := Operaciones.mapa(_c.operacion)) -> void:
-	if _otra_vez == [&"dotacion", mapa] and not _por_comprar.is_empty():
-		var vale: int = Dotacion.cuesta(_c, _por_comprar)
-		if not Dotacion.comprar(_c, _por_comprar):
-			avisar("No alcanza el presupuesto o no hay sitio en el depósito", LED)
-			return
-		_por_comprar = []
-		_otra_vez = []
-		equipar_lo_que_conviene(mapa)
-		if _por_comprar.is_empty():
-			avisar("Comprado por %s y equipado" % dolares(vale), VERDE)
-		return
+## peso. Las armas solo si falta una. {puestas, falta: textos, por_comprar: [[id, cuántos]], sin_sitio}
+func _poner_lo_que_conviene(c: Campana, mapa: StringName) -> Dictionary:
 	var puestas := 0
 	var falta: Array[String] = []
-	_por_comprar = []
-	for r: Array in RANURAS:
+	var por_comprar: Array = []
+	# El chaleco va antes que las placas: son de él
+	var orden := RANURAS.filter(func(r: Array) -> bool: return r[0] == &"pecho") + RANURAS.filter(func(r: Array) -> bool: return r[0] != &"pecho")
+	for r: Array in orden:
 		var ids := conviene(r[0], mapa)
-		var suyos := contenedores_de(r[0])
-		var trae: Array = suyos.map(func(c: Contenedor) -> StringName: return Inventario.en_ranura(c))
+		var suyos := contenedores_de(r[0], c.inventario)
+		var trae: Array = suyos.map(func(d: Contenedor) -> StringName: return Inventario.en_ranura(d))
 		var de_ranura := ids.filter(func(id: StringName) -> bool: return suyos[0].es_para(Objeto.CATALOGO[id].get("ranura")))
 		var vacia := trae.has(&"")
+		if r[0] == &"armadura" and not suyos[0].sostiene():
+			# Con una pechera no hay placas que pedir; sin chaleco, van con el que se compre
+			if c.inventario.torso.objetos.is_empty():
+				var guardadas := c.deposito.todo().filter(func(o: Objeto) -> bool: return o.dato("ranura") == &"placa").size()
+				if guardadas < 2:
+					por_comprar.append([de_ranura.back(), 2 - guardadas])
+			continue
 		if vacia or (not r[0] in [&"primaria", &"trasera", &"pistola", &"armadura"] and not trae.any(func(id: StringName) -> bool: return id in de_ranura)):
 			for vez in (trae.count(&"") if r[0] == &"armadura" else 1):
 				var hubo := false
 				for id: StringName in de_ranura:
-					for o in _c.deposito.objetos.duplicate():
-						if not hubo and o.id == id and equipar(o, r[0]):
+					for o in c.deposito.objetos.duplicate():
+						if not hubo and o.id == id and _poner(c, o, r[0]):
 							hubo = true
 							puestas += 1
 				if not hubo and vacia and r[0] in [&"primaria", &"trasera"]:
 					# Cualquier arma larga guardada vale antes que ir con una sola; mejor la que tenga estrella
-					var otras := _c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.es_arma() and o.dato("ranura") in [&"principal", &"larga"])
+					var otras := c.deposito.objetos.filter(func(o: Objeto) -> bool: return o.es_arma() and o.dato("ranura") in [&"principal", &"larga"])
 					otras.sort_custom(func(a: Objeto, b: Objeto) -> bool: return (a.id in _c.favoritos or a.id in _c.vitrina) and not (b.id in _c.favoritos or b.id in _c.vitrina))
-					if not otras.is_empty() and equipar(otras[0], r[0]):
+					if not otras.is_empty() and _poner(c, otras[0], r[0]):
 						hubo = true
 						puestas += 1
 				if not hubo and vacia:
-					falta.append((r[1] as String).to_lower())
+					if not r[0] in SOBRAN:
+						falta.append((r[1] as String).to_lower())
 					if not r[0] in SOBRAN and not de_ranura.is_empty():
-						_por_comprar.append([de_ranura.back(), 1])
+						por_comprar.append([de_ranura.back(), 1])
 		for id: StringName in ids:
-			if not id in de_ranura and juego.inventario.cuantos(id) == 0:
-				if llevar(id):
+			if not id in de_ranura and c.inventario.cuantos(id) == 0:
+				if llevar(id, c):
 					puestas += 1
 				else:
 					falta.append((Objeto.CATALOGO[id].nombre as String).to_lower())
-	var trae_mas := Dotacion.surtir(_c, mapa)
-	puestas += trae_mas.puestas
-	_por_comprar.append_array(trae_mas.faltan)
+	var trae_mas := Dotacion.surtir(c, mapa)
+	por_comprar.append_array(trae_mas.faltan)
+	return {"puestas": puestas + (trae_mas.puestas as int), "falta": falta, "por_comprar": por_comprar, "sin_sitio": trae_mas.sin_sitio}
+
+
+## Lo que faltaría, sin tocar nada: se prueba en una copia de la partida.
+func _que_faltaria(mapa: StringName) -> Array:
+	var copia := Campana.de_texto(_c.a_texto())
+	copia.inventario.almacen = copia.deposito
+	copia.presupuesto = 9999999
+	var todo: Array = []
+	# Lo comprado puede pedir algo más: un arma nueva, sus cargadores
+	for vez in 3:
+		var mas: Array = _poner_lo_que_conviene(copia, mapa).por_comprar
+		if mas.is_empty():
+			break
+		todo.append_array(mas)
+		if not Dotacion.comprar(copia, mas):
+			break
+	return todo
+
+
+func equipar_lo_que_conviene(mapa := Operaciones.mapa(_c.operacion)) -> void:
+	revisar_faltas("Lo recomendado", _que_faltaria(mapa), [], func() -> void: _equipar_recomendado(mapa))
+
+
+func _equipar_recomendado(mapa: StringName) -> void:
+	var r := _poner_lo_que_conviene(_c, mapa)
+	vestir()
 	_c.guardar()
-	if not _por_comprar.is_empty():
-		_otra_vez = [&"dotacion", mapa]
-		avisar("Te falta: %s. Toca otra vez para comprarlo por %s" % [Dotacion.nombrar(_por_comprar), dolares(Dotacion.cuesta(_c, _por_comprar))], AMBAR)
-		return
-	if trae_mas.sin_sitio:
+	if r.sin_sitio:
 		avisar("Equipado hasta donde aguanta tu mochila: %s de %s kg" % [decimal(juego.inventario.kilos()), decimal(juego.inventario.limite())], AMBAR)
 		return
-	var texto := "Ya llevas lo recomendado" if puestas == 0 else "Equipado: %d cosa%s" % [puestas, "" if puestas == 1 else "s"]
-	if puestas == 0 and not falta.is_empty():
-		texto = "No tienes: %s" % ", ".join(falta.slice(0, 3))
-	elif not falta.is_empty():
-		texto += " • Te falta: %s" % ", ".join(falta.slice(0, 2))
-	avisar(texto, VERDE if falta.is_empty() else AMBAR)
+	var texto := "Ya llevas lo recomendado" if r.puestas == 0 else "Equipado: %d cosa%s" % [r.puestas, "" if r.puestas == 1 else "s"]
+	if r.puestas == 0 and not r.falta.is_empty():
+		texto = "No tienes: %s" % ", ".join(r.falta.slice(0, 3))
+	elif not r.falta.is_empty():
+		texto += " • Te falta: %s" % ", ".join(r.falta.slice(0, 2))
+	avisar(texto, VERDE if r.falta.is_empty() else AMBAR)
 
 
 ## El paquete que ya viene hecho para la nieve: manta y ropa térmicas, telémetro, comida y agua, además de lo recomendado.
 func equipar_nieve() -> void:
 	# Los patrones se guardan en el ropero con otro nombre
-	var faltan := Dotacion.ROPA_NIEVE.keys().map(func(r: StringName) -> StringName: return StringName("patron_" + Dotacion.ROPA_NIEVE[r]) if r == &"patron" else Dotacion.ROPA_NIEVE[r]).filter(func(id: StringName) -> bool: return not _c.vestuario.es_mia(id))
-	var vale: int = faltan.reduce(func(n: int, id: StringName) -> int: return n + Vestuario.precio(id), 0)
-	if vale > 0 and _otra_vez != [&"ropa_nieve"]:
-		_otra_vez = [&"ropa_nieve"]
-		avisar("La ropa térmica cuesta %s: toca otra vez para comprarla y ponértela" % dolares(vale), AMBAR)
-		return
-	for id: StringName in faltan:
-		if not _c.comprar_ropa(id):
-			avisar("No alcanza el presupuesto para la ropa", LED)
-			return
-	for ranura: StringName in Dotacion.ROPA_NIEVE:
-		_c.vestuario.puesto[ranura] = Dotacion.ROPA_NIEVE[ranura]
-	vestir()
-	equipar_lo_que_conviene(&"nieve")
+	var ropa := Dotacion.ROPA_NIEVE.keys().map(func(r: StringName) -> StringName: return StringName("patron_" + Dotacion.ROPA_NIEVE[r]) if r == &"patron" else Dotacion.ROPA_NIEVE[r]).filter(func(id: StringName) -> bool: return not _c.vestuario.es_mia(id))
+	revisar_faltas("Nieve", _que_faltaria(&"nieve"), ropa, func() -> void:
+		for ranura: StringName in Dotacion.ROPA_NIEVE:
+			var id: StringName = Dotacion.ROPA_NIEVE[ranura]
+			if _c.vestuario.es_mia(StringName("patron_" + id) if ranura == &"patron" else id):
+				_c.vestuario.puesto[ranura] = id
+		vestir()
+		_equipar_recomendado(&"nieve"))
 
 
 func equipar_lo_anterior() -> void:
 	if _c.anterior.is_empty():
 		avisar("Todavía no has salido: no hay configuración anterior", AMBAR)
 		return
-	var faltan := _c.equipar_kit(_c.anterior)
-	vestir()
+	revisar_faltas("Lo anterior", _c.falta(_c.anterior), [], func() -> void:
+		var faltan := _c.equipar_kit(_c.anterior)
+		vestir()
+		_c.guardar()
+		avisar("Vas igual que la última vez" if faltan.is_empty() else "Igual que la última vez, sin %d cosa%s" % [faltan.size(), "" if faltan.size() == 1 else "s"], VERDE if faltan.is_empty() else AMBAR))
+
+
+# --- Lo que falta, antes de equipar ------------------------------------------------------------
+
+var _paquete := {}                    ## {nombre, filas, total, alcanza, hace}: lo que enseña la pantalla de faltas
+
+## Si no falta nada, equipa de una vez. Si falta, enseña la lista antes de tocar nada.
+func revisar_faltas(nombre: String, faltan: Array, ropa: Array, hace: Callable) -> void:
+	if faltan.is_empty() and ropa.is_empty():
+		hace.call()
+		return
+	_paquete = {"nombre": nombre, "faltan": faltan, "ropa": ropa, "hace": hace}
+	_contar_faltas()
+	corrido[&"faltas"] = 0.0
+	modal = &"faltas"
+
+
+## Precio de cada cosa y hasta dónde alcanza el dinero, en el orden de la lista.
+func _contar_faltas() -> void:
+	var filas: Array = []
+	var juntas := {}
+	for f: Array in _paquete.faltan:
+		juntas[f[0]] = juntas.get(f[0], 0) + f[1]
+	for id: StringName in _paquete.ropa:
+		filas.append({"id": id, "ropa": true, "n": 1, "nombre": Vestuario.nombre_de(id), "vale": Vestuario.precio(id), "se_vende": true})
+	for id: StringName in juntas:
+		var hay: bool = Campana.PRECIO.has(id)
+		var lotes := ceili(float(juntas[id]) / Campana.lote(id))
+		filas.append({"id": id, "ropa": false, "n": juntas[id], "lotes": lotes, "nombre": Objeto.CATALOGO[id].nombre, "vale": lotes * _c.precio(id) if hay else 0, "se_vende": hay})
+	var queda := _c.presupuesto
+	var total := 0
+	for f: Dictionary in filas:
+		total += f.vale
+		f["alcanza"] = f.se_vende and queda >= f.vale
+		if f.alcanza:
+			queda -= f.vale
+	_paquete["filas"] = filas
+	_paquete["total"] = total
+	_paquete["se_puede"] = _c.presupuesto - queda
+
+
+func _pantalla_faltas(marco: Rect2) -> void:
+	var x := marco.position.x + 36
+	var ancho := marco.size.x - 72
+	var filas: Array = _paquete.filas
+	var y := marco.position.y + 112
+	_texto_en("Falta%s %d cosa%s. ¿La%s compras o sigues sin eso?" % ["" if filas.size() == 1 else "n", filas.size(), "" if filas.size() == 1 else "s", "" if filas.size() == 1 else "s"], Vector2(x, y), 27, LETRA)
+	var dentro := Rect2(x, y + 30, ancho, marco.end.y - 112 - 74 - y - 30)
+	var alto := 74.0
+	var sube := lista(&"faltas", dentro, filas.size() * alto)
+	for i in filas.size():
+		var f: Dictionary = filas[i]
+		var caja := Rect2(x, dentro.position.y + i * alto - sube, ancho - 10, alto - 8)
+		if caja.position.y < dentro.position.y - alto * 0.5 or caja.end.y > dentro.end.y + alto * 0.5:
+			continue
+		draw_style_box(_borde(Color(0.10, 0.12, 0.135, 1), LINEA if f.alcanza else Color(LED, 0.6), 1, 4), caja)
+		var foto := Rect2(caja.position + Vector2(8, 5), Vector2(92, caja.size.y - 10))
+		if f.ropa:
+			icono("chaleco", foto.get_center(), 22)
+		else:
+			_foto_en(f.id, foto)
+		_texto_max_izq("%s%s" % [f.nombre, "  ×%d" % f.n if f.n > 1 else ""], Vector2(caja.position.x + 114, caja.get_center().y), 26, LETRA, ancho * 0.56 - 114)
+		var dice := "No se vende" if not f.se_vende else ("" if f.alcanza else "No te alcanza")
+		if dice != "":
+			_texto_der(dice, Vector2(caja.end.x - 190, caja.get_center().y), 23, LED)
+		elif not f.ropa and f.lotes * Campana.lote(f.id) > f.n:
+			_texto_der("vienen %d" % (f.lotes * Campana.lote(f.id)), Vector2(caja.end.x - 190, caja.get_center().y), 21, APAGADO)
+		_texto_der(dolares(f.vale) if f.se_vende else "—", Vector2(caja.end.x - 18, caja.get_center().y), 27, LETRA if f.alcanza else APAGADO)
+	var liso := Color(0.075, 0.09, 0.105, 1)
+	draw_rect(Rect2(x - 4, dentro.position.y - alto * 0.5, ancho + 8, alto * 0.5 - 1), liso)
+	draw_rect(Rect2(x - 4, dentro.end.y + 1, ancho + 8, alto * 0.5), liso)
+	_texto_en("Falta%s %d cosa%s. ¿La%s compras o sigues sin eso?" % ["" if filas.size() == 1 else "n", filas.size(), "" if filas.size() == 1 else "s", "" if filas.size() == 1 else "s"], Vector2(x, y), 27, LETRA)
+	var py := marco.end.y - 112 - 40
+	Iconos.billete(self, Vector2(x + 20, py), 17)
+	_texto_en("Tienes %s de dinero del juego" % dolares(_c.presupuesto), Vector2(x + 50, py), 25, HUESO)
+	_texto_der("Total %s" % dolares(_paquete.total), Vector2(marco.end.x - 36, py), 31, LETRA if _paquete.total <= _c.presupuesto else LED)
+	var b := marco.end.y - 104
+	boton(&"cerrar_modal", Rect2(x, b, 220, 78), "CANCELAR", false, 26)
+	var puede: int = _paquete.se_puede
+	var medio := (ancho - 220 - 32) * 0.5
+	boton(&"faltas_sin", Rect2(x + 236, b, medio - 30, 78), "EQUIPAR SIN ESO", puede == 0, 26)
+	if puede > 0:
+		boton(&"faltas_comprar", Rect2(x + 252 + medio - 30, b, medio + 30, 78), "%s • %s" % ["COMPRAR Y EQUIPAR" if puede == _paquete.total else "COMPRAR LO QUE ALCANZA", dolares(puede)], true, 25)
+
+
+func _comprar_y_equipar() -> void:
+	var gasto := 0
+	var sin_sitio := 0
+	for f: Dictionary in _paquete.filas:
+		if not f.alcanza:
+			continue
+		if f.ropa:
+			gasto += f.vale if _c.comprar_ropa(f.id) else 0
+			continue
+		for i: int in f.lotes:
+			var antes := _c.presupuesto
+			if _c.comprar(f.id):
+				gasto += antes - _c.presupuesto
+			else:
+				sin_sitio += 1
 	_c.guardar()
-	avisar("Vas igual que la última vez" if faltan.is_empty() else "Igual que la última vez, pero faltan %d cosas" % faltan.size(), VERDE if faltan.is_empty() else AMBAR)
+	juego.sonar(&"recarga", -10.0)
+	modal = &""
+	(_paquete.hace as Callable).call()
+	if sin_sitio > 0:
+		avisar("El depósito está lleno: no cupieron %d cosas" % sin_sitio, LED)
+	elif _aviso_color == VERDE:
+		avisar("Comprado por %s y equipado" % dolares(gasto), VERDE)
+
+
+# --- Munición -----------------------------------------------------------------------------------
+
+## El arma queda llena. Si no hay con qué, compra la caja que haga falta. Con el arma llena, compra una caja de reserva.
+func agregar_municion(a: Objeto) -> void:
+	if a == null or a.caben() == 0:
+		return
+	var antes := a.balas
+	var m := Dotacion.municion_de(_c, a)
+	if m.faltan > 0 and m.sueltas + m.en_cargadores > 0:
+		Dotacion.cargar(juego.inventario, a)
+		if a.balas > antes:
+			_munido(a, "%s: %d de %d" % [a.nombre(), a.balas, a.caben()])
+			return
+	if _c.presupuesto < m.vale:
+		avisar("No alcanza el presupuesto: cuestan %s" % dolares(m.vale), LED)
+		return
+	for i: int in m.lotes:
+		if not _c.comprar(m.caja):
+			avisar(SIN_SITIO + " en el depósito", LED)
+			return
+	Dotacion.cargar(juego.inventario, a)
+	_munido(a, ("%s: %d de %d, por %s" % [a.nombre(), a.balas, a.caben(), dolares(m.vale)]) if a.balas > antes else "%d balas más en el depósito, por %s" % [(m.lotes as int) * Campana.lote(m.caja), dolares(m.vale)])
+
+
+func _munido(_a: Objeto, texto: String) -> void:
+	juego.sonar(&"cartucho", -8.0, 1.0)
+	_c.guardar()
+	avisar(texto, VERDE)
+
+
+## Lo que dice el botón de munición de esa arma.
+func texto_municion(a: Objeto) -> String:
+	var m := Dotacion.municion_de(_c, a)
+	if m.faltan <= 0:
+		return "Comprar %d balas • %s" % [(m.lotes as int) * Campana.lote(m.caja), dolares(m.vale)]
+	if m.sueltas + m.en_cargadores > 0:
+		return "Agregar munición • faltan %d" % m.faltan
+	return "Comprar y cargar • %s" % dolares(m.vale)
 
 
 func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
@@ -318,6 +488,7 @@ func _tocar_tarjeta(tipo: String, cual: StringName) -> void:
 					if juego.inventario.contenedor_de(o) in contenedores_de(ranura_abierta):
 						avisar("Ya lo llevas puesto")
 					elif (equipar(o, ranura_abierta) if de_ranura else llevar(cual)):
+						_c.guardar()
 						avisar("%s: %s" % [o.nombre(), "puesto" if de_ranura else "va en la mochila"], VERDE)
 					elif not de_ranura:
 						avisar(SIN_SITIO + " en la mochila", LED)
@@ -451,7 +622,12 @@ func _dibujar_casilla(r: Array, marcada := false) -> void:
 	elif not chica:
 		var dice := _medida(o)
 		if dice != "":
-			_texto_der(dice, caja.end - Vector2(10, 18), 21, (LED if o.balas == 0 else LETRA) if o.caben() > 0 else (_color_estado(o) if o.dato("protege") != null else LETRA), true)
+			var falta_municion: bool = o.es_arma() and o.balas < o.caben()
+			if falta_municion:
+				# Lo que falta se carga aquí mismo, sin entrar al arma
+				var carga := Rect2(caja.end - Vector2(150 if ancha else 128, 46), Vector2(144 if ancha else 122, 40))
+				boton(StringName("cargar_" + r[0]), carga, "CARGAR", o.balas == 0, 21)
+			_texto_der(dice, (caja.end - Vector2(10, 18)) if not falta_municion else Vector2(caja.end.x - (162 if ancha else 10), caja.end.y - (18 if ancha else 62)), 21, (LED if o.balas == 0 else LETRA) if o.caben() > 0 else (_color_estado(o) if o.dato("protege") != null else LETRA), true)
 		_sellos(o, Vector2(caja.end.x - 24, caja.position.y + 24))
 
 
@@ -529,6 +705,17 @@ func _cuerpo_rapido(cuerpo: Rect2, r: Array) -> void:
 	var h := 186.0
 	var y := cuerpo.position.y - (corrido.get(&"rapida", 0.0) as float)
 	var arriba := y
+	var arma: Objeto = null if contenedores_de(r[0])[0].objetos.is_empty() else contenedores_de(r[0])[0].objetos[0]
+	if arma != null and arma.es_arma() and arma.caben() > 0:
+		var fila := Rect2(cuerpo.position.x, y, cuerpo.size.x, 76)
+		draw_style_box(_borde(Color(0.10, 0.12, 0.135, 1), LINEA, 1, 4), fila)
+		var m := Dotacion.municion_de(_c, arma)
+		_texto_en("Balas %d de %d" % [arma.balas, arma.caben()], fila.position + Vector2(16, 25), 27, LETRA if arma.balas > 0 else LED)
+		_texto_max_izq("Sueltas %d • en cargadores %d" % [m.sueltas, m.en_cargadores], fila.position + Vector2(16, 55), 21, APAGADO, cuerpo.size.x - 440)
+		var id := StringName("cargar_" + r[0])
+		boton(id, Rect2(fila.end.x - 400, y + 8, 392, 60), texto_municion(arma), m.faltan > 0, 23)
+		_recortes[id] = cuerpo
+		y += 88
 	if estante == &"deposito":
 		var todos := tengo(r[0])
 		var mios := a_la_vista(r[0])

@@ -14,7 +14,7 @@ void vertex() {
 	float tiembla = sin(TIME * 3.7 + VERTEX.x * 2.3 + VERTEX.z * 1.7 + VERTEX.y);
 	VERTEX.xz += viento * UV.y * (0.006 + 0.005 * racha + 0.003 * tiembla);
 	float d = distance(raiz, CAMERA_POSITION_WORLD);
-	if ((hasta > 0.0 && d >= hasta) || (d < despeje && length(MODEL_MATRIX[1].xyz) < 2.0)) {
+	if ((hasta > 0.0 && d >= hasta) || (d < despeje && PROJECTION_MATRIX[1][1] > 6.0 && length(MODEL_MATRIX[1].xyz) < 2.0)) {
 		VERTEX = raiz;
 	}
 }

@@ -4,8 +4,8 @@ extends RefCounted
 ## de una vez. Nada se cobra ni se mueve sin comprobar antes la plata, el peso y que la pieza quepa de verdad.
 
 ## En qué orden se atiende cada falta: al comprar, el agua y las vendas van antes que las balas; del depósito, primero las ranuras.
-const AL_COMPRAR: Array[StringName] = [&"agua", &"vendas", &"comida", &"municion", &"cargador", &"municion_larga", &"cargador_larga", &"municion_pistola", &"pilas", &"pilas_aa", &"limpieza", &"telemetro", &"placa_frente", &"placa_espalda", &"nocturna"]
-const DEL_DEPOSITO: Array[StringName] = [&"telemetro", &"placa_frente", &"placa_espalda", &"nocturna", &"agua", &"vendas", &"comida", &"municion", &"cargador", &"municion_larga", &"cargador_larga", &"municion_pistola", &"pilas", &"pilas_aa", &"limpieza"]
+const AL_COMPRAR: Array[StringName] = [&"agua", &"vendas", &"comida", &"municion", &"cargador", &"municion_larga", &"cargador_larga", &"municion_pistola", &"pilas", &"pilas_aa", &"limpieza", &"telemetro", &"chaleco", &"placa_frente", &"placa_espalda", &"nocturna"]
+const DEL_DEPOSITO: Array[StringName] = [&"telemetro", &"chaleco", &"placa_frente", &"placa_espalda", &"nocturna", &"agua", &"vendas", &"comida", &"municion", &"cargador", &"municion_larga", &"cargador_larga", &"municion_pistola", &"pilas", &"pilas_aa", &"limpieza"]
 
 var c: Campana
 var inv: Inventario
@@ -61,8 +61,13 @@ func faltas() -> Array[Dictionary]:
 			lista.append(_falta(&"pilas_aa", "Pocas pilas AA para las gafas", 2 - inv.cuantos(&"pila_aa"), &"pila_aa", _es(&"pila_aa")))
 	if c.canon < 30.0 and inv.cuantos(&"kit_limpieza") == 0:
 		lista.append(_falta(&"limpieza", "El cañón está sucio y se puede trabar", 1, &"kit_limpieza", _es(&"kit_limpieza")))
+	# Las placas van en el chaleco: sin él, primero falta el chaleco
+	if inv.torso.objetos.is_empty():
+		lista.append(_falta(&"chaleco", "Sin chaleco ni placas", 1, &"chaleco", _de_ranura(&"chaleco"), inv.torso))
 	for k: Array in [[&"placa_frente", inv.frente], [&"placa_espalda", inv.espalda]]:
 		var en: Contenedor = k[1]
+		if not en.sostiene():
+			continue
 		if en.objetos.is_empty() or en.objetos[0].estado <= 0.0:
 			lista.append(_falta(k[0], "Sin %s" % en.nombre.to_lower() if en.objetos.is_empty() else "%s rota" % en.nombre, 1, &"placa_ceramica", _de_ranura(&"placa"), en))
 	return lista
@@ -184,18 +189,9 @@ func _a_mano(o: Objeto, n: int) -> int:
 	return van
 
 
-## Los cargadores de repuesto a medias se llenan con las balas sueltas que llevas.
+## Las armas que llevas y sus cargadores de repuesto se llenan con las balas sueltas, tuyas o del depósito.
 func llenar_cargadores() -> void:
-	for arma: StringName in [&"rifle", &"larga", &"pistola"]:
-		var a := inv.cargado(arma)
-		if a == null:
-			continue
-		for o in inv.todo():
-			if o.entra_en(a.id):
-				for tipo: StringName in o.acepta():
-					while o.balas < o.caben() and inv.cuantos(Objeto.BALAS[tipo].caja) > 0:
-						if not inv.meter_bala(o, tipo, inv.todo().filter(func(p: Objeto) -> bool: return p.tipo_de_caja() == tipo)[0]):
-							break
+	Dotacion.cargar_lo_puesto(inv)
 
 
 func _todo() -> Array:

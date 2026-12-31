@@ -3,6 +3,7 @@ extends Personalizar
 ## Una sola pantalla para todos: con quién juegas, quiénes van contigo y los contactos de la base. Y el cuaderno de lo que hiciste.
 ## Elegir a uno nunca te quita un arma ni una acción: solo te suma lo que él sabe hacer mejor.
 
+const FIJOS: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo", &"mecanico"]
 const VAN := 3                        ## cuántos caben contigo en el helicóptero
 ## [lo que hace, su ventaja si juegas con él, otra ventaja, lo que hace si va contigo]
 const PERSONAJES := {
@@ -10,16 +11,23 @@ const PERSONAJES := {
 	&"observador": ["Encuentra a los enemigos", "+2 de vista: los que tengas de frente se marcan solos en el mapa", "Las lecturas del telémetro gastan la mitad", "Marca a los que ve, dice a cuántos metros están y avisa si uno viene por detrás"],
 	&"operador_radio": ["Sostiene la señal", "+2 de señal: 25 puntos más, con la radio grande", "La radio gasta la mitad de batería", "Cerca de él la señal sube 25 puntos"],
 	&"medico_campo": ["Mantiene a todos de pie", "+2 de curación: vendas, inyectores y botiquines en la mitad de tiempo", "Cuatro curas para ti o para el que caiga", "Tiene cuatro curas por salida: +45 % de vida y limpia heridas"],
-	&"mecanico": ["Arregla lo que rueda", "+2 de velocidad al reparar vehículos: la mitad de tiempo", "Al volante frena y dobla mejor", "Si está a tu lado, reparan el vehículo entre los dos: la mitad de tiempo"]}
+	&"mecanico": ["Arregla lo que rueda", "+2 de velocidad al reparar vehículos: la mitad de tiempo", "Al volante frena y dobla mejor", "Si está a tu lado, reparan el vehículo entre los dos: la mitad de tiempo"],
+	&"mando": ["Reparte los blancos", "Los encargos pagan 15 % más", "Tu escuadra acierta 20 % más", "La escuadra acierta 20 % más tiros"],
+	&"medico": ["Cirujano de campaña", "Lo que te cura rinde la mitad más", "Sangras 40 % más despacio", "Trae dos curas: +45 % de vida y limpia heridas. Se suman a las del médico"],
+	&"intendente": ["Que no falte nada", "Cargas 12 kg más sin cansarte", "La tienda te cobra 10 % menos, menos en la ropa", "Lleva el doble de balas, vendas, comida y agua para pasarte"],
+	&"armero": ["Las armas, siempre listas", "Tus armas se ensucian la mitad", "Recargas 15 % más rápido", "Tus armas se ensucian la mitad"],
+	&"intel": ["Sabe dónde están", "Al llegar, los jefes y los cuatro más cercanos salen en el mapa", "Los enemigos te notan 12 % menos", "Al llegar marca en el mapa a los jefes y a los cuatro más cercanos"],
+	&"apoyo": ["El helicóptero, cerca", "El helicóptero llega casi en la mitad de tiempo", "El alijo te sale gratis", "El helicóptero llega casi en la mitad de tiempo"],
+	&"temporada": ["Aguanta cualquier clima", "El frío te pega la mitad", "La comida y el agua te duran un tercio más", "El frío te pega un tercio menos"],
+	&"meteorologo": ["Lee el cielo", "Sabe qué tiempo viene dos minutos antes", "Con lluvia, nieve o niebla te ven todavía menos", "Avisa dos minutos antes de que cambie el tiempo"]}
 
 
+var seccion := &"entrada"
 var sub := &""
 var contacto := &"mando"
 
 
 func _elegir() -> void:
-	if not contacto in Escuadra.ROLES:
-		contacto = _c.personaje
 	_gente("PERSONAJE", PantallaBase.PESTANAS_PERSONAJE, &"elegir")
 
 
@@ -40,9 +48,8 @@ func _tarjeta_de(d: Dictionary, caja: Rect2, alto_foto: float) -> void:
 	draw_style_box(_borde(Color(d.fondo as Color).darkened(0.58), LINEA, 1, 6), caja)
 	for k in 6:
 		draw_rect(Rect2(caja.position.x + 2, caja.position.y + 2 + k * caja.size.y * 0.09, caja.size.x - 4, caja.size.y * 0.09), Color(d.fondo, 0.44 * (1.0 - k / 6.0)))
-	var cerrado: bool = _c.confianza.get(&"mando", 0) < d.get("pide", 0)
-	if retratos.fotos.has(d.id):
-		draw_texture_rect(retratos.fotos[d.id], Rect2(caja.position.x + 4, caja.position.y + 4, alto_foto, alto_foto), false, Color(0.35, 0.37, 0.40) if cerrado else Color.WHITE)
+	if alto_foto > 0.0 and retratos.fotos.has(d.id):
+		draw_texture_rect(retratos.fotos[d.id], Rect2(caja.position.x + 4, caja.end.y - 4 - alto_foto, alto_foto, alto_foto), false)
 
 
 func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
@@ -59,11 +66,11 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 	_botones[&"lobo_solitario"] = lobo
 	draw_style_box(_borde(Color(0.30, 0.17, 0.09, 0.9) if solo else Color(0.08, 0.095, 0.105, 0.94), NARANJA if solo else LINEA, 2 if solo else 1, 4), lobo)
 	_casilla(lobo, solo, "Lobo solitario: vas sin nadie", 25)
-	var n := Escuadra.ROLES.size()
+	var n := FIJOS.size()
 	var w := (ancho - hueco * (n - 1)) / n
 	var alto := (size.y - 164 - 30) * 0.50
 	for i in n:
-		var id: StringName = Escuadra.ROLES[i]
+		var id: StringName = FIJOS[i]
 		var d := quien_es(id)
 		var caja := Rect2(m + i * (w + hueco), 164, w, alto)
 		var suyo: bool = id == _c.personaje
@@ -72,24 +79,17 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 		var lado := minf(w - 8, alto - 150)
 		_tarjeta_de(d, caja, 0.0)
 		if retratos.fotos.has(id):
-			draw_texture_rect(retratos.fotos[id], Rect2(caja.get_center().x - lado * 0.5, caja.position.y + 6, lado, lado), false, Color.WHITE if suyo or va else Color(0.55, 0.57, 0.60))
+			draw_texture_rect(retratos.fotos[id], Rect2(caja.get_center().x - lado * 0.5, caja.position.y + 6, lado, lado), false, Color.WHITE)
 		icono(d.icono, caja.position + Vector2(28, 30), 17)
 		var y := caja.end.y - 146
 		draw_rect(Rect2(caja.position.x + 2, y, w - 4, 144), Color(0.045, 0.054, 0.062, 0.93))
 		_texto_max_izq(nombre_del_rol(id), Vector2(caja.position.x + 14, y + 24), 27, NARANJA if suyo else LETRA, w - 24)
 		_texto_max_izq(d.nombre, Vector2(caja.position.x + 14, y + 54), 21, APAGADO, w - 24)
-		var pie := Rect2(caja.position.x + 8, caja.end.y - 68, w - 16, 58)
-		if suyo:
-			draw_style_box(_caja_estilo(Color(0.42, 0.24, 0.08, 0.95), 4), pie)
-			_texto_max("JUEGAS CON ESTE", pie.get_center(), 24, LETRA, w - 28)
-		else:
-			_botones[StringName("va_" + id)] = pie
-			draw_style_box(_borde(Color(0.10, 0.12, 0.13, 0.95), VERDE if va else LINEA, 1, 4), pie)
-			_casilla(pie, va, "Va contigo", 23, LETRA if va else APAGADO)
+		_pie_de(id, Rect2(caja.position.x + 8, caja.end.y - 68, w - 16, 58), suyo, va)
 		if id == contacto:
 			draw_style_box(_borde(Color(0, 0, 0, 0), NARANJA, 3, 6), caja.grow(2))
 	# Abajo, los contactos de la base
-	var otros: Array = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return not c.id in Escuadra.ROLES)
+	var otros: Array = Retratos.CONTACTOS.filter(func(c: Dictionary) -> bool: return not c.id in FIJOS)
 	var y0 := 164 + alto + 40
 	_texto_en("Contactos", Vector2(m, y0 - 16), 27, LETRA)
 	var columnas := ceili(otros.size() / 2.0)
@@ -99,17 +99,30 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 		var d: Dictionary = otros[i]
 		var caja := Rect2(m + (i % columnas) * (cw + hueco), y0 + (i / columnas) * (ch + hueco), cw, ch)
 		_botones[StringName("contacto_" + d.id)] = caja
-		var lado := minf(ch - 8, cw * 0.38)
+		var lado := minf(ch - 8, cw * 0.40)
 		_tarjeta_de(d, caja, lado)
-		var x := caja.position.x + lado + 14
-		_texto_max_izq(d.nombre, Vector2(x, caja.get_center().y - 14), 26, LETRA, caja.end.x - x - 40)
-		_texto_max_izq(d.rol, Vector2(x, caja.get_center().y + 17), 20, APAGADO, caja.end.x - x - 12)
+		var x := caja.position.x + lado + 12
+		var suyo: bool = d.id == _c.personaje
+		_texto_max_izq(d.nombre, Vector2(x, caja.position.y + 30), 25, NARANJA if suyo else LETRA, caja.end.x - x - 40)
+		_texto_max_izq(d.rol, Vector2(x, caja.position.y + 60), 20, APAGADO, caja.end.x - x - 12)
+		_pie_de(d.id, Rect2(x, caja.end.y - 64, caja.end.x - x - 8, 56), suyo, d.id in _c.escuadra and not suyo)
 		if d.id in _c.favoritos:
 			Iconos.estrella(self, Vector2(caja.end.x - 22, caja.position.y + 22), 10, DORADO)
 		if d.id == contacto:
 			draw_style_box(_borde(Color(0, 0, 0, 0), NARANJA, 3, 6), caja.grow(1))
 	_detalle_de(Rect2(size.x - m - det_ancho, 108, det_ancho, size.y - 108 - 30))
 	cabecera(titulo, pestanas, cual)
+
+
+## La casilla para llevarlo, o el letrero si juegas con él.
+func _pie_de(id: StringName, pie: Rect2, suyo: bool, va: bool) -> void:
+	if suyo:
+		draw_style_box(_caja_estilo(Color(0.42, 0.24, 0.08, 0.95), 4), pie)
+		_texto_max("JUEGAS CON ESTE", pie.get_center(), 24, LETRA, pie.size.x - 12)
+		return
+	_botones[StringName("va_" + id)] = pie
+	draw_style_box(_borde(Color(0.10, 0.12, 0.13, 0.95), VERDE if va else LINEA, 1, 4), pie)
+	_casilla(pie, va, "Va contigo", 23, LETRA if va else HUESO)
 
 
 static func quien_es(id: StringName) -> Dictionary:
@@ -136,27 +149,40 @@ func _detalle_de(det: Rect2) -> void:
 	for k in 5:
 		draw_rect(Rect2(x + 130 + k * 40, y - 6, 33, 12), AMBAR if k < _c.confianza.get(contacto, 0) else Color(1, 1, 1, 0.12))
 	y += 48
-	if contacto in Escuadra.ROLES:
-		var p: Array = PERSONAJES[contacto]
-		_texto_en("Si juegas con él", Vector2(x, y), 24, NARANJA)
-		y += 38
-		for texto: String in p.slice(1, 3):
-			draw_circle(Vector2(x + 5, y), 4, NARANJA)
-			y = parrafo(texto, Vector2(x + 20, y), w - 24, 23, LETRA) + 8
-		y += 10
-		_texto_en("Si va contigo", Vector2(x, y), 24, VERDE)
-		y += 38
-		draw_circle(Vector2(x + 5, y), 4, VERDE)
-		y = parrafo(p[3], Vector2(x + 20, y), w - 24, 23, LETRA) + 14
+	var p: Array = PERSONAJES[contacto]
+	var de_base: bool = not contacto in FIJOS
+	if de_base and seccion == &"contactos":
+		# En la base sigue con lo suyo; abajo, si juegas con él o lo llevas
+		var ofrece := _ofrece(contacto)
+		y = parrafo(ofrece[0], Vector2(x, y), w, 24, LETRA) + 14
+		for b: Array in ofrece[1]:
+			boton(b[0], Rect2(x, y, w, 66), b[1], b[2], 25)
+			y += 76
+		y += 12
+	_texto_en("Si juegas con %s" % _el(), Vector2(x, y), 24, NARANJA)
+	y += 36
+	for texto: String in p.slice(1, 3):
+		draw_circle(Vector2(x + 5, y), 4, NARANJA)
+		y = parrafo(texto, Vector2(x + 20, y), w - 24, 23, LETRA) + 6
+	y += 10
+	_texto_en("Si va contigo", Vector2(x, y), 24, VERDE)
+	y += 36
+	draw_circle(Vector2(x + 5, y), 4, VERDE)
+	y = parrafo(p[3], Vector2(x + 20, y), w - 24, 23, LETRA) + 14
+	var abajo := det.end.y - 90.0
+	if y < abajo - 100:
 		_texto_max_izq("Puedes usar cualquier arma y hacer de todo con cualquiera.", Vector2(x, y + 4), 21, APAGADO, w)
-		var suyo: bool = contacto == _c.personaje
-		boton(StringName("elige_" + contacto), Rect2(x, det.end.y - 94, w, 72), "JUEGAS CON ESTE" if suyo else "JUGAR CON ESTE", suyo, 28)
+	var suyo: bool = contacto == _c.personaje
+	var va: bool = contacto in _c.escuadra and not suyo
+	if suyo:
+		boton(StringName("elige_" + contacto), Rect2(x, abajo, w, 70), "JUEGAS CON %s" % ("ESTA" if _el() == "ella" else "ESTE"), true, 27)
 		return
-	var ofrece := _ofrece(contacto)
-	y = parrafo(ofrece[0], Vector2(x, y), w, 25, LETRA) + 20
-	for b: Array in ofrece[1]:
-		boton(b[0], Rect2(x, y, w, 74), b[1], b[2], 26)
-		y += 88
+	boton(StringName("elige_" + contacto), Rect2(x, abajo, w * 0.5 - 6, 70), "JUGAR", false, 26)
+	boton(StringName("va_" + contacto), Rect2(x + w * 0.5 + 6, abajo, w * 0.5 - 6, 70), "VA CONTIGO" if va else "LLEVAR", va, 26)
+
+
+func _el() -> String:
+	return "ella" if contacto == &"intendente" else "él"
 
 
 ## La llena pantalla_base, que sabe qué ofrece cada contacto.
@@ -171,11 +197,48 @@ func alternar_va(id: StringName) -> void:
 	if id in _c.escuadra:
 		_c.escuadra.erase(id)
 	elif _c.escuadra.size() >= VAN:
-		avisar("Caben %d contigo: quita a uno primero" % VAN, AMBAR)
+		# Ya van tres: pregunta por quién lo cambias
+		_entra = id
+		modal = &"cambio"
 		return
 	else:
 		_c.escuadra.append(id)
 	_c.guardar()
+
+
+var _entra := &""                      ## quien quiere entrar cuando la escuadra está completa
+
+func _pantalla_cambio(marco: Rect2) -> void:
+	var quien := quien_es(_entra)
+	_texto_max_izq("Caben %d. ¿Por quién cambias a %s?" % [VAN, quien.nombre], marco.position + Vector2(36, 122), 28, LETRA, marco.size.x - 72)
+	var w := (marco.size.x - 72 - 32) / 3.0
+	var y := marco.position.y + 156
+	var alto := marco.end.y - 116 - y - 14
+	for i in _c.escuadra.size():
+		var id: StringName = _c.escuadra[i]
+		var caja := Rect2(marco.position.x + 36 + i * (w + 16), y, w, alto)
+		var boton_c := StringName("cambia_" + id)
+		_botones[boton_c] = caja
+		_tarjeta_de(quien_es(id), caja, 0.0)
+		draw_style_box(_borde(Color(0, 0, 0, 0), NARANJA if _bajo == boton_c else LINEA, 2, 6), caja)
+		var lado := minf(w - 8, alto - 96)
+		if retratos.fotos.has(id):
+			draw_texture_rect(retratos.fotos[id], Rect2(caja.get_center().x - lado * 0.5, caja.end.y - 92 - lado, lado, lado), false)
+		draw_rect(Rect2(caja.position.x + 2, caja.end.y - 92, w - 4, 90), Color(0.045, 0.054, 0.062, 0.93))
+		_texto_max(quien_es(id).nombre, Vector2(caja.get_center().x, caja.end.y - 64), 25, LETRA, w - 20)
+		_texto_max("Se queda en la base", Vector2(caja.get_center().x, caja.end.y - 30), 21, NARANJA, w - 20)
+	boton(&"cerrar_modal", Rect2(marco.get_center().x - 180, marco.end.y - 104, 360, 78), "DEJARLO COMO ESTÁ", false, 26)
+
+
+## El que entra toma el lugar del que sale.
+func _cambiar_por(sale: StringName) -> void:
+	modal = &""
+	var i: int = _c.escuadra.find(sale)
+	if i < 0 or _entra == &"" or _entra == _c.personaje or _entra in _c.escuadra:
+		return
+	_c.escuadra[i] = _entra
+	_c.guardar()
+	avisar("%s va contigo. %s se queda en la base" % [quien_es(_entra).nombre, quien_es(sale).nombre], VERDE)
 
 
 ## Lobo solitario: te quedas sin escuadra. Al quitarlo vuelven los que iban.
@@ -185,7 +248,7 @@ func alternar_lobo() -> void:
 			if id != _c.personaje and _c.escuadra.size() < VAN and not id in _c.escuadra:
 				_c.escuadra.append(id)
 		if _c.escuadra.is_empty():
-			for id: StringName in Escuadra.ROLES:
+			for id: StringName in FIJOS:
 				if id != _c.personaje and id != &"mecanico" and _c.escuadra.size() < VAN:
 					_c.escuadra.append(id)
 		avisar("Tu escuadra va contigo", VERDE)

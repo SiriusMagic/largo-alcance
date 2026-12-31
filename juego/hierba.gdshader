@@ -53,7 +53,7 @@ void vertex() {
 			VERTEX.y = mix(VERTEX.y, raiz.y + 0.05 * h, cuanto * 0.80);
 		}
 	}
-	if (distance(raiz, CAMERA_POSITION_WORLD) < despeje) {
+	if (PROJECTION_MATRIX[1][1] > 6.0 && distance(raiz, CAMERA_POSITION_WORLD) < despeje) {
 		VERTEX = raiz;
 	}
 	NORMAL = normalize(NORMAL + vec3(0.0, 1.2, 0.0));

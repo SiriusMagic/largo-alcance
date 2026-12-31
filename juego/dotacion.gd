@@ -71,7 +71,7 @@ static func _municion(c: Campana, pre: Preparativos, ranura: StringName, r: Dict
 	var suyo := a.con_cargador() if a.con_cargador() != &"" else Armeria.cargador_de(a.id)
 	var caja: StringName = Objeto.BALAS[a.acepta()[0]].caja
 	if Armeria.cargador_de(a.id) == &"":
-		llenar(inv, a)
+		cargar(inv, a)
 		var hay := 0
 		for t: StringName in a.acepta():
 			hay += inv.cuantos(Objeto.BALAS[t].caja)
@@ -80,12 +80,54 @@ static func _municion(c: Campana, pre: Preparativos, ranura: StringName, r: Dict
 	var tiene := inv.todo().filter(func(o: Objeto) -> bool: return o.entra_en(a.id)).size()
 	var grande := a.caben() > 30
 	_llevar(c, pre, func(o: Objeto) -> bool: return o.entra_en(a.id), suyo, (2 if grande else CARGADORES[ranura]) - tiene, r)
-	var pide := llenar(inv, a)
+	var pide := cargar(inv, a)
 	for o in inv.todo():
 		if o.entra_en(a.id):
 			pide += llenar(inv, o)
 	if pide > 0:
 		(r.faltan as Array).append([caja, pide])
+
+
+## Deja el arma lista: primero con balas sueltas, y si no alcanzan, con el cargador más lleno que tengas. Devuelve las que faltaron.
+static func cargar(inv: Inventario, a: Objeto) -> int:
+	if a == null or a.caben() == 0:
+		return 0
+	if llenar(inv, a) > 0 and Armeria.cargador_de(a.id) != &"":
+		var mejor: Objeto = null
+		for o in inv.a_mano():
+			if o.entra_en(a.id) and o.balas > (a.balas if mejor == null else mejor.balas):
+				mejor = o
+		if mejor != null:
+			inv.montar(a, mejor)
+	return a.caben() - a.balas
+
+
+## Las armas puestas y los cargadores que llevas para ellas.
+static func cargar_lo_puesto(inv: Inventario) -> void:
+	var suyas: Array[Objeto] = []
+	for ranura: StringName in CARGADORES:
+		var a := inv.cargado(ranura)
+		if a != null:
+			suyas.append(a)
+			cargar(inv, a)
+	for a in suyas:
+		for o in inv.todo():
+			if o.entra_en(a.id):
+				llenar(inv, o)
+
+
+## De dónde sale la munición de esa arma: {sueltas, en_cargadores, faltan, caja, lotes, vale}
+static func municion_de(c: Campana, a: Objeto) -> Dictionary:
+	var r := {"sueltas": 0, "en_cargadores": 0, "faltan": a.caben() - a.balas, "caja": Objeto.BALAS[a.acepta()[0]].caja}
+	for o in c.inventario.a_mano():
+		if o.tipo_de_caja() in a.acepta():
+			r.sueltas += o.cantidad
+		elif o.entra_en(a.id):
+			r.en_cargadores += o.balas
+	var pide: int = r.faltan if r.faltan > 0 else a.caben()
+	r["lotes"] = maxi(1, ceili(float(pide) / Campana.lote(r.caja)))
+	r["vale"] = (r.lotes as int) * c.precio(r.caja)
+	return r
 
 
 ## Llena con lo que haya, sin cambiar lo que ya tiene adentro. Devuelve cuántas balas le faltaron.

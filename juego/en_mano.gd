@@ -82,7 +82,14 @@ func rehacer(traje: Dictionary) -> void:
 	_hacer_manos_sena(traje)
 	_brazos = Brazos.new(traje)
 	add_child(_brazos)
+	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		n.layers = VistaMira.CAPA_ARMA
 	_ver()
+
+
+## El arma que se ve ahora, o nada.
+func nodo_puesto() -> Node3D:
+	return _armas[arma].nodo if _armas.has(arma) else null
 
 
 # --- Señas ----------------------------------------------------------------------
@@ -279,6 +286,12 @@ func _sin_arma(j: Jugador, corriendo: bool, delta: float) -> void:
 	_brazos.listo(_tiempo_sena > TARDA_LA_SENA)
 
 
+var _lejos := 0.2                     ## del ojo al ocular; lo pone la mira
+
+func acercar_ocular(metros: float) -> void:
+	_lejos = metros
+
+
 var _pende := Vector2.ZERO            ## cómo se balancea el amuleto: a lo largo y a lo ancho, en radianes
 var _pende_va := Vector2.ZERO
 
@@ -330,9 +343,14 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	nodo.visible = gesto.arriba < 0.98
 	var suelto := 1.0 - apunta * 0.88
 	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if a.lente else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
+	var por_la_mira := j.vista == Jugador.Vista.MIRA
+	if por_la_mira:
+		# El ocular queda justo donde el vidrio mide lo que toca
+		lugar = CADERA_RIFLE.lerp(Vector3(0, -VistaMira.OCULAR.y, -VistaMira.OCULAR.z - _lejos), apunta)
+		suelto *= 0.35
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
 	lugar += Vector3(-_demora.x * 0.55, _demora.y * 0.55, 0) * suelto
-	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada
+	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada * (0.35 if por_la_mira else 1.0)
 	lugar += Vector3(-0.05, -0.07, 0.05) * _corre * (1.0 - apunta)
 	lugar += Vector3(-0.02, -0.055, 0.02) * mete
 	lugar += Vector3(0.0, -0.30, 0.06) * maxf(baja, gesto.arriba * 1.3)
@@ -343,7 +361,7 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	# Desde la cadera la boca mira al centro de la pantalla
 	var giro := Vector3(0.035, 0.050, 0.0).lerp(Vector3.ZERO, apunta)
 	giro += Vector3(-_demora.y * 0.9, -_demora.x * 1.1, -_demora.x * 0.8) * suelto
-	giro += Vector3(0.075 if not corta else 0.16, 0, 0) * _patada
+	giro += Vector3(0.018 if por_la_mira else (0.075 if not corta else 0.16), 0, 0) * _patada
 	giro += Vector3(-0.28, 0.75, 0.20) * _corre * (1.0 - apunta)
 	giro += Vector3(0.22, 0.10, -0.42) * mete
 	giro += Vector3(-0.75, 0.15, 0.2) * maxf(baja, gesto.arriba)

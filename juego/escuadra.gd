@@ -2,11 +2,28 @@ class_name Escuadra
 extends Node3D
 ## Los que van contigo, hasta tres: el observador marca y avisa, el de la radio sostiene la señal, el médico cura y el mecánico ayuda a reparar.
 
-const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo", &"mecanico"]
-const NOMBRE := {&"francotirador": "Tirador", &"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico", &"mecanico": "Mecánico"}
+## Los cinco de siempre y los contactos de la base: cualquiera puede ir.
+const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo", &"mecanico", &"mando", &"medico", &"intendente", &"armero", &"intel", &"apoyo", &"temporada", &"meteorologo"]
+const NOMBRE := {&"francotirador": "Tirador", &"observador": "Observador", &"operador_radio": "Radio", &"medico_campo": "Médico", &"mecanico": "Mecánico",
+	&"mando": "Mando",
+	&"medico": "Doctor",
+	&"intendente": "Intendente",
+	&"armero": "Armero",
+	&"intel": "Inteligencia",
+	&"apoyo": "Apoyo",
+	&"temporada": "Suministros",
+	&"meteorologo": "Meteorólogo"}
 ## Sitio de cada uno respecto a hacia dónde avanza la escuadra: x a la derecha, z hacia atrás.
-const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8), &"mecanico": Vector3(2.4, 0, 3.0)}
-const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI, &"mecanico": 1.6}
+const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector3(-2.7, 0, -2.0), &"operador_radio": Vector3(4.0, 0, -3.2), &"medico_campo": Vector3(-1.2, 0, 4.8), &"mecanico": Vector3(2.4, 0, 3.0),
+	&"mando": Vector3(3.4, 0, -0.6),
+	&"medico": Vector3(-3.4, 0, 3.6),
+	&"intendente": Vector3(1.0, 0, 5.4),
+	&"armero": Vector3(4.6, 0, 2.0),
+	&"intel": Vector3(-4.4, 0, -0.4),
+	&"apoyo": Vector3(3.0, 0, -4.2),
+	&"temporada": Vector3(-2.0, 0, 2.6),
+	&"meteorologo": Vector3(5.2, 0, -1.0)}
+const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI, &"mecanico": 1.6, &"mando": 0.6, &"medico": 2.6, &"intendente": 2.9, &"armero": 1.2, &"intel": 0.4, &"apoyo": -1.0, &"temporada": 1.8, &"meteorologo": -0.6}
 const SE_PIERDE := 70.0             ## más lejos que esto, reaparece en su puesto
 const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vuelven contigo
 const EMBOSCA := 85.0               ## metros a los que salta la emboscada
@@ -14,7 +31,15 @@ const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
 const PRECISION := 950.0            ## hasta dónde tiran con el rifle de precisión, de día y en el valle
 const AVISA := 140.0                ## metros a los que avisa que uno se acerca
-const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"mecanico": Color("d8b0e0"), &"base": Color("f0a35a")}
+const VOZ := {&"francotirador": Color("d9a27c"), &"observador": Color("e8c35a"), &"operador_radio": Color("8fd0e8"), &"medico_campo": Color("9fd58a"), &"mecanico": Color("d8b0e0"),
+	&"mando": Color("e2b48a"),
+	&"medico": Color("8fd6b0"),
+	&"intendente": Color("f0a8b4"),
+	&"armero": Color("c9c07a"),
+	&"intel": Color("9fb8f0"),
+	&"apoyo": Color("f0c07a"),
+	&"temporada": Color("a8dcd8"),
+	&"meteorologo": Color("b8c8d8"), &"base": Color("f0a35a")}
 
 ## Lo que lleva cada uno al salir, y lo mínimo que se guarda para sí.
 const LLEVA := {
@@ -22,11 +47,21 @@ const LLEVA := {
 	&"observador": {&"municion": 40, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
 	&"operador_radio": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
 	&"medico_campo": {&"municion": 90, &"venda": 6, &"torniquete": 3, &"comida": 3, &"agua": 2, &"analgesico": 6, &"energia": 18.5},
-	&"mecanico": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0}}
-const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5, &"mecanico": 37.0}
-const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera", &"mecanico": &"ligera"}
+	&"mecanico": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
+	&"mando": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
+	&"medico": {&"municion": 60, &"venda": 5, &"torniquete": 2, &"comida": 2, &"agua": 2, &"analgesico": 5, &"energia": 18.5},
+	&"intendente": {&"municion": 180, &"venda": 5, &"torniquete": 2, &"comida": 5, &"agua": 5, &"analgesico": 2, &"energia": 37.0},
+	&"armero": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
+	&"intel": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
+	&"apoyo": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0},
+	&"temporada": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 18.5},
+	&"meteorologo": {&"municion": 90, &"venda": 2, &"torniquete": 1, &"comida": 2, &"agua": 2, &"analgesico": 0, &"energia": 37.0}}
+const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio": 37.0, &"medico_campo": 18.5, &"mecanico": 37.0, &"mando": 18.5, &"medico": 18.5, &"intendente": 37.0, &"armero": 18.5, &"intel": 18.5, &"apoyo": 37.0, &"temporada": 18.5, &"meteorologo": 37.0}
+const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera", &"mecanico": &"ligera", &"mando": &"ligera", &"medico": &"ligera", &"intendente": &"ligera", &"armero": &"ligera", &"intel": &"ligera", &"apoyo": &"ligera", &"temporada": &"ligera", &"meteorologo": &"ligera"}
 ## [qué, letrero, objeto, cuánto por vez]
 const RECURSOS: Array = [[&"municion", "Munición", &"", 10], [&"venda", "Vendas", &"venda", 1], [&"torniquete", "Torniquetes", &"torniquete", 1], [&"analgesico", "Analgésicos", &"analgesico", 1], [&"comida", "Raciones", &"racion", 1], [&"agua", "Agua", &"botella", 1], [&"energia", "Energía, Wh", &"", 5]]
+const CON_ARTICULO := {&"francotirador": "el tirador", &"observador": "el observador", &"medico_campo": "el médico", &"mecanico": "el mecánico", &"mando": "Tomás", &"medico": "Elías",
+	&"intendente": "Inés", &"armero": "Ramiro", &"intel": "Darío", &"apoyo": "Gonzalo", &"temporada": "Mateo", &"meteorologo": "Julián"}
 const TARDA_EL_PASE := 2.0
 
 var juego: Principal
@@ -71,8 +106,16 @@ static func traje_de(rol: StringName, noche: bool, nevado := false) -> Dictionar
 	return t
 
 
+func _el_medico() -> StringName:
+	var m := medico()
+	return m.rol if m != null else &"medico_campo"
+
+
 func _ready() -> void:
 	_rumbo = juego.jugador.guinada
+	var c4: bool = juego.campana.viene(&"medico_campo")
+	var c2: bool = juego.campana.viene(&"medico")
+	curas = (4 if c4 or not c2 else 0) + (2 if c2 else 0)
 	for rol in ROLES:
 		if rol in juego.campana.escuadra and rol != juego.campana.personaje:
 			var c := Companero.new()
@@ -328,6 +371,39 @@ func _blanco_de_precision(c: Companero) -> Guardia:
 	return null
 
 
+## Dónde pegan ellos: casi siempre al torso.
+func _zona_al_azar() -> StringName:
+	var a := randf()
+	return &"torso" if a < 0.76 else (&"cabeza" if a < 0.86 else (&"brazo" if a < 0.93 else &"pierna"))
+
+
+## Con Tomás al mando se reparten los blancos y fallan menos.
+func _con_mando() -> float:
+	return 1.2 if juego.campana.viene(&"mando") else 1.0
+
+
+## Al llegar, Darío marca en el mapa a los jefes y a los más cercanos.
+func informe_de_intel() -> void:
+	if not juego.campana.viene(&"intel"):
+		return
+	var vivos := juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.visible)
+	vivos.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(juego.jugador.global_position) < b.global_position.distance_squared_to(juego.jugador.global_position))
+	var n := 0
+	for g: Guardia in vivos:
+		if g.es_jefe or n < 4:
+			n += int(not g.es_jefe)
+			g.visto = true
+	if n > 0 and activo(&"intel") != null:
+		decir(&"intel", "Tengo a %d en el mapa. Son los más cercanos" % n)
+
+
+## Julián avisa antes de que cambie el tiempo.
+func aviso_del_tiempo(viene: Clima.Cielo) -> void:
+	if activo(&"meteorologo") != null:
+		decir(&"meteorologo", {Clima.Cielo.DESPEJADO: "En dos minutos se despeja: nos van a ver mejor", Clima.Cielo.NUBLADO: "En dos minutos se nubla", Clima.Cielo.LLUVIA: "En dos minutos llueve: tapará los pasos", Clima.Cielo.TORMENTA: "En dos minutos hay tormenta", Clima.Cielo.NIEBLA: "En dos minutos baja la niebla", Clima.Cielo.ARENA: "En dos minutos entra arena: tápate la cara",
+			Clima.Cielo.NEVADA: "En dos minutos nieva", Clima.Cielo.VENTISCA: "En dos minutos entra la ventisca: busca refugio"}[viene])
+
+
 func tira(c: Companero, g: Guardia) -> void:
 	var d := g.global_position.distance_to(c.global_position)
 	if not c.hay_linea(g.centro()):
@@ -336,8 +412,8 @@ func tira(c: Companero, g: Guardia) -> void:
 		juego.sonar(&"tiro_308", -9.0, randf_range(0.95, 1.05))
 		juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 1.1, 0.12, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
 		juego.patrullas.se_oyo_un_tiro(c.global_position, false, 0.9)
-		if randf() < clampf((0.80 if c.rol == &"francotirador" else 0.62) * (1.0 - d / 1500.0), 0.18, 0.80):
-			if g.recibir_bala(false, 1.0):
+		if randf() < clampf((0.80 if c.rol == &"francotirador" else 0.62) * (1.0 - d / 1500.0), 0.18, 0.80) * _con_mando():
+			if g.recibir_bala(_zona_al_azar(), 62.0, true).cayo:
 				decir(c.rol, "Cayó uno, a %s" % metros_a(g, juego.jugador))
 		else:
 			juego.patrullas.pego_una_bala(g.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)), c.global_position)
@@ -348,9 +424,9 @@ func tira(c: Companero, g: Guardia) -> void:
 	juego.sonar(&"tiro_fusil", -11.0, randf_range(0.94, 1.06))
 	juego._bola(c.ojos() + c.ojos().direction_to(g.centro()) * 0.9, 0.09, Color(1.0, 0.86, 0.5, 0.9), 0.07, 0.0)
 	# Desde una emboscada tiran apoyados y con el blanco elegido
-	var tino := (1.4 if sena == &"orden_emboscada" else 1.0) * (1.35 if c.rol == &"francotirador" else 1.0)
+	var tino := (1.4 if sena == &"orden_emboscada" else 1.0) * (1.35 if c.rol == &"francotirador" else 1.0) * _con_mando()
 	if randf() < clampf(0.48 * (1.0 - d / (c.alcance() * 1.2)), 0.05, 0.45) * tino:
-		if g.recibir_bala(false, 0.5):
+		if g.recibir_bala(_zona_al_azar(), 50.0).cayo:
 			decir(c.rol, "Cayó uno, al %s" % rumbo_a(g, juego.jugador))
 
 
@@ -403,6 +479,17 @@ func _ver_si_salta() -> void:
 
 # --- El médico -----------------------------------------------------------------------
 
+## El que cura: el médico de la escuadra, o el doctor de la base si es el que vino.
+func medico() -> Companero:
+	var m := activo(&"medico_campo")
+	return m if m != null else activo(&"medico")
+
+
+## Tú curas, si juegas con uno de los dos médicos.
+func curas_tu() -> bool:
+	return juego.campana.personaje in [&"medico_campo", &"medico"]
+
+
 func hace_falta_curar() -> bool:
 	var v := juego.vida
 	return v.salud < 80.0 or not v.sangra.is_empty() or v.torcedura > 30.0 or v.sucia > 25.0
@@ -410,27 +497,27 @@ func hace_falta_curar() -> bool:
 
 ## El botón CURAR sale si el médico puede venir.
 func puede_curarte() -> bool:
-	if juego.campana.personaje == &"medico_campo":
+	if curas_tu():
 		return curas > 0 and hace_falta_curar()
-	var m := activo(&"medico_campo")
+	var m := medico()
 	return m != null and curas > 0 and m.estado == Companero.Estado.SIGUE and hace_falta_curar()
 
 
 func pedir_cura() -> void:
 	if not puede_curarte():
 		return
-	if juego.campana.personaje == &"medico_campo":
+	if curas_tu():
 		juego.pasar_cosas("Curándote", func() -> void: curo(null))
 		return
-	var m := activo(&"medico_campo")
+	var m := medico()
 	m.paciente = null
 	m.estado = Companero.Estado.ATIENDE
-	decir(&"medico_campo", "Voy. Quédate quieto")
+	decir(m.rol, "Voy. Quédate quieto")
 
 
 ## Con los tiros en pausa, el médico va solo por los heridos.
 func _atender_heridos() -> void:
-	var m := activo(&"medico_campo")
+	var m := medico()
 	if m == null or m.estado != Companero.Estado.SIGUE or m.blanco != null or curas <= 0:
 		return
 	var caidos := heridos()
@@ -438,7 +525,7 @@ func _atender_heridos() -> void:
 		return
 	m.paciente = caidos[0]
 	m.estado = Companero.Estado.ATIENDE
-	decir(&"medico_campo", "Voy con %s" % ({&"observador": "el observador", &"francotirador": "el tirador", &"mecanico": "el mecánico"}.get(caidos[0].rol, "el de la radio")))
+	decir(m.rol, "Voy con %s" % (CON_ARTICULO.get(caidos[0].rol, "el de la radio")))
 
 
 func curo(a: Companero) -> void:
@@ -454,10 +541,10 @@ func curo(a: Companero) -> void:
 	v.sangra.clear()
 	v.torcedura = 0.0
 	v.sucia = 0.0
-	if juego.campana.personaje == &"medico_campo":
+	if curas_tu():
 		juego.hud.avisar("Vida al %d %%. Te quedan %d curas" % [roundi(v.salud), curas], Colores.VERDE, 3.0)
 		return
-	decir(&"medico_campo", "Listo: vida al %d %%. Me quedan %d curas" % [roundi(v.salud), curas] if curas != 1 else "Listo: vida al %d %%. Me queda una cura" % roundi(v.salud))
+	decir(_el_medico(), "Listo: vida al %d %%. Me quedan %d curas" % [roundi(v.salud), curas] if curas != 1 else "Listo: vida al %d %%. Me queda una cura" % roundi(v.salud))
 
 
 ## El herido que tienes al lado, si el médico no puede con él.
@@ -470,7 +557,7 @@ func a_tu_lado() -> Companero:
 
 ## Lo atiendes tú, con lo que lleves. Falso si no llevas nada que sirva.
 func atender(c: Companero) -> bool:
-	if juego.campana.personaje == &"medico_campo" and curas > 0:
+	if curas_tu() and curas > 0:
 		curas -= 1
 		c.levantar()
 		decir(c.rol, "Gracias, doc. Ya puedo seguir")
@@ -504,14 +591,14 @@ func ordenar(cual: StringName) -> void:
 		&"orden_curar":
 			if puede_curarte():
 				pedir_cura()
-			elif activo(&"medico_campo") == null and juego.campana.personaje != &"medico_campo":
+			elif medico() == null and not curas_tu():
 				juego.hud.avisar("No hay médico que pueda venir", Hud.AMBAR, 3.0)
-			elif juego.campana.personaje == &"medico_campo":
+			elif curas_tu():
 				juego.hud.avisar("No te quedan curas" if curas <= 0 else "Estás bien, no hace falta", Hud.AMBAR, 2.5)
 			elif curas <= 0:
-				decir(&"medico_campo", "Ya no me quedan curas", true)
+				decir(_el_medico(), "Ya no me quedan curas", true)
 			else:
-				decir(&"medico_campo", "Estás bien, no hace falta", true)
+				decir(_el_medico(), "Estás bien, no hace falta", true)
 			return
 	var otra_vez := sena == cual and not metas.is_empty()
 	var enemigo := amenaza()
@@ -607,7 +694,7 @@ static func _hacia(v: Vector3) -> float:
 
 ## Reparte al grupo alrededor de un punto, mirando hacia `cara`.
 func _repartir(centro: Vector3, quienes: Array[Companero] = gente) -> void:
-	const ABIERTOS := {&"francotirador": Vector3(-0.5, 0, -7.0), &"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0), &"mecanico": Vector3(4.0, 0, 5.0)}
+	const ABIERTOS := {&"francotirador": Vector3(-0.5, 0, -7.0), &"observador": Vector3(-6.0, 0, -1.0), &"operador_radio": Vector3(6.5, 0, 0.0), &"medico_campo": Vector3(0.5, 0, 6.0), &"mecanico": Vector3(4.0, 0, 5.0), &"mando": Vector3(4.5, 0, -3.0), &"medico": Vector3(-4.5, 0, 4.5), &"intendente": Vector3(3.0, 0, 6.5), &"armero": Vector3(7.0, 0, 3.0), &"intel": Vector3(-6.5, 0, 2.5), &"apoyo": Vector3(3.5, 0, -6.0), &"temporada": Vector3(-3.0, 0, -5.0), &"meteorologo": Vector3(6.0, 0, -4.0)}
 	for c in quienes:
 		metas[c.rol] = _suelo_libre(c.global_position, centro + Basis(Vector3.UP, cara) * (ABIERTOS[c.rol] as Vector3))
 
@@ -708,6 +795,7 @@ func quietos(delta: float) -> void:
 
 
 func presentarse() -> void:
+	informe_de_intel.call_deferred()
 	var o := activo(&"observador")
 	if o != null:
 		decir(&"observador", "Estoy contigo. Te marco a los que vea")

@@ -60,6 +60,9 @@ var cura_zona := &""
 var aguantando := false
 var ropa_frio := 1.0            ## lo que visten multiplica el frío, el agua que cala y los pasos
 var ropa_moja := 1.0
+var gasto := 1.0                ## comida y agua: con quien sabe racionarlas duran más
+var sangrado := 1.0             ## y con el doctor sangras más despacio
+var rinde := 1.0                ## y te cura más lo mismo
 var ropa_ruido := 1.0
 var ruido := 0.0                 ## lo que oiría alguien, de 0 a 1
 var fase := 0.0                  ## por dónde va el latido, para dibujarlo
@@ -76,8 +79,8 @@ static func _enteras() -> Dictionary:
 func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente: Dictionary, delta: float) -> void:
 	var corre := smoothstep(6.5, 11.0, rapidez)
 	var esfuerzo := clampf(rapidez / 13.0 * (0.6 + 0.6 * carga) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * 0.6, 0.0, 1.4)
-	agua = maxf(0.0, agua - delta * (0.018 + 0.10 * esfuerzo))
-	comida = maxf(0.0, comida - delta * (0.010 + 0.04 * esfuerzo))
+	agua = maxf(0.0, agua - delta * (0.018 + 0.10 * esfuerzo) * gasto)
+	comida = maxf(0.0, comida - delta * (0.010 + 0.04 * esfuerzo) * gasto)
 	if postura == 2 and rapidez < 0.2:
 		descanso = minf(100.0, descanso + delta * 0.25)
 	else:
@@ -179,7 +182,7 @@ func _desangrar(delta: float) -> void:
 				sangra.erase(z)
 				coagula.erase(z)
 				continue
-		var va := delta * (1.1 if sangra[z] == Sangra.GRAVE else 0.07)
+		var va := delta * (1.1 if sangra[z] == Sangra.GRAVE else 0.07) * sangrado
 		var de: StringName = z if zonas[z] > 0.5 else &"torax"
 		zonas[de] = maxf(0.0 if sangra[z] == Sangra.GRAVE else minf(zonas[de], 6.0), zonas[de] - va)
 
@@ -396,13 +399,13 @@ func usar(cual: StringName, zona := &"") -> Array:
 					return [false, "%s no necesita venda" % ZONAS[z][0]]
 				torcedura = 0.0
 				return [true, "Torcedura vendada"]
-			_curar_zona(z, 30.0)
+			_curar_zona(z, 30.0 * rinde)
 			if String(z).begins_with("pierna"):
 				torcedura = 0.0
 			if sangra.get(z, 0) == Sangra.GRAVE:
 				return [true, "%s vendado, pero sigue sangrando: usa torniquete" % ZONAS[z][0]]
 			var paro := sangra.erase(z)
-			return [true, "%s: +30%s" % [ZONAS[z][0], " y ya no sangra" if paro else ""]]
+			return [true, "%s: +%d%s" % [ZONAS[z][0], roundi(30.0 * rinde), " y ya no sangra" if paro else ""]]
 		&"torniquete":
 			var z := zona if sangra.get(zona, 0) == Sangra.GRAVE else &""
 			for otra: StringName in sangra:
@@ -419,14 +422,14 @@ func usar(cual: StringName, zona := &"") -> Array:
 			var puntos: float = {&"botiquin_chico": 40.0, &"botiquin": 75.0, &"primeros_auxilios": 160.0}[cual]
 			_curar_de_a_poco(puntos, Objeto.CATALOGO[cual].cura, z)
 			if cual == &"botiquin_chico":
-				return [true, "Curando %s: 40 puntos" % (ZONAS[z][0] as String).to_lower()]
+				return [true, "Curando %s: %d puntos" % [(ZONAS[z][0] as String).to_lower(), roundi(40.0 * rinde)]]
 			sangra.erase(z)
 			torcedura = 0.0
 			if cual == &"primeros_auxilios":
 				sangra.clear()
 				sucia = 0.0
 				estomago = 0.0
-			return [true, "Curando: %d puntos, primero %s" % [puntos, (ZONAS[z][0] as String).to_lower()]]
+			return [true, "Curando: %d puntos, primero %s" % [roundi(puntos * rinde), (ZONAS[z][0] as String).to_lower()]]
 		&"analgesico":
 			if torcedura < 1.0 and salud > 80.0 and pierna_herida() < 0.2 and brazo_herido() < 0.2:
 				return [false, "No te duele nada"]
@@ -517,6 +520,7 @@ func usar(cual: StringName, zona := &"") -> Array:
 
 ## Los puntos entran de a poco, a tantos por segundo. Si ya había una cura en marcha, se suma.
 func _curar_de_a_poco(puntos: float, ritmo: float, zona: StringName) -> void:
+	puntos *= rinde
 	cura_falta += puntos
 	cura_ritmo = maxf(ritmo, cura_ritmo if cura_falta > puntos else 0.0)
 	cura_zona = zona

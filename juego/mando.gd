@@ -65,7 +65,7 @@ const LIENZO := Vector2(2400, 1080)
 const ESCONDIDOS: Array = [&"fuego_izq", &"pistola"]
 ## Los que se tocan como círculo, aunque su caja sea cuadrada.
 const REDONDOS: Array[StringName] = [&"agacharse", &"saltar", &"recargar_valle", &"mira", &"aire", &"fuego", &"fuego_izq", &"acostarse", &"placas", &"cambiar", &"granada", &"jeringa", &"botiquin", &"telemetro", &"laser",
-	&"bengala", &"mirar", &"senas", &"pistola", &"disparar", &"medir"]
+	&"bengala", &"mirar", &"senas", &"pistola", &"marcar", &"medir"]
 const MENOR := 0.6
 const MAYOR := 1.8
 

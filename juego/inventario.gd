@@ -465,7 +465,7 @@ func _soltar_placas_de_mas() -> bool:
 			continue
 		var p := c.objetos[0]
 		c.quitar(p)
-		if not guardar(p) and not (almacen != null and almacen.guardar(p)):
+		if not (almacen != null and almacen.guardar(p)) and not guardar(p):
 			_volver(antes)
 			faltan = 1
 			return false
@@ -517,6 +517,14 @@ func reacomodar(deposito: Contenedor) -> int:
 				sueltos.append([o, c])
 	sueltos.sort_custom(func(p: Array, q: Array) -> bool: return Contenedor._mas_grande(p[0], q[0]))
 	var al_deposito := 0
+	# Hasta la 0.21.0 las placas se quedaban puestas sin chaleco: van al depósito
+	for c: Contenedor in [frente, espalda, costado_izq, costado_der]:
+		if not c.objetos.is_empty() and not c.sostiene():
+			var p := c.objetos[0]
+			c.quitar(p)
+			while not deposito.guardar(p):
+				deposito.alto += 5
+			al_deposito += 1
 	for s: Array in sueltos:
 		var o: Objeto = s[0]
 		var suyo: Contenedor = s[1]
@@ -558,7 +566,7 @@ func _volver(foto: Array) -> void:
 ## Se quita el chaleco o la mochila y lo pone en esa celda, o donde quepa si no se dice o es negativa. Falso, y todo igual, si lo que
 ## llevaba dentro no tiene a dónde ir: `faltan` dice cuántas cosas estorban.
 func quitar_pieza(en: Contenedor, a: Contenedor = null, celda := Vector2i.ZERO, al_suelo := false) -> bool:
-	var antes := _foto([en, chaleco, mochila, bolsillos, almacen, a])
+	var antes := _foto([en, chaleco, mochila, bolsillos, almacen, a, frente, espalda, costado_izq, costado_der])
 	var o := en.objetos[0]
 	en.quitar(o)
 	faltan = 0

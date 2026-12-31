@@ -80,7 +80,7 @@ func piezas_de(o: Objeto) -> Array:
 	if principal and mia and o.mira != &"":
 		lista_p.append([&"malla", "Lente", "malla puesta" if not inv.malla.objetos.is_empty() else ("rejilla puesta" if _ropa().puesto[&"rejilla"] else "sin malla"), Vector3(0, 0.02, 0.120), true, 100.0])
 		lista_p.append([&"clip", "Visor", _corto_de(inv.clip) if not inv.clip.objetos.is_empty() else "ninguno", Vector3(0, -0.06, 0.110), true, 100.0])
-	lista_p.append([&"acabado", "Acabado", Vestuario.PIEZAS[_acabado(o)].nombre, Vector3(0, 0.57, -0.02) if not corta else Vector3(0, 0.065, -0.070), false, 100.0])
+	lista_p.append([&"acabado", "Acabado", Vestuario.PIEZAS[_acabado(o)].nombre if o.camo == &"" else Apariencia.CAMUFLAJES[o.camo][0], Vector3(0, 0.57, -0.02) if not corta else Vector3(0, 0.065, -0.070), false, 100.0])
 	if Armeria.cargador_de(o.id) != &"":
 		lista_p.append([&"cargador", "Cargador", "%d balas" % o.caben(), Vector3(0, 0.17, -0.10) if principal else (Vector3(0, 0.080, -0.105) if corta else Vector3(0, 0.11, -0.13)), false, 100.0])
 	if mia and (principal or Armeria.lleva_laser(o.id)):
@@ -423,6 +423,11 @@ func _panel_arma(p: Rect2, o: Objeto) -> void:
 		_texto_der(f[1], Vector2(x + w, y), 25, f[2])
 		y += 36
 	var b := p.end.y - 26 - 4 * 78 + 8
+	if o.caben() > 0:
+		var m := Dotacion.municion_de(_c, o)
+		var arriba := b - 78 * (2 if d.has("selector") else 1)
+		boton(&"municion", Rect2(x, arriba, w, 70), texto_municion(o), m.faltan > 0, 25)
+		_texto_max("En el depósito y encima: %d sueltas, %d en cargadores" % [m.sueltas, m.en_cargadores], Vector2(x + w * 0.5, arriba - 18), 20, APAGADO, w)
 	var mia := puesta_en_mi(o)
 	if d.has("selector"):
 		boton(&"taller_modo", Rect2(x, b - 78, w, 70), "Selector: %s" % ("automático" if o.auto else "semiautomático"), o.auto, 25)

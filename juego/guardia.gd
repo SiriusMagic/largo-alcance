@@ -33,13 +33,22 @@ var vigila := Vector2.ZERO               ## hacia dónde mira el que está escon
 var jugador: Jugador
 var companeros: Array[Guardia] = []
 var te_ve := false
-var resiste := 1.0
+var vida := 100.0                        ## la llena al nacer su papel y la dificultad; con poca, cojea o apunta mal
+var vida_llena := 100.0
+var pierna_mal := false
+var brazo_mal := false
 var placa := false                       ## lleva placa: aguanta una bala común
 
-var es_jefe := false
+var es_jefe := false:
+	set(si):
+		es_jefe = si
+		llenar_vida()
 var de_selva := false
 var de_nieve := false
-var rol := &"fusilero"                   ## fusilero, tirador o lider: dice qué lleva encima
+var rol := &"fusilero":                  ## fusilero, tirador o lider: dice qué lleva encima
+	set(cual):
+		rol = cual
+		llenar_vida()
 var moral := 1.0                         ## de 0 a 1; con poca, huye
 var hallado := false                     ## ya caído: otro encontró el cuerpo
 var gastadas := 0                        ## balas que disparó
@@ -95,6 +104,7 @@ func preparar(camino: PackedVector2Array, semilla: int) -> void:
 
 
 func _ready() -> void:
+	llenar_vida()
 	add_child(_pose)
 	_lejos.mesh = FiguraGuardia.lejana(variante, es_jefe, de_selva, de_nieve)
 	_lejos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -201,7 +211,7 @@ func ahogar(de: Vector3) -> void:
 
 
 func _ir(p: Vector3, rapidez: float, delta: float, cerca := 1.5) -> bool:
-	return super(p, rapidez * (0.5 if _lento > 0.0 else 1.0), delta, cerca)
+	return super(p, rapidez * (0.5 if _lento > 0.0 else 1.0) * (0.55 if pierna_mal else 1.0), delta, cerca)
 
 
 # --- Oír y ver ---------------------------------------------------------------
@@ -677,6 +687,8 @@ func punteria(d: float) -> float:
 		p *= 0.7
 	if moviendose:
 		p *= 0.7
+	if brazo_mal:
+		p *= 0.55
 	return clampf(p * (Dificultad.de("punteria") as float), 0.004, 0.80)
 
 
@@ -708,23 +720,70 @@ func _mostrar(rapidez: float, delta: float) -> void:
 	_forma.position.y = _capsula.height * 0.5
 
 
-## Verdadero si lo abatió. La placa para la primera bala, menos si es perforante o si pega en la cabeza.
-## `fuerza` 1 es la del rifle; las armas de apoyo necesitan varios tiros.
-func recibir_bala(perforante: bool, fuerza := 1.0, en_la_cabeza := false) -> bool:
-	if placa and not perforante and not en_la_cabeza:
+const VIDA := {&"fusilero": 100.0, &"tirador": 100.0, &"lider": 130.0}
+const VIDA_JEFE := 170.0
+## Cuánto pesa cada golpe según dónde pega
+const ZONAS := {&"cabeza": 1.9, &"cuello": 1.5, &"torso": 1.0, &"brazo": 0.45, &"pierna": 0.45}
+const MORTALES: Array[StringName] = [&"cabeza", &"cuello", &"torso"]
+const DONDE := {&"cabeza": "en la cabeza", &"cuello": "en el cuello", &"torso": "en el torso", &"brazo": "en el brazo", &"pierna": "en la pierna"}
+const MENOS_NO := 8.0                    ## lo que le queda, como poco, tras un solo tiro que no sea de precisión
+
+
+## Se llama otra vez cuando le dan su papel.
+func llenar_vida() -> void:
+	vida_llena = (VIDA_JEFE if es_jefe else VIDA.get(rol, 100.0) as float) * (Dificultad.de("vida") as float)
+	vida = vida_llena
+
+
+## En qué parte pega una bala que entra por ese punto y va hacia `va`.
+func zona_de(punto: Vector3, va: Vector3) -> StringName:
+	var t := (punto.y - global_position.y) / _capsula.height
+	if t > 0.83:
+		return &"cabeza"
+	if t > 0.785:
+		return &"cuello"
+	if t < 0.48:
+		return &"pierna"
+	var d := punto - global_position
+	var plano := Vector2(va.x, va.z).normalized()
+	return &"brazo" if absf(d.x * plano.y - d.z * plano.x) > _capsula.radius * 0.74 else &"torso"
+
+
+## Una bala. `dano`: lo que quita en el torso, de 100. Con el rifle de precisión, del torso hacia arriba cae de un tiro, con placa o sin ella;
+## en un brazo o una pierna queda herido. Con cualquier otra arma nunca cae del primero, ni a la cabeza. La placa para una bala común.
+## Devuelve {cayo, placa, zona}.
+func recibir_bala(zona: StringName, dano: float, de_precision := false, perforante := false) -> Dictionary:
+	var r := {"cayo": false, "placa": false, "zona": zona}
+	if not en_pie:
+		return r
+	a_la_cabeza = zona == &"cabeza"
+	if de_precision and zona in MORTALES:
+		placa_rota = placa_rota or (placa and zona == &"torso")
+		vida = 0.0
+	elif placa and zona == &"torso" and not perforante:
 		placa = false
 		placa_rota = true
-		return false
-	a_la_cabeza = en_la_cabeza
-	resiste -= 1.0 if en_la_cabeza else fuerza
-	if resiste > 0.001:
-		# Herido y sin nadie al lado, corre
-		moral = maxf(0.0, moral - 0.45)
-		if moral < 0.6 and not es_jefe and not companeros.any(func(c: Guardia) -> bool: return c != self and c.en_pie and c.global_position.distance_to(global_position) < 45.0):
-			huir(jugador.global_position, 30.0)
-		return false
-	caer()
-	return true
+		r.placa = true
+	else:
+		var sano := vida >= vida_llena - 0.01
+		vida -= dano * (ZONAS[zona] as float)
+		if sano:
+			vida = maxf(vida, MENOS_NO)
+		pierna_mal = pierna_mal or zona == &"pierna"
+		brazo_mal = brazo_mal or zona == &"brazo"
+	if vida <= 0.0:
+		caer()
+		r.cayo = true
+		return r
+	# Herido: pierde ánimo. Si está solo, corre; si tiene a los suyos cerca, se cubre
+	moral = maxf(0.0, moral - (0.15 if r.placa else 0.45))
+	if r.placa or es_jefe:
+		return r
+	if moral < 0.6 and not companeros.any(func(c: Guardia) -> bool: return c != self and c.en_pie and c.global_position.distance_to(global_position) < 45.0):
+		huir(jugador.global_position, 30.0)
+	elif vida < vida_llena * 0.55 and estado != Estado.HUYE and _azar.randf() < 0.6:
+		cubrirse(jugador.global_position, 6.0)
+	return r
 
 
 ## Cae y se queda en el suelo. Sin sangre.

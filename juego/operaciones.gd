@@ -158,7 +158,7 @@ static func pago_urgente(cual: StringName, juego: Principal) -> int:
 
 ## La dificultad sube o baja lo que pagan, menos en el campo de tiro.
 static func pago(cual: StringName, juego: Principal) -> int:
-	return roundi(_pago(cual, juego) * (Dificultad.de("paga") if LISTA[cual].guardias else 1.0))
+	return roundi(_pago(cual, juego) * (Dificultad.de("paga") if LISTA[cual].guardias else 1.0) * (1.15 if juego.campana.personaje == &"mando" else 1.0))
 
 
 static func _pago(cual: StringName, juego: Principal) -> int:

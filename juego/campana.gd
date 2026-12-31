@@ -155,7 +155,7 @@ static func lote(id: StringName) -> int:
 
 func precio(id: StringName) -> int:
 	var p := roundi(PRECIO[id] * lote(id))      # las balas cuestan centavos: el precio es por el lote
-	return roundi(p * 0.7) if id == oferta() else p
+	return roundi(p * (0.7 if id == oferta() else 1.0) * (0.9 if personaje == &"intendente" else 1.0))      # Inés consigue mejor precio
 
 
 ## Un artículo rebajado que cambia cada día.
@@ -279,6 +279,11 @@ static func valor(o: Objeto) -> float:
 
 
 ## Cambia con quién juegas. El de antes pasa a la escuadra, y el nuevo deja su puesto en ella.
+## Si alguien está en la salida: porque juegas con él o porque va contigo.
+func viene(quien: StringName) -> bool:
+	return quien == personaje or quien in escuadra
+
+
 func elegir_personaje(cual: StringName) -> void:
 	if cual == personaje:
 		return
@@ -316,9 +321,14 @@ func falta(kit: Dictionary) -> Array:
 	var hay := {}
 	for o: Objeto in deposito.todo() + _encima():
 		hay[o.id] = hay.get(o.id, 0) + o.cantidad
+		# Las que están dentro de un arma o un cargador también cuentan
+		for t in o.tiros:
+			hay[Objeto.BALAS[t].caja] = hay.get(Objeto.BALAS[t].caja, 0) + 1
 	var pide := {}
 	for p: Array in kit.piezas:
 		pide[p[1].id] = pide.get(p[1].id, 0) + p[1].n
+		for t: StringName in p[1].t:
+			pide[Objeto.BALAS[t].caja] = pide.get(Objeto.BALAS[t].caja, 0) + 1
 	var lista: Array = []
 	for id: StringName in pide:
 		if hay.get(id, 0) < pide[id]:
@@ -372,6 +382,11 @@ func equipar_kit(kit: Dictionary) -> Array:
 			if not a.poner(va, quiere.celda) and not a.guardar(va) and not inventario.guardar(va):
 				deposito.guardar(va)
 	vestuario.puesto = Vestuario.DE_SERIE.merged(kit.ropa, true)
+	# Con las armas listas para salir
+	var era := inventario.almacen
+	inventario.almacen = deposito
+	Dotacion.cargar_lo_puesto(inventario)
+	inventario.almacen = era
 	return faltan
 
 

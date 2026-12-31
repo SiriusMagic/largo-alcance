@@ -54,11 +54,11 @@ func en(celda: Vector2i) -> Objeto:
 	return null
 
 
-## Un sitio de placa existe si el chaleco puesto sostiene tantas. Sin chaleco, solo quedan los dos de siempre.
+## Un sitio de placa existe si el chaleco puesto sostiene tantas. Sin chaleco no hay dónde ponerlas.
 func sostiene() -> bool:
 	if de_torso == null:
 		return true
-	return pide_placas < 4 if de_torso.objetos.is_empty() else Blindaje.placas(de_torso.objetos[0].id) >= pide_placas
+	return not de_torso.objetos.is_empty() and Blindaje.placas(de_torso.objetos[0].id) >= pide_placas
 
 
 func cabe(o: Objeto, celda: Vector2i) -> bool:

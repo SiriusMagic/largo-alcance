@@ -1,13 +1,15 @@
-// Lo que rodea al lente: el mundo a simple vista, borroso y oscuro, y la sombra que se corre dentro del tubo.
+// Lo que rodea al ocular: el mundo a simple vista y, encima, el arma. Por el vidrio pasa la vista aumentada, con la sombra que se corre.
 shader_type canvas_item;
 
 uniform sampler2D afuera : source_color, repeat_disable, filter_linear;
+uniform sampler2D arma : source_color, repeat_disable, filter_linear;
 uniform vec2 pantalla = vec2(1920.0, 1080.0);
 uniform vec2 centro = vec2(960.0, 610.0);
 uniform float radio = 308.0;
 uniform vec2 corre = vec2(0.0);         // cuánto se giró desde que se tomó la imagen de afuera
 uniform float sobra = 1.25;             // la imagen de afuera es más grande que la pantalla
 uniform float hay_afuera = 0.0;
+uniform float abre = 1.0;               // 0: el arma todavía no llega a la cara y el vidrio está negro
 uniform vec2 ojo = vec2(0.0);           // -1 a 1: hacia dónde se corre la sombra
 uniform float libre = 0.86;             // parte del radio sin sombra
 uniform vec3 fosforo = vec3(0.45, 1.0, 0.5);
@@ -36,15 +38,11 @@ void fragment() {
 	float r = length(d);
 	if (r > 1.0) {
 		vec2 uv = (UV - 0.5 + corre) / sobra + 0.5;
-		vec2 paso = vec2(pantalla.y / pantalla.x, 1.0) * 0.0060;
-		vec3 c = texture(afuera, uv).rgb * 2.0;
-		for (int i = 0; i < 6; i++) {
-			float a = float(i) * 1.0472;
-			vec2 v = vec2(cos(a), sin(a));
-			c += texture(afuera, uv + v * paso).rgb + texture(afuera, uv + vec2(-v.y, v.x) * paso * 0.5).rgb;
-		}
-		c = mix(vec3(0.02), c / 14.0, hay_afuera);
+		vec3 c = mix(vec3(0.02), texture(afuera, uv).rgb, hay_afuera);
 		c = mix(c, vec3(0.72, 0.56, 0.36), arena);
+		// El fondo transparente deja el color ya multiplicado por lo que tapa
+		vec4 a = texture(arma, UV);
+		c = c * (1.0 - a.a) + a.rgb;
 		if (ganancia > 0.0) {
 			float luz = 1.0 - exp(-dot(c, vec3(0.30, 0.50, 0.20)) * ganancia);
 			c = fosforo * (luz * 0.92 + 0.035);
@@ -52,8 +50,6 @@ void fragment() {
 			vec2 q = vec2(UV.x * pantalla.x / pantalla.y, UV.y);
 			c += vec3(0.86, 0.90, 0.93) * (rayas(q, 26.0, 0.17, 0.10) * 0.22 + rayas(q + 3.7, 55.0, 0.10, 0.13) * 0.16) * llueve;
 		}
-		// Oscuro, sin llegar al negro, y más cerca de los cantos de la pantalla
-		c *= 0.58 * mix(1.0, 0.62, smoothstep(0.35, 0.75, length((UV - 0.5) * vec2(1.0, 0.8))));
 		COLOR = vec4(c, 1.0);
 	} else {
 		float s = length(d - ojo);
@@ -61,6 +57,6 @@ void fragment() {
 		negro = negro * negro * (3.0 - 2.0 * negro);
 		// Un filo oscuro pegado al vidrio, siempre
 		negro = max(negro, 0.85 * smoothstep(0.955, 1.0, r));
-		COLOR = vec4(0.0, 0.0, 0.0, negro);
+		COLOR = vec4(0.0, 0.0, 0.0, mix(1.0, negro, abre));
 	}
 }

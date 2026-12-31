@@ -163,6 +163,20 @@ func con_lente() -> bool:
 	return vista != Vista.VALLE
 
 
+## La que mira por la mira o el telémetro, y la de los ojos: con la mira puesta también sirve para lo que se ve alrededor.
+func camara_del_lente() -> Camera3D:
+	return _camara_mira
+
+
+func camara_de_afuera() -> Camera3D:
+	return _camara
+
+
+## De 0, el arma en la cadera, a 1, en la cara.
+func cuanto_apunta() -> float:
+	return _apunta
+
+
 func camara_activa() -> Camera3D:
 	return _camara_mira if con_lente() else _camara
 
@@ -311,7 +325,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	elif postura != Postura.DE_PIE:
 		tope *= fuerza
 	# Con la mira abierta se camina despacio
-	tope *= aguante * (0.36 if con_lente() else (0.45 if apuntando else 1.0))
+	tope *= aguante * (0.36 if vista == Vista.TELEMETRO else (0.45 if apuntando or vista == Vista.MIRA else 1.0))
 	var frena := 9.0
 	var cede := 0.0
 	if mundo != null and mundo.nevado and postura != Postura.ACOSTADO:
@@ -324,7 +338,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	elif mundo != null:
 		tope *= estorbo
 	encarado = maxf(0.0, encarado - delta)
-	_apunta = lerpf(_apunta, 1.0 if apuntando and not con_lente() else 0.0, 1.0 - exp(-17.0 * encara_a * delta))
+	_apunta = lerpf(_apunta, 1.0 if (apuntando and not con_lente()) or vista == Vista.MIRA else 0.0, 1.0 - exp(-17.0 * encara_a * delta))
 	if fuerza > 0.05:
 		ladeo = 0.0
 	_ladeo = lerpf(_ladeo, ladeo, 1.0 - exp(-9.0 * delta))
@@ -389,13 +403,16 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
-	en_mano.visible = desde_dentro and (not manos_ocupadas or arma == &"manos")
+	# Con la mira puesta, el arma se ve igual que al apuntar con cualquier otra: la dibuja VistaMira
+	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos")
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
 	_figura.position = Vector3.ZERO
 	if desde_dentro:
 		_figura.rotation.y = guinada
 		_figura.position = Basis(Vector3.UP, guinada) * Vector3(0, 0, 0.26 + 0.10 * clampf(1.6 - _ojos, 0.0, 0.5))
 		en_mano.avanzar(self, corriendo, delta)
+	elif vista == Vista.MIRA:
+		en_mano.avanzar(self, false, delta)
 	_paso_acumulado += plana.length() * delta
 	if _paso_acumulado > 2.1 and is_on_floor():
 		_paso_acumulado = 0.0
@@ -422,6 +439,8 @@ func _actualizar_camaras() -> void:
 		var alto := 2.0 * cerca * tan(campo() * 0.5)
 		_camara_mira.set_frustum(alto, Vector2(0, desvio * alto), cerca, 6000.0)
 		_camara_mira.global_transform = Transform3D(giro, ojos())
+		_camara.fov = lerpf(campo_primera(), CAMPO_ENCARADO, _apunta)
+		_camara.global_transform = _camara_mira.global_transform
 		return
 	if en_primera():
 		_camara_en_los_ojos()

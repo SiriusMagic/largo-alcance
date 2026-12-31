@@ -30,7 +30,6 @@ static func grupo_de(cual: StringName) -> StringName:
 	return &""
 
 
-var seccion := &"entrada"
 var para_devolver: Array = []
 var categoria := &"todo"
 var _busca := LineEdit.new()
@@ -112,7 +111,7 @@ func ir(donde: StringName, pestana_nueva := &"") -> void:
 				_puntos.clear()
 			filtro = &"todo"
 			camp.encuadrar(&"equipar")
-			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id) if sub == &"elegir" else Escuadra.ROLES, {})
+			retratos.pedir(Retratos.CONTACTOS.map(func(r: Dictionary) -> StringName: return r.id) if sub == &"elegir" else Gente.FIJOS, {})
 			if sub == &"elegir":
 				contacto = _c.personaje
 			retratos.pedir(CUADROS.map(func(d: Array) -> StringName: return StringName("ropa_" + _que_lleva(d[0]))).filter(func(id: StringName) -> bool: return Vestuario.PIEZAS.has(StringName(String(id).trim_prefix("ropa_")))), juego.traje())
@@ -192,6 +191,8 @@ func _draw() -> void:
 			&"ficha": _ficha_articulo()
 			&"salida": _salida()
 			&"informe": _informe()
+			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 470.0 + 74.0 * mini(7, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
+			&"cambio": _pantalla_cambio(_marco_modal(Vector2(1180, 640), "Tu escuadra está completa"))
 	if not tarea.is_empty() and cargando == null:
 		var donde := size * 0.5
 		draw_circle(donde, 78, Color(0.03, 0.04, 0.05, 0.9))
@@ -852,10 +853,13 @@ func _guardar_kit() -> void:
 
 
 func _equipar(i: int) -> void:
-	var faltan := _c.equipar_kit(_c.kits[i])
-	vestir()
-	avisar("Equipado: %s" % _c.kits[i].nombre if faltan.is_empty() else "Equipado, pero faltan %d cosas" % faltan.size(), VERDE if faltan.is_empty() else AMBAR)
+	var kit: Dictionary = _c.kits[i]
 	elegido = null
+	revisar_faltas(kit.nombre, _c.falta(kit), [], func() -> void:
+		var faltan := _c.equipar_kit(kit)
+		vestir()
+		_c.guardar()
+		avisar("Equipado: %s" % kit.nombre if faltan.is_empty() else "Equipado: %s, sin %d cosa%s" % [kit.nombre, faltan.size(), "" if faltan.size() == 1 else "s"], VERDE if faltan.is_empty() else AMBAR))
 
 
 # --- Contactos ---------------------------------------------------------------------------------------------
@@ -882,12 +886,16 @@ func _ofrece(quien: StringName) -> Array:
 			return ["Consigue un artículo rebajado que cambia cada día. Hoy: %s, 30 %% menos." % Objeto.CATALOGO[o].nombre, [[&"ver_oferta", "VER LA OFERTA", true]]]
 		&"apoyo":
 			return ["Deja un alijo con agua, 20 balas y una placa junto al camino, a medio valle. Espera hasta tu próxima salida." if not _c.alijo else "El alijo ya está en camino. Lo verás marcado en el mapa al salir.",
-				[[&"alijo", "ENVIAR ALIJO • $900", true]] if not _c.alijo else []]
+				[[&"alijo", "ENVIAR ALIJO • %s" % ("GRATIS" if _vale_alijo() == 0 else dolares(_vale_alijo())), true]] if not _c.alijo else []]
 		&"temporada":
 			return ["Ropa según el clima. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_uniforme", "ELEGIR ROPA", true]]]
 
-	var pide := 6
-	return ["Se une cuando cumplas %d encargos con talibanes. Llevas %d. Lo que hará todavía no está en el juego." % [pide, _c.confianza.get(&"mando", 0)], []]
+	return ["Mira el cielo antes de cada salida. Ahora hay %d °C y %s." % [_c.grados, "llueve" if _c.lluvia else "no llueve"], [[&"ir_operaciones", "VER ENCARGOS", false]]]
+
+
+## Si juegas con Gonzalo, lo pone de su cuenta.
+func _vale_alijo() -> int:
+	return 0 if _c.personaje == &"apoyo" else 900
 
 
 func _precio_cura() -> int:
@@ -1885,6 +1893,11 @@ func _tocar(id: StringName) -> void:
 		&"rapido_conviene": equipar_lo_que_conviene()
 		&"kit_nieve": equipar_nieve()
 		&"rapido_anterior": equipar_lo_anterior()
+		&"faltas_sin":
+			modal = &""
+			(_paquete.hace as Callable).call()
+		&"faltas_comprar": _comprar_y_equipar()
+		&"municion": agregar_municion(arma_vista)
 		&"auto_equipar":
 			_c.auto_equipar = not _c.auto_equipar
 			_c.guardar()
@@ -1961,12 +1974,12 @@ func _tocar(id: StringName) -> void:
 			articulo = _c.oferta()
 			modal = &"ficha"
 		&"alijo":
-			if _c.presupuesto < 900:
+			if _c.presupuesto < _vale_alijo():
 				avisar("No alcanza el presupuesto", LED)
 			else:
-				_c.presupuesto -= 900
+				_c.presupuesto -= _vale_alijo()
 				_c.alijo = true
-				_c.anotar("Alijo al valle", -900)
+				_c.anotar("Alijo al valle", -_vale_alijo())
 				_c.guardar()
 		&"mezclar_uno": _mezclar([cargando] as Array[Objeto])
 		&"mezclar_todos":
@@ -2100,6 +2113,10 @@ func _tocar(id: StringName) -> void:
 					hacer(cual)
 				"bala":
 					super(id)
+				"cargar":
+					agregar_municion(null if contenedores_de(cual)[0].objetos.is_empty() else contenedores_de(cual)[0].objetos[0])
+				"cambia":
+					_cambiar_por(cual)
 				"cargador":
 					cargando = _cargadores()[int(String(cual))]
 					tarea = {}

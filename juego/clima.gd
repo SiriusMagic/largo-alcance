@@ -6,6 +6,7 @@ enum Lluvia { NADA, LIGERA }
 enum Cielo { DESPEJADO, NUBLADO, LLUVIA, TORMENTA, NIEBLA, ARENA, NEVADA, VENTISCA }
 
 const RUMBO := deg_to_rad(135.0)     ## hacia dónde va el aire: viene del noroeste
+const AVISA := 120.0                 ## segundos antes de cambiar en que ya se sabe qué viene
 const DURA := 480.0                  ## segundos de cada tiempo
 const NOMBRE := {Cielo.DESPEJADO: "DESPEJADO", Cielo.NUBLADO: "NUBLADO", Cielo.LLUVIA: "LLUVIA", Cielo.TORMENTA: "TORMENTA", Cielo.NIEBLA: "NIEBLA", Cielo.ARENA: "ARENA", Cielo.NEVADA: "NIEVE", Cielo.VENTISCA: "VENTISCA"}
 ## Metros por segundo, cuánto multiplica la niebla, cuánto se ve (1 = todo) y cuánta luz llega al panel.
@@ -26,6 +27,8 @@ var falta := DURA                    ## segundos hasta que cambie
 var fijo := false                    ## lo elegiste en el menú: no cambia solo
 var tiempo := 0.0
 var grados := 18
+var viene := Cielo.DESPEJADO          ## el que sigue: se decide dos minutos antes
+var avisado := false
 var mezcla := 1.0                    ## de 0 a 1 mientras entra el tiempo nuevo
 var antes := Cielo.LLUVIA
 var lluvia: Lluvia:
@@ -43,6 +46,7 @@ func poner(cual: Cielo) -> void:
 	cielo = cual
 	mezcla = 0.0
 	falta = DURA
+	avisado = false
 
 
 ## Verdadero cuando acaba de cambiar.
@@ -50,10 +54,15 @@ func avanzar(delta: float) -> bool:
 	tiempo += delta
 	mezcla = minf(1.0, mezcla + delta / 20.0)
 	falta -= delta
-	if falta > 0.0 or fijo:
+	if fijo:
 		return false
-	var lista: Array = (SIGUE[mapa] as Array).filter(func(c: Cielo) -> bool: return c != cielo)
-	poner(lista[_azar.randi() % lista.size()])
+	if falta <= AVISA and not avisado:
+		var lista: Array = (SIGUE[mapa] as Array).filter(func(c: Cielo) -> bool: return c != cielo)
+		viene = lista[_azar.randi() % lista.size()]
+		avisado = true
+	if falta > 0.0:
+		return false
+	poner(viene)
 	return true
 
 

@@ -90,7 +90,7 @@ func _lo_que_lleva() -> Array[StringName]:
 		&"casco", &"casco_ligero", &"casco_pesado":
 			va.append(&"casco")
 			va.append(&"pelo")
-		&"":
+		&"", &"coleta", &"rizos", &"gorro":
 			if traje.get(&"bajo_casco", &"") in [&"", &"nada_bajo"]:
 				va.append(&"pelo")
 	if traje.get(&"oidos", &"") != &"" and traje[&"oidos"] != &"orejeras":
@@ -169,6 +169,54 @@ func _accesorios() -> void:
 	_hojarasca()
 	_cuello = cuello
 	_cuerpo = de_antes
+
+
+## Los gorros y peinados de los contactos, a la medida de la cabeza nueva: van en metros del cuerpo de pie.
+func _sombrero(m: Molde) -> void:
+	var cual: StringName = traje.get(&"cabeza", &"")
+	var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA).affine_inverse()
+	var pelo := Colores.tela(traje.get(&"pelo", Color("2c211a")))
+	match cual:
+		&"gorro":
+			# De lana, con la vuelta doblada y un poco caído atrás
+			var tela := Colores.tela(Color("4a4a40"))
+			var caido := a * Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(0, 1.765, -0.058))
+			m.poner(Molde.tubo([[-0.020, 0.088, 0.111], [-0.017, 0.0945, 0.1175], [0.016, 0.0955, 0.1185], [0.020, 0.090, 0.112]], 2.1, 24), Colores.tela(Color("57574b")), caido)
+			m.poner(Molde.tubo([[0.012, 0.090, 0.112], [0.040, 0.0885, 0.110], [0.064, 0.077, 0.096], [0.082, 0.055, 0.069], [0.093, 0.026, 0.033], [0.096, 0.006, 0.008]], 2.1, 24), tela, caido)
+		&"capucha":
+			var tela := _tela_torso()
+			var filas := [[1.545, 0.128, 0.118, -0.012, 0.85], [1.590, 0.112, 0.112, -0.028, 0.80], [1.640, 0.106, 0.116, -0.040, 0.82], [1.700, 0.109, 0.124, -0.044, 0.84], [1.755, 0.109, 0.127, -0.046, 0.78], [1.800, 0.101, 0.121, -0.050, 0.62], [1.835, 0.080, 0.100, -0.056, 0.40], [1.857, 0.046, 0.060, -0.060, 0.0], [1.863, 0.004, 0.005, -0.060, 0.0]]
+			m.poner(Molde.abierto(filas), tela, a)
+			# El borde, enrollado alrededor de la cara
+			for lado: float in LADOS:
+				for k in 7:
+					var de: Array = filas[k]
+					var al: Array = filas[k + 1]
+					var tramo := Molde.barra(Vector3(sin(de[4]) * de[1] * lado, de[0], -cos(de[4]) * de[2] + de[3]), Vector3(sin(al[4]) * al[1] * lado, al[0], -cos(al[4]) * al[2] + al[3]), 0.0065, 0.0065, 7)
+					m.poner(tramo[0], tela, a * (tramo[1] as Transform3D))
+		&"rizos":
+			# Rizos cortos pegados a la cabeza, sin tapar la frente
+			for k in 120:
+				var alto := 1.0 - 1.15 * (k + 0.5) / 120.0
+				var giro := k * 2.39996
+				var ancho := sqrt(1.0 - alto * alto)
+				var p := Vector3(cos(giro) * ancho * 0.083, 1.748 + alto * 0.090, -0.056 + sin(giro) * ancho * 0.103)
+				if (p.z < -0.075 and p.y < 1.792) or (absf(p.x) > 0.055 and p.z < -0.045 and p.y < 1.765):
+					continue
+				var t := 0.013 + 0.004 * sin(k * 7.3)
+				m.poner(Molde.bola(t, t * 0.9, t), pelo, a * Transform3D(Basis(), p))
+		&"coleta":
+			# Pelo recogido: el de la cabeza, la liga y la cola que cae a la nuca
+			m.poner(Molde.abierto([[1.665, 0.071, 0.052, -0.006, 1.75], [1.700, 0.090, 0.098, -0.040, 1.85], [1.740, 0.0905, 0.110, -0.052, 1.35], [1.775, 0.088, 0.110, -0.054, 0.75], [1.795, 0.083, 0.106, -0.055, 0.0], [1.820, 0.069, 0.088, -0.056, 0.0], [1.838, 0.044, 0.056, -0.056, 0.0], [1.845, 0.004, 0.005, -0.056, 0.0]]), pelo, a)
+			m.poner(Molde.bola(0.017, 0.017, 0.012), Colores.liso(Color("1c1c1e"), 0.7), a * Transform3D(Basis(), Vector3(0, 1.775, 0.060)))
+			var puntos: Array[Vector3] = [Vector3(0, 1.777, 0.058), Vector3(0, 1.772, 0.088), Vector3(0, 1.735, 0.103), Vector3(0, 1.680, 0.098), Vector3(0, 1.630, 0.088), Vector3(0, 1.600, 0.084)]
+			var gruesos: Array[float] = [0.012, 0.020, 0.024, 0.021, 0.013, 0.003]
+			for k in 5:
+				var tramo := Molde.barra(puntos[k], puntos[k + 1], gruesos[k], gruesos[k + 1], 9)
+				m.poner(tramo[0], pelo, a * (tramo[1] as Transform3D))
+				m.poner(Molde.bola(gruesos[k + 1], gruesos[k + 1], gruesos[k + 1]), pelo, a * Transform3D(Basis(), puntos[k + 1]))
+		_:
+			super(m)
 
 
 ## `en`: dónde va con el cuerpo en reposo, de pie y con los pies en el suelo.
@@ -277,7 +325,8 @@ func _seguir() -> void:
 			_g[k].origin += sube
 		c.origin += sube
 	var giro := _cuello.basis if not _posado or _sentado else Basis.from_euler(Vector3(sin(_reposo * 0.41) * 0.02, sin(_reposo * 0.23) * 0.14, 0))
-	_g[Soldado.CABEZA] = c * _en_torno(r[Soldado.CABEZA].origin, giro)
+	# Cada quien con su cara: más ancha, más larga o más chica
+	_g[Soldado.CABEZA] = c * _en_torno(r[Soldado.CABEZA].origin, giro * Basis.from_scale(traje.get(&"rostro", Vector3.ONE)))
 	_tocado.transform = _g[Soldado.CABEZA] * Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA)
 	_encima.transform = c * Transform3D(Basis(), Vector3(0, CADERA, 0))
 	_las_armas(c, r)
