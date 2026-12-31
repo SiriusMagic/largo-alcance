@@ -38,6 +38,15 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.27.0
+
+- **Ruinas para esconderse y disparar** (`juego/ruina.gd`): 19 en el valle, 4 en la nieve y 3 en la selva. Se arman con cinco mallas que se repiten (muro con boquete, muro mordido, repisa de escombros, techo con abertura y piso) y cada una se dibuja de una vez para todas las de un cuadro. No se rompen; los muros de las casas, sí, como antes.
+- **La sombra esconde** (`juego/cobijo.gd`): de 1,1 a 2,6 m detrás del boquete te ven casi a la mitad de distancia (+45 %) y no se ve el fogonazo; entre medio, +25 %; con el cañón asomado, +8 %. Solo cuenta para quien mira de frente. Un muro sin techo da la mitad.
+- **Bípode en la repisa:** agachado frente a la de 1 m, o acostado frente a la de 45 cm, mirando afuera y quieto, se apoya solo. El rifle salta menos y el lente perdona más.
+- **Cañón bloqueado:** el lente va 7 cm más arriba que el cañón. Si el muro tapa solo el cañón, sale el aviso y la bala se queda en la piedra.
+- **Mapa de operaciones** (`juego/mapa_mundo.gd`): el mundo en grises, sin internet, con las 12 misiones. Un dedo lo mueve, dos lo acercan; los pines que se juntan llevan su número y se separan al acercar. El INFORME TÁCTICO dice la hora, el clima y el viento con que de verdad empieza cada una. Tocar la foto abre el terreno. Las metas siguen en MISIONES.
+- **Valle de los Escombros:** misión nueva, al alba y despejado. Diez de 30 talibanes en un caserío en ruinas, desde 400 a 950 m. Paga $14 500, o el 70 % si te descubren.
+
 ## Lo que llegó en la 0.26.0
 
 - **Protector y Última guardia son una sola misión, Protector:** 800 hombres (640 de día, 60 en la evacuación, 80 en el apagón y 20 al final), nunca más de 20 a la vez. Paga $160 000. Las partidas viejas con cualquiera de las dos abren igual.
@@ -248,6 +257,7 @@ En `sonidos/tuyos/` van grabaciones que git no lleva; sin ellas el juego usa los
 ## De dónde sale cada cosa
 
 - La cabeza, las manos y el esqueleto del soldado parten de la figura base de [MakeHuman](https://github.com/makehumancommunity/makehuman), que es CC0. La ropa, el chaleco, el sombrero, el rifle, sus texturas y el fondo de la base son propios, hechos con los guiones de `herramientas/blender/`.
+- El mapa del mundo es de [Natural Earth](https://www.naturalearthdata.com/) (Natural Earth I con relieve y agua, costas y fronteras a 1:50 m), de dominio público: no pide crédito ni licencia. Se pasa a grises con `herramientas/hacer_mapa_mundo.py`. Las fotos de los sitios salen del mismo juego (`herramientas/fotos_veintisiete.gd -- sitio`).
 - La letra es [Roboto Condensed](https://github.com/googlefonts/roboto), con licencia Apache 2.0 (`letras/LICENCIA.txt`).
 - La lluvia, la fogata y las voces de radio salen de fórmulas (`herramientas/hacer_sonidos_18.py`). Las voces no dicen palabras: lo que se dice va escrito.
 - Lo demás (terreno, plantas, enemigos, iconos) está hecho por código en este mismo repositorio.

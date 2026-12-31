@@ -74,7 +74,7 @@ func _repasar(cuantas: int) -> void:
 	t.revisar(m.ruinas.size() == cuantas, "hay %d ruinas" % m.ruinas.size())
 	var piezas := {}
 	for n in m.find_children("*", "MultiMeshInstance3D", true, false):
-		if n.has_meta(&"ruina"):
+		if n.has_meta(&"ruina") and not n.get_meta(&"ruina"):
 			piezas[(n as MultiMeshInstance3D).multimesh.mesh] = true
 	t.revisar(piezas.size() >= 4 and piezas.size() <= 5, "hechas con %d piezas que se repiten" % piezas.size())
 	var firmes := 0

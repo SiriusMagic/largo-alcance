@@ -176,7 +176,7 @@ func _plantas() -> void:
 	var matas: Array[Transform3D] = []
 	var cuerpos := {}
 	var sitio := func(x: float, z: float, tam: float) -> bool:
-		if absf(x - rio(z)) < ANCHO + 5.0 + tam or m._hay_casa(x, z, tam):
+		if absf(x - rio(z)) < ANCHO + 5.0 + tam or m._casa_ahi(x, z, tam):
 			return false
 		return not CLAROS.any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
 	# Una cuadrícula movida al azar: tupido sin que dos troncos queden pegados
@@ -201,7 +201,10 @@ func _plantas() -> void:
 			if cual == 2:
 				alto *= 0.62
 			var y := m.altura(px, pz)
-			(altos[cual] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.1), alto, alto * azar.randf_range(0.85, 1.1))), Vector3(px, y - 0.2, pz)))
+			var lugar := Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.1), alto, alto * azar.randf_range(0.85, 1.1))), Vector3(px, y - 0.2, pz))
+			if m._estorba_a_una_ruina(px, pz, 2.0):
+				continue
+			(altos[cual] as Array[Transform3D]).append(lugar)
 			var cuadro := Vector2i(floori(px / 128.0), floori(pz / 128.0))
 			if not cuerpos.has(cuadro):
 				cuerpos[cuadro] = StaticBody3D.new()
@@ -230,7 +233,10 @@ func _plantas() -> void:
 		var pz := azar.randf_range(150.0, 1240.0) if i < 1500 else azar.randf_range(1240.0, SUR - 190.0)
 		if sitio.call(px, pz, 0.5):
 			var alto := azar.randf_range(3.2, 6.5)
-			(altos[2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * 1.25, alto, alto * 1.25)), Vector3(px, m.altura(px, pz) - 0.1, pz)))
+			var gira := azar.randf() * TAU
+			if m._estorba_a_una_ruina(px, pz, 0.5):
+				continue
+			(altos[2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, gira).scaled(Vector3(alto * 1.25, alto, alto * 1.25)), Vector3(px, m.altura(px, pz) - 0.1, pz)))
 	# Sotobosque
 	azar = orden
 	for i in 44000:
@@ -241,11 +247,14 @@ func _plantas() -> void:
 		if not sitio.call(px, pz, -3.0 if i % 3 > 0 else -9.0):
 			continue
 		var t := azar.randf_range(0.7, 1.5)
+		var gira := azar.randf() * TAU
+		if m._estorba_a_una_ruina(px, pz, -3.0 if i % 3 > 0 else -9.0):
+			continue
 		var donde := Vector3(px, m.altura(px, pz) - 0.05, pz)
 		if i % 5 < 3:
-			helechos.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(t, t * 0.9, t)), donde))
+			helechos.append(Transform3D(Basis(Vector3.UP, gira).scaled(Vector3(t, t * 0.9, t)), donde))
 		else:
-			matas.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(t * 1.3, t * 1.25, t * 1.3)), donde))
+			matas.append(Transform3D(Basis(Vector3.UP, gira).scaled(Vector3(t * 1.3, t * 1.25, t * 1.3)), donde))
 		m._tapan[Vector2i(floori(px / 2.0), floori(pz / 2.0))] = true
 	for i in 3:
 		m._plantar([Tarjetas.GIGANTE, Tarjetas.GIGANTE_2, Tarjetas.PALMERA][i], altos[i], null, 40.0)
@@ -282,7 +291,7 @@ func _rocas() -> void:
 	var lugares: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
 	var cuerpos := {}
 	var poner := func(x: float, z: float, tam: float) -> void:
-		if mundo._hay_casa(x, z, tam + 0.6) or absf(x) > MEDIO - 140.0:
+		if mundo._casa_ahi(x, z, tam + 0.6) or absf(x) > MEDIO - 140.0:
 			return
 		for c: Array in CLAROS:
 			if Vector2(x, z).distance_to(c[0]) < (c[1] as float) * (0.72 if tam < 0.5 else 1.0) + tam:
@@ -290,6 +299,9 @@ func _rocas() -> void:
 		var estira := Vector3(azar.randf_range(0.8, 1.9), azar.randf_range(0.7, 1.35), azar.randf_range(0.8, 1.5)) * tam
 		var base := Basis.from_euler(Vector3(azar.randf_range(-0.25, 0.25), azar.randf() * TAU, azar.randf_range(-0.25, 0.25))) * Basis.from_scale(estira)
 		var cual := azar.randi() % 3
+		if mundo._estorba_a_una_ruina(x, z, tam + 0.6):
+			azar.randf()
+			return
 		# El suelo más bajo de los que toca, para que en la cuesta no quede ninguna orilla en el aire
 		var suelo := INF
 		for k in 6:

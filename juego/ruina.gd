@@ -251,17 +251,20 @@ class Kit:
 
 	static var _mallas := {}
 
-	static func malla(cual: StringName) -> ArrayMesh:
-		if not _mallas.has(cual):
+	## `lejos`: la misma pieza sin bloques sueltos, hierros ni cascotes, para cuando se ve a cientos de metros sin lente.
+	static func malla(cual: StringName, lejos := false) -> ArrayMesh:
+		var clave := StringName(cual + "_lejos") if lejos else cual
+		if not _mallas.has(clave):
 			var o := Obra.new()
+			o.lejos = lejos
 			match cual:
 				&"boquete": _boquete(o)
 				&"mordido": _mordido(o)
 				&"repisa": _repisa(o)
 				&"techo": _techo(o)
 				&"piso": _piso(o)
-			_mallas[cual] = o.malla()
-		return _mallas[cual]
+			_mallas[clave] = o.malla()
+		return _mallas[clave]
 
 
 	static var _material: StandardMaterial3D
@@ -429,7 +432,7 @@ class Kit:
 
 	## Losa con baldosas rotas. Clara junto al boquete y oscura hacia el fondo.
 	static func _piso(o: Obra) -> void:
-		var n := 5
+		var n := 5 if not o.lejos else 1
 		var luz := func(x: float, z: float) -> Color:
 			var cerca := smoothstep(-0.9, 2.0, z) * (1.0 - 0.45 * absf(x) / 2.0)
 			return YESO * lerpf(0.36, 0.80, cerca) * (0.90 + 0.14 * sin(x * 5.0 + z * 3.0))
@@ -452,6 +455,7 @@ class Kit:
 ## Va juntando caras planas con su color. Lo que mira hacia -Z o hacia abajo queda a oscuras: es lo de adentro.
 class Obra:
 	var oscuro := Kit.SOMBRA
+	var lejos := false
 	var puntos := PackedVector3Array()
 	var normales := PackedVector3Array()
 	var colores := PackedColorArray()
@@ -480,6 +484,8 @@ class Obra:
 
 	## Una caja sin las caras que no se ven. `gira` la tuerce un poco sobre su frente.
 	func caja(a: Vector3, b: Vector3, color: Color, _nada := 0.0, sale := 0.0) -> void:
+		if lejos:
+			return
 		a.z += sale
 		b.z += sale
 		var p := func(x: int, y: int, z: int) -> Vector3: return Vector3(b.x if x else a.x, b.y if y else a.y, b.z if z else a.z)
@@ -506,6 +512,8 @@ class Obra:
 
 	## Donde se cayó el yeso y se ve el bloque, por las dos caras.
 	func pelada(c: Vector2, r: float, color: Color) -> void:
+		if lejos:
+			return
 		for s: float in [1.0, -1.0]:
 			var n := Vector3(0, 0, s)
 			var tono := color * _luz(n)
@@ -519,6 +527,8 @@ class Obra:
 
 	## El canto del yeso roto: baja desde la cara hasta los bloques, por los dos lados.
 	func canto(orilla: PackedVector2Array, z: float, hasta: float, hacia: Vector2, color: Color) -> void:
+		if lejos:
+			return
 		for i in orilla.size() - 1:
 			var a := orilla[i]
 			var b := orilla[i + 1]
@@ -551,6 +561,8 @@ class Obra:
 
 	## Un pedazo de muro caído: una caja torcida, con la tapa más chica que la base.
 	func cascote(p: Vector3, medida: Vector3, giro: float, color: Color) -> void:
+		if lejos and medida.x < 0.8:
+			return
 		var g := Basis(Vector3.UP, giro)
 		var pie: Array[Vector3] = []
 		var tapa: Array[Vector3] = []
@@ -569,6 +581,8 @@ class Obra:
 		cuadro_de(tapa[0], tapa[1], tapa[2], tapa[3], Vector3.UP, [color, color * 0.94, color * 1.05, color])
 
 	func varilla(puntas: Array, grueso := 0.0085) -> void:
+		if lejos:
+			return
 		for i in puntas.size() - 1:
 			var a: Vector3 = puntas[i]
 			var b: Vector3 = puntas[i + 1]

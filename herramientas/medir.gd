@@ -53,7 +53,7 @@ func correr() -> void:
 	for q: int in (pedidas if not pedidas.is_empty() else range(4)):
 		Ajustes.graficos = q
 		juego.aplicar_ajustes()
-		for s: Array in SITIOS[mapa].filter(func(x: Array) -> bool: return not "claro" in que or x[0] in ["Claro", "Cauce"]):
+		for s: Array in SITIOS[mapa].filter(func(x: Array) -> bool: return (not "claro" in que or x[0] in ["Claro", "Cauce"]) and (not "ruinas" in que or x[0] in ["Mirador", "Escombros", "Adentro"])):
 			poner(s[1], s[2], -0.04)
 			await esperar(0.8)
 			poner(s[1], s[2], -0.04)
@@ -67,7 +67,7 @@ func correr() -> void:
 				root.get_texture().get_image().save_png("res://salida/%s_%s_%s_%d.png" % [ProjectSettings.get_setting("application/config/version"), mapa, s[0], q])
 			if "partes" in que and q == 2:
 				_partes(m)
-				for tipo: Array in _grupos():
+				for tipo: Array in _grupos().filter(func(g: Array) -> bool: return not "ruinas" in que or g[0] == "ruinas"):
 					for n: Node3D in tipo[1]:
 						n.set_meta(&"antes", n.visible)
 						n.hide()
@@ -138,7 +138,9 @@ func _grupos() -> Array:
 	for n in juego.mundo.get_children():
 		if n is VisualInstance3D:
 			var clave := "suelto"
-			if n is MultiMeshInstance3D and n.multimesh.mesh != null:
+			if n.has_meta(&"ruina"):
+				clave = "ruinas"
+			elif n is MultiMeshInstance3D and n.multimesh.mesh != null:
 				clave = "multi %d tri" % (n.multimesh.mesh.get_faces().size() / 3)
 			elif n is MeshInstance3D:
 				clave = "malla"

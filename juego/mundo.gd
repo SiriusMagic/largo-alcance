@@ -92,6 +92,8 @@ func altura(x: float, z: float) -> float:
 # --- Ruinas ---------------------------------------------------------------------------
 
 const PASEO := 130.0                      ## metros que quedan despejados delante de cada boquete
+const RUINA_ENTERA := 300.0               ## metros al centro de su cuadro hasta donde se dibuja con todos sus bloques; con lente, siempre
+var _de_ruina: Array[MultiMeshInstance3D] = []
 var _cerca_de_ruina := {}                 ## celda de 8 m -> ruinas que hay ahí o por donde pasa su vista
 
 func levantar_ruinas() -> void:
@@ -104,7 +106,6 @@ func levantar_ruinas() -> void:
 			continue
 		var r := Ruina.levantar(self, d, piezas)
 		ruinas.append(r)
-		_cajas.append(p)
 		if selva == null:
 			_sombra(p.x, p.y, r.medio.x + 0.6, 3.0 * r.pisos)
 		var celdas := {}
@@ -135,23 +136,29 @@ func _dibujar_ruinas(piezas: Dictionary) -> void:
 				cuadros[clave] = []
 			(cuadros[clave] as Array).append(t)
 		for clave: Vector2i in cuadros:
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.use_colors = true
-			multi.mesh = Ruina.Kit.malla(cual)
-			multi.instance_count = cuadros[clave].size()
-			for i in multi.instance_count:
-				var t: Transform3D = cuadros[clave][i]
-				multi.set_instance_transform(i, t)
-				multi.set_instance_color(i, tono * (0.93 + 0.12 * absf(sin(t.origin.x * 0.7 + t.origin.z))))
-			var nodo := MultiMeshInstance3D.new()
-			nodo.multimesh = multi
-			nodo.material_override = Ruina.Kit.material()
-			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			nodo.set_meta(&"ruina", true)
-			if selva != null:
-				nodo.visibility_range_end = 330.0      # más allá la tapa la bruma
-			add_child(nodo)
+			for lejos: bool in ([false, true] if selva == null else [false]):
+				var multi := MultiMesh.new()
+				multi.transform_format = MultiMesh.TRANSFORM_3D
+				multi.use_colors = true
+				multi.mesh = Ruina.Kit.malla(cual, lejos)
+				multi.instance_count = cuadros[clave].size()
+				for i in multi.instance_count:
+					var t: Transform3D = cuadros[clave][i]
+					multi.set_instance_transform(i, t)
+					multi.set_instance_color(i, tono * (0.93 + 0.12 * absf(sin(t.origin.x * 0.7 + t.origin.z))))
+				var nodo := MultiMeshInstance3D.new()
+				nodo.multimesh = multi
+				nodo.material_override = Ruina.Kit.material()
+				nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				nodo.set_meta(&"ruina", lejos)
+				if selva != null:
+					nodo.visibility_range_end = 330.0      # más allá la tapa la bruma
+				elif lejos:
+					nodo.visibility_range_begin = RUINA_ENTERA
+				else:
+					nodo.visibility_range_end = RUINA_ENTERA
+				add_child(nodo)
+				_de_ruina.append(nodo)
 
 
 func ruinas_en(x: float, z: float) -> Array:
@@ -276,11 +283,17 @@ func _sitio_llano(p: Vector2, radio: float) -> Vector2:
 var _cajas: Array[Vector2] = []       ## dónde hay casas
 
 func _hay_casa(x: float, z: float, tam: float) -> bool:
+	return _casa_ahi(x, z, tam) or _estorba_a_una_ruina(x, z, tam)
+
+
+## Solo las casas. Al repartir árboles y piedras se pregunta por las ruinas al final, cuando ya se gastó el azar de cada uno:
+## así todo lo demás del mapa queda donde siempre estuvo.
+func _casa_ahi(x: float, z: float, tam: float) -> bool:
 	for c in casas:
 		var lejos := Vector2(c.position.x - x, c.position.z - z).length()
 		if lejos < 6.5 + tam or (c is Hospital and lejos < 35.0 + tam):
 			return true
-	return _estorba_a_una_ruina(x, z, tam)
+	return false
 
 
 func _terreno() -> void:
@@ -343,19 +356,23 @@ func _rocas() -> void:
 	azar.seed = SEMILLA
 	var lugares: Array[Transform3D] = []
 	var chicas: Array[Transform3D] = []
-	while lugares.size() + chicas.size() < 1900:
+	var quitadas := 0
+	while lugares.size() + chicas.size() + quitadas < 1900:
 		var z := azar.randf_range(-1700, 1700)
 		var x := azar.randf_range(-900, 900)
 		# Un tercio, piedras chicas y medianas a los lados del cauce
-		var junto_al_camino := (lugares.size() + chicas.size()) % 3 == 0
+		var junto_al_camino := (lugares.size() + chicas.size() + quitadas) % 3 == 0
 		if junto_al_camino:
 			x = camino(z) + azar.randf_range(22, 75) * (1.0 if azar.randf() < 0.5 else -1.0)
 		var tam := 0.22 + (0.8 if junto_al_camino else 3.0) * pow(azar.randf(), 3.0)
-		if _tapa_un_tiro(Vector2(x, z), LIBRE + tam) or Vector2(x, z - 1090).length() < 9.0 + tam * 9.0 or _hay_casa(x, z, tam):
+		if _tapa_un_tiro(Vector2(x, z), LIBRE + tam) or Vector2(x, z - 1090).length() < 9.0 + tam * 9.0 or _casa_ahi(x, z, tam):
 			continue
 		var base := Basis.from_euler(Vector3(azar.randf() * 0.4, azar.randf() * TAU, azar.randf() * 0.4))
 		base = base.scaled(Vector3(tam * azar.randf_range(0.8, 1.5), tam * azar.randf_range(0.6, 1.0), tam))
 		var lugar := Transform3D(base, Vector3(x, altura(x, z) + tam * 0.15, z))
+		if _estorba_a_una_ruina(x, z, tam):
+			quitadas += 1
+			continue
 		(lugares if tam > 0.7 else chicas).append(lugar)
 		anotar_piedra(lugar.origin, tam)
 		_sombra(x, z, tam * 1.15, tam * 0.9)
@@ -411,16 +428,20 @@ func _matas() -> void:
 		for i in azar.randi_range(3, 7):
 			var x := x0 + azar.randfn(0.0, 3.4)
 			var z := z0 + azar.randfn(0.0, 3.4)
-			if Vector2(x, z - 1080).length() < 4.0 or _hay_casa(x, z, -1.5) or _tapa_un_tiro(Vector2(x, z), 3.0):
+			if Vector2(x, z - 1080).length() < 4.0 or _casa_ahi(x, z, -1.5) or _tapa_un_tiro(Vector2(x, z), 3.0):
 				continue
 			var giro := Basis(Vector3.UP, azar.randf() * TAU)
 			var suelo := Vector3(x, altura(x, z), z)
 			if i < 2 and azar.randf() < 0.7:
 				var t := azar.randf_range(0.35, 0.85)
+				if _estorba_a_una_ruina(x, z, -1.5):
+					continue
 				arbustos.append(Transform3D(giro.scaled(Vector3(t * 1.5, t * 1.35, t * 1.5)), suelo - Vector3(0, 0.05, 0)))
 				_sombra(x, z, t * 1.45, t * 0.9)
 			else:
 				var t := azar.randf_range(0.28, 0.62)
+				if _estorba_a_una_ruina(x, z, -1.5):
+					continue
 				hierba.append(Transform3D(giro.scaled(Vector3.ONE * t), suelo))
 	for variante in 3:
 		_plantar(Tarjetas.ARBUSTO, arbustos.filter(func(t: Transform3D) -> bool: return absi(roundi(t.origin.x * 10.0)) % 3 == variante), Planta.arbusto(11 + variante))
@@ -547,15 +568,19 @@ func _arboles() -> void:
 	azar.seed = SEMILLA + 1
 	var arboles: Array[Transform3D] = []
 	var intentos := 0
-	while arboles.size() < 300 and intentos < 6000:
+	var quitados := 0
+	while arboles.size() + quitados < 300 and intentos < 6000:
 		intentos += 1
 		var z := azar.randf_range(-1650, 1650)
 		var x := azar.randfn(0.0, 170.0)
 		var y := altura(x, z)
-		if y > 45.0 or _hay_casa(x, z, 2.0) or _tapa_un_tiro(Vector2(x, z), LIBRE) or _tapa_un_tiro(Vector2(x, z), 2.0):
+		if y > 45.0 or _casa_ahi(x, z, 2.0) or _tapa_un_tiro(Vector2(x, z), LIBRE) or _tapa_un_tiro(Vector2(x, z), 2.0):
 			continue
 		var alto := azar.randf_range(3.6, 7.0)
 		var giro := Basis(Vector3.UP, azar.randf() * TAU)
+		if _estorba_a_una_ruina(x, z, 2.0):
+			quitados += 1
+			continue
 		arboles.append(Transform3D(giro.scaled(Vector3.ONE * alto), Vector3(x, y - 0.1, z)))
 		_sombra(x, z, alto * 0.40, alto * 0.30)
 		var forma := CollisionShape3D.new()
@@ -590,7 +615,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or _estorba_a_una_ruina(x, z, tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 66.0):
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 66.0):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []
@@ -599,7 +624,10 @@ func _bosque() -> void:
 	var pasto: Array[Transform3D] = []
 	var cuerpos := {}
 	var planta := func(lista: Array[Transform3D], x: float, z: float, alto: float) -> void:
-		lista.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.15), alto, alto * azar.randf_range(0.85, 1.15))), Vector3(x, altura(x, z) - 0.12, z)))
+		var lugar := Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.15), alto, alto * azar.randf_range(0.85, 1.15))), Vector3(x, altura(x, z) - 0.12, z))
+		if _estorba_a_una_ruina(x, z, 5.0):
+			return
+		lista.append(lugar)
 		_sombra(x, z, alto * 0.24, alto * 0.30)
 		var cuadro := Vector2i(floori(x / 256.0), floori(z / 256.0))
 		if not cuerpos.has(cuadro):
@@ -648,6 +676,9 @@ func _bosque() -> void:
 			if not libre.call(x, z, -3.0):
 				continue
 			var giro := Basis(Vector3.UP, azar.randf() * TAU)
+			if _estorba_a_una_ruina(x, z, -3.0):
+				azar.randf()
+				continue
 			if i < 3:
 				var t := azar.randf_range(0.55, 1.15)
 				arbustos.append(Transform3D(giro.scaled(Vector3(t * 1.5, t * 1.35, t * 1.5)), Vector3(x, altura(x, z) - 0.05, z)))
@@ -944,7 +975,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
 
 ## Dónde hay casas, para el mapa chico.
 func sitios_de_casas() -> Array[Vector2]:
-	return _cajas
+	return _cajas + Array(ruinas.map(func(r: Ruina) -> Vector2: return Vector2(r.position.x, r.position.z)), TYPE_VECTOR2, &"", null)
 
 
 ## Aldea de adobe abandonada, a media distancia. Sirve de referencia y para explorar.
@@ -1096,6 +1127,12 @@ func ver_detalle_lejano(si: bool) -> void:
 		(par[0] as GeometryInstance3D).visibility_range_end = 0.0 if todo else (mata if par[1] else arbol) + (par[2] as float)
 	for nodo in _fotos:
 		nodo.visible = not todo
+	if selva == null:
+		for nodo in _de_ruina:
+			if nodo.get_meta(&"ruina"):
+				nodo.visible = not todo
+			else:
+				nodo.visibility_range_end = 0.0 if todo else RUINA_ENTERA
 	if _material_hierba != null:
 		_material_hierba.set_shader_parameter("lejos", 100000.0 if si else _lejos_hierba)
 	for nodo in _menudos:

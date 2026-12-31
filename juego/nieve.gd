@@ -256,7 +256,7 @@ func _pinos() -> void:
 	var matas: Array[Transform3D] = []
 	var cuerpos := {}
 	var libre := func(x: float, z: float, tam: float) -> bool:
-		if en_el_lago(x, z) < 1.12 or absf(x - senda(z)) < 5.0 + tam or m._hay_casa(x, z, tam + 1.0):
+		if en_el_lago(x, z) < 1.12 or absf(x - senda(z)) < 5.0 + tam or m._casa_ahi(x, z, tam + 1.0):
 			return false
 		return not LLANOS.any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
 	var z := -520.0
@@ -277,7 +277,11 @@ func _pinos() -> void:
 			if y > 190.0:
 				continue
 			var alto := azar.randf_range(6.0, 15.5)
-			(pinos[azar.randi() % 2] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.9, 1.25), alto, alto * azar.randf_range(0.9, 1.25))), Vector3(px, y - 0.15, pz)))
+			var en := azar.randi() % 2
+			var lugar := Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.9, 1.25), alto, alto * azar.randf_range(0.9, 1.25))), Vector3(px, y - 0.15, pz))
+			if m._estorba_a_una_ruina(px, pz, 4.0):
+				continue
+			(pinos[en] as Array[Transform3D]).append(lugar)
 			m._sombra(px, pz, alto * 0.24, alto * 0.42)
 			if absf(px) < 660.0:
 				var cuadro := Vector2i(floori(px / 256.0), floori(pz / 256.0))
@@ -304,7 +308,10 @@ func _pinos() -> void:
 			if not libre.call(px, pz, -2.0):
 				continue
 			var t := azar.randf_range(0.55, 1.1)
-			matas.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(t * 1.5, t * 1.3, t * 1.5)), Vector3(px, m.altura(px, pz) - 0.05, pz)))
+			var gira := azar.randf() * TAU
+			if m._estorba_a_una_ruina(px, pz, -1.0):
+				continue
+			matas.append(Transform3D(Basis(Vector3.UP, gira).scaled(Vector3(t * 1.5, t * 1.3, t * 1.5)), Vector3(px, m.altura(px, pz) - 0.05, pz)))
 			m._tapan[Vector2i(floori(px / 2.0), floori(pz / 2.0))] = true
 	for i in 2:
 		m._plantar(Tarjetas.CEDRO, pinos[i], Planta.nevar(Planta.cedro(5 + i * 4), 0.86))
@@ -329,7 +336,7 @@ func _rocas() -> void:
 	var lugares: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
 	var cuerpos := {}
 	var poner := func(x: float, z: float, tam: float) -> void:
-		if mundo._hay_casa(x, z, tam + 1.0) or absf(x - senda(z)) < 4.0 + tam or en_el_lago(x, z) < 1.0:
+		if mundo._casa_ahi(x, z, tam + 1.0) or absf(x - senda(z)) < 4.0 + tam or en_el_lago(x, z) < 1.0:
 			return
 		for c: Array in LLANOS:
 			if Vector2(x, z).distance_to(c[0]) < (c[1] as float) * 0.85 + tam:
@@ -337,6 +344,8 @@ func _rocas() -> void:
 		var estira := Vector3(azar.randf_range(0.9, 1.9), azar.randf_range(0.7, 1.3), azar.randf_range(0.9, 1.5)) * tam
 		var giro := Basis.from_euler(Vector3(azar.randf_range(-0.25, 0.25), azar.randf() * TAU, azar.randf_range(-0.25, 0.25))) * Basis.from_scale(estira)
 		var cual := azar.randi() % 3
+		if mundo._estorba_a_una_ruina(x, z, tam + 1.0):
+			return
 		var lugar := Transform3D(giro, Vector3(x, mundo.altura(x, z) + estira.y * 0.32, z))
 		(lugares[cual] as Array[Transform3D]).append(lugar)
 		mundo.anotar_piedra(lugar.origin, maxf(estira.x, maxf(estira.y, estira.z)))
