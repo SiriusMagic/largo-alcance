@@ -32,7 +32,36 @@ static func de(j: Principal) -> Encargo:
 		&"protector": return Protector.new()
 		&"identificar": return Identificar.new()
 		&"duelo": return Duelo.new()
+		&"orilla": return Orilla.new()
 	return null
+
+
+## Vas sin escuadra, y empiezas ya en el sitio: sin helicóptero.
+func solo() -> bool:
+	return false
+
+
+## No te recoge el helicóptero: hay otra manera de irse, con su propio botón.
+func sale_por_su_cuenta() -> bool:
+	return false
+
+
+func puede_salir() -> bool:
+	return false
+
+
+func salir() -> void:
+	pass
+
+
+## Lo que dice la hoja MISIÓN FALLIDA: [qué pasó, qué hacer]. Vacío: es que te abatieron.
+func por_que_fallo() -> Array:
+	return []
+
+
+## Lo que la térmica marca además de los guardias.
+func con_calor() -> Array:
+	return []
 
 
 ## Los del principio.
@@ -71,6 +100,11 @@ func apura() -> float:
 ## Una bala dio en el suelo o en un muro, por ahí.
 func pego_cerca(_punto: Vector3) -> void:
 	pass
+
+
+## Dónde se rompió un vidrio, si se rompió: los guardias de cerca miran hacia ahí.
+func donde_se_rompio() -> Vector3:
+	return Vector3.INF
 
 
 func responder(_cual: StringName) -> void:

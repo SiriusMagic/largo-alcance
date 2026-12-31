@@ -24,10 +24,35 @@ const SE_VE_LA_FINCA := 690.0               ## metros: desde la loma, hasta la f
 ## Tierra pisada: el patio, delante de cada casa y por donde salen los carros. [x, z, radio]
 const PATIO: Array[Vector3] = [Vector3(-36, 455, 9), Vector3(-7, 451, 9), Vector3(20, 459, 8), Vector3(41, 483, 9), Vector3(-64, 479, 7), Vector3(-16, 466, 15), Vector3(12, 470, 13), Vector3(33, 494, 8), Vector3(52, 476, 6), Vector3(68, 463, 6), Vector3(84, 457, 5), Vector3(100, 453, 5)]
 
+## Y otra más: la casa de la orilla. El río va ancho y hondo, y la casa queda en un claro sobre la ribera.
+const QUINTA := Vector2(-146, 1010)         ## el centro de la casa
+const EMBARCADERO := Vector2(-182, 990)     ## el muelle de tablas
+const COBERTIZO := Vector2(-157, 938)       ## el de los botes
+const LLEGADA := Vector2(-145.5, 1200)      ## donde empiezas, ya en el agua
+const BOTE := Vector2(-262, 836)            ## el tuyo, escondido río abajo en la otra orilla
+const HONDO_RIBERA := -4.0
+const CLAROS_RIBERA: Array = [[QUINTA, 26.0], [Vector2(-160, 992), 16.0], [Vector2(-160, 1030), 14.0], [Vector2(-154, 966), 14.0], [COBERTIZO, 15.0], [Vector2(-116, 996), 14.0], [Vector2(-112, 966), 12.0], [Vector2(-104, 938), 12.0], [Vector2(-84, 920), 11.0], [Vector2(-58, 910), 11.0], [Vector2(-30, 906), 11.0], [Vector2(0, 904), 11.0], [Vector2(30, 904), 11.0], [BAJADA, 40.0]]
+const PATIO_RIBERA: Array[Vector3] = [Vector3(-124, 1006, 11), Vector3(-118, 994, 8), Vector3(-114, 978, 6), Vector3(-112, 962, 6), Vector3(-108, 948, 6), Vector3(-101, 936, 6), Vector3(-90, 925, 6), Vector3(-76, 917, 6), Vector3(-58, 911, 6), Vector3(-164, 996, 6), Vector3(-155, 942, 7), Vector3(-158, 968, 5)]
+
 static var con_finca := false               ## la elige Principal antes de armar el terreno
-static var _datos: TerrenoDatos
-static var _de_finca: TerrenoDatos
+static var con_ribera := false
+static var _hechos := {}                    ## cara -> alturas
 var mundo: Mundo
+
+
+## Cuánto más ancha es la cinta de agua.
+static func ancho_de_mas() -> float:
+	return 1.35 if con_ribera else 1.0
+
+
+## Del centro del cauce a donde ya se pisa.
+static func borde_del_agua() -> float:
+	return 21.0 if con_ribera else ANCHO
+
+
+## Cuál de las tres caras del mapa es la de esta partida.
+static func cara() -> StringName:
+	return &"ribera" if con_ribera else (&"finca" if con_finca else &"selva")
 
 
 ## Por dónde va el río en cada z.
@@ -36,20 +61,18 @@ static func rio(z: float) -> float:
 
 
 ## Altura del terreno, calculada una sola vez.
-static func claros(finca := con_finca) -> Array:
-	return CLAROS_FINCA if finca else CLAROS
+static func claros(cual := cara()) -> Array:
+	return {&"finca": CLAROS_FINCA, &"ribera": CLAROS_RIBERA}.get(cual, CLAROS)
 
 
-static func datos(finca := con_finca) -> TerrenoDatos:
-	var hechos := _de_finca if finca else _datos
-	if hechos != null:
-		return hechos
-	hechos = TerrenoDatos.new()
-	if finca:
-		_de_finca = hechos
-	else:
-		_datos = hechos
-	var limpios := claros(finca)
+static func datos(cual := cara()) -> TerrenoDatos:
+	if _hechos.has(cual):
+		return _hechos[cual]
+	var hechos := TerrenoDatos.new()
+	_hechos[cual] = hechos
+	var finca := cual == &"finca"
+	var ribera := cual == &"ribera"
+	var limpios := claros(cual)
 	hechos.alturas.resize((TerrenoDatos.LADO + 1) * (TerrenoDatos.LARGO + 1))
 	var lomas := FastNoiseLite.new()
 	lomas.seed = SEMILLA
@@ -66,11 +89,16 @@ static func datos(finca := con_finca) -> TerrenoDatos:
 			var h := 5.0 + 13.0 * maxf(-0.25, lomas.get_noise_2d(x, z)) + 9.0 * smoothstep(120.0, 420.0, absf(x - rio(z)))
 			for c: Array in limpios:
 				var d := Vector2(x, z).distance_to(c[0])
-				h = lerpf(3.4 if c[0] != CLARO else 7.0, h, smoothstep((c[1] as float) * 0.8, (c[1] as float) * 1.9, d))
+				h = lerpf((3.4 if c[0] != CLARO else 7.0) if not ribera or c[0] == BAJADA else 0.35, h, smoothstep((c[1] as float) * 0.8, (c[1] as float) * 1.9, d))
 			if finca:
 				h = lerpf(17.0, h, smoothstep(9.0, 44.0, Vector2(x, z).distance_to(POSTE)))
 			var orilla := absf(x - rio(z))
-			h = lerpf(-2.1, h, smoothstep(ANCHO * 0.55, ANCHO * 3.0, orilla))
+			if ribera:
+				h = lerpf(HONDO_RIBERA, h, smoothstep(11.0, 30.0, orilla))
+			else:
+				h = lerpf(-2.1, h, smoothstep(ANCHO * 0.55, ANCHO * 3.0, orilla))
+				# Por el medio no se hace pie
+				h -= 1.3 * (1.0 - smoothstep(ANCHO * 0.45, ANCHO * 1.15, orilla))
 			# Los bordes suben para que no se vea dónde acaba el mapa
 			h += 34.0 * smoothstep(MEDIO - 170.0, MEDIO, absf(x)) + 34.0 * maxf(smoothstep(NORTE + 170.0, NORTE, z), smoothstep(SUR - 170.0, SUR, z))
 			hechos.alturas[iz * (TerrenoDatos.LADO + 1) + ix] = h
@@ -79,7 +107,7 @@ static func datos(finca := con_finca) -> TerrenoDatos:
 
 func cielo_abierto(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z)
-	if absf(p.x - rio(p.z)) < ANCHO + 5.0:
+	if absf(p.x - rio(p.z)) < borde_del_agua() + 5.0:
 		return 0.85
 	for c: Array in claros():
 		if q.distance_to(c[0]) < (c[1] as float) - 4.0:
@@ -90,13 +118,15 @@ func cielo_abierto(p: Vector3) -> float:
 func construir(m: Mundo) -> void:
 	mundo = m
 	m.datos = datos()
-	m.aire_espeso = 16.0 if not con_finca else 1.25
+	m.aire_espeso = 1.25 if con_finca else (4.5 if con_ribera else 16.0)
 	m.menudo_hasta = [95.0, 220.0]
 	m.limite = MEDIO - 130.0
 	_terreno()
 	_agua()
 	if con_finca:
 		_finca()
+	elif con_ribera:
+		_ribera()
 	else:
 		_cabanas()
 	mundo.levantar_ruinas()
@@ -122,10 +152,13 @@ func _terreno() -> void:
 	while redondos.size() < 14:
 		redondos.append(Vector3(0, -9999.0, 0))
 	material.set_shader_parameter("claros", redondos)
+	material.set_shader_parameter("cuantos", mini(14, claros().size() if con_finca or con_ribera else 6))
 	if con_finca:
-		material.set_shader_parameter("cuantos", claros().size())
 		material.set_shader_parameter("pisados", PATIO.size())
 		material.set_shader_parameter("patio", PackedVector3Array(PATIO))
+	elif con_ribera:
+		material.set_shader_parameter("pisados", PATIO_RIBERA.size())
+		material.set_shader_parameter("patio", PackedVector3Array(PATIO_RIBERA))
 	mundo._material_suelo = material
 	var n := TerrenoDatos.CELDAS_TROZO
 	for tz in range(int((NORTE + TerrenoDatos.MITAD) / 256.0), int((SUR + TerrenoDatos.MITAD) / 256.0)):
@@ -170,13 +203,13 @@ func _agua() -> void:
 	while z < SUR:
 		var a := rio(z)
 		var b := rio(z + 16.0)
-		var w := ANCHO * 2.1
+		var w := ANCHO * 2.1 * ancho_de_mas()
 		st.set_normal(Vector3.UP)
 		for v: Array in [[a - w, z, 0.0], [a + w, z, 1.0], [b - w, z + 16.0, 0.0], [a + w, z, 1.0], [b + w, z + 16.0, 1.0], [b - w, z + 16.0, 0.0]]:
 			st.set_uv(Vector2(v[2], v[1] * 0.02))
 			st.add_vertex(Vector3(v[0], AGUA, v[1]))
 		if z > 0.0 and z < 2600.0:
-			mundo.fuentes.append(Vector3(rio(z + 8.0), ANCHO + 4.0, z + 8.0))
+			mundo.fuentes.append(Vector3(rio(z + 8.0), ANCHO * (1.6 if con_ribera else 1.0) + 4.0, z + 8.0))
 		z += 16.0
 	var cinta := MeshInstance3D.new()
 	cinta.mesh = st.commit()
@@ -194,6 +227,21 @@ func _cabanas() -> void:
 	for i in lista.size():
 		mundo._cajas.append(lista[i][0])
 		mundo.abrir_casa(lista[i][0], lista[i][1], lista[i][2], lista[i][3], 20 + i, true)
+
+
+## La casa con su vidrio al río, el muelle, el cobertizo de los botes y el camino por el que se va la camioneta.
+func _ribera() -> void:
+	quinta = Quinta.new()
+	quinta.asentar(mundo)
+	mundo.casas.append(quinta)
+	mundo._cajas.append(QUINTA)
+	mundo.add_child(quinta)
+	mundo._cajas.append(COBERTIZO)
+	mundo.abrir_casa(COBERTIZO, -1.35, [&"cajones", &"despensa"] as Array[StringName], false, 90, true)
+	quinta.afueras()
+
+
+var quinta: Quinta
 
 
 ## Las casas de la finca, con el nombre que les da el observador: [sitio, giro, muebles, con tejas, nombre].
@@ -285,7 +333,7 @@ func _plantas() -> void:
 	var matas: Array[Transform3D] = []
 	var cuerpos := {}
 	var sitio := func(x: float, z: float, tam: float) -> bool:
-		if absf(x - rio(z)) < ANCHO + 5.0 + tam or m._casa_ahi(x, z, tam):
+		if absf(x - rio(z)) < borde_del_agua() + 5.0 + tam or m._casa_ahi(x, z, tam):
 			return false
 		return not claros().any(func(c: Array) -> bool: return Vector2(x, z).distance_to(c[0]) < (c[1] as float) + tam)
 	# Una cuadrícula movida al azar: tupido sin que dos troncos queden pegados
@@ -377,7 +425,9 @@ func _plantas() -> void:
 
 ## Pasto tupido en los claros y a manchas bajo los árboles. Nada en el agua ni en el barro de la orilla.
 func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
-	if absf(x - rio(z)) < ANCHO + 3.0 or mundo._hay_casa(x, z, -2.2):
+	if absf(x - rio(z)) < borde_del_agua() + 3.0 or mundo._hay_casa(x, z, -2.2):
+		return false
+	if con_ribera and (PATIO_RIBERA.any(func(p: Vector3) -> bool: return Vector2(x - p.x, z - p.y).length() < p.z + (ruido - 0.5) * 3.0) or (x < -148.0 and x > -176.0 and absf(z - QUINTA.y) < 12.0)):
 		return false
 	if con_finca and PATIO.any(func(p: Vector3) -> bool: return Vector2(x - p.x, z - p.y).length() < p.z + (ruido - 0.5) * 5.0):
 		return false
@@ -436,7 +486,7 @@ func _rocas() -> void:
 		forma.shape = casco
 		forma.position = lugar.origin
 		(cuerpos[cuadro] as StaticBody3D).add_child(forma)
-		if lugar.origin.y + estira.y * 0.8 - mundo.altura(x, z) > 0.85 and absf(x - rio(z)) > ANCHO + 2.0:
+		if lugar.origin.y + estira.y * 0.8 - mundo.altura(x, z) > 0.85 and absf(x - rio(z)) > borde_del_agua() + 2.0:
 			mundo.guaridas.append(Vector3(x, z, maxf(estira.x, estira.z) * 0.95))
 	# La orilla, a tramos
 	var tramos := FastNoiseLite.new()
@@ -449,7 +499,7 @@ func _rocas() -> void:
 			if hay < 0.10:
 				continue
 			for i in azar.randi_range(1, 2 + int(hay * 6.0)):
-				poner.call(rio(z) + lado * (ANCHO + azar.randf_range(-3.5, 6.0)), z + azar.randf_range(-3.0, 3.0), 0.22 + 1.05 * pow(azar.randf(), 2.2))
+				poner.call(rio(z) + lado * (borde_del_agua() + azar.randf_range(-3.5, 6.0)), z + azar.randf_range(-3.0, 3.0), 0.22 + 1.05 * pow(azar.randf(), 2.2))
 		z += 7.0
 	# Al pie de los árboles grandes
 	for t in _troncos:

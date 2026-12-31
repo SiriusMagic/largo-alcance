@@ -167,8 +167,12 @@ static func tapa(ambiente: Dictionary) -> float:
 	return 0.22 * (ambiente.lluvia as float) + 0.025 * (ambiente.viento as float)
 
 
+var por_el_agua := -1.0          ## metros a los que se te oye nadando; -1 si no estás en el agua
+
 ## Metros a los que se oyen tus pasos.
 func alcance_ruido() -> float:
+	if por_el_agua >= 0.0:
+		return por_el_agua
 	return 2.0 + 85.0 * pow(ruido, 1.25)
 
 

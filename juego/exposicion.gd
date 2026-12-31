@@ -43,6 +43,10 @@ func avanzar(delta: float) -> void:
 	var se_ve: float = Guardia.VISTA[j.postura] / Guardia.VISTA[0] * j.se_nota * j.delata * (0.5 if j.entre_matas else 1.0) * (1.0 - juego.cobijo.bono)
 	if escondido != &"":
 		se_ve = minf(se_ve, 0.05 + 0.10 * luz)
+	if juego.nado.bajo_el_agua():
+		se_ve = 0.05
+	else:
+		se_ve *= 1.0 - juego.nado.bono()
 	camuflaje = clampf(1.0 - se_ve, 0.0, 0.99)
 
 
@@ -99,7 +103,7 @@ func delata() -> float:
 ## Qué hay al lado para taparse, si estás en el suelo.
 func _con_que() -> StringName:
 	var p := juego.jugador.global_position
-	if juego.jugador.a_bordo != null or not juego.jugador.is_on_floor():
+	if juego.jugador.a_bordo != null or not juego.jugador.is_on_floor() or juego.nado.en_agua():
 		return &""
 	if juego.rotura.montones.any(func(m: Vector3) -> bool: return m.distance_to(p) < ALCANZA):
 		return &"escombros"

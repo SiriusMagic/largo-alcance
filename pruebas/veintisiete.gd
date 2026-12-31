@@ -293,7 +293,7 @@ func mapa_mundo() -> void:
 	var b := await _mapa()
 	var p := b.planeta
 	t.revisar(b.seccion == &"operaciones" and p._costas != null and p._mundo.get_size() == Vector2(2048, 1024), "OPERACIONES abre el mapa del mundo, de %s" % p._mundo.get_size())
-	t.revisar(Operaciones.LISTA.size() == 15 and Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return Operaciones.LUGARES.has(k) and ResourceLoader.exists("res://fondos/sitios/%s.webp" % k)), "las %d misiones tienen lugar y foto" % Operaciones.LISTA.size())
+	t.revisar(Operaciones.LISTA.size() == 16 and Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return Operaciones.LUGARES.has(k) and ResourceLoader.exists("res://fondos/sitios/%s.webp" % k)), "las %d misiones tienen lugar y foto" % Operaciones.LISTA.size())
 	# No se sale del borde ni se pasa de lejos o de cerca
 	var fuera := 0
 	for z: float in [0.01, 1.0, 3.0, 400.0]:

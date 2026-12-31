@@ -29,6 +29,20 @@ static func cama(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_rect(Rect2(c + Vector2(-t * 0.22, -t * 0.46), Vector2(t * 1.2, t * 0.5)), color)
 
 
+## Dos olas; con la flecha hacia arriba si estás debajo.
+static func olas(d: CanvasItem, c: Vector2, t: float, color: Color, sube := false) -> void:
+	for fila in 2:
+		var p := PackedVector2Array()
+		for k in 13:
+			var x := lerpf(-t, t, k / 12.0)
+			p.append(c + Vector2(x, (fila * 0.55 + 0.15) * t + sin(k / 12.0 * TAU * 1.5) * t * 0.16))
+		d.draw_polyline(p, color, maxf(2.0, t * 0.14), true)
+	var va := -1.0 if sube else 1.0
+	var punta := c + Vector2(0, -0.55 * t + va * 0.34 * t)
+	d.draw_line(punta - Vector2(0, va * 0.8 * t), punta, color, maxf(2.0, t * 0.16), true)
+	d.draw_polyline(PackedVector2Array([punta + Vector2(-0.30 * t, -va * 0.30 * t), punta, punta + Vector2(0.30 * t, -va * 0.30 * t)]), color, maxf(2.0, t * 0.16), true)
+
+
 static func gota(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	var p := PackedVector2Array([c + Vector2(0, -t)])
 	for i in 13:

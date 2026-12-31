@@ -552,6 +552,13 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"marcha", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if salida == &"abordar":
 		_botones[salida] = Rect2(w * 0.5 - 170, h * 0.775 - 112, 340, 72)
+	elif salida == &"bote":
+		_botones[salida] = Rect2(w * 0.5 - 170, h * 0.775 - 160, 340, 72)
+	if juego != null and juego.nado.se_puede_sumergir():
+		# En el agua ese sitio es para bajar o salir a respirar
+		for id: StringName in [&"registrar", &"arrastrar", &"puerta", &"vehiculo", &"llenar"]:
+			_botones.erase(id)
+		_poner(&"sumergirse", Rect2(w * 0.7175, h * 0.752, 172, 98) if con_mira() else Rect2(w * 0.5 - 130, h * 0.775 - 36, 260, 72))
 	if ordenes and hay_escuadra():
 		for i in 2:
 			_botones.erase(StringName("motivo_%d" % i))
@@ -661,7 +668,7 @@ const MENU_CHICO: Array = [[&"lluvia", "CIELO"], [&"sonido", "SONIDO"], [&"guard
 func _marco_hoja() -> Rect2:
 	if hoja == &"menu":
 		return Rect2(Vector2.ZERO, size)
-	var medida := Vector2(620, 640 if not juego.encargo is EnPuesto else 530) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
+	var medida := Vector2(620, 640 if juego.encargo == null or not juego.encargo.solo() else 530) if hoja == &"abatido" else Vector2(760, 550 if se_guarda() else 430)
 	return Rect2((size - medida) * 0.5, medida)
 
 
@@ -672,7 +679,7 @@ func _ubicar_hoja() -> void:
 		return
 	if hoja == &"abatido":
 		_botones[&"reiniciar"] = Rect2(marco.position + Vector2(50, 268), Vector2(520, 100))
-		var fallida := juego.encargo is EnPuesto      # aquí los enemigos no se quitan
+		var fallida := juego.encargo != null and juego.encargo.solo()      # aquí los enemigos no se quitan
 		if not fallida:
 			_botones[&"guardias"] = Rect2(marco.position + Vector2(50, 388), Vector2(520, 100))
 		_botones[&"a_la_base"] = Rect2(marco.position + Vector2(50, 388 if fallida else 508), Vector2(520, 100))
@@ -1550,7 +1557,9 @@ func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
 	Iconos.ojo(self, Vector2(franja.position.x + 128 * e, y), 11 * e, Colores.VERDE if cuanto >= 65 else (LETRA if cuanto >= 35 else AMBAR))
 	_texto_en("%d %% oculto" % cuanto, Vector2(franja.position.x + 146 * e, y), int(20 * e), Colores.VERDE if cuanto >= 65 else (LETRA if cuanto >= 35 else AMBAR))
 	var dice := ""
-	if x.escondido != &"":
+	if juego.nado.en_agua():
+		dice = "%s • TE OYEN A %d m" % [juego.nado.texto(), roundi(vida.alcance_ruido())] if not juego.nado.bajo_el_agua() else juego.nado.texto()
+	elif x.escondido != &"":
 		dice = Exposicion.DICE[x.escondido]
 	elif x.tapandose > 0.0:
 		dice = "TAPÁNDOTE…"
@@ -1558,7 +1567,9 @@ func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
 		dice = "MANTÉN ACOSTARSE PARA TAPARTE"
 	elif jugador.entre_matas:
 		dice = "ENTRE LA MALEZA"
-	if dice == "" or (juego.cobijo.apoyado and x.escondido == &"" and x.tapandose <= 0.0):
+	if juego.nado.en_agua():
+		pass
+	elif dice == "" or (juego.cobijo.apoyado and x.escondido == &"" and x.tapandose <= 0.0):
 		dice = juego.cobijo.texto()
 	if dice == "":
 		return
@@ -1566,7 +1577,7 @@ func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
 	draw_style_box(_caja_estilo(Color(0.07, 0.10, 0.07, 0.6), 8), otra)
 	if x.tapandose > 0.0:
 		draw_rect(Rect2(otra.position, Vector2(otra.size.x * x.tapandose, otra.size.y)), Color(Colores.VERDE, 0.35))
-	_texto(dice, otra.get_center(), int(18 * e), Colores.VERDE if x.escondido != &"" or jugador.entre_matas or x.tapandose > 0.0 or juego.cobijo.apoyado or juego.cobijo.en == Cobijo.En.SOMBRA else (AMBAR if juego.cobijo.en == Cobijo.En.ASOMADO else LETRA))
+	_texto(dice, otra.get_center(), int(18 * e), Colores.VERDE if juego.nado.en_agua() and vida.alcance_ruido() < 8.0 or x.escondido != &"" or jugador.entre_matas or x.tapandose > 0.0 or juego.cobijo.apoyado or juego.cobijo.en == Cobijo.En.SOMBRA else (AMBAR if juego.cobijo.en == Cobijo.En.ASOMADO else LETRA))
 
 
 func _boton_energia() -> void:
@@ -1687,6 +1698,7 @@ func _abajo() -> void:
 		draw_rect(Rect2(caja.position + Vector2(52, 48), Vector2(194 * juego.recolector.agua / Recolector.CABE, 6)), Color("6ec3dd"))
 		_panel(_botones[&"guardar_recolector"])
 		_texto("GUARDAR", _centro(&"guardar_recolector"), 25, LETRA)
+	_agua()
 	if _botones.has(&"filo"):
 		_panel(_botones[&"filo"], true)
 		_foto(inventario.filo.objetos[0].id, Rect2(_centro(&"filo") - Vector2(82, 34), Vector2(164, 42)))
@@ -1703,6 +1715,9 @@ func _abajo() -> void:
 	if _botones.has(&"abordar"):
 		draw_style_box(_caja_estilo(Color("3f6a34"), 10), _botones[salida])
 		_texto("SUBIR", _centro(salida), 34, LETRA)
+	if _botones.has(&"bote"):
+		draw_style_box(_caja_estilo(Color("3f6a34"), 10), _botones[&"bote"])
+		_texto("SUBIR AL BOTE", _centro(&"bote"), 32, LETRA)
 	if _botones.has(&"puerta"):
 		_panel(_botones[&"puerta"], true)
 		_texto("%s PUERTA" % puerta, _centro(&"puerta"), 27, LETRA)
@@ -1741,6 +1756,30 @@ func _abajo() -> void:
 			draw_arc(c, 44, 0, TAU, 48, Color(HUESO, 0.3), 8, true)
 			draw_arc(c, 44, -PI * 0.5, -PI * 0.5 + TAU * revisando, 48, AMBAR, 8, true)
 			_texto("?", c, 40, LETRA)
+
+
+## Bajar o salir a respirar, y el aire que queda.
+func _agua() -> void:
+	var n := juego.nado
+	if _botones.has(&"sumergirse"):
+		var caja: Rect2 = _botones[&"sumergirse"]
+		_panel(caja, n.bajo_el_agua())
+		if con_mira():
+			Iconos.olas(self, caja.position + Vector2(caja.size.x * 0.5, 36), 20, LETRA, false)
+			_texto("SUMERGIRSE", caja.position + Vector2(caja.size.x * 0.5, 76), 22, LETRA)
+		else:
+			Iconos.olas(self, caja.position + Vector2(40, caja.size.y * 0.5), 19, LETRA, n.bajo_el_agua())
+			_texto("EMERGER" if n.bajo_el_agua() else "SUMERGIRSE", caja.get_center() + Vector2(24, 0), 27, LETRA)
+	if (n.aire > 0.995 or con_mira()) and not n.bajo_el_agua():
+		return
+	var poco := n.aire < 0.22
+	var barra := Rect2(size.x * 0.5 - 130, size.y * 0.775 - 62, 260, 14)
+	draw_style_box(_caja_estilo(Color(0.04, 0.06, 0.07, 0.72), 7), barra.grow(4))
+	var color := LED if poco else Color("8fd0ee")
+	if poco and n.bajo_el_agua():
+		color.a = 0.65 + 0.35 * sin(clima.tiempo * 9.0)
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * n.aire, barra.size.y)), color)
+	_texto("AIRE  %d s" % ceili(n.aire * Nado.DURA_EL_AIRE), Vector2(size.x * 0.5, barra.position.y - 18), 21, LED if poco else LETRA, true)
 
 
 # --- AJUSTAR BOTONES ------------------------------------------------------------
@@ -2545,7 +2584,7 @@ func _hoja_dejar() -> void:
 
 
 func _hoja_abatido() -> void:
-	var fallo: Array = (juego.encargo as EnPuesto).por_que_fallo() if juego.encargo is EnPuesto else []
+	var fallo: Array = juego.encargo.por_que_fallo() if juego.encargo != null else []
 	var marco := _fondo_hoja("TE ABATIERON" if fallo.is_empty() else "MISIÓN FALLIDA")
 	var medio := marco.position.x + marco.size.x * 0.5
 	var dice: Array = ["Acércate acostado, con la lluvia a favor,", "y cambia de sitio después de cada tiro."] if fallo.is_empty() else fallo
@@ -2675,6 +2714,7 @@ func _dibujar_mira() -> void:
 	# El arma y el mundo de afuera los dibuja VistaMira, debajo de esto
 	if hoja == &"" and jugador.cuanto_apunta() > 0.85:
 		_reticula(centro_mira(), radio_vivo())
+		_linea_libre()
 		_marca_del_observador()
 	_dibujar_valle()
 	if not _botones.has(&"bajar") or hoja != &"":
@@ -2692,6 +2732,22 @@ func _dibujar_mira() -> void:
 		_texto("FIJAR", _centro(&"fijar_mira"), 26, LETRA, true)
 	if _botones.has(&"limpiar_lente"):
 		_boton_de_limpiar(&"limpiar_lente", "LIMPIAR LENTE", juego.vista_mira.limpiando / VistaMira.TARDA_LIMPIAR)
+
+
+## Con alguien en la cruz: blanca si entre los dos solo hay vidrio, ámbar si lo tapa una pared.
+func _linea_libre() -> void:
+	if not juego.encargo is Orilla or (juego.encargo as Orilla).linea == Orilla.Linea.NADA:
+		return
+	var libre := (juego.encargo as Orilla).linea == Orilla.Linea.LIBRE
+	var c := centro_mira()
+	var r := radio_vivo()
+	var color := Color.WHITE if libre else AMBAR
+	draw_circle(c, 4.5, Color(0, 0, 0, 0.6), true, -1.0, true)
+	draw_circle(c, 3.0, color, true, -1.0, true)
+	for k in 4:
+		var va := Vector2.from_angle(PI * 0.25 + PI * 0.5 * k)
+		draw_line(c + va * r * 0.17, c + va * r * 0.23, color, 3, true)
+	_texto("LÍNEA LIBRE" if libre else "LO TAPA LA PARED", c + Vector2(0, -r * 0.56), 22, color, true)
 
 
 ## El aumento, la elevación y la deriva en tres filas. Con una distancia medida, la elevación que le toca sale al lado.

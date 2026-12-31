@@ -533,6 +533,9 @@ func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0, a_ciegas 
 		if not g.en_pie:
 			continue
 		var d := g.global_position.distance_to(lugar)
+		if d < radio and principal.nado.engana():
+			g.sospechar_de(principal.nado.lo_que_creen(g.global_position), 60.0)
+			continue
 		if d < radio:
 			g.oir_tiro(lugar, d * (0.03 if trazadora else (0.26 if a_ciegas else 0.12)), lerpf(92.0, 45.0, d / radio), 90.0 if a_ciegas and not trazadora else 45.0)
 			oyeron.append(g)
@@ -568,6 +571,10 @@ func mandar_camioneta(lugar: Vector3) -> void:
 ## Una bala que pega cerca los pone a cubierto, mirando más o menos hacia ti.
 func pego_una_bala(punto: Vector3, desde: Vector3) -> void:
 	for g in guardias:
+		if principal.nado.engana():
+			if g.en_pie and g.global_position.distance_to(punto) < OIDO_IMPACTO:
+				g.sospechar_de(principal.nado.lo_que_creen(g.global_position), 70.0)
+			continue
 		if g.global_position.distance_to(punto) < OIDO_IMPACTO:
 			g.oir_tiro(desde, desde.distance_to(punto) * 0.18, 80.0)
 			g.asustar(0.22, desde, randf_range(4.0, 7.0))
@@ -716,6 +723,9 @@ func _al_caer(caido: Guardia) -> void:
 		_deben = minf(_deben + (1.5 if caidos_oleada > 6 else 1.0), TOPE_ACTIVOS)
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)) and (not caido.callado or g._mira_hacia(caido.global_position)):
+			if principal.nado.engana():
+				g.sospechar_de(principal.nado.lo_que_creen(g.global_position), 80.0)
+				continue
 			g.oir_tiro(principal.jugador.global_position, 45.0, 85.0)
 			g.asustar(0.36 if caido.rol == &"lider" else 0.24, principal.jugador.global_position, randf_range(5.0, 9.0))
 	if caido.a_bordo == null:
@@ -736,7 +746,10 @@ func _mirar_cuerpos() -> void:
 				continue
 			c.hallado = true
 			for otro in guardias:
-				if otro == g or (otro.en_pie and otro.global_position.distance_to(g.global_position) < 160.0):
+				if principal.nado.engana():
+					if otro.en_pie and otro.global_position.distance_to(g.global_position) < 60.0:
+						otro.sospechar_de(principal.nado.lo_que_creen(otro.global_position), 70.0)
+				elif otro == g or (otro.en_pie and otro.global_position.distance_to(g.global_position) < 160.0):
 					otro.oir_tiro(c.global_position, 25.0 if otro == g else 40.0, 75.0 if otro == g else 60.0)
 			if g.global_position.distance_to(principal.jugador.global_position) < 700.0:
 				principal.hud.avisar("Encontraron un cuerpo y avisan por radio", Hud.AMBAR, 4.0)

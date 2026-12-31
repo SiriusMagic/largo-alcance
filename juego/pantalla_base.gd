@@ -1293,7 +1293,11 @@ func _conviene_llevar(caja: Rect2) -> void:
 	var filas: Array = [["Traje ghillie de selva", capa != null and capa.dato("bioma") == &"selva"], ["Arma corta o fusil", not inv.colgada.objetos.is_empty() or not inv.pistolera.objetos.is_empty()],
 		["Purificador para el agua del río", inv.cuantos(&"purificador") > 0], ["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0],
 		["Pilas AA: hay poca señal", inv.cuantos(&"pila_aa") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
-	if Operaciones.mapa(_c.operacion) == &"nieve":
+	if Operaciones.clase(_c.operacion) == &"orilla":
+		filas = [["Mira térmica delante de la mira", inv.clip.objetos.any(func(o: Objeto) -> bool: return o.dato("termica") == true)], ["Silenciador en el rifle", inv.puesto.boca == &"supresor"],
+			["Pilas AA para la térmica", inv.cuantos(&"pila_aa") > 0], ["Pistola, por si te encuentran", not inv.pistolera.objetos.is_empty()],
+			["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+	elif Operaciones.mapa(_c.operacion) == &"nieve":
 		filas = [["Manta térmica: para tirar y dormir", inv.cuantos(&"manta_termica") > 0], ["Ropa para %d °C" % Operaciones.grados(_c.operacion, _c), (_c.vestuario.rango()[0] as int) <= -5],
 			["Camuflaje blanco", _c.vestuario.camuflaje(&"nieve") >= 0.8 or (capa != null and capa.dato("bioma") == &"nieve")], ["Telémetro", not inv.visor.objetos.is_empty()],
 			["Botellas llenas y raciones", inv.cuantos(&"botella") + inv.cuantos(&"agua") > 0 and inv.cuantos(&"racion") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
@@ -1358,7 +1362,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	var cual := Operaciones.terreno(_c.operacion)
 	var selva := cual != &"valle"
 	if selva and not _otros_mapas.has(cual):
-		_otros_mapas[cual] = Mundo.hacer_mapa(Nieve.datos() if cual == &"nieve" else Selva.datos(cual == &"finca"), cual)
+		_otros_mapas[cual] = Mundo.hacer_mapa(Nieve.datos() if cual == &"nieve" else Selva.datos(cual), cual)
 	var dibujo: Texture2D = _otros_mapas[cual] if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion in [&"infiltrar", &"caceria"]
@@ -1383,6 +1387,8 @@ func _mapa_mision(caja: Rect2) -> void:
 		marcas.append_array([[Nieve.CAMPO, "Puesto", LED], [Nieve.ASERRADERO, "Aserradero", LED], [Nieve.LAGO, "Lago helado", Color("7fb6d6")], [Nieve.REFUGIO, "", LETRA]])
 	elif cual == &"finca":
 		marcas = [[Selva.FINCA, "La finca", LED], [Selva.POSTE, "Tu puesto y la salida", NARANJA]]
+	elif cual == &"ribera":
+		marcas = [[Selva.QUINTA, "La casa", LED], [Selva.LLEGADA, "Llegas por el agua", LETRA], [Selva.BOTE, "Tu bote", VERDE]]
 	elif selva:
 		marcas.append_array([[Selva.CAMPO, "Campamento", LED], [Selva.MUELLE, "Muelle", LED]])
 	elif hay:
@@ -1409,7 +1415,7 @@ func _mapa_mision(caja: Rect2) -> void:
 	else:
 		for b in juego.blancos:
 			marcas.append([Vector2(b.position.x, b.position.z), "", LETRA])
-	if hay and not noche and _c.operacion != &"caceria" and not Operaciones.clase(_c.operacion) in [&"identificar", &"duelo"] and not Operaciones.clase(_c.operacion) in Hospital.EN:
+	if hay and not noche and _c.operacion != &"caceria" and not Operaciones.clase(_c.operacion) in [&"identificar", &"duelo", &"orilla"] and not Operaciones.clase(_c.operacion) in Hospital.EN:
 		marcas.append([Operaciones.bajada(_c.operacion), "Aterrizaje, a 2 km", LETRA])
 	if _c.operacion == &"recuperar":
 		marcas.append([Vector2(-118, 262), "Radio", DORADO])

@@ -38,7 +38,7 @@ func _draw() -> void:
 		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else (Nieve.senda(z) if juego.mundo.nevado else Mundo.camino(z)), z)))
 		otra.append(en.call(Vector2(Mundo.pista(z), z)))
 	if juego.mundo.selva != null:
-		draw_polyline(linea, Color("5f8a92"), 2.0 * Selva.ANCHO * por_metro, true)
+		draw_polyline(linea, Color("5f8a92"), 2.0 * Selva.borde_del_agua() * por_metro, true)
 	elif juego.mundo.nevado:
 		draw_polyline(linea, Color("6d6f74", 0.85), 4, true)
 	else:

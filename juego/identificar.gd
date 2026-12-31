@@ -260,6 +260,10 @@ func guia() -> String:
 	return "Busca a %s: mira 2 s a cada hombre" % datos.nombre
 
 
+func con_calor() -> Array:
+	return vecinos.filter(func(v: Vecino) -> bool: return v.visible) + ([camioneta] if is_instance_valid(camioneta) else [])
+
+
 func por_que_fallo() -> Array:
 	return FALLOS.get(fallo, [])
 

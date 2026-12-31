@@ -31,6 +31,8 @@ const LISTA := {
 		"texto": "Amazonas. Empiezas en una loma, con tu observador, a 570 m de la finca de la banda Los Faros. Su jefe, Baltasar Quimera, sale cada 15 a 20 s. Compara con la foto y sostén la mira 2 s en uno: el observador confirma o descarta. Si fallas, la escolta echa humo y él huye en camioneta. Si le das a un civil, la misión falla."},
 	&"duelo": {"nombre": "Contra-francotirador", "clase": &"duelo", "tipo": "Duelo a larga distancia", "guardias": true, "pago": 18000, "por_uno": false, "gente": "1 francotirador", "hora": 990, "cielo": Clima.Cielo.DESPEJADO,
 		"texto": "Un francotirador te espera en la ladera de enfrente, de 1 500 a 2 300 m. No hay marcas: brilla su lente antes de tirar, su tiro levanta polvo y el estampido llega después del golpe, un segundo por cada 600 m. Tu observador solo dice por qué lado. Él se cambia de piedra tras uno o dos tiros. Si te quedas quieto, cada bala te cae más cerca: hay otro muro a tu izquierda."},
+	&"orilla": {"nombre": "La casa de la orilla", "mapa": &"selva", "tipo": "Infiltración por el agua", "guardias": true, "pago": 19000, "por_uno": false, "noche": true, "gente": "10 hombres armados y un cocinero", "hora": 90, "cielo": Clima.Cielo.DESPEJADO,
+		"texto": "Amazonas, 1:30 de la mañana, solo. Llegas nadando a la casa de Dámaso Quillabrava, el del sombrero y el puro. Búscalo detrás del vidrio con la mira térmica y dale de un tiro con silenciador. Si te sumerges antes de 1,5 s, buscan en la orilla y no dan la alarma. Tu bote espera río abajo. Si te descubren, paga el 60 %. Si le das al cocinero, la misión falla."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
@@ -52,6 +54,7 @@ const BAJADAS := {
 	&"buscado": [Identificar.ALDEA, Identificar.PUESTO_DEL_VALLE, 99999.0],
 	&"finca": [Selva.FINCA, Selva.POSTE, 99999.0],
 	&"duelo": [Duelo.FRENTE, Duelo.PUESTO, 99999.0],
+	&"orilla": [Selva.QUINTA, Selva.LLEGADA, 110.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
@@ -69,6 +72,7 @@ const LUGARES := {
 	&"buscado": [34.62, 65.05, "370 – 600 m", "Sin gorra, barba larga canosa, chaqueta oscura abierta y un escolta."],
 	&"duelo": [34.95, 62.95, "1 500 – 2 300 m", "Destello, polvo, golpe y estampido. No tires dos veces desde el mismo muro."],
 	&"finca": [-9.40, -64.30, "540 – 620 m", "Sin sombrero, perilla canosa, camisa oscura abierta, radio y dos escoltas."],
+	&"orilla": [-3.45, -58.90, "40 – 80 m", "Mira térmica y silenciador. Pégate a la otra orilla: la luz del muelle llega al agua."],
 	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],
 	&"nieve_puesto": [37.02, 73.35, "300 – 900 m", "Bajo cero. Hay muros en ruinas frente al lago."],
 	&"nieve_radio": [36.45, 71.45, "300 – 900 m", "Dejas huellas en la nieve: pueden seguirte."],
@@ -98,6 +102,8 @@ static func mapa(cual: StringName) -> StringName:
 
 ## Qué terreno se arma: la finca es otra cara del mapa de la selva.
 static func terreno(cual: StringName) -> StringName:
+	if clase(cual) == &"orilla":
+		return &"ribera"
 	return &"finca" if clase(cual) == &"identificar" and mapa(cual) == &"selva" else mapa(cual)
 
 
@@ -194,6 +200,8 @@ static func recogida(cual: StringName) -> Vector2:
 		return Identificar.RECOGIDA_DEL_VALLE
 	if clase(cual) == &"duelo":
 		return Duelo.RECOGIDA
+	if clase(cual) == &"orilla":
+		return Selva.BOTE
 	return bajada(cual) if clase(cual) == &"caceria" or clase(cual) in Hospital.EN else Recogida.LUGAR
 
 
@@ -203,6 +211,8 @@ static func salida(cual: StringName) -> String:
 		return "sitio donde bajaste"
 	if clase(cual) in Hospital.EN:
 		return "frente del hospital"
+	if clase(cual) == &"orilla":
+		return "bote"
 	if clase(cual) in [&"identificar", &"duelo"]:
 		return "claro detrás de tu puesto"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"

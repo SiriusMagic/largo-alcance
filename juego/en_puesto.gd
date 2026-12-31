@@ -11,9 +11,8 @@ var observador := Telescopista.new()
 var _azar := RandomNumberGenerator.new()
 
 
-## Lo que dice la hoja MISIÓN FALLIDA: [qué pasó, qué hacer]. Vacío: es que te abatieron.
-func por_que_fallo() -> Array:
-	return []
+func solo() -> bool:
+	return true
 
 
 ## Tú detrás del boquete de la ruina de ese sitio y el observador a tu derecha. `alza`: cuánto quedan los ojos sobre la repisa.

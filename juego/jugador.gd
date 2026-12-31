@@ -47,6 +47,8 @@ var _paso_acumulado := 0.0
 var _sombra := MeshInstance3D.new()
 var _ojos := OJOS[0]
 var mundo: Mundo
+var nado: Nado                ## el agua honda; la pone Principal
+var en_duda := false          ## disparaste desde el agua y todavía no saben que fuiste tú
 var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
 var delata := 1.0                 ## una bengala encima o el reflejo del panel: te ven desde más lejos
 var tope_oculto := INF        ## metros a los que como mucho te descubren mientras estás tapado en el suelo
@@ -120,7 +122,7 @@ func en_primera() -> bool:
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.
 func saltar() -> bool:
-	if saltando or not is_on_floor():
+	if saltando or not is_on_floor() or en_el_agua():
 		return false
 	if postura == Postura.ACOSTADO:
 		postura = Postura.AGACHADO
@@ -173,6 +175,10 @@ func poner_cobijo(t: Ruina.Tronera, bono: float) -> void:
 ## Lo que queda de la distancia a la que te ve quien está en `p`, si te esconde la sombra de una ruina. Solo vale para los de afuera.
 func tras_el_muro(p: Vector3) -> float:
 	return 1.0 - _bono if _tronera != null and _tronera.donde(p).x < -2.0 else 1.0
+
+
+func en_el_agua() -> bool:
+	return nado != null and nado.en_agua()
 
 
 func con_lente() -> bool:
@@ -288,6 +294,9 @@ func cambiar_vista(nueva: Vista) -> void:
 
 ## Toca la misma postura otra vez para ponerse de pie.
 func cambiar_postura(nueva: Postura) -> void:
+	if en_el_agua() and (nado.hondo >= Nado.NADA_DESDE or nado.bajo_el_agua()):
+		nado.alternar()               # sin pie, bajar es sumergirse
+		return
 	postura = Postura.DE_PIE if nueva == postura else nueva
 
 
@@ -386,8 +395,11 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		tope = PASO_LENTO * fuerza / 0.5 if fuerza < 0.5 else lerpf(PASO_LENTO, PASO, (fuerza - 0.5) / 0.5)
 	elif postura != Postura.DE_PIE:
 		tope *= fuerza
+	var nada := en_el_agua()
+	if nada:
+		tope = nado.tope(fuerza, apuntando or con_lente())
 	# Con la mira abierta se camina despacio
-	tope *= aguante * (0.36 if vista == Vista.TELEMETRO else (0.45 if apuntando or vista == Vista.MIRA else 1.0))
+	tope *= aguante * (1.0 if nada else 0.36 if vista == Vista.TELEMETRO else (0.45 if apuntando or vista == Vista.MIRA else 1.0))
 	var frena := 9.0
 	var cede := 0.0
 	if mundo != null and mundo.nevado and postura != Postura.ACOSTADO:
@@ -415,6 +427,10 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	velocity.x = plana.x
 	velocity.z = plana.z
 	velocity.y = velocity.y - (PESO_SALTO if saltando else 22.0) * delta if not is_on_floor() else -1.0
+	floor_snap_length = 0.0 if nada else 1.0
+	if nada:
+		# El agua te sostiene: sube o baja hasta su altura, sin caer
+		velocity.y = clampf((nado.alto_de_los_pies() - position.y) * 6.0, -3.2, 2.6)
 	if _salta:
 		_salta = false
 		saltando = true
@@ -461,14 +477,17 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	# Desde los ojos, el cuerpo solo se ve de pie y sin apuntar: agachado, el brazo que sube al hombro quedaba delante de la cámara y tapaba todo
 	_figura.visible = not con_lente() and not (desde_dentro and (_ojos < 1.45 or _apunta > 0.04 or encara))
 	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
-	_figura.animar(plana.length(), delta, postura, _ladeo, mirada)
-	_ojos = lerpf(_ojos, OJOS[postura] + alza, 1.0 - exp(-14.0 * delta))
+	var echado_en_el_agua := nada and nado.bajo_el_agua()
+	_figura.animar(plana.length() * (0.45 if nada else 1.0), delta, Postura.ACOSTADO if echado_en_el_agua else (Postura.DE_PIE if nada else postura), _ladeo, mirada)
+	_ojos = lerpf(_ojos, nado.alto_de_los_ojos() - position.y if nada else OJOS[postura] + alza, 1.0 - exp(-(9.0 if nada else 14.0) * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
 	# Con la mira puesta, el arma se ve igual que al apuntar con cualquier otra: la dibuja VistaMira
-	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos")
+	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos") and not echado_en_el_agua
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
-	_figura.position = Vector3.ZERO
+	_figura.position = Vector3(0, nado.alto_de_los_ojos() - 0.42 - position.y, 0) if echado_en_el_agua else Vector3.ZERO
+	if nada and desde_dentro:
+		_figura.visible = false
 	if desde_dentro:
 		_figura.rotation.y = rumbo_del_cuerpo()
 		_figura.position = Basis(Vector3.UP, rumbo_del_cuerpo()) * Vector3(0, 0, 0.26 + 0.10 * clampf(1.6 - _ojos, 0.0, 0.5))
@@ -481,6 +500,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		piso.emit()
 	if mundo != null and not con_lente():
 		var echado := clampf((1.0 - _ojos) / 0.64, 0.0, 1.0)
+		_sombra.visible = not nada
 		_sombra.global_transform = mundo.plano_sombra(global_position, 0.34 + 0.4 * echado, _ojos * 1.1)
 	golpe_retroceso = lerpf(golpe_retroceso, 0.0, 1.0 - exp(-6.0 * delta))
 	_actualizar_camaras()
@@ -492,7 +512,7 @@ func _actualizar_camaras() -> void:
 		# Con el plano cercano lejos, la profundidad alcanza para ver nítido a 2 km.
 		# Si hay suelo pegado al lente, como al acostarse, se acerca para no atravesarlo
 		# Con poco aumento cabe gente a dos pasos: el plano cercano no la puede cortar
-		var cerca := 6.0 if zoom() > 4.5 else 0.6
+		var cerca := 6.0 if zoom() > 4.5 and not en_el_agua() else 0.6
 		for baja: float in [0.0, campo() * 0.5]:
 			var hacia := Basis.from_euler(Vector3(cabeceo - baja, guinada, 0)) * Vector3.FORWARD
 			var suelo_cerca := get_world_3d().direct_space_state.intersect_ray(
@@ -532,6 +552,9 @@ func _actualizar_camaras() -> void:
 	var suelo := get_world_3d().direct_space_state.intersect_ray(abajo)
 	if not suelo.is_empty() and suelo.position.y < pivote.y + 1.5:
 		lugar.y = maxf(lugar.y, suelo.position.y + 0.75)
+	if en_el_agua():
+		# La cámara va del mismo lado del agua que tus ojos
+		lugar.y = minf(lugar.y, nado.nivel - 0.22) if nado.bajo_el_agua() else maxf(lugar.y, nado.nivel + 0.30)
 	_camara.global_transform = Transform3D(base, lugar)
 
 

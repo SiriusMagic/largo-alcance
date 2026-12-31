@@ -76,6 +76,7 @@ var caidos_antes := 0            ## los de antes de guardar la misión a la mita
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
+var nado := Nado.new(self)       ## el agua honda
 var volante := Volante.new()     ## reparar y manejar las camionetas
 var _por_clip := false           ## la encendió desde la mira: se apaga al salir de ella
 var laser_puesto := false        ## el láser del arma, encendido
@@ -142,6 +143,7 @@ func _ready() -> void:
 	mundo.mapa = lugar_es
 	clima.mapa = lugar_es
 	Selva.con_finca = not en_base and Operaciones.terreno(campana.operacion) == &"finca"
+	Selva.con_ribera = not en_base and Operaciones.terreno(campana.operacion) == &"ribera"
 	if lugar_es == &"selva":
 		mundo.datos = Selva.datos()
 	elif lugar_es == &"nieve":
@@ -213,6 +215,8 @@ func _ready() -> void:
 	corporal.juego = self
 	corporal.colocar($Pantalla)
 	jugador.corporal = corporal
+	nado.colocar($Pantalla, $Pantalla/Hud)
+	jugador.nado = nado
 	vainas.juego = self
 	add_child(vainas)
 	hud.jugador = jugador
@@ -234,7 +238,7 @@ func _ready() -> void:
 			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
-	if en_encargo() and not campana.grupo().is_empty() and not encargo is EnPuesto:      # ahí van solo tú y tu observador
+	if en_encargo() and not campana.grupo().is_empty() and (encargo == null or not encargo.solo()):      # ahí van solo tú y, si acaso, tu observador
 		escuadra = Escuadra.new()
 		escuadra.juego = self
 		escuadra.de_noche = de_noche()
@@ -295,7 +299,7 @@ func _ready() -> void:
 	voces.juego = self
 	add_child(voces)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -344,7 +348,7 @@ func _ready() -> void:
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
 	if not Punto.pendiente.is_empty() and encargo is Protector:
 		Punto.poner(self)
-	elif encargo is EnPuesto:
+	elif encargo != null and encargo.solo():
 		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
 	elif en_encargo():
 		insercion = Insercion.new()
@@ -406,6 +410,8 @@ func paso_de_salida() -> StringName:
 		return &""
 	if is_instance_valid(recogida) and recogida.fase != Recogida.Fase.SE_VA:
 		return &"abordar" if recogida.se_puede_subir() else &""
+	if encargo != null and encargo.sale_por_su_cuenta():
+		return &"bote" if encargo.puede_salir() else &""
 	if not Operaciones.cumplida(campana.operacion, self):
 		return &""
 	return &"llamar" if en_salida() else &""
@@ -532,6 +538,8 @@ func pedir_extraccion() -> void:
 		llamar_helicoptero()
 	elif campana.operacion == &"" or not Operaciones.LISTA[campana.operacion].guardias or not con_guardias:
 		charlie_bravo("En la práctica no hace falta helicóptero")
+	elif encargo != null and encargo.sale_por_su_cuenta():
+		charlie_bravo("Ahí no baja el helicóptero: sales en tu bote. Si es urgente, toca ABORTAR")
 	elif not Operaciones.cumplida(campana.operacion, self):
 		charlie_bravo("El helicóptero sale cuando cumplas. Si es urgente, toca ABORTAR")
 	else:
@@ -646,7 +654,7 @@ var _dibujando := -1
 
 ## El relieve visto desde arriba. La primera vez se dibuja aparte, para que el juego no se detenga.
 func mapa() -> Texture2D:
-	var cual := &"finca" if Selva.con_finca else mundo.mapa
+	var cual := Selva.cara() if mundo.selva != null else mundo.mapa
 	if _mapas.has(cual):
 		if _mapas[cual] is Image:
 			_mapas[cual] = ImageTexture.create_from_image(_mapas[cual])
@@ -662,6 +670,7 @@ static func _guardar_mapa(cual: StringName, imagen: Image) -> void:
 
 
 func _exit_tree() -> void:
+	nado.soltar()
 	if _dibujando >= 0:
 		WorkerThreadPool.wait_for_task_completion(_dibujando)
 
@@ -751,6 +760,9 @@ func _marcar_calor(si: bool) -> void:
 	var fuentes: Array = []
 	for g in patrullas.guardias:
 		fuentes.append([g, 0 if g.en_pie else 1])
+	if encargo != null:
+		for q: Node in encargo.con_calor():
+			fuentes.append([q, 1 if q is Camioneta or not (q as Guardia).en_pie else 0])
 	if is_instance_valid(escuadra):
 		for c in escuadra.gente:
 			fuentes.append([c, 0])
@@ -762,7 +774,7 @@ func _marcar_calor(si: bool) -> void:
 		if not is_instance_valid(f[0]):
 			continue
 		for n: GeometryInstance3D in (f[0] as Node).find_children("*", "MeshInstance3D", true, false):
-			if n.material_override is ShaderMaterial or (n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
+			if n.has_meta(&"frio") or n.material_override is ShaderMaterial or (n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
 				continue
 			n.material_overlay = _calor[f[1]]
 			_tibios.append(n)
@@ -1201,6 +1213,9 @@ func poner_hora(hora: float) -> void:
 		cielo.set_shader_parameter("claro", (mezcla.call(6) as Color).lerp(Color("dde4d2"), 0.7 * dia))
 		cielo.set_shader_parameter("oscuro", (mezcla.call(7) as Color).lerp(Color("8f9b8c"), 0.7 * dia))
 		cielo.set_shader_parameter("horizonte", (mezcla.call(8) as Color).lerp(Color("a9b79a"), 0.85 * dia))
+	for e: Environment in [($Ambiente as WorldEnvironment).environment, limpio]:
+		if e != null:
+			nado.enturbiar(e)
 	mundo.reflejar((mezcla.call(6) as Color).lerp(mezcla.call(8), 0.5))
 
 
@@ -1359,7 +1374,8 @@ func _physics_process(delta: float) -> void:
 	jugador.aguante = vida.velocidad(carga)
 	_pasar_el_aturdimiento(delta)
 	# El río frena, moja y suena
-	if mundo.selva != null and absf(jugador.position.x - Selva.rio(jugador.position.z)) < Selva.ANCHO:
+	nado.avanzar(delta)
+	if not nado.en_agua() and nado.hondo > 0.12 and jugador.position.y < nado.nivel:
 		jugador.aguante *= 0.55
 		vida.humedad = minf(1.0, vida.humedad + delta / 12.0)
 		if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 0.8:
@@ -2506,10 +2522,12 @@ func _se_ve(b: Blanco) -> bool:
 
 
 const BAJAN_LA_MIRA: Array[StringName] = [&"mochila", &"minimapa", &"menu", &"menu_2", &"ver_chaleco", &"ver_cargadores", &"ver_granadas", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama",
-	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"arrastrar", &"trato", &"atender", &"abordar", &"placas"]
+	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"arrastrar", &"trato", &"atender", &"abordar", &"bote", &"placas"]
 
 func _al_tocar(id: StringName) -> void:
 	if sigilo.activo() and not id in CON_ALGUIEN:
+		return
+	if not nado.puede(id):
 		return
 	if arrastre.activo() and id in Arrastre.SUELTAN:
 		arrastre.soltar()
@@ -2777,10 +2795,17 @@ func _al_tocar(id: StringName) -> void:
 			atender_herido()
 		&"abordar":
 			recogida.subir()
+		&"bote":
+			encargo.salir()
+		&"sumergirse":
+			nado.alternar()
 		&"agacharse":
 			_agacho = _reloj
 			jugador.cambiar_postura(Jugador.Postura.AGACHADO)
 		&"acostarse":
+			if nado.en_agua():
+				nado.alternar()
+				return
 			_acosto = _reloj
 			# Ya en el suelo y con algo al lado, el dedo quieto te tapa: levantarte espera a que lo sueltes
 			_se_para = jugador.postura == Jugador.Postura.ACOSTADO
@@ -2895,12 +2920,12 @@ func _al_soltar(id: StringName) -> void:
 					disparar_apoyo(true)
 				_baja_en = 0.45
 		&"acostarse":
-			if _se_para and exposicion.tapandose < 0.25 and (exposicion.escondido == &"" or _reloj - _acosto < 0.35) and _reloj - _acosto < 0.8:
+			if _se_para and not nado.en_agua() and exposicion.tapandose < 0.25 and (exposicion.escondido == &"" or _reloj - _acosto < 0.35) and _reloj - _acosto < 0.8:
 				jugador.postura = Jugador.Postura.DE_PIE
 			_se_para = false
 		&"agacharse":
 			# Sin botón de ACOSTARSE, mantener AGACHARSE acuesta
-			if Ajustes.sin_acostarse and _reloj - _agacho > 0.35:
+			if Ajustes.sin_acostarse and _reloj - _agacho > 0.35 and not nado.en_agua():
 				jugador.postura = Jugador.Postura.ACOSTADO
 
 
@@ -2942,6 +2967,10 @@ func _fuego_abajo() -> void:
 
 
 func saltar() -> void:
+	if nado.en_agua():
+		if nado.bajo_el_agua():
+			nado.alternar()
+		return
 	var costo := 9.0 + 9.0 * inventario.carga()
 	if inventario.carga() > 1.0:
 		hud.avisar("Vas con sobrecarga: suelta peso", Hud.AMBAR, 2.0)
@@ -3393,7 +3422,7 @@ func _rehacer_tarjeta() -> void:
 # --- Disparo --------------------------------------------------------------
 
 func disparar(con_toque := true) -> void:
-	if sigilo.activo() or inventario.cargado(arma) == null or _bajar_visor():
+	if nado.bajo_el_agua() or sigilo.activo() or inventario.cargado(arma) == null or _bajar_visor():
 		return
 	if con_toque and recargando > 0.0 and cargador > 0:
 		cancelar_recarga()
@@ -3463,6 +3492,7 @@ func disparar(con_toque := true) -> void:
 	bala.disparar(desde, va * Balistica.VELOCIDAD)
 	if ahogada:
 		bala._fuerza = 0.0               # pega de lleno: no atraviesa la repisa por la esquina
+	nado.disparaste(con_supresor)
 	var se_oye := Armeria.se_oye(inventario.puesto)
 	patrullas.se_oyo_un_tiro(jugador.global_position, Objeto.BALAS[tipo].has("traza"), se_oye, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
@@ -3669,8 +3699,10 @@ func _fogonazo(rumbo: Vector3) -> void:
 
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
+const SILENCIOSA := 0.2            ## hasta aquí, un arma de apoyo cuenta como silenciada
+
 func disparar_apoyo(con_toque: bool) -> void:
-	if sigilo.activo() or inventario.cargado(arma) == null or (not de_mira() and _bajar_visor()):
+	if nado.bajo_el_agua() or sigilo.activo() or inventario.cargado(arma) == null or (not de_mira() and _bajar_visor()):
 		return
 	if con_toque and recargando > 0.0 and inventario.cargado(arma).balas > 0 and not de_mira():
 		cancelar_recarga()
@@ -3724,6 +3756,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
 	if jugador.con_corporal():
 		corporal.patear((datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
+	nado.disparaste((datos.fuerte as float) <= SILENCIOSA)
 	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
@@ -3779,6 +3812,10 @@ func disparar_apoyo(con_toque: bool) -> void:
 	for golpe: Dictionary in suelo.slice(0, 3):
 		if golpe.muro != &"":
 			continue                       # la pared ya soltó su polvo
+		var agua := mundo.nivel_del_agua(golpe.position.x, golpe.position.z)
+		if golpe.position.y < agua - 0.05:
+			Nado.salpicar(self, boca, golpe.position, agua)
+			continue
 		if mundo.es_roca(golpe.position, golpe.normal, golpe.collider):
 			_destello_en_roca(golpe.position, golpe.normal, roundi((golpe.position as Vector3).distance_to(boca)))
 			return
@@ -3807,7 +3844,7 @@ func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int
 func _golpear_guardia(g: Guardia, fuerza: float, zona: StringName, metros: int, perfora: bool) -> void:
 	impactos += 1
 	if g is Vecino:
-		(encargo as Identificar).dieron(g as Vecino, zona, fuerza * 100.0, metros, false, perfora)
+		encargo.call(&"dieron", g, zona, fuerza * 100.0, metros, false, perfora)
 		return
 	var r := g.recibir_bala(zona, fuerza * 100.0, false, perfora)
 	if r.cayo:
@@ -3897,9 +3934,9 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		# Entera, del torso hacia arriba tumba de un tiro. Si antes cruzó una pared, llega con menos
 		var entera := bala.cruzo == 0 or bala.parte > 0.75
 		if g is Vecino:
-			(encargo as Identificar).dieron(g as Vecino, g.zona_de(punto, punto - bala.origen), 62.0, metros, entera, Objeto.BALAS[bala.tipo].get("perfora", false))
+			encargo.call(&"dieron", g, g.zona_de(punto, punto - bala.origen), 62.0, metros, entera, Objeto.BALAS[bala.tipo].get("perfora", false))
 			mejor_tiro = maxi(mejor_tiro, metros)
-			if not g.en_pie and g == (encargo as Identificar).buscado:
+			if not g.en_pie and (g as Vecino).papel == &"buscado":
 				_a_mi_cuaderno(metros, bala.arma, Cuaderno.En.CABEZA if g.a_la_cabeza else Cuaderno.En.CUERPO)
 			return
 		if g is Rival:
@@ -3936,6 +3973,12 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		hud.avisar(previsto if previsto != "" else "%s paró la bala a %s m" % [Escuadra._mayuscula(Muralla.TIPOS[bala.muro].nombre), Hud.miles(metros)] if bala.muro != &"saco" else "Dio en los sacos a %s m" % Hud.miles(metros))
 		get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"polvo", -8.0 - metros / 150.0, 0.8))
 		return
+	var agua := mundo.nivel_del_agua(punto.x, punto.z)
+	if punto.y < agua - 0.05:
+		Nado.salpicar(self, bala.origen, punto, agua)
+		hud.avisar(previsto if previsto != "" else "Dio en el agua a %s m" % Hud.miles(metros))
+		get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"zambullida", -14.0 - metros / 60.0, 1.5))
+		return
 	var en_roca := mundo.es_roca(punto, normal, contra)
 	hud.avisar(previsto if previsto != "" else "Dio en %s a %s m" % ["la roca" if en_roca else "el suelo", Hud.miles(metros)])
 	if en_roca:
@@ -3953,6 +3996,11 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 		return
 	var de := g.global_position - jugador.global_position
 	var sale := g.ojos() - Vector3(0, 0.12, 0)
+	if nado.bajo_el_agua():
+		# La bala se frena en el agua
+		var donde := (jugador.global_position if hacia == Vector3.INF else hacia) + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
+		Nado.salpicar(self, sale, donde, nado.nivel)
+		return
 	# Tira a lo que ve de ti: los ojos. Por eso agacharte detrás de un muro bajo te salva
 	var yo := jugador.ojos() - Vector3(0, 0.10, 0)
 	var blanco := yo if hacia == Vector3.INF else hacia
@@ -4132,6 +4180,8 @@ func _guia() -> String:
 				return "Sube al helicóptero: se va en %d s" % recogida.falta()
 			return "Rescate en %d:%02d, en el humo verde a %d m" % [recogida.falta() / 60, recogida.falta() % 60, roundi(de)]
 		var a := Operaciones.avance(campana.operacion, self)
+		if encargo != null and encargo.sale_por_su_cuenta():
+			return encargo.guia()
 		if a[0] >= a[1] and a[1] > 0:
 			if is_instance_valid(recogida) and recogida.fase == Recogida.Fase.VIENE:
 				return "Aterriza en %d:%02d" % [recogida.falta() / 60, recogida.falta() % 60]

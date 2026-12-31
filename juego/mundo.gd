@@ -33,6 +33,7 @@ var aire_espeso := 1.0                ## la selva tiene más bruma
 var encargo := &""                    ## la clase de encargo, si pone algo en el valle
 var limite := 1960.0                  ## hasta dónde se camina, de este a oeste
 var fuentes: Array[Vector3] = []      ## agua: x, z, y en "y" el radio desde donde se alcanza
+var tablas: Array = []                ## pisos sueltos sobre el terreno: [rectángulo en planta, alto]
 var guaridas: Array[Vector3] = []     ## rocas que tapan a una persona agachada: x, z, y en "z" el radio
 var rumbo_sombra := Vector3.FORWARD   ## hacia dónde caen las sombras
 var largo_sombra := 1.7               ## metros de sombra por metro de alto
@@ -87,6 +88,11 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 
 func altura(x: float, z: float) -> float:
 	return datos.altura(x, z)
+
+
+## A qué altura está el agua en la que se puede nadar. -INF donde no hay.
+func nivel_del_agua(x: float, z: float) -> float:
+	return Selva.AGUA if selva != null and absf(x - Selva.rio(z)) < Selva.ANCHO * 2.1 * Selva.ancho_de_mas() else -INF
 
 
 # --- Ruinas ---------------------------------------------------------------------------
@@ -188,6 +194,14 @@ func piso_de_ruina(x: float, z: float, y: float) -> float:
 		var s := r.suelo(x, z, y)
 		if s != INF:
 			return s
+	return INF
+
+
+## El alto del muelle o del piso de una casa levantada, si `y` no está muy por debajo. INF donde no hay.
+func piso_de_tablas(x: float, z: float, y: float) -> float:
+	for t: Array in tablas:
+		if (t[0] as Rect2).has_point(Vector2(x, z)) and y > (t[1] as float) - 1.3:
+			return t[1]
 	return INF
 
 
@@ -293,7 +307,7 @@ func _hay_casa(x: float, z: float, tam: float) -> bool:
 func _casa_ahi(x: float, z: float, tam: float) -> bool:
 	for c in casas:
 		var lejos := Vector2(c.position.x - x, c.position.z - z).length()
-		if lejos < 6.5 + tam or (c is Hospital and lejos < 35.0 + tam):
+		if lejos < 6.5 + tam or (c is Hospital and lejos < 35.0 + tam) or (c is Quinta and lejos < 14.0 + tam):
 			return true
 	return false
 
@@ -939,8 +953,8 @@ static func hacer_mapa(relieve: TerrenoDatos, de := &"valle") -> ImageTexture:
 
 
 static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
-	var de_selva := de in [&"selva", &"finca"]
-	var limpios := Selva.claros(de == &"finca")
+	var de_selva := de in [&"selva", &"finca", &"ribera"]
+	var limpios := Selva.claros(de)
 	var de_nieve := de == &"nieve"
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
@@ -965,7 +979,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
 				c = Color("c3ccd6").lerp(Color("a9b2bd"), smoothstep(60.0, 200.0, h)).lerp(Color("dfe5ea"), smoothstep(230.0, 380.0, h))
 				if Nieve.en_el_lago(x, z) < 1.0:
 					c = Color("7fa3b5")
-			if absf(x - cauce) < (13.0 if not de_nieve else 7.0):
+			if absf(x - cauce) < (7.0 if de_nieve else (21.0 if de == &"ribera" else 13.0)):
 				c = Color("6f8d8f") if de_selva else (Color("8f8f90") if de_nieve else Color("d8cba6"))
 			if int(floor(h / 50.0)) != int(floor((h + dx) / 50.0)) or int(floor(h / 50.0)) != int(floor((h + dz) / 50.0)):
 				luz *= 0.78

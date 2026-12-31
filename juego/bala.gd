@@ -54,7 +54,7 @@ func _physics_process(delta: float) -> void:
 			muro = r.tipo
 			if r.pasa and cruzo < 6:
 				# Sale por el otro lado, con menos golpe, y sigue
-				cruzo += 1
+				cruzo += 1 if r.tipo != &"vidrio" else 0
 				_fuerza = r.queda
 				parte = Muralla.parte(_fuerza, datos[0])
 				tiempo += Balistica.PASO * pos.distance_to(r.sale) / maxf(pos.distance_to(sig[0]), 0.01)

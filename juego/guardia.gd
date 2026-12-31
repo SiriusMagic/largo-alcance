@@ -292,17 +292,23 @@ func _sentir(paso: float, oido: float, tapa: float) -> void:
 	sospecha = clampf(sospecha, 0.0, 100.0)
 	if estado == Estado.HUYE:
 		return
-	if sospecha >= 100.0 and estado != Estado.ALERTA:
+	if sospecha >= 100.0 and estado != Estado.ALERTA and jugador.en_duda:
+		sospecha = 99.0                    # vio algo en el agua: todavía puedes hundirte
+	elif sospecha >= 100.0 and estado != Estado.ALERTA:
 		alertar(ultimo, true)
 	elif sospecha > 35.0 and estado == Estado.PATRULLA:
 		_pasar(Estado.SOSPECHA)
 
 
 func _limite(tapa: float) -> float:
+	if jugador.nado != null and jugador.nado.bajo_el_agua():
+		return Nado.TE_VEN_ABAJO
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
 	limite *= Dificultad.de("vista") * jugador.delata * jugador.tras_el_muro(global_position) * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
+	if jugador.nado != null:
+		limite *= 1.0 - jugador.nado.bono()
 	# Tapado en el suelo y sin que te haya visto taparte: hay que pasarte casi por encima
 	return minf(limite, jugador.tope_oculto) if _sin_verte > 1.2 or estado != Estado.ALERTA else limite
 
@@ -336,6 +342,7 @@ func _ver_haz() -> void:
 		_haz = MeshInstance3D.new()
 		_haz.mesh = _malla_del_haz()
 		_haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_haz.set_meta(&"frio", true)         # la luz no es calor
 		add_child(_haz)
 	if _haz != null:
 		_haz.visible = linterna and en_pie
@@ -394,6 +401,18 @@ func oir_tiro(origen: Vector3, error: float, cuanto: float, tope := 45.0) -> voi
 	if estado == Estado.CUBRE:
 		return
 	_pasar(Estado.BUSCA if cuanto > 70.0 else Estado.SOSPECHA)
+
+
+## Algo pasó ahí: se queda mirando y después va a ver, sin dar la alarma.
+func sospechar_de(donde: Vector3, cuanto: float) -> void:
+	if sujeto or not en_pie or a_bordo != null or estado in [Estado.ALERTA, Estado.HUYE]:
+		return
+	sospecha = cuanto
+	ultimo = donde
+	te_ve = false
+	_flanco = Vector3.INF
+	_plazo = 40.0
+	_pasar(Estado.SOSPECHA)
 
 
 ## Corre hacia un sitio, aunque esté lejos, y al llegar busca.

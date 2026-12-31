@@ -61,6 +61,8 @@ var _piezas: Dictionary                   ## pieza -> lugares, en el mundo
 # --- Ponerlas en el mapa -----------------------------------------------------------------------
 
 static func de(mapa: StringName) -> Array:
+	if mapa == &"selva" and Selva.con_ribera:
+		return []
 	if mapa == &"selva" and Selva.con_finca:
 		return [[Selva.POSTE, Selva.FINCA, &"cuarto", ALTA]]
 	return {&"valle": EN_EL_VALLE, &"nieve": EN_LA_NIEVE, &"selva": EN_LA_SELVA}[mapa]

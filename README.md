@@ -38,6 +38,14 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.32.0
+
+- **Infiltración por agua** (`juego/nado.gd`), donde el río cubre: en tierra, semisumergido y sumergido. A flote solo asoman los ojos: el camuflaje sube 0,45 a 0,60 (más de noche), nadar despacio se oye a 3 – 5 m y chapotear a 14 – 20 m, y se puede apuntar, tirar con silenciador y usar gafas o térmica. Sumergido no te ven a más de 3 m ni te oyen, y solo se nada, con 30 s de aire que vuelven en 10.
+- **Disparar y desaparecer:** con silenciador, si te sumerges en menos de 1,5 s, los guardias se quedan con la orilla como última posición y pasan a sospechar, sin dar la alarma. Sin silenciador, o si te quedas a flote, no funciona.
+- **La casa de la orilla** (`juego/orilla.gd`, `juego/quinta.gd`, `juego/huesped.gd`): infiltración nocturna en el Amazonas. Llegas nadando, buscas detrás del vidrio al del sombrero y el puro, un tiro, y te vas en tu bote, río abajo. Si fallas, él se esconde y después sale por atrás a su camioneta. Hay un cocinero al que no hay que darle.
+- **El vidrio** (`juego/cristal.gd`): a simple vista deja ver el resplandor y una sombra; la térmica ve a través. La primera bala lo rompe y sigue. Con alguien en la cruz, la mira dice LÍNEA LIBRE en blanco si solo hay vidrio en medio, o LO TAPA LA PARED en ámbar.
+- Con la mira térmica, lo que queda fuera del lente ya no se pinta de magenta, y la luz de las linternas no cuenta como calor.
+
 ## Lo que llegó en la 0.31.0
 
 - **Contra-francotirador** (`juego/duelo.gd`, `juego/rival.gd`): un duelo a 1 500 – 2 300 m, de ladera a ladera, por la tarde y con el sol a tu espalda. Hay siete sitios donde puede estar, con cuatro piedras cada uno.
@@ -260,6 +268,8 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/botin.gd` | Qué hay en cada cuerpo y en cada mueble |
 | `juego/energia.gd` | Panel solar, cargador y equipos, en Wh |
 | `juego/fauna.gd`, `juego/bicho.gd` | Qué animales hay, cómo pastan, se asustan y delatan; y sus mallas. Patas y alas se mueven en `bicho.gdshader` y `ave.gdshader` |
+| `juego/nado.gd` | Flotar, bucear, el aire y el engaño al disparar desde el agua |
+| `juego/orilla.gd`, `juego/quinta.gd`, `juego/cristal.gd`, `juego/huesped.gd` | La casa de la orilla: la misión, la casa con su muelle, el vidrio y quienes viven ahí |
 | `juego/misiones.gd` | Las metas por categoría y sus premios |
 | `juego/bengala.gd` | Las bengalas que tiran de noche |
 | `herramientas/hacer_sonidos.py`, `herramientas/hacer_sonidos_vivos.py`, `herramientas/hacer_sonidos_18.py` | Crean los sonidos por fórmula |

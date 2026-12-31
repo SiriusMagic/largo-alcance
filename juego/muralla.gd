@@ -14,6 +14,7 @@ const TIPOS := {
 	&"hormigon": {"frena": 4.0, "aguanta": 340.0, "polvo": Color(0.74, 0.73, 0.70, 0.80), "hueco": Color("b9b7b0"), "resto": Color("8f8d87"), "tam": 0.9, "nombre": "el hormigón"},
 	&"metal": {"frena": 1.6, "aguanta": 9999.0, "polvo": Color(1.0, 0.82, 0.40, 0.9), "hueco": Color("8b8e90"), "resto": Color("55585a"), "tam": 0.6, "nombre": "el metal"},
 	&"saco": {"frena": 60.0, "aguanta": 9999.0, "polvo": Color(0.72, 0.62, 0.44, 0.75), "hueco": Color("a5906a"), "resto": Color("9b8a63"), "tam": 0.7, "nombre": "los sacos"},
+	&"vidrio": {"frena": 0.0, "aguanta": 9999.0, "polvo": Color(0.9, 0.9, 0.85, 0.4), "hueco": Color("c9cdc6"), "resto": Color("d9dcd2"), "tam": 0.5, "nombre": "el vidrio"},
 	&"tela": {"frena": 0.05, "aguanta": 9999.0, "polvo": Color(0.8, 0.8, 0.78, 0.3), "hueco": Color("6f7b78"), "resto": Color("8fb3ad"), "tam": 0.5, "nombre": "la tela"},
 }
 const GROSOR := 0.28
@@ -227,6 +228,13 @@ static func recibir(golpe: Dictionary, va: Vector3, fuerza: float, castigo: floa
 	if tipo == &"" or not forma.shape is BoxShape3D:
 		return r
 	r.tipo = tipo
+	if golpe.collider is Cristal:
+		# Se rompe y la bala sigue como venía
+		(golpe.collider as Cristal).romper(golpe.position, va)
+		r.pasa = true
+		r.queda = fuerza
+		r.sale = golpe.position + va * 0.06
+		return r
 	var datos: Dictionary = TIPOS[tipo]
 	# Por dónde sale: la bala cruza la caja del muro entero, aunque ya le falten pedazos
 	var nodo: Node3D = m if pano != null else forma
@@ -296,7 +304,7 @@ static func seguir(espacio: PhysicsDirectSpaceState3D, desde: Vector3, va: Vecto
 		var r := {} if golpe.collider.has_meta(&"guardia") else recibir(golpe, va, fuerza, datos[1])
 		if r.is_empty() or not r.pasa:
 			return {"golpe": golpe, "parte": parte(fuerza, datos[0]), "cruzo": cruzo, "muro": r.get("tipo", &"")}
-		cruzo += 1
+		cruzo += 1 if r.tipo != &"vidrio" else 0
 		queda -= p.distance_to(r.sale)
 		p = r.sale
 		fuerza = r.queda

@@ -1,6 +1,6 @@
 // El río: agua turbia que corre, más clara en la orilla, con el cielo reflejado de lado.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque;
+render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D grano : repeat_enable, filter_linear_mipmap;
 uniform vec3 cielo : source_color = vec3(0.6, 0.65, 0.7);
