@@ -81,6 +81,7 @@ func construir(m: Mundo) -> void:
 	_terreno()
 	_agujeros()
 	_cabanas()
+	mundo.levantar_ruinas()
 	_pinos()
 	_rocas()
 	m._poner_retratos(512.0, 256.0)

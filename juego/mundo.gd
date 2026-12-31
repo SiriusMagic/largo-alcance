@@ -28,6 +28,7 @@ var nieve: Nieve                      ## y este, el nevado
 var fuegos: Array[Vector3] = []       ## fogatas donde se entra en calor
 var huellas: Huellas                  ## las que quedan en la nieve
 var casas: Array[Casa] = []           ## en las que se entra
+var ruinas: Array[Ruina] = []         ## muros rotos desde donde se dispara a cubierto
 var aire_espeso := 1.0                ## la selva tiene más bruma
 var encargo := &""                    ## la clase de encargo, si pone algo en el valle
 var limite := 1960.0                  ## hasta dónde se camina, de este a oeste
@@ -61,6 +62,7 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 	_terreno()
 	_aldea()
 	_casas_abiertas()
+	levantar_ruinas()
 	# Una casa junto a los dos blancos más lejanos de la izquierda, como referencia de tamaño
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 4
@@ -87,11 +89,115 @@ func altura(x: float, z: float) -> float:
 	return datos.altura(x, z)
 
 
+# --- Ruinas ---------------------------------------------------------------------------
+
+const PASEO := 130.0                      ## metros que quedan despejados delante de cada boquete
+var _cerca_de_ruina := {}                 ## celda de 8 m -> ruinas que hay ahí o por donde pasa su vista
+
+func levantar_ruinas() -> void:
+	var piezas := {}
+	for cual in Ruina.Kit.PIEZAS:
+		piezas[cual] = []
+	for d: Array in Ruina.de(mapa):
+		var p: Vector2 = d[0]
+		if encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 90.0:
+			continue
+		var r := Ruina.levantar(self, d, piezas)
+		ruinas.append(r)
+		_cajas.append(p)
+		if selva == null:
+			_sombra(p.x, p.y, r.medio.x + 0.6, 3.0 * r.pisos)
+		var celdas := {}
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				celdas[Vector2i(floori(p.x / 8.0) + x, floori(p.y / 8.0) + z)] = true
+		for t in r.troneras:
+			var c := Vector2(t.centro.x, t.centro.z)
+			for k in range(0, int(PASEO), 4):
+				for lado: float in [-1.0, 0.0, 1.0]:
+					var q := c + t.sale * k + t.sale.orthogonal() * lado * (3.0 + k * 0.05)
+					celdas[Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))] = true
+		for celda: Vector2i in celdas:
+			if not _cerca_de_ruina.has(celda):
+				_cerca_de_ruina[celda] = []
+			(_cerca_de_ruina[celda] as Array).append(r)
+	_dibujar_ruinas(piezas)
+
+
+## Una sola llamada de dibujo por pieza y por cuadro de mapa, sin importar cuántas haya.
+func _dibujar_ruinas(piezas: Dictionary) -> void:
+	var tono: Color = Ruina.TONOS[mapa]
+	for cual: StringName in piezas:
+		var cuadros := {}
+		for t: Transform3D in piezas[cual]:
+			var clave := Vector2i(floori(t.origin.x / 256.0), floori(t.origin.z / 256.0))
+			if not cuadros.has(clave):
+				cuadros[clave] = []
+			(cuadros[clave] as Array).append(t)
+		for clave: Vector2i in cuadros:
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.use_colors = true
+			multi.mesh = Ruina.Kit.malla(cual)
+			multi.instance_count = cuadros[clave].size()
+			for i in multi.instance_count:
+				var t: Transform3D = cuadros[clave][i]
+				multi.set_instance_transform(i, t)
+				multi.set_instance_color(i, tono * (0.93 + 0.12 * absf(sin(t.origin.x * 0.7 + t.origin.z))))
+			var nodo := MultiMeshInstance3D.new()
+			nodo.multimesh = multi
+			nodo.material_override = Ruina.Kit.material()
+			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodo.set_meta(&"ruina", true)
+			if selva != null:
+				nodo.visibility_range_end = 330.0      # más allá la tapa la bruma
+			add_child(nodo)
+
+
+func ruinas_en(x: float, z: float) -> Array:
+	return _cerca_de_ruina.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), [])
+
+
+## Si algo de ese tamaño quedaría dentro de una ruina, o tapando lo que se ve por su boquete. Lo bajo (`tam` negativo) solo no crece adentro.
+func _estorba_a_una_ruina(x: float, z: float, tam: float) -> bool:
+	for r: Ruina in ruinas_en(x, z):
+		var l := r.to_local(Vector3(x, r.position.y, z))
+		if absf(l.x) < r.medio.x + 0.6 + maxf(0.0, tam) and absf(l.z) < r.medio.y + 0.6 + maxf(0.0, tam):
+			return true
+		if r.pisos == 2 and l.x < 0.4 and l.x > -2.4 and l.z < 0.0 and l.z > -9.0:
+			return true
+		if tam < -1.0:
+			continue
+		for t in r.troneras:
+			var d := t.donde(Vector3(x, 0, z))
+			if d.x < 0.0 and d.x > -PASEO and absf(d.y) < 2.0 + maxf(0.0, tam) - d.x * 0.045:
+				return true
+	return false
+
+
+## El piso de una ruina ahí, para quien camina sin física. INF si no hay.
+func piso_de_ruina(x: float, z: float, y: float) -> float:
+	for r: Ruina in ruinas_en(x, z):
+		var s := r.suelo(x, z, y)
+		if s != INF:
+			return s
+	return INF
+
+
+func bajo_ruina(p: Vector3) -> bool:
+	for r: Ruina in ruinas_en(p.x, p.z):
+		if r.adentro(p):
+			return true
+	return false
+
+
 ## 1 a cielo abierto, 0 bajo un techo y 0,25 bajo los árboles de la selva.
 func cielo_abierto(p: Vector3) -> float:
 	for c in casas:
 		if absf(c.position.x - p.x) < 13.0 and c.adentro(p):
 			return 0.0
+	if bajo_ruina(p):
+		return 0.0
 	return 1.0 if selva == null else selva.cielo_abierto(p)
 
 
@@ -174,7 +280,7 @@ func _hay_casa(x: float, z: float, tam: float) -> bool:
 		var lejos := Vector2(c.position.x - x, c.position.z - z).length()
 		if lejos < 6.5 + tam or (c is Hospital and lejos < 35.0 + tam):
 			return true
-	return false
+	return _estorba_a_una_ruina(x, z, tam)
 
 
 func _terreno() -> void:
@@ -401,6 +507,9 @@ func plano_sombra(lugar: Vector3, radio: float, alto: float) -> Transform3D:
 	if hospital != null and hospital.en_zona(lugar) and lugar.y > hospital.losa - 0.05 and hospital.falta(lugar) < 2.2:
 		# Sobre un piso: una mancha redonda bajo los pies
 		return Transform3D(Basis.from_scale(Vector3(radio * 2.6, 1.0, radio * 2.6)), Vector3(lugar.x, hospital.suelo(lugar.x, lugar.z, lugar.y) + 0.03, lugar.z))
+	var piso := piso_de_ruina(lugar.x, lugar.z, lugar.y) if not ruinas.is_empty() else INF
+	if piso != INF and lugar.y > piso - 0.1:
+		return Transform3D(Basis.from_scale(Vector3(radio * 2.6, 1.0, radio * 2.6)), Vector3(lugar.x, piso + 0.02, lugar.z))
 	var estira := alto * largo_sombra
 	var centro := lugar + rumbo_sombra * (estira * 0.45)
 	centro.y = altura(centro.x, centro.z) + 0.03
@@ -481,7 +590,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 66.0):
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or _estorba_a_una_ruina(x, z, tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 66.0):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []

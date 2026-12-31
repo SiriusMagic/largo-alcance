@@ -454,7 +454,8 @@ const FINOS := [3, 5, 8, 12]       ## cuántos enemigos llevan el modelo con hue
 
 ## Tu tiro: quien esté cerca lo oye y calcula mal de dónde vino, peor cuanto más lejos.
 ## `fuerte` 1 es el rifle con silenciador.
-func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0) -> void:
+## `a_ciegas`: salió de la sombra de una ruina. Lo oyen, pero sin fogonazo calculan peor de dónde vino.
+func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0, a_ciegas := false) -> void:
 	var radio := OIDO_TIRO * fuerte * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	var oyeron: Array[Guardia] = []
 	for g in guardias:
@@ -462,7 +463,7 @@ func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0) -> void:
 			continue
 		var d := g.global_position.distance_to(lugar)
 		if d < radio:
-			g.oir_tiro(lugar, d * (0.03 if trazadora else 0.12), lerpf(92.0, 45.0, d / radio))
+			g.oir_tiro(lugar, d * (0.03 if trazadora else (0.26 if a_ciegas else 0.12)), lerpf(92.0, 45.0, d / radio), 90.0 if a_ciegas and not trazadora else 45.0)
 			oyeron.append(g)
 	# Uno de cada tres, si está cerca, da la vuelta para llegarte por detrás
 	oyeron.sort_custom(func(a: Guardia, b: Guardia) -> bool: return a.global_position.distance_squared_to(lugar) < b.global_position.distance_squared_to(lugar))

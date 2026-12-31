@@ -25,7 +25,7 @@ var _aviso := false
 
 
 func disparaste() -> void:
-	_fogonazo = 0.5
+	_fogonazo = 0.5 if not juego.cobijo.tapa_fogonazo else 0.06
 	destaparse("Disparaste: ya saben dónde estás")
 
 
@@ -40,7 +40,7 @@ func avanzar(delta: float) -> void:
 	juego.jugador.luz = clampf(luz, 0.0, 1.0)
 	_esconderse(delta)
 	var j := juego.jugador
-	var se_ve: float = Guardia.VISTA[j.postura] / Guardia.VISTA[0] * j.se_nota * j.delata * (0.5 if j.entre_matas else 1.0)
+	var se_ve: float = Guardia.VISTA[j.postura] / Guardia.VISTA[0] * j.se_nota * j.delata * (0.5 if j.entre_matas else 1.0) * (1.0 - juego.cobijo.bono)
 	if escondido != &"":
 		se_ve = minf(se_ve, 0.05 + 0.10 * luz)
 	camuflaje = clampf(1.0 - se_ve, 0.0, 0.99)
@@ -52,7 +52,7 @@ func medir() -> float:
 	var noche := juego.campana.es_noche()
 	var hay := A_OSCURAS
 	if not noche:
-		hay = lerpf(0.40, 1.0, clampf(Energia.sol(juego.campana.hora()) * 1.6, 0.0, 1.0)) * lerpf(1.0, 0.55, juego.bajo_techo())
+		hay = lerpf(0.40, 1.0, clampf(Energia.sol(juego.campana.hora()) * 1.6, 0.0, 1.0)) * lerpf(1.0, 0.55, juego.bajo_techo()) * (0.6 if juego.cobijo.en == Cobijo.En.SOMBRA and juego.cobijo.tapa_fogonazo else 1.0)
 	con_bengala = false
 	var b := juego.patrullas.bengala
 	if is_instance_valid(b) and b.alumbra(juego.jugador.global_position):

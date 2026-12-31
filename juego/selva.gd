@@ -73,6 +73,7 @@ func construir(m: Mundo) -> void:
 	_terreno()
 	_agua()
 	_cabanas()
+	mundo.levantar_ruinas()
 	_plantas()
 	_rocas()
 	m._poner_retratos(110.0, 96.0)      # cuadros chicos: los de adelante tapan a los de atrás

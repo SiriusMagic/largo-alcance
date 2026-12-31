@@ -170,7 +170,7 @@ func ensuciar(delta: float) -> void:
 func _meta() -> float:
 	if juego.vida.aguantando:
 		return CERCA
-	return APOYADO if juego.jugador.postura == Jugador.Postura.ACOSTADO and juego.inventario.puesto.bipode != &"" else NORMAL
+	return APOYADO if juego.cobijo.apoyado or juego.jugador.postura == Jugador.Postura.ACOSTADO and juego.inventario.puesto.bipode != &"" else NORMAL
 
 
 ## A cuántos metros del ojo va el ocular para que el vidrio mida `radio` en la pantalla.
@@ -343,6 +343,8 @@ func _mover_sombra(mira: Vector2, delta: float) -> void:
 	meta += Vector2(sin(t * 0.9), sin(t * 1.3 + 1.0)) * (0.02 if juego.vida.aguantando else 0.07) * (0.5 if juego.campana.personaje == &"francotirador" else 1.0)
 	# Al andar, la cabeza sube y baja y pierde el centro
 	meta += juego.jugador.vaiven() * Vector2(0.45, 0.60)
+	if juego.cobijo.apoyado:
+		meta *= 0.35                      # sobre la repisa el rifle casi no se mueve
 	ojo = ojo.lerp(meta.limit_length(1.0), 1.0 - exp(-(11.0 if meta.length() > ojo.length() else 4.5) * delta))
 
 

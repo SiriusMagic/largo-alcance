@@ -915,6 +915,8 @@ func _draw() -> void:
 	if aviso != "" and not hoja in [&"", &"pastores"]:
 		_cartel(aviso, Vector2(size.x * 0.5, _marco_hoja().end.y + 58), 34, aviso_color)
 	_voz()
+	if juego.cobijo.bloqueado and hoja == &"":
+		_cartel("CAÑÓN BLOQUEADO: el muro lo tapa", Vector2(size.x * 0.5, size.y * 0.70 if por_la_mira else size.y * 0.60), 27, LED)
 	if aviso != "" and hoja == &"":
 		_cartel(aviso, Vector2(size.x * 0.5, size.y * 0.25 if por_la_mira else centro_mira().y - radio_mira() * 0.55 if jugador.con_lente() else size.y * 0.336), 30 if por_la_mira else 34, aviso_color)
 
@@ -1452,13 +1454,15 @@ func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
 		dice = "MANTÉN ACOSTARSE PARA TAPARTE"
 	elif jugador.entre_matas:
 		dice = "ENTRE LA MALEZA"
+	if dice == "" or (juego.cobijo.apoyado and x.escondido == &"" and x.tapandose <= 0.0):
+		dice = juego.cobijo.texto()
 	if dice == "":
 		return
 	var otra := Rect2(franja.position.x, franja.end.y + 5, maxf(franja.size.x, _ancho(dice, int(18 * e)) + 20), 30 * e)
 	draw_style_box(_caja_estilo(Color(0.07, 0.10, 0.07, 0.6), 8), otra)
 	if x.tapandose > 0.0:
 		draw_rect(Rect2(otra.position, Vector2(otra.size.x * x.tapandose, otra.size.y)), Color(Colores.VERDE, 0.35))
-	_texto(dice, otra.get_center(), int(18 * e), Colores.VERDE if x.escondido != &"" or jugador.entre_matas or x.tapandose > 0.0 else LETRA)
+	_texto(dice, otra.get_center(), int(18 * e), Colores.VERDE if x.escondido != &"" or jugador.entre_matas or x.tapandose > 0.0 or juego.cobijo.apoyado or juego.cobijo.en == Cobijo.En.SOMBRA else (AMBAR if juego.cobijo.en == Cobijo.En.ASOMADO else LETRA))
 
 
 func _boton_energia() -> void:

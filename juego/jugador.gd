@@ -50,6 +50,9 @@ var mundo: Mundo
 var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
 var delata := 1.0                 ## una bengala encima o el reflejo del panel: te ven desde más lejos
 var tope_oculto := INF        ## metros a los que como mucho te descubren mientras estás tapado en el suelo
+var alza := 0.0               ## cuánto suben los ojos con el bípode apoyado en una repisa
+var _tronera: Ruina.Tronera   ## el boquete tras el que estás, y cuánto te esconde de los de afuera
+var _bono := 0.0
 var luz := 1.0                 ## cuánta te da encima: 0 a oscuras, 1 a pleno día. A oscuras fallan más
 var se_nota := 1.0             ## multiplica los metros a los que te ven: ropa, reflejos y noche
 
@@ -159,6 +162,16 @@ func subida() -> float:
 		return 0.0
 	var n := get_floor_normal()
 	return clampf(-n.dot(plana.normalized()) / maxf(n.y, 0.3), -1.0, 1.0)
+
+
+func poner_cobijo(t: Ruina.Tronera, bono: float) -> void:
+	_tronera = t
+	_bono = bono
+
+
+## Lo que queda de la distancia a la que te ve quien está en `p`, si te esconde la sombra de una ruina. Solo vale para los de afuera.
+func tras_el_muro(p: Vector3) -> float:
+	return 1.0 - _bono if _tronera != null and _tronera.donde(p).x < -2.0 else 1.0
 
 
 func con_lente() -> bool:
@@ -426,7 +439,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_figura.visible = not con_lente() and not (desde_dentro and (_ojos < 1.45 or _apunta > 0.04 or encara))
 	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
 	_figura.animar(plana.length(), delta, postura, _ladeo, mirada)
-	_ojos = lerpf(_ojos, OJOS[postura], 1.0 - exp(-14.0 * delta))
+	_ojos = lerpf(_ojos, OJOS[postura] + alza, 1.0 - exp(-14.0 * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
 	# Con la mira puesta, el arma se ve igual que al apuntar con cualquier otra: la dibuja VistaMira
@@ -482,6 +495,7 @@ func _actualizar_camaras() -> void:
 	if mundo != null:
 		for c in mundo.casas:
 			techado = techado or c.adentro(pivote)
+		techado = techado or mundo.bajo_ruina(pivote)
 	# Dentro de una casa la cámara va pegada al hombro y no mira el suelo desde el techo
 	if techado and tendido < 0.5:
 		lugar = pivote + base * Vector3(0.36, 0.22, 1.45)

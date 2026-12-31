@@ -142,7 +142,7 @@ func soltar(avisa := true) -> void:
 static func que_lo_tapa(j: Principal, p: Vector3) -> StringName:
 	if j.mundo.hay_maleza(p):
 		return &"matas"
-	if j.mundo.casas.any(func(c: Casa) -> bool: return c.adentro(p)) or (j.mundo.hospital != null and j.mundo.hospital.adentro(p)):
+	if j.mundo.casas.any(func(c: Casa) -> bool: return c.adentro(p)) or j.mundo.bajo_ruina(p) or (j.mundo.hospital != null and j.mundo.hospital.adentro(p)):
 		return &"techo"
 	if j.campana.es_noche() and (j.encargo == null or j.encargo.alumbra(p) < 0.25) and (j._fogata == null or j._fogata.global_position.distance_to(p) > 14.0):
 		return &"oscuro"

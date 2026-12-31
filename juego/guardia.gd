@@ -302,7 +302,7 @@ func _limite(tapa: float) -> float:
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
 	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
 		limite *= 1.3
-	limite *= Dificultad.de("vista") * jugador.delata * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
+	limite *= Dificultad.de("vista") * jugador.delata * jugador.tras_el_muro(global_position) * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
 	# Tapado en el suelo y sin que te haya visto taparte: hay que pasarte casi por encima
 	return minf(limite, jugador.tope_oculto) if _sin_verte > 1.2 or estado != Estado.ALERTA else limite
 
@@ -382,11 +382,11 @@ func _cerca_de(p: Vector3, error: float) -> Vector3:
 
 
 ## Un tiro que se oye, o una bala que pega cerca. `error` en metros.
-func oir_tiro(origen: Vector3, error: float, cuanto: float) -> void:
+func oir_tiro(origen: Vector3, error: float, cuanto: float, tope := 45.0) -> void:
 	if sujeto or not en_pie or a_bordo != null or estado in [Estado.ALERTA, Estado.HUYE]:
 		return
 	sospecha = clampf(maxf(sospecha, cuanto), 0.0, 95.0)
-	ultimo = _cerca_de(origen, minf(error, 45.0))
+	ultimo = _cerca_de(origen, minf(error, tope))
 	_flanco = Vector3.INF
 	# Los que están cerca se toman el trabajo de subir hasta ahí
 	var lejos := global_position.distance_to(origen)

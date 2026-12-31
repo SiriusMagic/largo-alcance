@@ -31,7 +31,8 @@ func _quieto(delta: float, rumbo: float) -> void:
 func _suelo(x: float, z: float) -> float:
 	if mundo.hospital != null and mundo.hospital.en_zona(Vector3(x, 0, z)):
 		return mundo.hospital.suelo(x, z, position.y)
-	return mundo.altura(x, z)
+	var piso := mundo.piso_de_ruina(x, z, position.y)
+	return piso if piso != INF else mundo.altura(x, z)
 
 
 ## Camina hacia el punto y rodea lo que encuentre. Verdadero al llegar a `cerca` metros.

@@ -64,6 +64,7 @@ var _lluvia_fuera: AudioStreamPlayer
 var _lluvia_dentro: AudioStreamPlayer
 var patrullas := Patrullas.new()
 var exposicion := Exposicion.new()   ## cuánta luz te da y si estás escondido
+var cobijo := Cobijo.new()           ## lo que te da una ruina: sombra, repisa para el bípode y muros que tapan el cañón
 var rotura := Rotura.new()       ## huecos, grietas y escombros de las paredes
 var base: PantallaBase
 var campamento: Campamento
@@ -212,6 +213,7 @@ func _ready() -> void:
 	add_child(patrullas)
 	rotura.juego = self
 	exposicion.juego = self
+	cobijo.juego = self
 	add_child(rotura)
 	volante.juego = self
 	add_child(volante)
@@ -1372,6 +1374,7 @@ func _physics_process(delta: float) -> void:
 	if fauna != null and not en_escena():
 		fauna.avanzar(delta)
 	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
+	cobijo.avanzar(delta)
 	exposicion.avanzar(delta)
 	jugador.delata = exposicion.delata()
 	jugador.tope_oculto = exposicion.tope()
@@ -3387,6 +3390,11 @@ func disparar(con_toque := true) -> void:
 		va = va.rotated(va.cross(Vector3.UP).normalized(), abertura() * sqrt(randf())).rotated(va, randf() * TAU)
 		jugador.encarado = 1.8
 		_fogonazo(va)
+	# El lente va 7 cm más arriba que el cañón: si el muro solo tapa el cañón, la bala sale de ahí y se queda en la piedra
+	var desde := jugador.ojos()
+	if not cobijo.canon_tapado(desde, va).is_empty():
+		desde += Cobijo.bajo_la_mira(va)
+		previsto = "Cañón bloqueado: la bala pegó en el muro"
 	jugador.en_mano.patear(0.9 * (datos.salto as float))
 	_aturdido = 2.4 * (1.0 - aisla())
 	var bala := Bala.new()
@@ -3395,16 +3403,16 @@ func disparar(con_toque := true) -> void:
 	add_child(bala)
 	bala.choco.connect(_al_chocar.bind(previsto))
 	bala.se_perdio.connect(func(_b: Bala) -> void: hud.avisar("La bala se perdió de vista"))
-	bala.disparar(jugador.ojos(), va * Balistica.VELOCIDAD)
+	bala.disparar(desde, va * Balistica.VELOCIDAD)
 	var se_oye := Armeria.se_oye(inventario.puesto)
-	patrullas.se_oyo_un_tiro(jugador.global_position, Objeto.BALAS[tipo].has("traza"), se_oye)
+	patrullas.se_oyo_un_tiro(jugador.global_position, Objeto.BALAS[tipo].has("traza"), se_oye, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
 	if fauna != null:
 		fauna.ruido_fuerte(jugador.global_position, 260.0 * se_oye, true)
 	deslumbrar(0.22 if Objeto.BALAS[tipo].has("traza") else 0.12)
 	# Agachado y acostado, el rifle salta menos
-	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * ([0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
+	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * (0.028 if cobijo.apoyado else [0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
 
 
 ## Con arena en el cerrojo, un tiro de cada cinco lo traba un momento.
@@ -3572,7 +3580,7 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
+	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando else 1.0) * (1.0 if quieto else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
 
 
 ## Desde un punto, hacia lo que hay bajo la cruz.
@@ -3637,7 +3645,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	_fogonazo(rumbo)
 	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
 	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
-	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte)
+	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):
 		escuadra.dispaste()
 	if fauna != null:
@@ -3683,6 +3691,8 @@ func disparar_apoyo(con_toque: bool) -> void:
 	if suelo[0].collider.has_meta(&"explosivo"):
 		explotar(suelo[0].collider)
 		return
+	if suelo[0].muro != &"" and (suelo[0].position as Vector3).distance_to(boca) < Cobijo.CORTO and meta.distance_to(boca) > Cobijo.CORTO + 1.0:
+		hud.avisar("Cañón bloqueado: la bala pegó en el muro", Hud.AMBAR, 2.0)
 	patrullas.pego_una_bala(suelo[0].position, boca)
 	if suelo[0].collider.has_meta(&"camioneta"):
 		_golpear_camioneta(suelo[0].collider.get_meta(&"camioneta"), suelo[0].position, (datos.fuerza as float) * 0.25, roundi(suelo[0].position.distance_to(boca)))
