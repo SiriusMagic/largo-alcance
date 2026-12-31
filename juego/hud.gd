@@ -118,8 +118,10 @@ func hablar(quien: String, texto: String, color: Color, urgente := false) -> voi
 	_voz_color = color
 	_voz_urge = urgente
 	_voz_tiempo = 2.4 + texto.length() * 0.055
-	if juego != null:
-		juego.oir_voz(quien)
+
+
+func voz_puesta() -> bool:
+	return _voz_tiempo > 0.0
 
 
 ## La única cuenta de balas de la pantalla: las del cargador, las que caben y las de reserva.
@@ -291,7 +293,7 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 	if hay_escuadra():
 		_botones[&"marcar"] = _hueco_libre(Vector2.ONE * 118 * u, [Vector2(0.366, 0.660), Vector2(0.345, 0.70), Vector2(0.355, 0.60), Vector2(0.335, 0.52), Vector2(0.30, 0.45)])
 	if juego.vista_mira.sucio() > VistaMira.SUCIO or juego.vista_mira.limpiando >= 0.0:
-		_botones[&"limpiar_lente"] = Rect2(w * 0.5 - 115, h * 0.235 - 34, 230, 60)
+		_botones[&"limpiar_lente"] = _hueco_libre(Vector2(230, 60) * u, [Vector2(0.455, 0.205), Vector2(0.395, 0.205), Vector2(0.350, 0.225), Vector2(0.350, 0.300), Vector2(0.335, 0.360)])
 	if sosteniendo_mira():
 		_botones[&"fijar_mira"] = _hueco_libre(Vector2(150, 58) * u, [Vector2(0.352, 0.500), Vector2(0.352, 0.455), Vector2(0.355, 0.41), Vector2(0.24, 0.62)])
 

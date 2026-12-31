@@ -60,7 +60,7 @@ const TOPE_WH := {&"francotirador": 18.5, &"observador": 18.5, &"operador_radio"
 const CALIBRE := {&"francotirador": &"c308", &"observador": &"c308", &"operador_radio": &"ligera", &"medico_campo": &"ligera", &"mecanico": &"ligera", &"mando": &"ligera", &"medico": &"ligera", &"intendente": &"ligera", &"armero": &"ligera", &"intel": &"ligera", &"apoyo": &"ligera", &"temporada": &"ligera", &"meteorologo": &"ligera"}
 ## [qué, letrero, objeto, cuánto por vez]
 const RECURSOS: Array = [[&"municion", "Munición", &"", 10], [&"venda", "Vendas", &"venda", 1], [&"torniquete", "Torniquetes", &"torniquete", 1], [&"analgesico", "Analgésicos", &"analgesico", 1], [&"comida", "Raciones", &"racion", 1], [&"agua", "Agua", &"botella", 1], [&"energia", "Energía, Wh", &"", 5]]
-const CON_ARTICULO := {&"francotirador": "el tirador", &"observador": "el observador", &"medico_campo": "el médico", &"mecanico": "el mecánico", &"mando": "Tomás", &"medico": "Elías",
+const CON_ARTICULO := {&"operador_radio": "el de la radio", &"francotirador": "el tirador", &"observador": "el observador", &"medico_campo": "el médico", &"mecanico": "el mecánico", &"mando": "Tomás", &"medico": "Elías",
 	&"intendente": "Inés", &"armero": "Ramiro", &"intel": "Darío", &"apoyo": "Gonzalo", &"temporada": "Mateo", &"meteorologo": "Julián"}
 const TARDA_EL_PASE := 2.0
 
@@ -199,7 +199,9 @@ func avanzar(delta: float) -> void:
 func decir(rol: StringName, texto: String, urgente := false) -> void:
 	if sena == &"orden_sigilo" and not urgente:
 		return
-	juego.hud.hablar(NOMBRE.get(rol, "Charlie Bravo"), texto, VOZ[rol], urgente)
+	var dice := Frases.variar(texto, juego.voces.ultima)
+	juego.hud.hablar(NOMBRE.get(rol, "Charlie Bravo"), dice, VOZ[rol], urgente)
+	juego.voces.decir(rol, juego.hud.voz_texto if juego.hud.voz_quien == NOMBRE.get(rol) else dice, urgente, quien(rol))
 
 
 # --- El observador ---------------------------------------------------------------
@@ -447,6 +449,8 @@ func les_tiran(g: Guardia) -> void:
 		return
 	if c.herir(randf_range(14.0, 24.0)):
 		decir(c.rol, "¡Me dieron! No puedo caminar", true)
+	elif randf() < 0.5:
+		decir(c.rol, Frases.LE_DIERON.pick_random(), true)
 
 
 ## Qué parte de los tiros se salva por estar cubierto o pegado al suelo, solo si se lo mandaste.

@@ -286,14 +286,13 @@ func lluvia() -> void:
 	await _abrir(&"practica", true)
 	t.revisar(juego._techo == 1.0, "bajo la carpa de la base suena la del techo")
 	# La radio
+	Ajustes.voces = Voces.GRABADAS
 	Ajustes.oye_base = false
-	juego._calla_radio = 0.0
-	(juego._voces[&"voz_radio_1"] as AudioStreamPlayer).stop()
-	juego.oir_voz("Charlie Bravo")
-	var muda := not (juego._voces[&"voz_radio_1"] as AudioStreamPlayer).playing
+	juego.charlie_bravo("Recibido, sin novedades.")
+	var muda := not juego.voces._radio.playing
 	Ajustes.oye_base = true
-	juego.oir_voz("Charlie Bravo")
-	t.revisar(muda and (juego._voces[&"voz_radio_1"] as AudioStreamPlayer).playing and (juego._voces[&"voz_radio_1"] as AudioStreamPlayer).bus == &"Radio", "Charlie Bravo se oye por la radio, y se puede callar")
+	juego.charlie_bravo("Recibido, sin novedades.")
+	t.revisar(muda and juego.voces._radio.playing and juego.voces._radio.bus == &"Radio", "Charlie Bravo se oye por la radio, y se puede callar")
 
 
 ## Los cuatro botones redondos de la pausa.

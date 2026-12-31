@@ -64,6 +64,8 @@ static var vol_lluvia_fuera := 75
 static var vol_lluvia_dentro := 80
 static var vol_voz := 85
 static var vol_radio := 90
+static var voces := 1                         ## 0 apagadas, 1 las del teléfono, 2 las grabadas
+static var charlas := true
 static var oye_observador := true
 static var oye_base := true
 static var inicio_mudo := false               ## el parlante de la pantalla de inicio
@@ -79,7 +81,7 @@ static var _de_fabrica := {}                  ## se llena sola la primera vez co
 
 const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones", "distribucion", "opacidad_general", "ocultos", "perfil", "perfiles", "ofrecer",
 	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "por_modo",
-	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "oye_observador", "oye_base", "inicio_mudo",
+	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "voces", "charlas", "oye_observador", "oye_base", "inicio_mudo",
 	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos"]
 
 ## Lo que se ve en el panel: [ajuste, categoría, nombre, tipo, datos, ayuda]. Una barra puede llevar un SÍ/NO en `usa`.
@@ -116,6 +118,8 @@ const FILAS: Array = [
 	[&"vol_ambiente", &"sonido", "AMBIENTE", &"barra", {"min": 0, "bus": &"Ambiente", "suena": &"aves"}, "Viento, aves, animales, arroyo y pasos."],
 	[&"vol_lluvia_fuera", &"sonido", "LLUVIA EN EXTERIOR", &"barra", {"min": 0, "bus": &"LluviaFuera", "suena": &"lluvia_fuera"}, "Cuando estás a cielo abierto."],
 	[&"vol_lluvia_dentro", &"sonido", "LLUVIA BAJO TECHO", &"barra", {"min": 0, "bus": &"LluviaDentro", "suena": &"lluvia_dentro"}, "Dentro de una casa o bajo la carpa: el golpe sordo sobre la lona."],
+	[&"voces", &"sonido", "VOCES", &"lista", {"de": ["APAGADAS", "DEL TELÉFONO", "GRABADAS"]}, "Las del teléfono son las voces en español que ya tenga. Si no hay, suenan las grabadas."],
+	[&"charlas", &"sonido", "CONVERSACIONES", &"sino", {}, "Tu escuadra conversa un poco cuando no hay peligro."],
 	[&"vol_voz", &"sonido", "VOLUMEN DE VOZ", &"barra", {"min": 0, "bus": &"Voz", "suena": &"voz_radio_2"}, "Las voces de tu escuadra."],
 	[&"vol_radio", &"sonido", "RADIO TÁCTICA", &"barra", {"min": 0, "bus": &"Radio", "suena": &"voz_radio_1"}, "La base, la estática y los chasquidos de la radio."],
 	[&"oye_observador", &"sonido", "RADIO: OBSERVADOR", &"sino", {}, "Que se oiga cuando avisa. El texto sale siempre."],

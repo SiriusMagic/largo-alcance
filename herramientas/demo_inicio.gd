@@ -169,7 +169,7 @@ func guardias() -> void:
 	await esperar(0.5)
 	j.mirar_a(a.centro())
 	await foto("11-mira")
-	await tocar(&"disparar")
+	await tocar(&"fuego")
 	await esperar(2.2)
 	await foto("12-abatido")
 	await tocar(&"salir")

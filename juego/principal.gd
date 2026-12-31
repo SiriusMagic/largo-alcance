@@ -277,6 +277,9 @@ func _ready() -> void:
 		vida.ruido = maxf(vida.ruido, 0.62)
 		sonar(&"paso", -8.0, 0.8))
 	Arranque.paso("Cargar los sonidos")
+	voces = Voces.new()
+	voces.juego = self
+	add_child(voces)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
 			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
@@ -403,17 +406,14 @@ func usar_radio() -> void:
 
 func charlie_bravo(texto: String) -> void:
 	hud.hablar("Charlie Bravo", texto, Escuadra.VOZ[&"base"], true)
+	voces.decir(&"base", texto, true)
 
 
-var _calla_radio := 0.0
-
-## La voz de quien habla, sin palabras, por su canal. Cada una se puede callar en AJUSTES.
-func oir_voz(quien: String) -> void:
-	var de_base := quien == "Charlie Bravo"
-	if (de_base and not Ajustes.oye_base) or (quien == Escuadra.NOMBRE[&"observador"] and not Ajustes.oye_observador) or _reloj < _calla_radio or not _voces.has(&"voz_radio_1"):
+## Un murmullo sin palabras, para lo que no está grabado.
+func murmurar(de_base: bool) -> void:
+	if not _voces.has(&"voz_radio_1"):
 		return
-	_calla_radio = _reloj + 1.6
-	var cual := StringName("voz_radio_%d" % (1 if de_base else 2 + absi(quien.hash()) % 2))
+	var cual := StringName("voz_radio_%d" % (1 if de_base else randi_range(2, 3)))
 	(_voces[cual] as AudioStreamPlayer).bus = &"Radio" if de_base else &"Voz"
 	sonar(cual, -15.0, randf_range(0.95, 1.05))
 
@@ -3834,7 +3834,10 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 	hud.carrera = false
 	_perder_lo_roto()
 	var sangraba := vida.sangra.size()
-	if vida.herir(dano, zona):
+	var cayo := vida.herir(dano, zona)
+	if not cayo and dano >= 6.0 and is_instance_valid(escuadra) and randf() < 0.45:
+		escuadra.decir(escuadra._quien_habla(), Frases.TE_DIERON.pick_random(), true)
+	if cayo:
 		_caer()
 	elif vida.sangra.size() > sangraba or vida.sangra.get(zona, 0) == Supervivencia.Sangra.GRAVE:
 		var grave: bool = vida.sangra.get(zona, 0) == Supervivencia.Sangra.GRAVE

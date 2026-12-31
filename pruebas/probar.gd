@@ -71,6 +71,7 @@ func correr() -> void:
 			"modelos": await Veintiuno.new(self).modelos()
 			"agarre": await Veintiuno.new(self).nieve()
 			"junto": await Veintiuno.new(self).junto()
+			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -142,7 +143,7 @@ func partida() -> void:
 			await esperar(0.6)
 		revisar(b.en_pie, "%s: sin corregir falla («%s»)" % [b.name, juego.hud.aviso])
 		# Solo con la tarjeta, como haría una persona: la fila más cercana
-		juego.torreta = snappedf(juego.hud._tarjeta[juego.hud._fila_cercana()].y, 0.1)
+		juego.torreta = snappedf(juego.hud._tarjeta[_fila()].y, 0.1)
 		juego.recarga = 0.0
 		juego.cargador = juego.inventario.puesto.caben()
 		juego.disparar()
@@ -234,6 +235,15 @@ func municion_y_deriva() -> void:
 	# La mira solo lleva zoom, elevación y deriva
 	juego.hud._ubicar_botones()
 	revisar(not juego.hud._botones.has(&"rueda_paralaje") and juego.hud._botones.has(&"rueda_elevacion") and juego.hud._botones.has(&"rueda_deriva") and not juego.desenfoque.visible, "mira simple: zoom, elevación y deriva")
+
+
+## La fila de la tarjeta de tiro más cercana a lo último que se midió.
+func _fila() -> int:
+	var mejor := 0
+	for i in juego.hud._tarjeta.size():
+		if absf(juego.hud._tarjeta[i].x - juego.hud.distancia) < absf(juego.hud._tarjeta[mejor].x - juego.hud.distancia):
+			mejor = i
+	return mejor
 
 
 func dentro_de_algo(espacio: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
@@ -365,11 +375,11 @@ func tactil() -> void:
 		dedo(0, en_boton(&"mas"), true)
 		dedo(0, en_boton(&"mas"), false)
 	revisar(j.aumento == 3, "el zoom llega a 40 y no se pasa")
-	dedo(0, en_boton(&"disparar"), true)
-	dedo(0, en_boton(&"disparar"), false)
+	dedo(0, en_boton(&"fuego"), true)
+	dedo(0, en_boton(&"fuego"), false)
 	revisar(juego.recarga > 1.0, "FUEGO dispara y recarga")
-	dedo(0, en_boton(&"telemetro_caja"), true)
-	dedo(0, en_boton(&"telemetro_caja"), false)
+	dedo(0, en_boton(&"telemetro"), true)
+	dedo(0, en_boton(&"telemetro"), false)
 	await esperar(0.1)
 	revisar(j.vista == Jugador.Vista.TELEMETRO, "TELÉMETRO cambia desde la mira")
 	dedo(0, en_boton(&"mira_caja"), true)
@@ -425,13 +435,14 @@ func modos_de_mira() -> void:
 	dedo(0, donde, true)
 	await esperar(0.5)
 	revisar(j.vista == Jugador.Vista.MIRA, "MANTÉN: con el dedo puesto, mira")
-	dedo(1, Vector2(1300, 600), true)
+	var libre := juego.hud.centro_mira()
+	dedo(1, libre, true)
 	var iba := j.guinada
-	arrastrar(1, Vector2(1360, 600), Vector2(60, 0))
+	arrastrar(1, libre + Vector2(60, 0), Vector2(60, 0))
 	await physics_frame
 	await physics_frame
 	revisar(j.guinada != iba and j.vista == Jugador.Vista.MIRA, "y con el otro dedo se mueve la mira")
-	dedo(1, Vector2(1360, 600), false)
+	dedo(1, libre + Vector2(60, 0), false)
 	dedo(0, donde, false)
 	await esperar(0.1)
 	revisar(j.vista == Jugador.Vista.VALLE, "al soltar, vuelve a la cadera")
@@ -1060,8 +1071,8 @@ func guardias() -> void:
 	revisar(not g.en_pie and "abatido" in juego.hud.aviso, "y cae: «%s»" % juego.hud.aviso)
 	revisar(p.en_pie() == Patrullas.TOTAL - 1, "queda uno menos")
 	var blindado := p.guardias[1]
-	revisar(blindado.placa and not blindado.recibir_bala(false) and blindado.en_pie and blindado.recibir_bala(false), "el que lleva placa aguanta una bala común y cae con la segunda")
-	revisar(p.guardias[4].placa and p.guardias[4].recibir_bala(true), "la perforante lo abate de una")
+	revisar(blindado.placa and not blindado.recibir_bala(&"torso", 60.0).cayo and blindado.vida == blindado.vida_llena and blindado.placa_rota and not blindado.recibir_bala(&"torso", 60.0).cayo and (blindado.recibir_bala(&"torso", 60.0).cayo or blindado.recibir_bala(&"torso", 60.0).cayo), "el que lleva placa aguanta una bala común, y sin ella cae a los dos o tres tiros")
+	revisar(p.guardias[4].placa and p.guardias[4].recibir_bala(&"torso", 60.0, false, true).placa == false and p.guardias[4].vida < p.guardias[4].vida_llena, "la perforante atraviesa la placa")
 	p.retirar()
 	p.desplegar(juego)
 	juego.set_physics_process(true)
@@ -1863,9 +1874,9 @@ func completa() -> void:
 		await physics_frame
 		juego._al_tocar(&"medir")
 		await esperar(0.6)
-		juego.torreta = snappedf(juego.hud._tarjeta[juego.hud._fila_cercana()].y, 0.1)
+		juego.torreta = snappedf(juego.hud._tarjeta[_fila()].y, 0.1)
 		j.mirar_a(g.centro())
-		juego._al_tocar(&"disparar")
+		juego._al_tocar(&"fuego")
 		tiros += 1
 		await esperar(7.0)
 	revisar(not g.en_pie and juego.metros_al_jefe > 1900, "abate al jefe a %d m con %d tiros" % [juego.metros_al_jefe, tiros])
@@ -2707,6 +2718,8 @@ func equipar() -> void:
 	inv.oidos.objetos.clear()
 	c.comprar(&"auricular")
 	await _pulsar(&"rapido_conviene")
+	revisar(b.modal == &"faltas" and Inventario.en_ranura(inv.capa) == &"", "si falta algo, lo enseña antes")
+	await _pulsar(&"faltas_sin")
 	revisar(Inventario.en_ranura(inv.capa) == &"ghillie_arido" and Inventario.en_ranura(inv.oidos) == &"auricular", "lo recomendado se pone de un toque: «%s»" % b._aviso)
 	# Lo anterior: se recuerda al salir y vuelve solo
 	await _pulsar(&"rapido_anterior")
@@ -3023,11 +3036,14 @@ func catorce() -> void:
 	dedo(0, en_boton(&"deriva_cero"), false)
 	await esperar(0.1)
 	revisar(juego.deriva == 0.0 and juego.torreta == elevacion and hud.lado_de_deriva() == "", "DERIVA A 0 la vuelve a cero y no toca la elevación")
+	juego.deriva = 1.2
+	hud._ubicar_botones()
 	var choca := []
 	for id: StringName in hud._botones:
 		if id != &"deriva_cero" and (hud._botones[id] as Rect2).intersects(hud._botones[&"deriva_cero"]):
 			choca.append(id)
 	revisar(choca.is_empty(), "su botón no tapa a otro %s" % [choca])
+	juego.deriva = 0.0
 	# Térmica
 	_al(inv.clip, &"clip_termico")
 	juego.vida.pila_gafas = 100.0
@@ -3134,12 +3150,12 @@ func quince() -> void:
 	juego._al_tocar(&"mira")
 	await esperar(1.0)
 	var parte := hud.radio_mira() * 2.0 / hud.size.y
-	revisar(v.visible and parte > 0.52 and parte < 0.62 and v._hay, "el lente ocupa el %d %% del alto" % roundi(parte * 100))
+	revisar(v.visible and parte > 0.42 and parte < 0.50 and v._hay, "el lente ocupa el %d %% del alto" % roundi(parte * 100))
 	var iba := [j.guinada, j.cabeceo, hud.centro_mira(), j.desvio, hud.pixeles_por_mil()]
 	dedo(5, en_boton(&"aire"), true)
 	await esperar(1.0)
 	var cerca := hud.radio_mira() * 2.0 / hud.size.y
-	revisar(cerca > 0.70 and cerca < 0.74, "aguantando el aire, el %d %%" % roundi(cerca * 100))
+	revisar(cerca > 0.54 and cerca < 0.58, "aguantando el aire, el %d %%" % roundi(cerca * 100))
 	revisar(iba == [j.guinada, j.cabeceo, hud.centro_mira(), j.desvio, hud.pixeles_por_mil()], "y el centro no se mueve ni un punto")
 	dedo(5, en_boton(&"aire"), false)
 	await esperar(1.0)
@@ -3149,6 +3165,7 @@ func quince() -> void:
 		await process_frame
 	revisar(v.ojo.length() > 0.3, "al girar, se corre (%.2f)" % v.ojo.length())
 	Ajustes.graficos = 0
+	Ajustes.periferia = 0
 	await esperar(0.2)
 	var tomada := v._tomada
 	j.guinada += 0.01
@@ -3156,7 +3173,8 @@ func quince() -> void:
 	var quieta := v._tomada == tomada
 	j.guinada += 0.4
 	await esperar(0.1)
-	revisar(quieta and v._tomada != tomada, "en BAJA usa una sola imagen, y toma otra si giras mucho")
+	revisar(quieta and v._tomada != tomada, "con la periferia ESTÁTICA usa una sola imagen, y toma otra si giras mucho")
+	Ajustes.periferia = 1
 	Ajustes.graficos = 2
 	# Lente sucio
 	juego.poner_lluvia(Clima.Lluvia.LIGERA)

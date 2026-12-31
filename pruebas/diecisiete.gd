@@ -559,7 +559,7 @@ func marcar() -> void:
 	juego._al_tocar(&"mira")
 	await t.esperar(0.6)
 	hud._ubicar_botones()
-	t.revisar(j.vista == Jugador.Vista.MIRA and hud._botones.has(&"marcar") and not hud._botones.has(&"medir") and hud._botones.has(&"telemetro_caja") and Ruedas.DE[&"telemetro_caja"] == &"herramientas", "en la mira sale MARCAR y siguen el TELÉMETRO y su rueda")
+	t.revisar(j.vista == Jugador.Vista.MIRA and hud._botones.has(&"marcar") and not hud._botones.has(&"medir") and hud._botones.has(&"telemetro"), "en la mira sale MARCAR y sigue el TELÉMETRO")
 	var g: Guardia = null
 	for x: Guardia in juego.patrullas.guardias:
 		var d := x.global_position.distance_to(j.position)
