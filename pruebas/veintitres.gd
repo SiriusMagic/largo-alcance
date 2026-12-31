@@ -1,6 +1,6 @@
 class_name Veintitres
 extends RefCounted
-## Pruebas de las miras por etapas: 0.23.0, los aumentos de cada una.
+## Pruebas de las miras por etapas: 0.23.0, los aumentos de cada una; 0.24.0, su dibujo.
 
 var t: Object           ## pruebas/probar.gd
 var juego: Principal
@@ -110,3 +110,56 @@ func aumentos() -> void:
 	# Una partida vieja abre y su mira tiene los pasos nuevos
 	var vieja: Campana = t._leer("0.14.0")
 	t.revisar(Armeria.aumentos(vieja.inventario.puesto.mira)[-1] == 25.0, "la mira de una partida vieja llega a 25")
+
+
+# --- 0.24.0 -----------------------------------------------------------------------------------------
+
+## Dibuja una retícula aparte y anota si algo se fue del vidrio.
+class Papel extends Control:
+	var mira := &""
+	var zoom := 1.0
+	var libre := PackedFloat32Array()
+	var veces := 0
+
+	func _draw() -> void:
+		libre = Reticula.dibujar(self, Vector2(300, 300), 240.0, mira, zoom, Color.BLACK, Color.RED, PackedFloat32Array([60.0, 100.0, 150.0]))
+		veces += 1
+
+
+func reticulas() -> void:
+	var papel := Papel.new()
+	t.root.add_child(papel)
+	for id: StringName in Armeria.AUMENTOS:
+		var pasos := Armeria.aumentos(id)
+		var bien := true
+		var antes := 0.0
+		for z in pasos:
+			papel.mira = id
+			papel.zoom = z
+			var van := papel.veces
+			papel.queue_redraw()
+			await t.cuadros(2)
+			bien = bien and papel.veces > van and papel.libre.size() == 3 and Reticula.escala(id, z) > antes
+			for x in papel.libre:
+				bien = bien and x >= 11.0 and x < 215.0
+			antes = Reticula.escala(id, z)
+		t.revisar(bien and is_equal_approx(antes, 1.0), "el dibujo de la %s crece en cada aumento y deja sitio a los números" % Objeto.CATALOGO[id].corto)
+	papel.queue_free()
+	await _abrir()
+	juego.empunar(&"rifle")
+	await t.esperar(0.6)
+	var o := juego.inventario.puesto
+	o.reticula = &"aro:verde"
+	for id: StringName in Armeria.AUMENTOS:
+		juego.apuntar(false)
+		_con_mira(id)
+		juego.apuntar(true)
+		await t.esperar(0.8)
+		var filas := []
+		for i in 5:
+			juego.jugador.aumento = i
+			await t.cuadros(3)
+			filas.append(juego.hud._metros_escritos.size())
+		t.revisar(filas.slice(2).all(func(n: int) -> bool: return n >= 1), "por la %s se leen las distancias %s" % [Objeto.CATALOGO[id].corto, filas])
+	t.revisar(Apariencia.de_reticula(o)[0] == &"aro", "el centro que elegiste sigue ahí con cualquier mira")
+	juego.apuntar(false)

@@ -189,7 +189,10 @@ func _apariencia(medio: Rect2, der: Rect2) -> void:
 		draw_arc(c, r + 12, 0, TAU, 80, Color("33393d"), 22, true)
 		draw_arc(c, r + 1, 0, TAU, 80, Color(0, 0, 0, 0.5), 5, true)
 		var suya := _forma_y_color()
-		Apariencia.reticula(self, c, r * 0.36, suya[0], Apariencia.COLORES[suya[1]])
+		if arma_vista.mira != &"":
+			var suyos := Armeria.aumentos(arma_vista.mira)
+			Reticula.dibujar(self, c, r, arma_vista.mira, suyos[-1] * 0.5, Hud.TINTA_MIRA, Apariencia.COLORES[suya[1]], PackedFloat32Array([r * 0.40, r * 0.58, r * 0.74]))
+		Apariencia.reticula(self, c, r * (0.36 if arma_vista.mira == &"" else 0.14), suya[0], Apariencia.COLORES[suya[1]])
 		var k := 0
 		for color: StringName in Apariencia.COLORES:
 			var caja := Rect2(medio.position.x + 8, medio.position.y + 8 + k * 70, 62, 62)

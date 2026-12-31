@@ -492,9 +492,11 @@ func _panel_opciones(p: Rect2) -> void:
 			if px == caja.position.x + 124 and fila == 0:
 				_texto_max_izq(d[2], caja.position + Vector2(124, 54), 18, APAGADO, w - 144)
 		else:
-			var filas := _partir(d[2], w - 150, 18)
+			var filas := _partir(d[2], w - (205 if pieza == &"mira" else 150), 18)
 			for k in mini(2, filas.size()):
 				_texto_en(filas[k], caja.position + Vector2(124, 54 + k * 21), 18, APAGADO)
+		if pieza == &"mira" and d[0] != &"nada":
+			Reticula.muestra(self, Vector2(caja.end.x - 35, caja.end.y - 34), 25.0, d[0])
 		var dice := "PUESTO" if d[3] else ("TUYO" if d[4] else "Comprar • %s" % dolares(d[5]))
 		_texto_en(dice, caja.position + Vector2(124, h - 17), 20, NARANJA if d[3] else (VERDE if d[4] else (AMBAR if _c.presupuesto >= d[5] else LED)))
 	draw_rect(Rect2(p.position + Vector2(2, 2), Vector2(p.size.x - 4, baja - 4)), LISO)

@@ -38,6 +38,12 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.24.0
+
+- **Una retícula por mira** (`juego/reticula.gd`): media herradura en la 1-10, que se enciende con 1 y 2 aumentos; ramas de puntos en la 5-25, y una escalera con el centro abierto en la 6-36. Son dibujos propios.
+- Va fija al centro, crece con el aumento y arriba de la cruz no hay nada. El centro que elijas en la personalización sigue yendo encima.
+- En ARMERÍA, cada mira enseña su dibujo antes de comprarla, y RETÍCULA lo muestra con tu centro puesto.
+
 ## Lo que llegó en la 0.23.0
 
 - **Cada mira con sus aumentos** (`Armeria.AUMENTOS`), en los siete rifles: la 1-10 va de 1 a 10 y en 1 se ve igual que alrededor; la 5-25, de 5 a 25; la 6-36, de 6 a 36. Antes las tres iban de 6 a 40. El cuadro del aumento dice hasta dónde llega la tuya.
@@ -148,6 +154,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/mando.gd`, `juego/opacidad.gdshader` | Dónde va cada botón, su tamaño y su opacidad |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
+| `juego/reticula.gd` | El dibujo de cada mira |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
 | `juego/vainas.gd` | Los casquillos que caen |
 | `herramientas/hacer_voces.py` | Graba las voces de reserva en `sonidos/voces` |

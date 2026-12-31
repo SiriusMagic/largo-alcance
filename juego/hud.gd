@@ -2601,11 +2601,9 @@ func pixeles_por_mil() -> float:
 ## Dos reglas en metros, de 100 en 100. Arriba de la cruz no hay marcas, para ver limpio el blanco:
 ##  - hacia los lados, el ancho: un canto en el centro, y el otro marca la distancia
 ##  - hacia abajo, la caída: dónde pega la bala a cada distancia con la torreta como está ahora
+## El resto del dibujo es de cada mira: está en Reticula y se arma sobre las distancias escritas.
 func _reticula(c: Vector2, r: float) -> void:
-	for eje: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-		# Finas, como grabadas en el vidrio: no tapan a nadie a lo lejos
-		draw_line(c + eje * 12, c + eje * r * 0.97, TINTA_MIRA, 1.4, true)
-	# La forma y el color del centro son de la personalización; las reglas quedan como están
+	# La forma y el color del centro son de la personalización
 	var suya := Apariencia.de_reticula(inventario.cargado(arma))
 	if suya[0] == &"punto":
 		draw_circle(c, 2.2, suya[1], true, -1.0, true)
@@ -2619,10 +2617,18 @@ func _reticula(c: Vector2, r: float) -> void:
 		caida.append(caidas[i] - torreta)
 	_regla(c, r, Vector2.RIGHT, ancho)
 	_regla(c, r, Vector2.LEFT, ancho)
-	_regla(c, r, Vector2.DOWN, caida)
+	var filas := _regla(c, r, Vector2.DOWN, caida)
+	var libre := Reticula.dibujar(self, c, r, inventario.puesto.mira, jugador.zoom(), TINTA_MIRA, suya[1], filas)
+	for i in filas.size():
+		_texto_en(str(_metros_escritos[i]), c + Vector2(libre[i] + 7.0, filas[i]), 20, TINTA_MIRA)
 
 
-func _regla(c: Vector2, r: float, eje: Vector2, mils: PackedFloat32Array) -> void:
+var _metros_escritos := PackedInt32Array()
+
+## Devuelve a cuántos píxeles del centro quedaron las distancias escritas.
+func _regla(c: Vector2, r: float, eje: Vector2, mils: PackedFloat32Array) -> PackedFloat32Array:
+	var escritas := PackedFloat32Array()
+	_metros_escritos.clear()
 	var ppm := pixeles_por_mil()
 	var ultima := INF
 	var ultimo_texto := INF
@@ -2640,11 +2646,16 @@ func _regla(c: Vector2, r: float, eje: Vector2, mils: PackedFloat32Array) -> voi
 		# La lectura del láser tapa el pie de la regla de caída
 		if eje == Vector2.DOWN and x > r * 0.56 and x < r * 0.84:
 			con_texto = false
+		# Las de los lados cuelgan de la línea: por encima no asoma nada
 		var cruz := Vector2(-eje.y, eje.x) * (13.0 if con_texto else 7.0)
-		draw_line(p - cruz, p + cruz, TINTA_MIRA, 1.4, true)
+		draw_line(p - cruz if vertical else p, p + (cruz if vertical else cruz.abs()), TINTA_MIRA, 1.4, true)
 		if con_texto:
 			ultimo_texto = x
-			_texto(str((i + 1) * 100), p + (Vector2(38, 0) if vertical else Vector2(0, 27)), 20, TINTA_MIRA)
+			escritas.append(x)
+			_metros_escritos.append((i + 1) * 100)
+			if not vertical:
+				_texto(str((i + 1) * 100), p + Vector2(0, 27), 20, TINTA_MIRA)
+	return escritas
 
 
 func _lectura(c: Vector2, r: float) -> void:

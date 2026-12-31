@@ -72,7 +72,7 @@ func correr() -> void:
 			"agarre": await Veintiuno.new(self).nieve()
 			"junto": await Veintiuno.new(self).junto()
 			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
-			"aumentos": await Veintitres.new(self).call(parte)
+			"aumentos", "reticulas": await Veintitres.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
