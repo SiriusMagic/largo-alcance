@@ -114,6 +114,10 @@ const CARGADORES := {
 	&"tambor_50": {"nombre": "Tambor .50", "de": &"cargador_50", "kilos": 4.60, "h": 2, "caben": 25, "tipos": [&"c50"], "armas": [&"rifle_50", &"rifle_50_auto"], "precio": 460},
 	&"grande_carabina": {"nombre": "Cargador 5,56 largo", "de": &"cargador_carabina", "kilos": 0.48, "h": 2, "caben": 45, "tipos": [&"ligera", &"ligera_p", &"ligera_t"], "armas": [&"carabina", &"fusil_bullpup", &"carabina_corta"], "precio": 32},
 	&"grande_762": {"nombre": "Cargador 7,62 largo", "de": &"cargador_762", "kilos": 0.74, "h": 2, "caben": 40, "tipos": [&"c308", &"c308p", &"c308t"], "armas": [&"fusil_762", &"rifle_tirador"], "precio": 48},
+	# De carrete, como la caja de una ametralladora: para el .50 semiautomático y los fusiles de asalto. En el juego, solo más balas y más peso
+	&"tambor_50g": {"nombre": "Carrete .50", "de": &"cargador_50", "kilos": 6.80, "h": 2, "caben": 50, "tipos": [&"c50"], "armas": [&"rifle_50_auto"], "precio": 980},
+	&"tambor_556": {"nombre": "Carrete 5,56", "de": &"cargador_carabina", "kilos": 1.30, "h": 2, "caben": 100, "tipos": [&"ligera", &"ligera_p", &"ligera_t"], "armas": [&"carabina", &"fusil_bullpup", &"carabina_corta"], "precio": 145},
+	&"tambor_762": {"nombre": "Carrete 7,62", "de": &"cargador_762", "kilos": 1.60, "h": 2, "caben": 60, "tipos": [&"c308", &"c308p", &"c308t"], "armas": [&"fusil_762", &"rifle_tirador"], "precio": 170},
 	&"tambor_39": {"nombre": "Tambor 7,62 corto", "de": &"cargador_39", "kilos": 1.10, "h": 2, "caben": 75, "tipos": [&"c39"], "armas": [&"fusil_viejo"], "precio": 110},
 	&"grande_subfusil": {"nombre": "Cargador subfusil largo", "de": &"cargador_subfusil", "kilos": 0.40, "h": 2, "caben": 50, "tipos": [&"nueve"], "armas": [&"subfusil", &"subfusil_compacto"], "precio": 58},
 	&"grande_pistola": {"nombre": "Cargador 9 mm largo", "de": &"cargador_pistola", "kilos": 0.24, "h": 1, "caben": 25, "tipos": [&"nueve"], "armas": [&"pistola", &"pistola_sil", &"pistola_chica"], "precio": 42},

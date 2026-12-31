@@ -219,7 +219,7 @@ func grito(g: Guardia) -> void:
 ## Si no hay peligro: nadie los busca, no apuntas, no van en silencio y nadie está hablando.
 func hay_calma() -> bool:
 	var e := juego.escuadra
-	if not is_instance_valid(e) or not Ajustes.charlas or juego.encargo is Asedio or e.sena in [&"orden_sigilo", &"orden_emboscada", &"orden_francotirar", &"orden_retirada"]:
+	if not is_instance_valid(e) or not Ajustes.charlas or (juego.encargo is Protector and (juego.encargo as Protector).fase > Protector.Fase.LLEGADA) or e.sena in [&"orden_sigilo", &"orden_emboscada", &"orden_francotirar", &"orden_retirada"]:
 		return false
 	if juego.jugador.apuntando or juego.jugador.con_lente() or juego.hud.canal or juego.en_escena() or juego.hud.voz_puesta() or juego.vida.salud < 40.0:
 		return false

@@ -307,6 +307,26 @@ func equipar_nieve() -> void:
 		_equipar_recomendado(&"nieve"))
 
 
+var _kit_imposible := {}              ## se arma una vez al abrir la pantalla
+
+func _imposible() -> Dictionary:
+	if _kit_imposible.is_empty():
+		_kit_imposible = Imposible.kit(_c)
+	return _kit_imposible
+
+
+## El paquete más caro. Lo que falte se enseña antes, igual que en los demás.
+func equipar_imposible() -> void:
+	_kit_imposible = {}
+	var kit := _imposible()
+	revisar_faltas(Imposible.NOMBRE, _c.falta(kit), [], func() -> void:
+		var faltan := _c.equipar_kit(kit)
+		vestir()
+		_c.guardar()
+		var pesa := "%s de %s kg" % [decimal(juego.inventario.kilos()), decimal(juego.inventario.limite())]
+		avisar("Misión imposible equipada: %s" % pesa if faltan.is_empty() else "Misión imposible, sin %d cosa%s: %s" % [faltan.size(), "" if faltan.size() == 1 else "s", pesa], VERDE if faltan.is_empty() else AMBAR))
+
+
 func equipar_lo_anterior() -> void:
 	if _c.anterior.is_empty():
 		avisar("Todavía no has salido: no hay configuración anterior", AMBAR)

@@ -274,6 +274,10 @@ func tomar(forma: StringName) -> void:
 		antes.visible = false
 	var a_la_boca := forma in [&"lata", &"racion", &"bocado", &"botella", &"cantimplora", &"pastillas"]
 	_come = [Vector3(-0.150, -0.240, -0.265) if a_la_boca else Vector3(-0.040, -0.150, -0.330), Vector3(0.050, 0.075, -0.265) if a_la_boca else Vector3(0.020, -0.075, -0.340)]
+	if forma == &"caja":
+		_come = [Vector3(-0.300, -0.160, -0.330), Vector3(0.300, -0.160, -0.330)]
+	elif forma == &"placa":
+		_come = [Vector3(-0.140, -0.110, -0.345), Vector3(0.130, -0.110, -0.345)]
 
 
 ## Aquí no hay brazos de tubo: los pone el esqueleto.
@@ -392,6 +396,9 @@ func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 		var va := 0.5 + 0.5 * sin(_reposo * 5.0)
 		var boca: bool = _usa in [&"lata", &"racion", &"bocado"]
 		var sube := smoothstep(0.0, 1.0, usando)
+		if _usa == &"caja":
+			va = 0.0
+			sube = 1.0
 		_brazos_usa.transform = Transform3D(Basis(Vector3.RIGHT, (0.32 * va if boca else 0.05 * va) * sube - (1.0 - sube) * 0.85), Vector3(0, 0.50, 0))
 		var h := _cuerpo.transform * _brazos_usa.transform
 		_brazo(0, c, r, h * (_come[0] as Vector3))

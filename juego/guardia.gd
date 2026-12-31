@@ -166,10 +166,16 @@ func avanzar(delta: float, oido: float, tapa: float) -> void:
 		_reloj += delta
 		return
 	_reloj += delta
+	if _otro_t > 0.0:
+		_otro_t -= delta
 	_mirar -= delta
 	if _mirar <= 0.0:
 		_sentir(0.2, oido, tapa)
 		_mirar = 0.2
+	if _otro_t > 0.0 and not te_ve and is_instance_valid(_otro) and not estado in [Estado.HUYE, Estado.CUBRE]:
+		_postura = 1
+		_quieto(delta, _rumbo(_otro.global_position))
+		return
 	match estado:
 		Estado.PATRULLA:
 			_patrullar(delta)
@@ -183,6 +189,16 @@ func avanzar(delta: float, oido: float, tapa: float) -> void:
 			_cubrirse(delta)
 		Estado.HUYE:
 			_huir(delta)
+
+
+var _otro: Companero                     ## uno de los tuyos al que le está tirando
+var _otro_t := 0.0
+
+## Se para, se agacha y le tira a uno de la escuadra.
+func tirar_a(c: Companero) -> void:
+	_otro = c
+	_otro_t = _azar.randf_range(0.9, 1.7)
+	gastadas += 1
 
 
 var _aturdido := 0.0                     ## segundos sin ver ni disparar
@@ -706,10 +722,10 @@ func _mostrar(rapidez: float, delta: float) -> void:
 		_haz.global_transform = Transform3D(Basis.looking_at(va), global_position + Vector3(0, 1.25, 0) + va * 0.45)
 	moviendose = rapidez > 0.3
 	if _fina != null and _fina.visible:
-		_fina.apunta = estado == Estado.ALERTA
+		_fina.apunta = estado == Estado.ALERTA or _otro_t > 0.0
 		_fina.animar(rapidez, delta, _postura)
 	elif _figura != null and _figura.visible:
-		_figura.apunta = estado == Estado.ALERTA
+		_figura.apunta = estado == Estado.ALERTA or _otro_t > 0.0
 		_figura.sin_fusil = en_panico
 		_figura.animar(rapidez, delta, _postura)
 	else:

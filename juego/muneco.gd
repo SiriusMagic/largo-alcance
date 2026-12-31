@@ -637,6 +637,10 @@ func tomar(forma: StringName) -> void:
 			m.poner(Molde.bloque(Vector3(0.008, 0.13, 0.008), 3.0), Colores.liso(Color("b4b8bb"), 0.35, 0.6), Transform3D(Basis(Vector3.BACK, 1.0), mano + Vector3(-0.045, 0.005, -0.015)))
 		&"bocado", &"pastillas":
 			m.poner(Molde.bloque(Vector3(0.045, 0.080, 0.018), 4.0), Colores.liso(Color("a8743c"), 0.7), Transform3D(Basis(Vector3.RIGHT, 0.5), mano + Vector3(-0.030, 0.025, 0.000)))
+		&"placa":
+			m.poner(Molde.bloque(Vector3(0.24, 0.30, 0.025), 4.0), Colores.liso(Color("5b604f"), 0.75), Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(-0.010, -0.105, -0.360)))
+		&"caja":
+			pass                               # la caja de verdad la pone quien la carga
 		_:
 			m.poner(Molde.tubo([[-0.030, 0.028, 0.028], [0.030, 0.028, 0.028]], 2.0, 14), Colores.tela(Color("e9e4d4"), 1.4), Transform3D(Basis(Vector3.BACK, PI * 0.5), mano + Vector3(-0.030, 0.0, -0.020)))
 	m.en(_brazos_usa)

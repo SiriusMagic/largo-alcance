@@ -1102,6 +1102,11 @@ func senal() -> int:
 
 
 const NUMEROS: Array[Color] = [Color("e8893a"), Color("55b4d8"), Color("7fc06b"), Color("a593e8")]
+
+## El color de cada número. Con todos los operadores se repiten cada tres; el tuyo es solo tuyo.
+static func color_de(i: int) -> Color:
+	return NUMEROS[0] if i == 0 else NUMEROS[1 + (i - 1) % 3]
+
 var _mapa_chico: Minimapa
 
 
@@ -1325,23 +1330,29 @@ func _lista_escuadra() -> void:
 	var filas: Array = [["Tú" if juego.campana.personaje == &"francotirador" else "Tú • %s" % Escuadra.NOMBRE[juego.campana.personaje], vida.salud, true, -1.0, [_estado_de(inventario.frente), _estado_de(inventario.espalda)]]]
 	if hay_escuadra():
 		for c: Companero in juego.escuadra.gente:
-			filas.append([Escuadra.NOMBRE[c.rol], c.vida, c.en_forma(), c.global_position.distance_to(jugador.global_position), c.placas])
+			filas.append([Escuadra.NOMBRE[c.rol], c.vida, c.en_forma(), c.global_position.distance_to(jugador.global_position), c.placas, c])
 	else:
 		filas.append_array([["Observador", 100.0, true, 8.0, [100.0, 100.0]], ["Radio", 100.0, true, 11.0, [100.0, 100.0]], ["Médico", 100.0, true, 14.0, [100.0, 100.0]]])
 	var alto := caja.size.y / 4.0
 	var late := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.007)
+	if filas.size() > 4:
+		_lista_larga(filas, caja, e, late)
+		filas = [filas[0]]
 	for i in mini(filas.size(), 4):
 		var y := caja.position.y + alto * i
 		var bien: bool = filas[i][2]
-		draw_style_box(_caja_estilo(NUMEROS[i], 4), Rect2(caja.position.x + 9 * e, y + 9 * e, 26 * e, 26 * e))
+		draw_style_box(_caja_estilo(color_de(i), 4), Rect2(caja.position.x + 9 * e, y + 9 * e, 26 * e, 26 * e))
 		_texto(str(i + 1), Vector2(caja.position.x + 22 * e, y + 22 * e), int(21 * e), Color("15171a"))
 		_texto_en(filas[i][0], Vector2(caja.position.x + 46 * e, y + 21 * e), int(23 * e), LETRA if bien else LED, true)
 		var placas: Array = filas[i][4]
 		var dato := "" if (filas[i][3] as float) < 0.0 else "%d m" % roundi(filas[i][3])
 		var tinta := APAGADO
 		if not bien:
-			dato = "CAÍDO"
+			dato = "CAÍDO %d s" % ceili((filas[i][5] as Companero).agonia) if filas[i].size() > 5 else "CAÍDO"
 			tinta = Color(LED, late)
+		elif filas[i].size() > 5 and (filas[i][5] as Companero).tarea != Companero.Tarea.NADA:
+			dato = "SE CURA" if (filas[i][5] as Companero).tarea == Companero.Tarea.CURA else "CAMBIA PLACA"
+			tinta = VERDE_SUAVE
 		elif filas[i][1] < 35.0:
 			dato = "VIDA BAJA"
 			tinta = Color(LED, late)
@@ -1361,6 +1372,34 @@ func _lista_escuadra() -> void:
 		var barra := Rect2(caja.position.x + 46 * e, y + 43 * e, caja.size.x - 56 * e, 6 * e)
 		draw_rect(barra, Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(barra.position, Vector2(barra.size.x * (filas[i][1] as float) / 100.0, barra.size.y)), LED if not bien else (AMBAR if filas[i][1] < 60.0 else Color("f4f2ea")))
+
+
+const VERDE_SUAVE := Color("9fd58a")
+const CORTO := {&"operador_radio": "Radio", &"observador": "Observ.", &"intendente": "Intend.", &"intel": "Intel.", &"temporada": "Sumin.", &"meteorologo": "Meteor."}
+
+## Con más de tres van en dos columnas, cada uno con su vida, y de quien cae, los segundos que le quedan.
+func _lista_larga(filas: Array, caja: Rect2, e: float, late: float) -> void:
+	var n := filas.size() - 1
+	var por := ceili(n / 2.0)
+	var alto := (caja.size.y - 60 * e) / maxf(por, 5.0)
+	var ancho := (caja.size.x - 14 * e) * 0.5
+	for k in n:
+		var f: Array = filas[k + 1]
+		var c: Companero = f[5]
+		var x := caja.position.x + 7 * e + (k / por) * ancho
+		var y := caja.position.y + 56 * e + (k % por) * alto
+		var bien: bool = f[2]
+		draw_style_box(_caja_estilo(color_de(k + 1) if bien else Color(LED, late), 3), Rect2(x + 2 * e, y + 3 * e, 20 * e, 18 * e))
+		_texto(str(k + 2), Vector2(x + 12 * e, y + 12.5 * e), int(15 * e), Color("15171a"))
+		var medico := c.tarea == Companero.Tarea.CURA
+		_texto_en(CORTO.get(c.rol, f[0]), Vector2(x + 27 * e, y + 12 * e), int(16 * e), LED if not bien else (VERDE_SUAVE if medico else LETRA), true)
+		if not bien:
+			_texto_der("%d s" % ceili(c.agonia), Vector2(x + ancho - 6 * e, y + 12 * e), int(16 * e), Color(LED, late), true)
+		elif maxf(f[4][0], f[4][1]) <= 0.0:
+			_texto_der("▢", Vector2(x + ancho - 6 * e, y + 12 * e), int(14 * e), AMBAR, true)
+		var barra := Rect2(x + 2 * e, y + 22.5 * e, ancho - 10 * e, 3 * e)
+		draw_rect(barra, Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(barra.position, Vector2(barra.size.x * (f[1] as float) / 100.0, barra.size.y)), LED if not bien else (AMBAR if f[1] < 60.0 else Color("f4f2ea")))
 
 
 ## Lo que oyen de ti y tu pulso. Se toca para ver el cuerpo entero.

@@ -62,7 +62,7 @@ static func bajas(c: Campana) -> Array:
 
 ## Especiales son todas las salidas con enemigos; en Mercenario van solo las que te pagaron.
 static func operaciones(c: Campana, pagadas: bool) -> Array:
-	return (_de(c).operaciones as Array).filter(func(o: Dictionary) -> bool: return Operaciones.LISTA.has(o.id) and (o.pago > 0 if pagadas else Operaciones.LISTA[o.id].guardias))
+	return (_de(c).operaciones as Array).filter(func(o: Dictionary) -> bool: return Operaciones.LISTA.has(Operaciones.de_ahora(o.id)) and (o.pago > 0 if pagadas else Operaciones.LISTA[Operaciones.de_ahora(o.id)].guardias))
 
 
 static func fecha(minutos: int) -> String:

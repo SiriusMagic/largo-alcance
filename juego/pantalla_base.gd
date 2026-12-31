@@ -329,7 +329,7 @@ func _entrada() -> void:
 	_cuadro(caja, &"ir_elegir")
 	Iconos.trio(self, caja.position + Vector2(32, 31) * u, 12 * u, APAGADO)
 	w = _titulo("ESCUADRA", caja.position + Vector2(59, 31) * u, int(22 * u), LETRA) + 8 * u
-	_texto_en("%d/4" % _en_escuadra(), caja.position + Vector2(59 * u + w, 31 * u), int(22 * u), APAGADO)
+	_texto_en("%d/%d" % [_en_escuadra(), caben() + 1], caja.position + Vector2(59 * u + w, 31 * u), int(22 * u), APAGADO)
 	caja = Rect2(x + 226 * u, 858 * u, 224 * u, 62 * u)
 	var inv := juego.inventario
 	_cuadro(caja, &"ir_deposito_peso")
@@ -348,7 +348,7 @@ func _entrada() -> void:
 
 ## Tú y los que van contigo.
 func _en_escuadra() -> int:
-	return 1 + _c.escuadra.size()
+	return 1 + _c.grupo().size()
 
 
 ## Lo que le queda al teléfono de verdad.
@@ -468,6 +468,7 @@ func _tienda_al_lado(caja: Rect2) -> void:
 		boton(StringName("articulo_" + id), c)
 		_recortes[StringName("articulo_" + id)] = dentro
 		_foto_en(id, Rect2(c.position + Vector2(14, 30), Vector2(w - 28, h - 96)))
+		_marca_sirve(_de_muestra(id), c, 19)
 		_estrellas(id, c.position + Vector2(24, 24), 12, dentro)
 		if id == _c.oferta():
 			_texto_der("−30 %", c.position + Vector2(w - 10, 22), 21, VERDE)
@@ -801,20 +802,25 @@ func _paquetes() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), LISO)
 	var m := _margen.x
 	var dentro := Rect2(m, 196, size.x - m * 2 - 12, size.y - 196 - 40)
-	var sube := lista(&"paquetes", dentro, (_c.kits.size() + 1) * 150.0)
-	# El que ya viene hecho va primero
-	var hecho := Rect2(m, dentro.position.y - sube, dentro.size.x, 136)
-	if hecho.end.y > dentro.position.y:
+	var sube := lista(&"paquetes", dentro, (_c.kits.size() + 2) * 150.0)
+	# Los que ya vienen hechos van primero
+	var hechos: Array = [[&"kit_imposible", Imposible.NOMBRE, Imposible.DICE, "%s kg • el más caro" % decimal(_imposible().kilos), Iconos.estrella, DORADO],
+		[&"kit_nieve", "Nieve", "Manta térmica, ropa térmica, telémetro, comida, agua en botellas llenas, dos armas y cargadores llenos", "Paquete listo", Iconos.copo, Color("a9d3ee")]]
+	for k in hechos.size():
+		var h: Array = hechos[k]
+		var hecho := Rect2(m, dentro.position.y + k * 150 - sube, dentro.size.x, 136)
+		if hecho.end.y < dentro.position.y:
+			continue
 		panel(hecho, 1.0)
-		Iconos.copo(self, hecho.position + Vector2(46, 42), 20, Color("a9d3ee"))
-		_texto_en("Nieve", hecho.position + Vector2(80, 42), 34, LETRA)
-		_texto_en("Paquete listo", hecho.position + Vector2(28, 92), 25, APAGADO)
-		_texto_max_izq("Manta térmica, ropa térmica, telémetro, comida, agua en botellas llenas, dos armas y cargadores llenos", hecho.position + Vector2(dentro.size.x * 0.20, 68), 24, HUESO, dentro.size.x * 0.80 - 240)
-		boton(&"kit_nieve", Rect2(hecho.end.x - 210, hecho.position.y + 36, 180, 64), "EQUIPAR", true)
-		_recortes[&"kit_nieve"] = dentro
+		(h[4] as Callable).call(self, hecho.position + Vector2(46, 42), 20, h[5])
+		_texto_en(h[1], hecho.position + Vector2(80, 42), 34, LETRA)
+		_texto_en(h[3], hecho.position + Vector2(28, 92), 25, APAGADO)
+		_texto_max_izq(h[2], hecho.position + Vector2(dentro.size.x * 0.20, 68), 24, HUESO, dentro.size.x * 0.80 - 240)
+		boton(h[0], Rect2(hecho.end.x - 210, hecho.position.y + 36, 180, 64), "EQUIPAR", true)
+		_recortes[h[0]] = dentro
 	for i in _c.kits.size():
 		var kit: Dictionary = _c.kits[i]
-		var caja := Rect2(m, dentro.position.y + (i + 1) * 150 - sube, dentro.size.x, 136)
+		var caja := Rect2(m, dentro.position.y + (i + 2) * 150 - sube, dentro.size.x, 136)
 		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
 			continue
 		panel(caja, 1.0)
@@ -833,7 +839,7 @@ func _paquetes() -> void:
 			_recortes[StringName(b[0])] = dentro
 	tapar(dentro)
 	if _c.kits.is_empty():
-		_texto("Aún no guardas ningún paquete. Arma tu equipo y toca GUARDAR LO QUE LLEVO.", dentro.get_center() + Vector2(0, 60), 28, APAGADO)
+		_texto("Aún no guardas ningún paquete. Arma tu equipo y toca GUARDAR LO QUE LLEVO.", dentro.get_center() + Vector2(0, 160), 28, APAGADO)
 	_texto_en("Un paquete recuerda qué llevas, dónde va y qué ropa vistes.", Vector2(m, 140), 27, APAGADO)
 	boton(&"guardar_kit", Rect2(size.x - m - 400, 106, 400, 66), "GUARDAR LO QUE LLEVO", true)
 	cabecera("PERSONAJE", PESTANAS_PERSONAJE, &"paquetes")
@@ -1188,7 +1194,7 @@ func _salida() -> void:
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
 	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
-			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.escuadra.is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.escuadra.size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
+			["Hora", "Día %d, %s" % [_c.dia(), _c.texto_hora()]], ["Clima", "%s, %d °C" % ["Lluvia ligera" if _c.lluvia else "Sin lluvia", _c.grados]], ["Escuadra", "Vas solo" if _c.grupo().is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.grupo().size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if _c.es_noche() else &"arido")], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, 400)
 		y += 50
@@ -1432,6 +1438,7 @@ func _comprar() -> void:
 		if id == _c.oferta():
 			_texto_der("−30 %", caja.position + Vector2(w - 18, 30), 26, VERDE)
 		_texto_max_izq(d.nombre, Vector2(caja.position.x + 18, caja.end.y - 92), 28, LETRA, w - 36)
+		_marca_sirve(_de_muestra(id), caja, 24)
 		var dice := _dato_de_tarjeta(id)
 		if dice != "":
 			_texto_der(dice, Vector2(caja.end.x - 18, caja.end.y - 124), 22, HUESO, true)
@@ -1586,6 +1593,8 @@ func _ficha_articulo() -> void:
 	if o.tipo_de_caja() != &"":
 		filas.append(["Sirve para", Objeto.BALAS[o.tipo_de_caja()].hace])
 		filas.append(["Armas", o.sirve_en(true)])
+		if not armas_puestas().is_empty():
+			filas.append(["Contigo", "Sirve en lo que llevas: %s" % para_que_arma(o) if para_que_arma(o) != "" else "No sirve en ningún arma que lleves puesta"])
 	elif not o.es_cargador() and (d.has("hace_ver") or d.has("hace")):
 		filas.append(["Efecto" if d.categoria == &"medicina" else "Sirve para", d.get("hace_ver", d.get("hace"))])
 	if d.categoria == &"medicina":
@@ -1892,6 +1901,7 @@ func _tocar(id: StringName) -> void:
 		&"cerrar_ranura", &"listo_ranura": cerrar_ranura()
 		&"rapido_conviene": equipar_lo_que_conviene()
 		&"kit_nieve": equipar_nieve()
+		&"kit_imposible": equipar_imposible()
 		&"rapido_anterior": equipar_lo_anterior()
 		&"faltas_sin":
 			modal = &""

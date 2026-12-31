@@ -5,6 +5,7 @@ extends Node3D
 const SEMILLA := 77
 const LIBRE := 11.0  ## metros sin rocas ni árboles a cada lado de las líneas de tiro del Mirador
 
+var hospital: Hospital                   ## el de Protector, si toca
 var datos: TerrenoDatos = preload("res://mundo/alturas.res")
 var _lineas: Array[PackedVector2Array] = []
 var _cuerpo := StaticBody3D.new()
@@ -111,6 +112,7 @@ func _casas_abiertas() -> void:
 		h.asentar(self)
 		add_child(h)
 		casas.append(h)
+		hospital = h
 	elif encargo == &"caceria":
 		# El campamento del jefe: dos casas junto a la fogata
 		abrir_casa(_sitio_llano(Caceria.CAMPAMENTO + Vector2(20, -16), 9.0), 0.5, [&"cajon_municion", &"cama", &"cajones"], true, 7)
@@ -170,7 +172,7 @@ var _cajas: Array[Vector2] = []       ## dónde hay casas
 func _hay_casa(x: float, z: float, tam: float) -> bool:
 	for c in casas:
 		var lejos := Vector2(c.position.x - x, c.position.z - z).length()
-		if lejos < 6.5 + tam or (c is Hospital and lejos < 24.0 + tam):
+		if lejos < 6.5 + tam or (c is Hospital and lejos < 35.0 + tam):
 			return true
 	return false
 
@@ -396,6 +398,9 @@ func _sombra(x: float, z: float, radio: float, alto: float) -> void:
 
 
 func plano_sombra(lugar: Vector3, radio: float, alto: float) -> Transform3D:
+	if hospital != null and hospital.en_zona(lugar) and lugar.y > hospital.losa - 0.05 and hospital.falta(lugar) < 2.2:
+		# Sobre un piso: una mancha redonda bajo los pies
+		return Transform3D(Basis.from_scale(Vector3(radio * 2.6, 1.0, radio * 2.6)), Vector3(lugar.x, hospital.suelo(lugar.x, lugar.z, lugar.y) + 0.03, lugar.z))
 	var estira := alto * largo_sombra
 	var centro := lugar + rumbo_sombra * (estira * 0.45)
 	centro.y = altura(centro.x, centro.z) + 0.03
@@ -476,7 +481,7 @@ func _bosque() -> void:
 		var p := Vector2(x, z)
 		if absf(x - camino(z)) < 7.5 or (z < 1040.0 and absf(x - pista(z)) < 5.5) or p.distance_to(Vector2(0, 1088)) < 34.0 + tam or Operaciones.en_una_bajada(p, 32.0):
 			return false
-		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 62.0):
+		if p.distance_to(Operaciones.JEFE) < 34.0 or p.distance_to(Operaciones.PUNTO_DE_TIRO) < 5.0 or p.distance_to(Vector2(-190, 120)) < 78.0 or _cajas.any(func(c: Vector2) -> bool: return c.distance_to(p) < 9.0 + tam) or (encargo in Hospital.EN and p.distance_to(Hospital.LUGAR) < 66.0):
 			return false
 		return not _tapa_un_tiro(p, 5.0 + tam)
 	var cedros: Array[Transform3D] = []

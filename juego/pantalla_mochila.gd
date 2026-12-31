@@ -1263,8 +1263,48 @@ func _dibujar_objeto(o: Objeto, caja: Rect2, atenuado := false) -> void:
 			var letrero := Rect2(caja.position + Vector2(caja.size.x - 58, 24 if lineas.size() < 2 else 40), Vector2(54, 19))
 			draw_style_box(_borde(Color(0.16, 0.08, 0.04, 0.95), NARANJA, 1, 2), letrero)
 			_texto("NUEVO", letrero.get_center(), 14, NARANJA)
+	if not atenuado:
+		_marca_sirve(o, caja, 0)
 	if juego.inventario.rapido == o.id:
 		draw_colored_polygon(PackedVector2Array([caja.position + Vector2(5, caja.size.y - 7), caja.position + Vector2(19, caja.size.y - 7), caja.position + Vector2(12, caja.size.y - 19)]), Color(NARANJA, luz))
+
+
+## Las armas de fuego que llevas puestas.
+func armas_puestas() -> Array[StringName]:
+	var lista_a: Array[StringName] = []
+	for ranura: StringName in [&"rifle", &"larga", &"pistola"]:
+		var a := juego.inventario.cargado(ranura)
+		if a != null and a.caben() > 0:
+			lista_a.append(a.id)
+	return lista_a
+
+
+## En cuál de las armas que llevas puestas entra ese cargador o esas balas. Vacío: en ninguna, o no es munición.
+func para_que_arma(o: Objeto) -> String:
+	var suyas := armas_puestas().filter(func(a: StringName) -> bool: return o.le_sirve_a(a))
+	return ", ".join(suyas.map(func(a: StringName) -> String: return Armeria.ARMAS[a].breve))
+
+
+## La munición y los cargadores que entran en lo que llevas salen con borde verde y su visto, en la tienda y en el depósito.
+## `tam`: el letrero con el nombre del arma; en cero, solo el visto, para las celdas chicas.
+func _marca_sirve(o: Objeto, caja: Rect2, tam: int) -> void:
+	if o.es_arma():
+		return
+	var cual := para_que_arma(o)
+	if cual == "":
+		return
+	draw_rect(caja.grow(-1), VERDE, false, 2 if tam == 0 else 3)
+	if tam == 0:
+		var c := caja.position + Vector2(13, caja.size.y - 13)
+		draw_circle(c, 9, Color(0.05, 0.10, 0.06, 0.92))
+		Iconos.visto(self, c, 7, VERDE)
+		return
+	var texto := "SIRVE: " + cual
+	var ancho := minf(_ancho(texto, tam) + tam * 1.9, caja.size.x - 8)
+	var letrero := Rect2(caja.position + Vector2(4, 4 + tam * 1.9), Vector2(ancho, tam * 1.5))
+	draw_style_box(_borde(Color(0.05, 0.13, 0.07, 0.95), VERDE, 1, 3), letrero)
+	Iconos.visto(self, Vector2(letrero.position.x + tam * 0.8, letrero.get_center().y), tam * 0.42, VERDE)
+	_texto_max_izq(texto, Vector2(letrero.position.x + tam * 1.5, letrero.get_center().y), tam, VERDE, ancho - tam * 1.7)
 
 
 func _foto(o: Objeto, caja: Rect2, luz := 1.0) -> void:

@@ -47,6 +47,7 @@ var supresor: float:
 	get: return inventario.puesto.supresor
 	set(v): inventario.puesto.supresor = v
 var escuadra: Array[StringName] = [&"observador", &"operador_radio", &"medico_campo"]   ## los que van contigo
+var se_quedan: Array[StringName] = []          ## los que no van cuando pueden ir todos
 var escuadra_antes: Array[StringName] = []      ## los que iban antes de marcar Lobo solitario
 var personaje := &"francotirador"   ## con quién juegas; los otros van contigo
 var cuentas := {}                   ## todo lo hecho desde el principio, para las misiones
@@ -281,7 +282,23 @@ static func valor(o: Objeto) -> float:
 ## Cambia con quién juegas. El de antes pasa a la escuadra, y el nuevo deja su puesto en ella.
 ## Si alguien está en la salida: porque juegas con él o porque va contigo.
 func viene(quien: StringName) -> bool:
-	return quien == personaje or quien in escuadra
+	return quien == personaje or quien in grupo()
+
+
+## En Protector caben todos: van los doce que no eres tú, menos los que mandaste quedarse.
+func van_todos() -> bool:
+	return operacion == &"protector"
+
+
+## Los que salen contigo de verdad en el encargo elegido. De lobo solitario, nadie.
+func grupo() -> Array[StringName]:
+	var lista: Array[StringName] = []
+	if escuadra.is_empty():
+		return lista
+	for r in Escuadra.ROLES:
+		if r != personaje and (not r in se_quedan if van_todos() else r in escuadra):
+			lista.append(r)
+	return lista
 
 
 func elegir_personaje(cual: StringName) -> void:
@@ -318,22 +335,65 @@ func vaciar_equipo() -> int:
 
 ## Qué le falta a un paquete con lo que hay en el depósito y lo que llevas. [[id, cuántos]]
 func falta(kit: Dictionary) -> Array:
+	var suyas: Array = kit.piezas.map(func(p: Array) -> StringName: return p[1].id)
 	var hay := {}
 	for o: Objeto in deposito.todo() + _encima():
 		hay[o.id] = hay.get(o.id, 0) + o.cantidad
-		# Las que están dentro de un arma o un cargador también cuentan
-		for t in o.tiros:
+		# Las que están dentro de un arma o un cargador del paquete también cuentan
+		for t in o.tiros if o.id in suyas else [] as Array[StringName]:
 			hay[Objeto.BALAS[t].caja] = hay.get(Objeto.BALAS[t].caja, 0) + 1
+		# y lo que un arma del paquete ya tiene montado: su cargador, la mira, el bípode. Lo de otra arma no se le quita
+		for id: StringName in _montado_en(_a_datos(o)) if o.es_arma() and o.id in suyas else []:
+			hay[id] = hay.get(id, 0) + 1
 	var pide := {}
 	for p: Array in kit.piezas:
 		pide[p[1].id] = pide.get(p[1].id, 0) + p[1].n
 		for t: StringName in p[1].t:
 			pide[Objeto.BALAS[t].caja] = pide.get(Objeto.BALAS[t].caja, 0) + 1
+		for id: StringName in _montado_en(p[1]):
+			pide[id] = pide.get(id, 0) + 1
 	var lista: Array = []
 	for id: StringName in pide:
 		if hay.get(id, 0) < pide[id]:
 			lista.append([id, pide[id] - hay.get(id, 0)])
 	return lista
+
+
+## Lo que esa arma del paquete lleva montado y se compra aparte.
+static func _montado_en(d: Dictionary) -> Array[StringName]:
+	var lista: Array[StringName] = []
+	if not Armeria.ARMAS.has(d.id):
+		return lista
+	for id: StringName in [d.get("m", &"")] + (d.get("x", []) as Array):
+		if id != &"" and PRECIO.has(id):
+			lista.append(id)
+	return lista
+
+
+## Le pone a un arma el cargador y las piezas que tenía en el paquete, si están en el depósito.
+func _montar_como(a: Objeto, quiere: Objeto) -> void:
+	if quiere.montado != &"" and a.montado != quiere.montado:
+		var o := _suelto(quiere.montado)
+		if o != null:
+			inventario.montar(a, o)
+	for k in [&"montura", &"mira", &"bipode", &"boca"]:
+		var id: StringName = quiere.get(k)
+		if id == &"" or a.get(k) == id:
+			continue
+		var o := _suelto(id)
+		if o == null:
+			continue
+		deposito.quitar(o)
+		if a.get(k) != &"":
+			deposito.guardar(Objeto.nuevo(a.get(k)))
+		a.set(k, id)
+
+
+func _suelto(id: StringName) -> Objeto:
+	for o: Objeto in deposito.objetos:
+		if o.id == id:
+			return o
+	return null
 
 
 func _encima() -> Array[Objeto]:
@@ -379,6 +439,8 @@ func equipar_kit(kit: Dictionary) -> Array:
 			quedan -= va.cantidad
 			va.girado = quiere.girado
 			va.plegado = quiere.plegado if va.vacio() else false
+			if va.es_arma():
+				_montar_como(va, quiere)
 			if not a.poner(va, quiere.celda) and not a.guardar(va) and not inventario.guardar(va):
 				deposito.guardar(va)
 	vestuario.puesto = Vestuario.DE_SERIE.merged(kit.ropa, true)
@@ -436,7 +498,7 @@ var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
 var insignias: Array = []         ## las que ganaste: solo se lucen, no dan nada
 var temor := false                ## dejaste ir al último: en la próxima misión patrullan nerviosos
 var estreno := 22                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:
@@ -457,6 +519,7 @@ static func de_texto(texto: String) -> Campana:
 		return c
 	for n in SUELTOS:
 		c.set(n, d.get(n, c.get(n)))      # lo que una partida vieja no traía queda como nuevo
+	c.operacion = Operaciones.de_ahora(c.operacion)
 	for n in CUERPO:
 		c.vida.set(n, d.cuerpo.get(n, c.vida.get(n)))
 	if d.cuerpo.has("salud"):           # partidas de antes de las zonas

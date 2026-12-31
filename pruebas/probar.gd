@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa", "arranque", "modelos", "agarre", "junto"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "a_medias", "imposible", "compatibles", "operadores"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -65,14 +65,15 @@ func correr() -> void:
 			"selva": await selva()
 			"mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca": await Diecisiete.new(self).call(parte)
 			"panel", "sentir", "lluvia", "pausa", "bajada", "soldado": await Dieciocho.new(self).call(parte)
-			"ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "protector": await Diecinueve.new(self).call(parte)
-			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "hospital_noche", "ultimo", "noche_completa": await Veinte.new(self).call(parte)
+			"ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria": await Diecinueve.new(self).call(parte)
+			"paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite": await Veinte.new(self).call(parte)
 			"arranque": await PruebaAbrir.new(self).arranque()
 			"modelos": await Veintiuno.new(self).modelos()
 			"agarre": await Veintiuno.new(self).nieve()
 			"junto": await Veintiuno.new(self).junto()
 			"mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces": await Veintidos.new(self).call(parte)
 			"aumentos", "reticulas", "vidrio": await Veintitres.new(self).call(parte)
+			"pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "a_medias", "imposible", "compatibles", "operadores": await Veintiseis.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -1706,6 +1707,7 @@ func escuadra() -> void:
 	juego._al_tocar(&"curar")
 	await esperar(10.0)
 	revisar(juego.vida.salud > 80.0 and juego.vida.sucia < 1.0 and e.curas == 2, "y te cura: vida %d %%" % roundi(juego.vida.salud))
+	e.gente[2].placas = [0.0, 0.0] as Array[float]
 	e.gente[2].herir(200.0)
 	j.position = e.gente[2].global_position + Vector3(1.5, 0.3, 0)
 	await esperar(0.4)
@@ -3091,7 +3093,7 @@ func quince() -> void:
 	revisar(nuevo.piezas().is_empty() and nuevo.balas == 5 and nuevo.kilos() < suyo.kilos() - 2.0, "un rifle comprado viene sin piezas y con su cargador (%.2f kg)" % nuevo.kilos())
 	revisar(Armeria.se_oye(nuevo) > 1.4 and absf(Armeria.se_oye(suyo) - 1.0) < 0.01, "sin supresor se oye más lejos: %.2f y %.2f" % [Armeria.se_oye(nuevo), Armeria.se_oye(suyo)])
 	revisar(not Armeria.admite(&"rifle_50", &"boca") and Armeria.admite(&"rifle_308", &"boca"), "el .50 no admite supresor")
-	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector", &"hospital_noche"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 100000, "los encargos pagan de $8 000 a $18 000, y los grandes, $50 000, $60 000 y $100 000")
+	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 160000, "los encargos pagan de $8 000 a $18 000, y los grandes, $50 000 y $160 000")
 	# Armar un rifle en la armería
 	c = Campana.new()
 	c.presupuesto = 20000

@@ -70,7 +70,7 @@ func _draw() -> void:
 	if is_instance_valid(juego.escuadra):
 		for i in juego.escuadra.gente.size():
 			var c: Companero = juego.escuadra.gente[i]
-			_punto(en.call(Vector2(c.global_position.x, c.global_position.z)), Hud.NUMEROS[i + 1], str(i + 2), hud)
+			_punto(en.call(Vector2(c.global_position.x, c.global_position.z)), Hud.color_de(i + 1), str(i + 2), hud)
 	# Tú
 	draw_colored_polygon(PackedVector2Array([medio + frente * 13, medio - frente * 9 + lado * 9, medio - frente * 4, medio - frente * 9 - lado * 9]), Color(0, 0, 0, 0.8))
 	draw_colored_polygon(PackedVector2Array([medio + frente * 10, medio - frente * 6.5 + lado * 6.5, medio - frente * 3, medio - frente * 6.5 - lado * 6.5]), Color.WHITE)

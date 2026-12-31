@@ -107,33 +107,6 @@ func toma_v_caza() -> void:
 	await _tiempo(4.0)
 
 
-func toma_v_hospital() -> void:
-	await _salir(&"protector")
-	var e := juego.encargo as Protector
-	var h := e.hospital
-	juego.jugador.global_position = h.to_global(Vector3(0, 0.1, 17.0))
-	juego.jugador.position.y = juego.mundo.altura(juego.jugador.position.x, juego.jugador.position.z) + 0.1
-	juego.jugador.guinada = 0.0
-	juego.jugador.cabeceo = 0.10
-	await _tiempo(2.0)
-	juego.jugador.global_position = h.to_global(Vector3(-10.5, 0.2, 0.2))
-	juego.jugador.guinada = -PI * 0.5
-	juego.jugador.cabeceo = -0.10
-	await _tiempo(2.4)
-	juego.jugador.global_position = h.to_global(Vector3(2.5, 7.0, 4.6))
-	juego.jugador.guinada = PI
-	juego.jugador.cabeceo = -0.10
-	e._espera = 0.1
-	con_arma(&"ametralladora")
-	await _tiempo(4.0)
-	juego.apuntar(true)
-	await _tiempo(2.0)
-	juego.hud._dedos[7] = &"fuego"
-	await _tiempo(2.0)
-	juego.hud._dedos.erase(7)
-	await _tiempo(1.0)
-
-
 func toma_v_taller() -> void:
 	var b := await _en_la_base()
 	Principal.campana.vitrina = [&"rifle", &"carabina", &"pistola"]

@@ -175,6 +175,27 @@ func _tabla() -> Dictionary:
 	return Armeria.ARMAS[id] if es_arma() else Armeria.CARGADORES.get(id, {})
 
 
+## El cargador al que más balas le caben de los que le entran a esa arma. Nada si no usa.
+static func el_mas_grande_de(arma: StringName) -> StringName:
+	var mejor := &""
+	for id: StringName in Armeria.CARGADORES:
+		if arma in Armeria.CARGADORES[id].armas and (mejor == &"" or Armeria.CARGADORES[id].caben > Armeria.CARGADORES[mejor].caben):
+			mejor = id
+	return mejor
+
+
+## La bala que esa arma usa de costumbre.
+func balas_de_siempre() -> StringName:
+	return acepta()[0] if not acepta().is_empty() else &"ligera"
+
+
+## Verdadero si esto (balas sueltas o un cargador) le sirve a esa arma.
+func le_sirve_a(arma: StringName) -> bool:
+	if arma == &"" or not Armeria.ARMAS.has(arma):
+		return false
+	return entra_en(arma) if es_cargador() else (tipo_de_caja() != &"" and tipo_de_caja() in Armeria.ARMAS[arma].get("tipos", []))
+
+
 func entra_en(arma: StringName) -> bool:
 	return es_cargador() and arma in _tabla().armas
 

@@ -23,10 +23,8 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 	&"caceria": {"nombre": "Cacería", "tipo": "Buscar a una persona", "guardias": true, "pago": 50000, "por_uno": false, "gente": "200 hombres, de 20 en 20",
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
-	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 100000, "por_uno": false, "gente": "500 hombres, de 20 en 20",
-		"texto": "Doce civiles en un hospital rodeado. Aguanta un día entero: el reloj corre rápido. Cobras según cuántos queden a salvo. Adentro hay suministros."},
-	&"hospital_noche": {"nombre": "Última guardia", "clase": &"asedio", "tipo": "El hospital, de noche", "guardias": true, "noche": true, "pago": 60000, "por_uno": false, "gente": "68 hombres, de 8 a 12 a la vez",
-		"texto": "Cubre la evacuación de doce personas, aguanta el apagón y termina a oscuras, con la munición contada. Lleva visión nocturna y cuchillo."},
+	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez como mucho",
+		"texto": "Tres pisos, trincheras de sacos y doce civiles en el segundo. De día aguantas; de noche los sacas en helicóptero, cortan la luz y atacan de cerca. Van todos tus operadores. Puedes guardar y seguir otro día."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.
 const ATERRIZAJE := Vector2(-48, 572)
@@ -40,14 +38,20 @@ const BAJADAS := {
 	&"recuperar": [Vector2(-118, 262), Vector2(-38, 2260.4), 990.0],
 	&"infiltrar": [JEFE, ATERRIZAJE, 2080.0],
 	&"caceria": [Caceria.CAMPAMENTO, ATERRIZAJE, 1580.0],
-	&"protector": [Hospital.LUGAR, Hospital.LUGAR + Vector2(26, 46), 99999.0],
-	&"hospital_noche": [Hospital.LUGAR, Asedio.LZ, 99999.0],
+	&"protector": [Hospital.LUGAR, Protector.LZ, 99999.0],
 	&"selva_rio": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 	&"nieve_radio": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 }
 const RADIO_SALIDA := 80.0          ## metros alrededor del Mirador donde se llama al helicóptero
+
+
+## Los encargos que cambiaron de nombre o se juntaron con otro: las partidas viejas los traen con el de antes.
+const ANTES := {&"hospital_noche": &"protector"}
+
+static func de_ahora(id: StringName) -> StringName:
+	return ANTES.get(id, id)
 
 
 ## Cómo se cumple: los de la selva copian a los del valle.

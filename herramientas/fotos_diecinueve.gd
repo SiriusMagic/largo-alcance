@@ -467,68 +467,6 @@ func toma_caceria() -> void:
 	print("paso de salida ", juego.paso_de_salida(), " ", juego._guia())
 
 
-func toma_protector() -> void:
-	await _salir(&"protector")
-	await esperar(0.5)
-	await guardar("hospital-llegada")
-	var e := juego.encargo as Protector
-	var h := e.hospital
-	juego.jugador.global_position = h.to_global(Vector3(0, 0.1, 16.0))
-	juego.jugador.position.y = juego.mundo.altura(juego.jugador.position.x, juego.jugador.position.z) + 0.1
-	juego.jugador.guinada = 0.0
-	juego.jugador.cabeceo = 0.10
-	await esperar(0.5)
-	await guardar("hospital-frente")
-	juego.jugador.global_position = h.to_global(Vector3(-10.5, 0.2, 0.2))
-	juego.jugador.guinada = -PI * 0.5
-	juego.jugador.cabeceo = -0.10
-	await esperar(0.6)
-	await guardar("hospital-sala")
-	print("bulto cerca ", juego.inventario.bulto_cerca(h.suministros, 1.0) != null)
-	# Subir la escalera caminando
-	juego.jugador.global_position = h.to_global(Vector3(-12.95, 0.4, -7.9))
-	juego.jugador.position.y = juego.mundo.altura(juego.jugador.position.x, juego.jugador.position.z) + 0.2
-	juego.jugador.guinada = PI
-	juego.jugador.cabeceo = 0.2
-	await esperar(0.4)
-	for k in 420:
-		juego.hud.palanca = Vector2(0, -1)
-		await process_frame
-		if juego.jugador.global_position.y > h.global_position.y + 6.85:
-			break
-	print("sube a ", juego.jugador.global_position.y - h.global_position.y, " local ", h.to_local(juego.jugador.global_position))
-	juego.hud.palanca = Vector2.ZERO
-	juego.jugador.global_position = h.to_global(Vector3(2.5, 7.0, 4.6))
-	juego.jugador.guinada = PI
-	juego.jugador.cabeceo = -0.12
-	e._espera = 0.5
-	var tope := 0
-	for k in 18:
-		await esperar(1.0)
-		tope = maxi(tope, e.vivos())
-	await guardar("hospital-azotea")
-	print("vivos ", e.vivos(), " tope ", tope, " hora ", Principal.campana.texto_hora(), " guia ", e.guia())
-	juego.vida.salud = 100.0
-	# Uno llega a la pared
-	var g := juego.patrullas.guardias.filter(func(x: Guardia) -> bool: return x.en_pie)[0] as Guardia
-	var p := h.to_global(Vector3(3, 0, 8.4))
-	g.position = Vector3(p.x, juego.mundo.altura(p.x, p.z), p.z)
-	g.asedia = 6.9
-	await esperar(1.0)
-	print("lleva ", g.lleva != null, " a salvo ", e.a_salvo())
-	g.caer()
-	await esperar(0.4)
-	print("vuelve ", e.a_salvo())
-	e.paso_ya = Protector.DURA * 0.55
-	Principal.campana.minutos += 780
-	juego.poner_hora(Principal.campana.hora())
-	await esperar(2.0)
-	await guardar("hospital-noche")
-	e.paso_ya = Protector.DURA - 0.5
-	await esperar(1.5)
-	print("termino ", e.termino, " cumplida ", Operaciones.cumplida(&"protector", juego), " pago ", Operaciones.pago(&"protector", juego), " ", juego._guia(), " salida ", juego.paso_de_salida())
-
-
 func toma_enemigos() -> void:
 	await _salir(StringName(OS.get_environment("ARMAS")) if OS.get_environment("ARMAS") != "" else &"despejar")
 	var yo := juego.jugador.global_position
@@ -551,7 +489,6 @@ func toma_enemigos() -> void:
 	d.position = Vector3(q.x, juego.mundo.altura(q.x, q.z), q.z)
 
 
-## Operaciones en los tres mapas, recarga, mis armas, paquetes, equipar rápido y suministros.
 func toma_base() -> void:
 	var b := await _en_la_base()
 	var c := Principal.campana

@@ -1,6 +1,6 @@
 class_name Escuadra
 extends Node3D
-## Los que van contigo, hasta tres: el observador marca y avisa, el de la radio sostiene la señal, el médico cura y el mecánico ayuda a reparar.
+## Los que van contigo, hasta tres, o todos en Protector: el observador marca y avisa, el de la radio sostiene la señal, el médico cura y el mecánico ayuda a reparar.
 
 ## Los cinco de siempre y los contactos de la base: cualquiera puede ir.
 const ROLES: Array[StringName] = [&"francotirador", &"observador", &"operador_radio", &"medico_campo", &"mecanico", &"mando", &"medico", &"intendente", &"armero", &"intel", &"apoyo", &"temporada", &"meteorologo"]
@@ -26,6 +26,9 @@ const PUESTOS := {&"francotirador": Vector3(-5.0, 0, 1.2), &"observador": Vector
 const MIRA_HACIA := {&"francotirador": 0.10, &"observador": 0.25, &"operador_radio": -1.5, &"medico_campo": PI, &"mecanico": 1.6, &"mando": 0.6, &"medico": 2.6, &"intendente": 2.9, &"armero": 1.2, &"intel": 0.4, &"apoyo": -1.0, &"temporada": 1.8, &"meteorologo": -0.6}
 const SE_PIERDE := 70.0             ## más lejos que esto, reaparece en su puesto
 const SENAS_LEJOS := 130.0          ## con una seña dada: si te alejas más, vuelven contigo
+const SE_ALEJA := 30.0              ## taparse no los separa de ti más que esto
+const BUSCA_A: Array[float] = [2.6, 5.0, 8.0, 12.0, 16.5]     ## a qué distancias tantea una cubierta
+const LE_TIRAN_A := 175.0           ## metros a los que ellos le tiran a la escuadra
 const EMBOSCA := 85.0               ## metros a los que salta la emboscada
 const VE_DE_DIA := 1300.0
 const VE_DE_NOCHE := 800.0          ## con sus gafas
@@ -88,6 +91,11 @@ var _mira := 0.0
 var _vigila := 0.0
 var _turno := 0
 var _callado := 0.0
+var defiende := false               ## cada uno en su puesto del hospital
+var perdidos: Array[StringName] = []     ## los que no se salvaron: vuelven en la próxima misión
+var _busco_en := -1                 ## el cuadro en que alguien buscó cubierta: uno por cuadro
+var _fuego := 1.0
+var _cambia_ropa: Array[Companero] = []
 var _antes := {}                    ## guardia -> a cuántos metros estaba
 var _avisado := {}                  ## guardia -> cuándo se avisó de él
 
@@ -117,7 +125,7 @@ func _ready() -> void:
 	var c2: bool = juego.campana.viene(&"medico")
 	curas = (4 if c4 or not c2 else 0) + (2 if c2 else 0)
 	for rol in ROLES:
-		if rol in juego.campana.escuadra and rol != juego.campana.personaje:
+		if rol in juego.campana.grupo():
 			var c := Companero.new()
 			c.rol = rol
 			c.escuadra = self
@@ -135,7 +143,7 @@ func formar() -> void:
 	metas.clear()
 	tapados.clear()
 	for c in gente:
-		c.poner(puesto_de(c.rol))
+		c.poner(_suelo_libre(juego.jugador.global_position, puesto_de(c.rol)) if juego.mundo.hospital == null else puesto_de(c.rol))      # nunca dentro de un muro
 		c.rotation.y = _rumbo
 
 
@@ -173,8 +181,11 @@ func avanzar(delta: float) -> void:
 	elif j.con_lente() or j.apuntando:
 		_rumbo = lerp_angle(_rumbo, j.guinada, 1.0 - exp(-0.8 * delta))
 	var con_lente := j.con_lente()
-	for c in gente:
+	for c: Companero in gente.duplicate():
 		c.avanzar(delta)
+		var camara := j.camara_activa()
+		var d := c.global_position.distance_to(camara.global_position)
+		c.cada = 5 if d > 5.0 and not con_lente and not camara.is_position_in_frustum(c.global_position + Vector3(0, 1.0, 0)) else (2 if d > 28.0 else 1)
 		# Los que están pegados al lente o a la cámara no tapan la imagen
 		c.visible = not (con_lente and c.global_position.distance_to(j.global_position) < 16.0) and (c.global_position + Vector3(0, 1.2, 0)).distance_to(j.camara_activa().global_position) > 1.5
 	_suelta -= delta
@@ -193,6 +204,20 @@ func avanzar(delta: float) -> void:
 		_mira = 1.5
 		_observar()
 	_atender_heridos()
+	_fuego -= delta
+	if _fuego <= 0.0:
+		_fuego_enemigo()
+	if not _cambia_ropa.is_empty():
+		var c: Companero = _cambia_ropa.pop_back()      # uno por cuadro: rehacer a todos juntos traba
+		if is_instance_valid(c):
+			c.armar(sena == &"orden_francotirar")
+
+
+## Cae la noche, o amanece, en plena misión: se ponen o se levantan las gafas.
+func cambiar_de_hora(noche: bool) -> void:
+	if noche != de_noche:
+		de_noche = noche
+		_cambia_ropa.assign(gente)
 
 
 ## En sigilo solo se habla de lo urgente.
@@ -348,9 +373,9 @@ func a_quien_tira(c: Companero) -> Guardia:
 		return _blanco_de_precision(c)
 	var mejor: Guardia = null
 	var menor := 80.0 if sena == &"orden_sigilo" else c.alcance()
-	var libre := fuego_libre or _suelta > 0.0
+	var libre := fuego_libre or _suelta > 0.0 or defiende
 	for g in juego.patrullas.guardias:
-		if g.en_pie and g.visible and not g.es_jefe and (g.estado == Guardia.Estado.ALERTA or (libre and g.visto)):
+		if g.en_pie and g.visible and not g.es_jefe and not g.en_panico and (g.estado == Guardia.Estado.ALERTA or (libre and (g.visto or (defiende and g.oleada)))):
 			var d := g.global_position.distance_to(c.global_position)
 			if d < menor and c.hay_linea(g.centro()):
 				menor = d
@@ -381,7 +406,7 @@ func _zona_al_azar() -> StringName:
 
 ## Con Tomás al mando se reparten los blancos y fallan menos.
 func _con_mando() -> float:
-	return 1.2 if juego.campana.viene(&"mando") else 1.0
+	return (1.2 if juego.campana.viene(&"mando") else 1.0) * sqrt(3.0 / maxf(3.0, gente.size()))     # muchos juntos se estorban: si no, no te dejan nada
 
 
 ## Al llegar, Darío marca en el mapa a los jefes y a los más cercanos.
@@ -441,25 +466,255 @@ func sin_placa(c: Companero) -> void:
 func les_tiran(g: Guardia) -> void:
 	if randf() > 0.22:
 		return
-	var posibles := gente.filter(func(c: Companero) -> bool: return c.en_forma() and c.global_position.distance_to(juego.jugador.global_position) < 30.0 and g.hay_linea(c.ojos()))
-	if posibles.is_empty():
+	var posibles := gente.filter(func(c: Companero) -> bool: return c.en_forma() and c.global_position.distance_to(juego.jugador.global_position) < 30.0 and lo_ven(g, c.ojos()))
+	if not posibles.is_empty():
+		_le_tira(g, posibles.pick_random(), 1.0)
+
+
+## Los que atacan también les tiran a ellos, no solo a ti: unos pocos a la vez, y se paran a hacerlo.
+func _fuego_enemigo() -> void:
+	var tiran := juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.visible and g.a_bordo == null and not g.en_panico and not (g.te_ve and g.turno) \
+			and (g.estado == Guardia.Estado.ALERTA or (g.oleada and juego.patrullas.oleada)) and not g.estado in [Guardia.Estado.HUYE, Guardia.Estado.CUBRE])
+	# Cuantos más son, más seguido; con un tope para que no sea una lluvia
+	_fuego = randf_range(0.7, 1.3) / clampf(tiran.size() * 0.16, 0.35, 2.2 + 0.5 * Dificultad.nivel())
+	if tiran.is_empty() or gente.is_empty():
 		return
-	var c: Companero = posibles.pick_random()
-	if randf() < protegido(c):
+	for intento in 3:
+		var g: Guardia = tiran.pick_random()
+		var cerca := gente.filter(func(c: Companero) -> bool: return c.en_forma() and c.global_position.distance_to(g.global_position) < LE_TIRAN_A)
+		if cerca.is_empty():
+			continue
+		var c: Companero = cerca.pick_random()
+		# Escondido no le ven más que el sitio: a veces tiran ahí para que no se asome
+		if not lo_ven(g, c.ojos()) and (randf() > 0.4 or not lo_ven(g, c.global_position + Vector3(0, 1.7, 0))):
+			continue
+		var d := g.global_position.distance_to(c.global_position)
+		g.tirar_a(c)
+		juego.sonar(&"tiro_762", clampf(-10.0 - g.global_position.distance_to(juego.jugador.global_position) / 14.0, -30.0, -10.0), randf_range(0.93, 1.05))
+		juego._bola(g.ojos() + g.ojos().direction_to(c.ojos()) * 0.9, 0.09, Color(1.0, 0.82, 0.45, 0.9), 0.07, 0.0)
+		_le_tira(g, c, g.TINO.reduce(func(p: float, t: Array) -> float: return minf(p, t[1]) if d >= (t[0] as float) else p, 0.68) * 0.80 * (Dificultad.de("punteria") as float))
 		return
-	if c.herir(randf_range(14.0, 24.0)):
-		decir(c.rol, "¡Me dieron! No puedo caminar", true)
-	elif randf() < 0.5:
+
+
+func _le_tira(g: Guardia, c: Companero, tino: float) -> void:
+	c.susto = randf_range(2.4, 4.2)
+	c.quien_tira = g
+	if randf() > tino * (1.0 - protegido(c)):
+		return
+	# Una de cada once entra por donde no hay placa
+	if c.herir(randf_range(14.0, 22.0) * (Dificultad.de("dano") as float), randf() < 0.09):
+		decir(c.rol, "¡Me dieron!", true)
+		juego.hud.avisar("%s cayó: tienes %d s para salvarlo" % [NOMBRE[c.rol], roundi(c.agonia)], Hud.LED, 5.0)
+	elif randf() < 0.35:
 		decir(c.rol, Frases.LE_DIERON.pick_random(), true)
 
 
-## Qué parte de los tiros se salva por estar cubierto o pegado al suelo, solo si se lo mandaste.
+func lo_ven(g: Guardia, punto: Vector3) -> bool:
+	return is_instance_valid(g) and not Nube.tapa(g.ojos(), punto) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(g.ojos(), punto, 1)).is_empty()
+
+
+## Qué parte de los tiros se salva por estar cubierto o pegado al suelo.
 func protegido(c: Companero) -> float:
+	if c.en_cubierta():
+		return 0.62 if c.asomado else 0.93
 	if not metas.has(c.rol) or c.va_en_camino():
-		return 0.0
+		return 0.35 if c._andando and not c.cubierta.is_empty() else (0.30 if c.postura == 2 and c.en_forma() else 0.0)
 	if tapados.has(c.rol):
 		return 0.75
 	return 0.45 if c.postura == 2 else 0.0
+
+
+# --- Cubrirse solos -------------------------------------------------------------------
+
+## Tantea alrededor: una roca, un muro, unos sacos, lo que haya entre él y quien le tira. Lo mejor es algo bajo, para tirar por encima;
+## detrás de algo alto se asoma por un lado. Uno por cuadro, que cuesta varios rayos.
+func buscar_cubierta(c: Companero) -> bool:
+	if _busco_en == Engine.get_physics_frames():
+		return false
+	_busco_en = Engine.get_physics_frames()
+	c._otra_vez = 2.2
+	var g := c.quien_tira if is_instance_valid(c.quien_tira) and c.quien_tira.en_pie and c.susto > 0.0 else c.blanco
+	if g == null:
+		g = amenaza()
+	if g == null:
+		return false
+	var de := g.global_position + Vector3(0, 1.5, 0)
+	var yo := c.global_position
+	var centro: Vector3 = metas[c.rol] if metas.has(c.rol) else juego.jugador.global_position
+	var hasta := 12.0 if metas.has(c.rol) else SE_ALEJA - 5.0
+	var espacio := get_world_3d().direct_space_state
+	var mejor := {}
+	var menos := INF
+	for k in BUSCA_A.size() + 1:
+		if menos < BUSCA_A[mini(k, BUSCA_A.size() - 1)] and k > 0:
+			break                              # más lejos ya no compensa
+		var puntos: Array[Vector3] = []
+		if k == 0:
+			puntos.append(yo)
+			puntos.append_array(_sitios_hechos(yo, de))
+		else:
+			var a0 := randf() * TAU
+			for q in 8:
+				puntos.append(yo + Vector3(cos(a0 + TAU * q / 8.0), 0, sin(a0 + TAU * q / 8.0)) * BUSCA_A[k - 1])
+		for p in puntos:
+			p.y = c._suelo(p.x, p.z) if k > 0 else p.y
+			if absf(p.y - yo.y) > 3.0 and k > 0:
+				continue
+			var d := p.distance_to(yo)
+			if d > menos or p.distance_to(centro) > hasta or gente.any(func(x: Companero) -> bool: return x != c and not x.cubierta.is_empty() and (x.cubierta.p as Vector3).distance_to(p) < 1.7):
+				continue
+			# Dentro de una casa no: la puerta puede estar cerrada o al otro lado. Tampoco donde hace un rato no pudo llegar
+			if p.distance_to(c.no_llega) < 3.0 or juego.mundo.casas.any(func(x: Casa) -> bool: return not x is Hospital and p.distance_to(x.global_position) < 6.0 and x.adentro(p + Vector3(0, 0.5, 0))):
+				continue
+			var tapa := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, p + Vector3(0, 0.80, 0), 1))
+			if tapa.is_empty() or not _cabe_uno(espacio, p):
+				continue
+			var hacia := _hacia(de - p)
+			var asoma := Vector3.INF
+			var tira_de_ahi := true
+			if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, p + Vector3(0, 1.55, 0), 1)).is_empty():
+				asoma = Vector3.ZERO
+			else:
+				d += 2.5
+				var lado := Basis(Vector3.UP, hacia) * Vector3(1, 0, 0)
+				for s: float in [1.15, -1.15, 2.3, -2.3, 3.4, -3.4]:
+					if _cabe_uno(espacio, p + lado * s) and espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, p + lado * s + Vector3(0, 1.5, 0), 1)).is_empty():
+						asoma = lado * s
+						d += absf(s) * 0.6
+						break
+				if asoma == Vector3.INF:
+					# Tapa, pero desde ahí no se tira: solo vale para quien va mal
+					d += 9.0 if c.vida > 55.0 else 1.0
+					asoma = Vector3.ZERO
+					tira_de_ahi = false
+			if not espacio.intersect_ray(PhysicsRayQueryParameters3D.create(yo + Vector3(0, 0.95, 0), p + Vector3(0, 0.95, 0), 1)).is_empty():
+				d += 4.0                          # hay que rodear algo para llegar
+			if d < menos:
+				menos = d
+				mejor = {"p": p, "asoma": asoma, "tira": tira_de_ahi, "fija": false, "hacia": hacia, "tipo": &"saco"}
+	if mejor.is_empty():
+		return false
+	c.taparse(mejor)
+	if randf() < 0.5:
+		decir(c.rol, "¡Me cubro!")
+	return true
+
+
+## Las rocas de los alrededores y los puestos del hospital, que ya se sabe que tapan.
+func _sitios_hechos(yo: Vector3, de: Vector3) -> Array[Vector3]:
+	var lista: Array[Vector3] = []
+	for r in juego.mundo.guaridas:
+		if Vector2(r.x - yo.x, r.y - yo.z).length() < 18.0 and lista.size() < 5:
+			var fuera := Vector2(r.x - de.x, r.y - de.z).normalized() * (r.z * 0.85 + 0.8)
+			lista.append(Vector3(r.x + fuera.x, juego.mundo.altura(r.x + fuera.x, r.y + fuera.y), r.y + fuera.y))
+	# Detrás de cada casa, a lo ancho
+	for x in juego.mundo.casas:
+		if not x is Hospital and Vector2(x.global_position.x - yo.x, x.global_position.z - yo.z).length() < 20.0:
+			var va := Vector2(x.global_position.x - de.x, x.global_position.z - de.z).normalized()
+			for s: Vector2 in [Vector2(5.0, -2.2), Vector2(5.0, 0.0), Vector2(5.0, 2.2), Vector2(4.2, 3.6), Vector2(4.2, -3.6)]:
+				var c := Vector2(x.global_position.x, x.global_position.z) + va * s.x + va.orthogonal() * s.y
+				lista.append(Vector3(c.x, juego.mundo.altura(c.x, c.y), c.y))
+	if juego.mundo.hospital != null:
+		for q in juego.mundo.hospital.puestos(false):
+			if (q.p as Vector3).distance_to(yo) < 14.0 and (Basis(Vector3.UP, q.hacia) * Vector3(0, 0, -1)).dot((de - (q.p as Vector3)).normalized()) > 0.3:
+				lista.append(q.p)
+	return lista
+
+
+## Desde donde está escondido ya no alcanza a ver a quien le tira: busca otro lado por donde asomarse. Falso si no hay.
+func otro_lado(c: Companero) -> bool:
+	var g := c.quien_tira
+	if not is_instance_valid(g) or not g.en_pie:
+		return true
+	var p: Vector3 = c.cubierta.p
+	var de := g.ojos()
+	var espacio := get_world_3d().direct_space_state
+	var lado := Basis(Vector3.UP, _hacia(de - p)) * Vector3(1, 0, 0)
+	for s: float in [0.0, 1.15, -1.15, 2.3, -2.3, 3.4, -3.4]:
+		var q := p + lado * s
+		q.y = c._suelo(q.x, q.z)
+		if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, q + Vector3(0, 1.5, 0), 1)).is_empty() and _cabe_uno(espacio, q):
+			c.cubierta.asoma = lado * s
+			c.cubierta.tira = true
+			return true
+	return false
+
+
+## Que no quede metido en una roca o en un muro.
+static func _cabe_uno(espacio: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bola := SphereShape3D.new()
+	bola.radius = 0.26
+	q.shape = bola
+	q.transform.origin = p + Vector3(0, 0.75, 0)
+	q.collision_mask = 1
+	return espacio.intersect_shape(q, 1).is_empty()
+
+
+# --- Los puestos del hospital ------------------------------------------------------------
+
+## Cada uno a una ventana o a una trinchera. De noche, todos adentro. Los médicos se quedan en el piso de la gente.
+func defender(noche := false) -> void:
+	var h := juego.mundo.hospital
+	if h == null:
+		return
+	if sena != &"orden_agrupar":
+		sena = &"orden_agrupar"
+	metas.clear()
+	tapados.clear()
+	_suelta = 0.0
+	defiende = true
+	var hay := h.puestos(noche)
+	var quienes: Array[Companero] = gente.filter(func(c: Companero) -> bool: return not c.de_escolta)
+	hay = hay.slice(0, maxi(quienes.size(), 1))
+	for c in quienes:
+		var mejor := {}
+		var menos := INF
+		for q: Dictionary in hay:
+			var d := (q.p as Vector3).distance_to(c.global_position) + (60.0 if es_medico(c.rol) and q.afuera else 0.0) - (40.0 if c.rol in [&"francotirador", &"observador"] and q.piso >= 2 else 0.0)
+			if d < menos:
+				menos = d
+				mejor = q
+		hay.erase(mejor)
+		if mejor.is_empty():
+			continue
+		c.puesto = {"p": mejor.p, "asoma": Vector3.ZERO, "tira": true, "fija": true, "hacia": mejor.hacia, "tipo": mejor.tipo, "afuera": mejor.afuera}
+		c.taparse(c.puesto)
+
+
+## Vuelven a ir contigo.
+func dejar_puestos() -> void:
+	if not defiende:
+		return
+	defiende = false
+	for c in gente:
+		c.puesto = {}
+		c.soltar_cubierta()
+
+
+## Un rincón de la planta baja, lejos de las ventanas, donde curarse.
+func resguardo(c: Companero) -> Dictionary:
+	var h := juego.mundo.hospital
+	var p := h.to_global([Vector3(-8.0, 0, -2.0), Vector3(-4.4, 0, 2.0), Vector3(-1.6, 0, -2.6), Vector3(7.6, 0, 1.6), Vector3(5.0, 0, -2.4), Vector3(8.6, 0, -1.8)][gente.find(c) % 6])
+	return {"p": p, "asoma": Vector3.ZERO, "tira": true, "fija": true, "hacia": randf() * TAU, "tipo": &"saco", "afuera": false, "adentro": true}
+
+
+## Sin vendas o sin placas, y hay de dónde sacar: la caja a la que tiene que ir.
+func caja_para(que: StringName) -> Cajas.Caja:
+	var e := juego.encargo as Protector
+	return e.cajas.con(que) if e != null and e.cajas != null else null
+
+
+func saca_de_la_caja(c: Companero, que: StringName) -> void:
+	var caja := caja_para(que)
+	if caja == null:
+		return
+	var n := mini(2, caja.quedan)
+	caja.quedan -= n
+	if que == &"curas":
+		c.cosas[&"venda"] += n
+	else:
+		c.repuestos += n
 
 
 ## Tu disparo: suelta a los que esperan en emboscada o por el flanco.
@@ -519,23 +774,62 @@ func pedir_cura() -> void:
 	decir(m.rol, "Voy. Quédate quieto")
 
 
-## Con los tiros en pausa, el médico va solo por los heridos.
+static func es_medico(rol: StringName) -> bool:
+	return rol in [&"medico_campo", &"medico"]
+
+
+## Alguien ya está arrodillado a su lado: mientras tanto no se muere.
+func lo_atienden(c: Companero) -> bool:
+	return gente.any(func(x: Companero) -> bool: return x.estado == Companero.Estado.ATIENDE and x.paciente == c and x.global_position.distance_to(c.global_position) < 2.0)
+
+
+## El médico va por los heridos aunque estén tirando: no tienen mucho tiempo. Si no hay médico o está ocupado, va el más cercano que tenga vendas.
 func _atender_heridos() -> void:
-	var m := medico()
-	if m == null or m.estado != Companero.Estado.SIGUE or m.blanco != null or curas <= 0:
-		return
-	var caidos := heridos()
-	if caidos.is_empty():
-		return
-	m.paciente = caidos[0]
-	m.estado = Companero.Estado.ATIENDE
-	decir(m.rol, "Voy con %s" % (CON_ARTICULO.get(caidos[0].rol, "el de la radio")))
+	for h in heridos():
+		if gente.any(func(x: Companero) -> bool: return x.estado == Companero.Estado.ATIENDE and x.paciente == h):
+			continue
+		var quien: Companero = null
+		var menos := INF
+		for x in gente:
+			if not x.estado in [Companero.Estado.SIGUE, Companero.Estado.CARGA] or (x.tarea != Companero.Tarea.NADA and not (es_medico(x.rol) and x.tarea == Companero.Tarea.PLACA)) or x.de_escolta or x.vida < 25.0:
+				continue
+			var de_oficio := es_medico(x.rol) and curas > 0
+			if not de_oficio and (x.cosas[&"venda"] as float) < 1.0:
+				continue
+			var d := x.global_position.distance_to(h.global_position) - (45.0 if de_oficio else 0.0)
+			if d < menos and d < 75.0:
+				menos = d
+				quien = x
+		if quien == null:
+			continue
+		quien.soltar_carga()
+		quien.tarea = Companero.Tarea.NADA
+		quien.asomado = false
+		quien.blanco = null
+		quien.paciente = h
+		quien.estado = Companero.Estado.ATIENDE
+		decir(quien.rol, "Voy con %s" % (CON_ARTICULO.get(h.rol, "el de la radio")))
 
 
-func curo(a: Companero) -> void:
+## No llegó nadie a tiempo: por esta misión se acabó. En la próxima vuelve.
+func se_pierde(c: Companero) -> void:
+	gente.erase(c)
+	perdidos.append(c.rol)
+	metas.erase(c.rol)
+	tapados.erase(c.rol)
+	c.blanco = null
+	juego.hud.avisar("Perdiste a %s por esta misión. Vuelve en la próxima" % NOMBRE[c.rol], Hud.LED, 7.0)
+	if not gente.is_empty():
+		decir(_quien_habla(), "Lo perdimos", true)
+
+
+func curo(a: Companero, por: Companero = null) -> void:
 	if a != null and a.en_forma():
 		return
-	curas -= 1
+	if a != null and por != null and not (es_medico(por.rol) and curas > 0):
+		por.cosas[&"venda"] = maxf(0.0, (por.cosas[&"venda"] as float) - 1.0)
+	else:
+		curas -= 1
 	if a != null:
 		a.levantar()
 		decir(a.rol, "Ya puedo seguir. Gracias")
@@ -566,7 +860,7 @@ func atender(c: Companero) -> bool:
 		c.levantar()
 		decir(c.rol, "Gracias, doc. Ya puedo seguir")
 		return true
-	for id: StringName in [&"botiquin", &"primeros_auxilios", &"kit_medico"]:
+	for id: StringName in [&"botiquin", &"primeros_auxilios", &"kit_medico", &"venda"]:
 		if juego.inventario.gastar(id):
 			c.levantar()
 			decir(c.rol, "Gracias. Ya puedo seguir")
@@ -604,6 +898,13 @@ func ordenar(cual: StringName) -> void:
 			else:
 				decir(_el_medico(), "Estás bien, no hace falta", true)
 			return
+	if cual == &"orden_cubrirse" and juego.mundo.hospital != null and juego.mundo.hospital.en_zona(juego.jugador.global_position):
+		defender(de_noche)
+		decir(habla, "Cada uno a su puesto", true)
+		return
+	dejar_puestos()
+	for c in gente:
+		c.soltar_cubierta()
 	var otra_vez := sena == cual and not metas.is_empty()
 	var enemigo := amenaza()
 	var j := juego.jugador
@@ -661,7 +962,7 @@ func _en_linea() -> void:
 	var lado := Basis(Vector3.UP, cara) * Vector3(1, 0, 0)
 	var i := 0
 	for c in gente:
-		var x: float = [-4.5, 4.5, -8.5, 8.5][i]
+		var x := (4.5 + 4.0 * (i / 2)) * (-1.0 if i % 2 == 0 else 1.0)
 		metas[c.rol] = _suelo_libre(c.global_position, juego.jugador.global_position + lado * x)
 		i += 1
 
@@ -788,8 +1089,9 @@ func _suelo_libre(desde: Vector3, hasta: Vector3) -> Vector3:
 ## Al llegar, en fila junto al helicóptero.
 func bajar_de(lugar: Vector3) -> void:
 	for i in gente.size():
-		gente[i].poner(lugar + [Vector3(5.6, 0, 1.4), Vector3(6.8, 0, -2.6), Vector3(4.4, 0, -4.8), Vector3(7.6, 0, 0.6)][i])
-		gente[i].rotation.y = [-0.4, -1.1, 0.2, -0.8][i]
+		# De a cuatro; si van más, en filas detrás
+		gente[i].poner(lugar + [Vector3(5.6, 0, 1.4), Vector3(6.8, 0, -2.6), Vector3(4.4, 0, -4.8), Vector3(7.6, 0, 0.6)][i % 4] + Vector3(2.6, 0, 1.2) * (i / 4))
+		gente[i].rotation.y = [-0.4, -1.1, 0.2, -0.8][i % 4]
 
 
 func quietos(delta: float) -> void:

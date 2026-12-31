@@ -220,10 +220,10 @@ func _ready() -> void:
 			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
-	if en_encargo() and not campana.escuadra.is_empty():
+	if en_encargo() and not campana.grupo().is_empty():
 		escuadra = Escuadra.new()
 		escuadra.juego = self
-		escuadra.de_noche = de_noche() or encargo is Asedio
+		escuadra.de_noche = de_noche()
 		add_child(escuadra)
 	hud.juego = self
 	hud.blancos = blancos

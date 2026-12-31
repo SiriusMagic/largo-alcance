@@ -58,10 +58,11 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 	var det_ancho := 500.0
 	var hueco := 14.0
 	var ancho := size.x - m * 2 - det_ancho - 22.0
-	var solo := _c.escuadra.is_empty()
+	var van := _c.grupo()
+	var solo := van.is_empty()
 	# Arriba, con quién juegas y quién va contigo
 	_texto_en("Tu escuadra", Vector2(m, 126), 29, LETRA)
-	_texto_en("%d de %d van contigo" % [_c.escuadra.size(), VAN], Vector2(m + 16 + _ancho("Tu escuadra", 29), 127), 23, APAGADO)
+	_texto_en("%d de %d van contigo" % [_c.grupo().size(), caben()], Vector2(m + 16 + _ancho("Tu escuadra", 29), 127), 23, APAGADO)
 	var lobo := Rect2(m + ancho - 430, 102, 430, 52)
 	_botones[&"lobo_solitario"] = lobo
 	draw_style_box(_borde(Color(0.30, 0.17, 0.09, 0.9) if solo else Color(0.08, 0.095, 0.105, 0.94), NARANJA if solo else LINEA, 2 if solo else 1, 4), lobo)
@@ -74,7 +75,7 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 		var d := quien_es(id)
 		var caja := Rect2(m + i * (w + hueco), 164, w, alto)
 		var suyo: bool = id == _c.personaje
-		var va: bool = id in _c.escuadra and not suyo
+		var va: bool = id in van and not suyo
 		_botones[StringName("contacto_" + id)] = caja
 		var lado := minf(w - 8, alto - 150)
 		_tarjeta_de(d, caja, 0.0)
@@ -105,7 +106,7 @@ func _gente(titulo: String, pestanas: Array, cual: StringName) -> void:
 		var suyo: bool = d.id == _c.personaje
 		_texto_max_izq(d.nombre, Vector2(x, caja.position.y + 30), 25, NARANJA if suyo else LETRA, caja.end.x - x - 40)
 		_texto_max_izq(d.rol, Vector2(x, caja.position.y + 60), 20, APAGADO, caja.end.x - x - 12)
-		_pie_de(d.id, Rect2(x, caja.end.y - 64, caja.end.x - x - 8, 56), suyo, d.id in _c.escuadra and not suyo)
+		_pie_de(d.id, Rect2(x, caja.end.y - 64, caja.end.x - x - 8, 56), suyo, d.id in van and not suyo)
 		if d.id in _c.favoritos:
 			Iconos.estrella(self, Vector2(caja.end.x - 22, caja.position.y + 22), 10, DORADO)
 		if d.id == contacto:
@@ -173,7 +174,7 @@ func _detalle_de(det: Rect2) -> void:
 	if y < abajo - 100:
 		_texto_max_izq("Puedes usar cualquier arma y hacer de todo con cualquiera.", Vector2(x, y + 4), 21, APAGADO, w)
 	var suyo: bool = contacto == _c.personaje
-	var va: bool = contacto in _c.escuadra and not suyo
+	var va: bool = contacto in _c.grupo() and not suyo
 	if suyo:
 		boton(StringName("elige_" + contacto), Rect2(x, abajo, w, 70), "JUEGAS CON %s" % ("ESTA" if _el() == "ella" else "ESTE"), true, 27)
 		return
@@ -190,9 +191,25 @@ func _ofrece(_quien: StringName) -> Array:
 	return ["", []]
 
 
-## Quien va contigo, o no. Caben tres.
+## Cuántos caben en el encargo elegido: tres, y en Protector todos.
+func caben() -> int:
+	return Escuadra.ROLES.size() - 1 if _c.van_todos() else VAN
+
+
+## Quien va contigo, o no.
 func alternar_va(id: StringName) -> void:
 	if id == _c.personaje:
+		return
+	if _c.van_todos():
+		if _c.escuadra.is_empty():
+			# Ibas solo: entra él, y los demás cuando los marques
+			_c.escuadra.append(id)
+			_c.se_quedan.assign(Escuadra.ROLES.filter(func(r: StringName) -> bool: return r != id))
+		elif id in _c.se_quedan:
+			_c.se_quedan.erase(id)
+		else:
+			_c.se_quedan.append(id)
+		_c.guardar()
 		return
 	if id in _c.escuadra:
 		_c.escuadra.erase(id)
@@ -243,7 +260,8 @@ func _cambiar_por(sale: StringName) -> void:
 
 ## Lobo solitario: te quedas sin escuadra. Al quitarlo vuelven los que iban.
 func alternar_lobo() -> void:
-	if _c.escuadra.is_empty():
+	if _c.grupo().is_empty():
+		_c.se_quedan.clear()
 		for id: StringName in _c.escuadra_antes:
 			if id != _c.personaje and _c.escuadra.size() < VAN and not id in _c.escuadra:
 				_c.escuadra.append(id)
@@ -251,7 +269,7 @@ func alternar_lobo() -> void:
 			for id: StringName in FIJOS:
 				if id != _c.personaje and id != &"mecanico" and _c.escuadra.size() < VAN:
 					_c.escuadra.append(id)
-		avisar("Tu escuadra va contigo", VERDE)
+		avisar("Van todos contigo" if _c.van_todos() else "Tu escuadra va contigo", VERDE)
 	else:
 		_c.escuadra_antes = _c.escuadra.duplicate()
 		_c.escuadra.clear()

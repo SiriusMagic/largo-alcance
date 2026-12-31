@@ -284,7 +284,7 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	guardias.append(g)
 	g.vio.connect(func(quien: Guardia) -> void:
 		_desde_que_vieron = 0.0
-		if quien.oleada and (principal.descubierto or principal.encargo is Protector or principal.encargo is Asedio):
+		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
 		principal.hud.avisar("¡Te descubrieron!", Hud.LED, 3.0)

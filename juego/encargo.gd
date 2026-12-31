@@ -30,7 +30,6 @@ static func de(j: Principal) -> Encargo:
 	match Operaciones.clase(j.campana.operacion):
 		&"caceria": return Caceria.new()
 		&"protector": return Protector.new()
-		&"asedio": return Asedio.new()
 	return null
 
 
