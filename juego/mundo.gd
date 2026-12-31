@@ -1139,8 +1139,8 @@ func ver_detalle_lejano(si: bool) -> void:
 		if m != null:
 			m.set_shader_parameter("despeje", 16.0 if si else 0.0)
 	var todo := si and selva == null and lente_entero == Vector2.ZERO
-	var arbol := 0.0 if todo else ((180.0 if selva != null else lente_entero.x) if si else hasta_arbol)
-	var mata := 0.0 if todo else ((110.0 if selva != null else lente_entero.y) if si else hasta_mata)
+	var arbol := 0.0 if todo else (((520.0 if _del_aire else 180.0) if selva != null else lente_entero.x) if si else hasta_arbol)
+	var mata := 0.0 if todo else (((520.0 if _del_aire else 110.0) if selva != null else lente_entero.y) if si else hasta_mata)
 	Planta.material(&"arbol").set_shader_parameter("hasta", arbol)
 	Planta.material(&"mata").set_shader_parameter("hasta", mata)
 	Tarjetas.material().set_shader_parameter("desde", arbol)
@@ -1164,6 +1164,14 @@ func ver_detalle_lejano(si: bool) -> void:
 		if es_hierba:
 			var multi := (nodo as MultiMeshInstance3D).multimesh
 			multi.visible_instance_count = -1 if pocas >= 1.0 else ceili(multi.instance_count * pocas)
+
+
+var _del_aire := false
+
+## Desde el dron todo queda a unos 300 m: con zoom, los árboles van enteros, porque de plano se verían como cartones.
+func desde_el_aire(si: bool, aumento := 1.0) -> void:
+	_del_aire = si
+	ver_detalle_lejano(si and aumento > 1.5)
 
 
 var _lejos_hierba := 140.0

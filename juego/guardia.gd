@@ -280,8 +280,12 @@ func _sentir(paso: float, oido: float, tapa: float) -> void:
 		sospecha += paso * (8.0 + 115.0 * pow(1.0 - d / limite, 1.3))
 		ultimo = jugador.global_position
 		_sin_verte = 0.0
+		_vio.append(ultimo)
+		if _vio.size() > 7:
+			_vio.pop_front()
 	else:
 		_sin_verte += paso
+		_vio.clear()
 	if d < oido:
 		# Cuanto más lejos, peor calcula de dónde vino
 		sospecha += paso * lerpf(90.0, 25.0, d / oido)
@@ -327,6 +331,7 @@ func _lo_ve(d: float, tapa: float) -> bool:
 
 
 static var _cono: ArrayMesh
+const CAPA_HAZ := 18                     ## la de la luz de las linternas: con térmica no se dibuja
 var _haz: MeshInstance3D
 var _barre := 0.0
 
@@ -343,6 +348,8 @@ func _ver_haz() -> void:
 		_haz.mesh = _malla_del_haz()
 		_haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_haz.set_meta(&"frio", true)         # la luz no es calor
+		_haz.set_layer_mask_value(1, false)
+		_haz.set_layer_mask_value(CAPA_HAZ, true)
 		add_child(_haz)
 	if _haz != null:
 		_haz.visible = linterna and en_pie
@@ -647,9 +654,18 @@ func bala() -> StringName:
 	return &"c308" if rol == &"tirador" else &"c39"
 
 
-## Cuántos metros se va un tiro que falla, a los lados y a lo alto. De lejos se abre mucho más.
+## Grados que se abre un tiro que falla, según los metros: a 238 m, unos 20 m a cada lado.
+const ABRE: Array[Vector2] = [Vector2(0, 0.55), Vector2(50, 0.62), Vector2(100, 1.3), Vector2(180, 3.0), Vector2(238, 4.8)]
+
+## Cuántos metros se va, a los lados y a lo alto. De noche, si estás agachado, camuflado o si viene de correr, se abre más.
 func desvio(d: float) -> Vector2:
-	var radio := maxf(0.7, d * (0.012 + 0.035 * smoothstep(CERCA, LEJOS, d))) * (1.3 if jugador.luz < 0.35 else 1.0)
+	var grados := ABRE[-1].y
+	for i in range(1, ABRE.size()):
+		if d < ABRE[i].x:
+			grados = lerpf(ABRE[i - 1].y, ABRE[i].y, (d - ABRE[i - 1].x) / (ABRE[i].x - ABRE[i - 1].x))
+			break
+	grados *= (1.3 if jugador.luz < 0.35 else 1.0) * (1.0 if jugador.postura == 0 else 1.2) * (1.3 if moviendose else 1.0)
+	var radio := maxf(0.7, d * tan(deg_to_rad(minf(grados, 7.0))))
 	var a := _azar.randf() * TAU
 	var r := radio * _azar.randf_range(0.45, 1.0)
 	return Vector2(cos(a) * r, sin(a) * r * 0.55)
@@ -768,8 +784,15 @@ func punteria(d: float) -> float:
 	return clampf(p * (Dificultad.de("punteria") as float), 0.004, 0.80)
 
 
+const SOBRE_EL_SITIO := 140.0            ## desde aquí no te sigue con el fusil: tira a donde te vio
+var _vio: Array[Vector3] = []            ## dónde te fue viendo, cada 0,2 s
+
 func _disparar(d: float) -> void:
 	gastadas += 1
+	if d > SOBRE_EL_SITIO and not _vio.is_empty() and _vio[0].distance_to(jugador.global_position) > 2.5:
+		# De lejos, si te moviste, las balas llegan a donde estabas hace un segundo
+		tiro.emit(self, 0.0, _vio[0] + Vector3(0, [1.35, 0.9, 0.35][jugador.postura], 0))
+		return
 	tiro.emit(self, _azar.randf_range(12.0, 20.0) * (Dificultad.de("dano") as float) if _azar.randf() < punteria(d) else 0.0, Vector3.INF)
 
 

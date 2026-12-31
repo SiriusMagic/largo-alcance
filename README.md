@@ -38,6 +38,14 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.33.0
+
+- **Dron de reconocimiento** (`juego/dron.gd`): un avión sin armas, de ala fija, cola en V y hélice atrás, con una torreta con cámara bajo la nariz. Da vueltas a 220 m de alto y 180 m del centro del objetivo, una cada 78 s. Está incluido, sin comprarlo, en 11 misiones; no lo hay en el campo de tiro, en las dos de reconocer a alguien, en el duelo ni en las del hospital. La hoja de cada misión lo dice.
+- **DRON** pasa la pantalla a su cámara: es la misma vista del juego desde otro sitio, así que cuesta menos que mirar desde el suelo. El dedo mueve el punto que mira, hasta 240 m del centro. ZOOM pasa por 1×, 4× y 10× cerrando el campo, sin acercar la cámara, y el dedo mueve menos con más zoom. ÓPTICA pasa por térmico, óptico y gris (`juego/dron.gdshader`, una sola pasada).
+- **Señalar:** sostener a alguien en el centro 1,5 s lo deja marcado con sus metros y su rumbo desde ti, para ti y para la escuadra. Bajo un techo o detrás de un cerro no se puede.
+- **El enlace** dura 90 s y recupera 0,2 s por segundo. Mientras miras no caminas ni disparas, y te pueden descubrir; si te dan, sueltas la cámara.
+- **De lejos tiran peor:** desde 140 m, si te mueves, los enemigos tiran a donde te vieron hace un segundo, y a 238 m se abren unos 20 m.
+
 ## Lo que llegó en la 0.32.0
 
 - **Infiltración por agua** (`juego/nado.gd`), donde el río cubre: en tierra, semisumergido y sumergido. A flote solo asoman los ojos: el camuflaje sube 0,45 a 0,60 (más de noche), nadar despacio se oye a 3 – 5 m y chapotear a 14 – 20 m, y se puede apuntar, tirar con silenciador y usar gafas o térmica. Sumergido no te ven a más de 3 m ni te oyen, y solo se nada, con 30 s de aire que vuelven en 10.
@@ -268,6 +276,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/botin.gd` | Qué hay en cada cuerpo y en cada mueble |
 | `juego/energia.gd` | Panel solar, cargador y equipos, en Wh |
 | `juego/fauna.gd`, `juego/bicho.gd` | Qué animales hay, cómo pastan, se asustan y delatan; y sus mallas. Patas y alas se mueven en `bicho.gdshader` y `ave.gdshader` |
+| `juego/dron.gd`, `juego/hud_dron.gd` | El dron de reconocimiento, su cámara, lo que señala y su pantalla |
 | `juego/nado.gd` | Flotar, bucear, el aire y el engaño al disparar desde el agua |
 | `juego/orilla.gd`, `juego/quinta.gd`, `juego/cristal.gd`, `juego/huesped.gd` | La casa de la orilla: la misión, la casa con su muelle, el vidrio y quienes viven ahí |
 | `juego/misiones.gd` | Las metas por categoría y sus premios |

@@ -1186,6 +1186,9 @@ func _terreno_de_mision() -> void:
 		_texto_en(f[0], Vector2(x, y + 14), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y + 14), 27, LETRA)
 		y += 44
+	if d.guardias:
+		_texto_en("Dron", Vector2(x + ancho * 0.60, y - 30), 26, APAGADO)
+		_texto_en("Disponible" if Dron.disponible(_c.operacion) else "No hay", Vector2(x + ancho * 0.60 + 80, y - 30), 27, LETRA if Dron.disponible(_c.operacion) else APAGADO)
 	y += 24
 	_texto_en("Dificultad", Vector2(x, y), 26, APAGADO)
 	var w := (ancho - 14 * 3) / 4.0

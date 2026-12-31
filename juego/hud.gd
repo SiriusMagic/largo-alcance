@@ -483,6 +483,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"granada": va = Ruedas.cuantas_granadas(juego) > 0 or Mando.es_nueva()
 			&"bengala": va = inventario.cuantos(&"bengala") > 0
 			&"gafas": va = con_gafas()
+			&"dron": va = juego != null and juego.dron != null
 			&"selector": va = inventario.cargado(arma) != null and (tiene_selector() or (not apoyo and Armeria.de_cerrojo(inventario.cargado(arma).id))) and not ordenes
 			&"laser": va = not inventario.laser.objetos.is_empty()
 			&"curar": va = curar or herido_cerca
@@ -707,6 +708,8 @@ func _ubicar_hoja() -> void:
 
 
 func _input(evento: InputEvent) -> void:
+	if juego != null and juego.por_el_dron():
+		return                               # la pantalla es de la cámara del dron
 	if evento is InputEventScreenTouch:
 		if evento.pressed:
 			_bajar_dedo(evento.index, evento.position)
@@ -1204,6 +1207,12 @@ func _mandos() -> void:
 	_redondo(&"laser", "LÁSER", Iconos.laser, juego.laser_puesto, 0.42, 0.46)
 	if _botones.has(&"gafas"):
 		_boton_gafas()
+	if _botones.has(&"dron"):
+		var caja: Rect2 = _botones[&"dron"]
+		_panel(caja, false)
+		Iconos.dron(self, Vector2(caja.position.x + 38, caja.get_center().y), 17, LETRA)
+		_texto("DRON", caja.get_center() + Vector2(4, 0), 25, LETRA)
+		_texto("%d s" % ceili(juego.dron.bateria), Vector2(caja.end.x - 32, caja.get_center().y), 20, AMBAR if juego.dron.bateria < Dron.DURA * 0.2 else APAGADO)
 	if _botones.has(&"trato"):
 		_panel(_botones[&"trato"], true)
 		_texto_max("DAR / PEDIR", _centro(&"trato"), 25, LETRA, (_botones[&"trato"] as Rect2).size.x - 16)

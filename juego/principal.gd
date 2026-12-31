@@ -76,6 +76,7 @@ var caidos_antes := 0            ## los de antes de guardar la misión a la mita
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
+var dron: Dron                        ## el de reconocimiento, en las misiones que lo tienen
 var nado := Nado.new(self)       ## el agua honda
 var volante := Volante.new()     ## reparar y manejar las camionetas
 var _por_clip := false           ## la encendió desde la mira: se apaga al salir de ella
@@ -238,6 +239,10 @@ func _ready() -> void:
 			_fogata = mundo.fogata(Caceria.CAMPAMENTO + Vector2(-2.4, -2.6))
 	if con_guardias and not en_base:
 		patrullas.desplegar(self)
+	if not en_base and Dron.disponible(campana.operacion):
+		dron = Dron.new()
+		add_child(dron)
+		dron.colocar(self, $Pantalla)
 	if en_encargo() and not campana.grupo().is_empty() and (encargo == null or not encargo.solo()):      # ahí van solo tú y, si acaso, tu observador
 		escuadra = Escuadra.new()
 		escuadra.juego = self
@@ -400,6 +405,11 @@ func viendo_la_foto() -> bool:
 
 
 ## Mientras manda una cámara de escena: la llegada o la salida en helicóptero.
+## Miras por la cámara del dron: abajo todo sigue, y tú quieto.
+func por_el_dron() -> bool:
+	return dron != null and dron.mirando
+
+
 func en_escena() -> bool:
 	return insercion_activa() or (is_instance_valid(recogida) and recogida.en_escena())
 
@@ -776,7 +786,7 @@ func _marcar_calor(si: bool) -> void:
 		for n: GeometryInstance3D in (f[0] as Node).find_children("*", "MeshInstance3D", true, false):
 			if n.has_meta(&"frio") or n.material_override is ShaderMaterial or (n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
 				continue
-			n.material_overlay = _calor[f[1]]
+			n.material_overlay = _calor[f[1]] if not por_el_dron() else dron.con_que_calor(f[1], f[0])
 			_tibios.append(n)
 
 
@@ -885,9 +895,9 @@ func _gafas(delta: float) -> void:
 		nocturna = false
 		poner_hora(campana.hora())
 	jugador.manos_ocupadas = con_visor_en_mano()
-	gafas.visible = nocturna and not en_escena()
+	gafas.visible = nocturna and not en_escena() and not por_el_dron()
 	$Pantalla/Copia.visible = gafas.visible
-	var con_calor := termica()
+	var con_calor := termica() if not por_el_dron() else dron.optica == Dron.Optica.TERMICO
 	if con_calor:
 		_reloj_calor -= delta
 		if _reloj_calor <= 0.0:
@@ -895,6 +905,7 @@ func _gafas(delta: float) -> void:
 			_marcar_calor(true)
 	elif not _tibios.is_empty():
 		_marcar_calor(false)
+	jugador._camara_mira.set_cull_mask_value(Guardia.CAPA_HAZ, not con_calor)
 	(gafas.material as ShaderMaterial).set_shader_parameter("termica", 1.0 if con_calor else 0.0)
 	if con_calor:
 		(gafas.material as ShaderMaterial).set_shader_parameter("realce", lerpf(16.0, 2.6, clampf(clima.luz(), 0.0, 1.0)))
@@ -1129,7 +1140,9 @@ func _notification(que: int) -> void:
 	elif que == NOTIFICATION_APPLICATION_PAUSED or que == NOTIFICATION_WM_CLOSE_REQUEST:
 		Punto.guardar(self)
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if panel_ajustes.visible:
+		if por_el_dron():
+			dron.mirar(false)
+		elif panel_ajustes.visible:
 			panel_ajustes.atras()
 		elif en_base and hud.hoja == &"":
 			if not base.atras():
@@ -1216,6 +1229,8 @@ func poner_hora(hora: float) -> void:
 	for e: Environment in [($Ambiente as WorldEnvironment).environment, limpio]:
 		if e != null:
 			nado.enturbiar(e)
+			if dron != null:
+				dron.aclarar(e)
 	mundo.reflejar((mezcla.call(6) as Color).lerp(mezcla.call(8), 0.5))
 
 
@@ -1352,14 +1367,16 @@ func _physics_process(delta: float) -> void:
 	_marchar(delta)
 	var teclas := Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	sigilo.avanzar(delta)
-	if en_escena() or sigilo.activo() or viendo_la_foto():
+	if dron != null:
+		dron.avanzar(delta)
+	if en_escena() or sigilo.activo() or viendo_la_foto() or por_el_dron():
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
 		hud.carrera = false
 		teclas = Vector2.ZERO if sigilo.activo() else teclas
 	_pasar_el_tiempo(delta)
 	mundo.mover_aire(clima.viento())
-	lluvia.visible = clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente() and _techo < 0.98
+	lluvia.visible = not por_el_dron() and clima.lluvia != Clima.Lluvia.NADA and not jugador.con_lente() and _techo < 0.98
 	if lluvia.visible:
 		var gotas := lluvia.material as ShaderMaterial
 		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
@@ -1495,7 +1512,7 @@ func _physics_process(delta: float) -> void:
 func _nevar(delta: float) -> void:
 	var cae := clima.nieve()
 	var tapa := 1.0 - _techo
-	nevada.visible = cae > 0.02 and not en_escena() and tapa > 0.02
+	nevada.visible = not por_el_dron() and cae > 0.02 and not en_escena() and tapa > 0.02
 	if nevada.visible:
 		var copos := nevada.material as ShaderMaterial
 		var de_lado := clima.viento().dot(Basis(Vector3.UP, jugador.guinada).x)
@@ -2797,6 +2814,9 @@ func _al_tocar(id: StringName) -> void:
 			recogida.subir()
 		&"bote":
 			encargo.salir()
+		&"dron":
+			if dron != null:
+				dron.alternar()
 		&"sumergirse":
 			nado.alternar()
 		&"agacharse":
@@ -4031,6 +4051,9 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 		sonar(&"roce", -7.0, randf_range(0.8, 1.0))
 		return
 	dano *= tiro.parte
+	if por_el_dron():
+		dron.mirar(false)
+		hud.avisar("Te dieron: soltaste la cámara del dron", Hud.LED, 3.0)
 	sonar(&"golpe", -3.0)
 	hud.recibir_golpe(de)
 	sigilo.cancelar()

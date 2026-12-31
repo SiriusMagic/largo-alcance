@@ -43,6 +43,15 @@ static func olas(d: CanvasItem, c: Vector2, t: float, color: Color, sube := fals
 	d.draw_polyline(PackedVector2Array([punta + Vector2(-0.30 * t, -va * 0.30 * t), punta, punta + Vector2(0.30 * t, -va * 0.30 * t)]), color, maxf(2.0, t * 0.16), true)
 
 
+## El avión visto desde arriba: ala larga, cuerpo fino y cola en V.
+static func dron(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(0, -t * 0.80), c + Vector2(0, t * 0.75), color, t * 0.22, true)
+	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 1.15, t * 0.02), c + Vector2(0, -t * 0.26), c + Vector2(t * 1.15, t * 0.02), c + Vector2(0, t * 0.10)]), color)
+	for s: float in [-1.0, 1.0]:
+		d.draw_line(c + Vector2(0, t * 0.52), c + Vector2(s * t * 0.44, t * 0.86), color, t * 0.14, true)
+	d.draw_circle(c + Vector2(0, -t * 0.80), t * 0.17, color, true, -1.0, true)
+
+
 static func gota(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	var p := PackedVector2Array([c + Vector2(0, -t)])
 	for i in 13:

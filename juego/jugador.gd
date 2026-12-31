@@ -70,6 +70,7 @@ var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; 
 var a_bordo: Camioneta        ## la camioneta que manejas
 var manos_ocupadas := false   ## con el visor de mano
 var corporal: Corporal         ## la cámara corporal, si está puesta; la pone Principal
+var otra_camara: Camera3D      ## mientras miras por la cámara del dron
 var en_mano := EnMano.new()    ## el arma y las manos que se ven en primera persona
 var saltando := false
 var _salta := false            ## lo pidió, y sale en el próximo paso de física
@@ -200,6 +201,8 @@ func cuanto_apunta() -> float:
 
 
 func camara_activa() -> Camera3D:
+	if otra_camara != null:
+		return otra_camara
 	return _camara_mira if con_lente() else _camara
 
 
@@ -473,9 +476,9 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_figura.rotation.x = lerpf(_figura.rotation.x, inclinado.x, 1.0 - exp(-8.0 * delta))
 	_figura.rotation.z = lerpf(_figura.rotation.z, inclinado.y, 1.0 - exp(-8.0 * delta))
 	var desde_dentro := en_primera() and not con_lente()
-	_figura.sin_cabeza = desde_dentro
+	_figura.sin_cabeza = desde_dentro and otra_camara == null
 	# Desde los ojos, el cuerpo solo se ve de pie y sin apuntar: agachado, el brazo que sube al hombro quedaba delante de la cámara y tapaba todo
-	_figura.visible = not con_lente() and not (desde_dentro and (_ojos < 1.45 or _apunta > 0.04 or encara))
+	_figura.visible = otra_camara != null or not con_lente() and not (desde_dentro and (_ojos < 1.45 or _apunta > 0.04 or encara))
 	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
 	var echado_en_el_agua := nada and nado.bajo_el_agua()
 	_figura.animar(plana.length() * (0.45 if nada else 1.0), delta, Postura.ACOSTADO if echado_en_el_agua else (Postura.DE_PIE if nada else postura), _ladeo, mirada)
