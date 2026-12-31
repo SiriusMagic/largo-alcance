@@ -73,6 +73,27 @@ func _armar() -> void:
 	animar(0.0, 0.0)
 
 
+const DE_CERCA: Array[StringName] = [&"parche_brazo", &"parche_brazo_borde", &"parche_pecho", &"parche_pecho_borde", &"reloj", &"auricular", &"pistola_funda"]
+const DE_MEDIO: Array[StringName] = [&"cinturon", &"rodilleras", &"pistolera"]
+
+
+## Con doce a la vista cada pedazo cuenta: lo menudo se dibuja solo de cerca, donde se nota, y el resto se simplifica antes.
+func aligerar() -> void:
+	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var nombre := StringName(malla.name)
+		var hasta := 0.0
+		if nombre in DE_CERCA or malla.get_parent().name == &"cuchillo":
+			hasta = 13.0
+		elif nombre in DE_MEDIO:
+			hasta = 32.0
+		elif malla.get_parent() is not Skeleton3D and malla.mesh != null:
+			var grande := malla.mesh.get_aabb().get_longest_axis_size()
+			hasta = 13.0 if grande < 0.10 else (30.0 if grande < 0.22 else 0.0)
+		malla.visibility_range_end = hasta
+		malla.visibility_range_end_margin = 1.0 if hasta > 0.0 else 0.0
+		malla.lod_bias = 0.45
+
+
 func _lo_que_lleva() -> Array[StringName]:
 	var cabeza: StringName = traje.get(&"cabeza", &"")
 	var cara: StringName = traje.get(&"cara", &"")

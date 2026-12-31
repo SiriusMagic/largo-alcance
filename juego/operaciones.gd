@@ -23,7 +23,7 @@ const LISTA := {
 		"texto": "El helicóptero te deja a 2 km. Busca desde dónde verlo, abate al jefe junto a la fogata y vuelve al Mirador para llamar al helicóptero. Si tiras a menos de 1500 m, paga la mitad."},
 	&"caceria": {"nombre": "Cacería", "tipo": "Buscar a una persona", "guardias": true, "pago": 50000, "por_uno": false, "gente": "200 hombres, de 20 en 20",
 		"texto": "Un jefe de Al Qaeda duerme en el valle. Te dejan a 2 km: acércate a 1 km y abátelo. Si te ven pastores, tú decides qué hacer con ellos. Después, corre."},
-	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez como mucho",
+	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
 ## La salida de noche: dónde te deja el helicóptero, dónde está el jefe y desde dónde se lo ve a 2 km.

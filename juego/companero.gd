@@ -70,6 +70,7 @@ func _ready() -> void:
 	add_child(figura)
 	figura.solo_apoyo = true
 	figura.empunar(&"larga")
+	figura.aligerar()
 	_sombra.mesh = Mundo.malla_sombra()
 	_sombra.material_override = Mundo.material_sombra()
 	_sombra.top_level = true
@@ -85,6 +86,7 @@ func armar(precision: bool) -> void:
 	figura.solo_apoyo = true
 	figura.arma = &""
 	figura.empunar(&"larga")
+	figura.aligerar()
 	blanco = null
 	_gatillo = _azar.randf_range(0.8, 2.4)
 

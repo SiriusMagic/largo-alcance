@@ -484,7 +484,9 @@ func _moderna(corta: bool) -> void:
 	else:
 		_p([[-0.185, 0.0], [-0.225, 0.0], [-0.222, 0.0250, 0.003], [-0.190, 0.0250, 0.003]], 0.0180, acero, 0.0024)
 	# Cargador
-	if not tambor:
+	if tambor:
+		_tambor_doble(0.130, -0.0700, 0.0620, _de(&"plastico", [Color("2a2c2e")]))
+	else:
 		_cargador(0.130, -0.0360, 0.215 if grande else 0.150, 0.0600, 0.0245, 0.52 if grande else 0.38, _de(&"plastico", [Color("5d5138")]) if corta else acero, 0.06, 6 if grande else 4)
 	_mango(0.292, -0.0220, c, pic)
 	_disparador(0.284, -0.0200, negro, acero, 0.082)
@@ -581,7 +583,10 @@ func _bullpup() -> void:
 	_mango(0.092, -0.0320, c, pic, 0.090, 0.0300)
 	_disparador(0.084, -0.0320, c, negro, 0.074)
 	_p([[-0.106, -0.0280], [-0.056, -0.0290], [-0.062, -0.0600, 0.010], [-0.072, -0.0900, 0.008], [-0.098, -0.0860, 0.008], [-0.096, -0.0520, 0.010]], 0.0260, c, 0.0070)
-	_cargador(0.322, -0.0460, 0.205 if grande else 0.135, 0.0600, 0.0250, 0.50 if grande else 0.36, negro, 0.06, 6 if grande else 4)
+	if tambor:
+		_tambor_doble(0.322, -0.0800, 0.0600, _de(&"plastico", [Color("2a2c2e")]))
+	else:
+		_cargador(0.322, -0.0460, 0.205 if grande else 0.135, 0.0600, 0.0250, 0.50 if grande else 0.36, negro, 0.06, 6 if grande else 4)
 	_l([[-0.0080, 0.0260], [0.0080, 0.0260], [0.0080, 0.0390], [-0.0080, 0.0390]], -0.060, 0.200, negro, 0.0010)
 	m.poner(Perfil.riel(-0.060, 0.200, 0.0375), negro)
 	_tornillo(0.030, 0.0060, 0.0042, 0.0248, negro, true)
