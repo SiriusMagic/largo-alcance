@@ -290,8 +290,14 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 		if k[1] != &"zoom_texto":
 			_botones[k[1]] = Rect2(caja.position.x + b + 5 * u, y, caja.size.x - 2 * b - 10 * u, fila)
 		_botones[k[2]] = Rect2(caja.end.x - b, y, b, fila)
+	# La distancia va fuera del vidrio, debajo de este cuadro: adentro tapaba las marcas de abajo. Con deriva puesta, comparten la fila
+	var mide := Vector2(caja.size.x, 44 * u)
+	var en := _hueco_libre(mide, [Vector2(caja.position.x, caja.end.y + 6 * u) / size, (caja.position - Vector2(0, mide.y + 6 * u)) / size, Vector2(0.612, 0.50), Vector2(0.625, 0.44), Vector2(0.27, 0.60), Vector2(0.30, 0.50), Vector2(0.24, 0.80)])
 	if lado_de_deriva() != "":
-		_botones[&"deriva_cero"] = Rect2(caja.position.x, caja.end.y + 6 * u, caja.size.x, 44 * u)
+		var cede := 122 * u
+		_botones[&"deriva_cero"] = Rect2(en.end.x - cede, en.position.y, cede, en.size.y)
+		en.size.x -= cede + 6 * u
+	_pasivos[&"distancia"] = en
 	if hay_escuadra():
 		_botones[&"marcar"] = _hueco_libre(Vector2.ONE * 118 * u, [Vector2(0.366, 0.660), Vector2(0.345, 0.70), Vector2(0.355, 0.60), Vector2(0.335, 0.52), Vector2(0.30, 0.45)])
 	if juego.vista_mira.sucio() > VistaMira.SUCIO or juego.vista_mira.limpiando >= 0.0:
@@ -2482,11 +2488,14 @@ func _dibujar_mira() -> void:
 	if hoja == &"" and jugador.cuanto_apunta() > 0.85:
 		_reticula(centro_mira(), radio_vivo())
 		_marca_del_observador()
-		_lectura(centro_mira(), radio_vivo())
 	_dibujar_valle()
 	if not _botones.has(&"menos") or hoja != &"":
 		return
 	_torretas()
+	if _pasivos.has(&"distancia"):
+		var donde: Rect2 = _pasivos[&"distancia"]
+		draw_style_box(_caja_estilo(Color(0.05, 0.06, 0.07, 0.72), 8), donde)
+		_texto_max(_texto_de_distancia(), donde.get_center(), int(donde.size.y * 0.80), LED, donde.size.x - 20)
 	_boton_marcar()
 	if _botones.has(&"fijar_mira"):
 		_panel(_botones[&"fijar_mira"], true)
@@ -2525,7 +2534,7 @@ func _torretas() -> void:
 		draw_colored_polygon(PackedVector2Array([p + va * 13, p - va * 10 + de * 17, p - va * 10 - de * 17]), LETRA)
 	if _botones.has(&"deriva_cero"):
 		_panel(_botones[&"deriva_cero"])
-		_texto("DERIVA A 0", _centro(&"deriva_cero"), 22, LETRA)
+		_texto_max("DERIVA A 0", _centro(&"deriva_cero"), 22, LETRA, (_botones[&"deriva_cero"] as Rect2).size.x - 10)
 
 
 func _boton_de_torreta(id: StringName) -> void:
@@ -2598,11 +2607,21 @@ func pixeles_por_mil() -> float:
 	return size.y * 0.5 / tan(jugador.campo() * 0.5) * Balistica.MIL
 
 
+## Negra como grabada en el vidrio. Sobre lo oscuro no se leería: en la térmica va clara, y de noche sin visor se enciende con tu color.
+func tinta_mira() -> Color:
+	if juego.termica():
+		return Color(0.93, 0.95, 0.96, 0.92)
+	if not juego.nocturna and Principal.campana.es_noche():
+		return Color((Apariencia.de_reticula(inventario.cargado(arma))[1] as Color).darkened(0.15), 0.85)
+	return TINTA_MIRA
+
+
 ## Dos reglas en metros, de 100 en 100. Arriba de la cruz no hay marcas, para ver limpio el blanco:
 ##  - hacia los lados, el ancho: un canto en el centro, y el otro marca la distancia
 ##  - hacia abajo, la caída: dónde pega la bala a cada distancia con la torreta como está ahora
 ## El resto del dibujo es de cada mira: está en Reticula y se arma sobre las distancias escritas.
 func _reticula(c: Vector2, r: float) -> void:
+	var tinta := tinta_mira()
 	# La forma y el color del centro son de la personalización
 	var suya := Apariencia.de_reticula(inventario.cargado(arma))
 	if suya[0] == &"punto":
@@ -2618,9 +2637,9 @@ func _reticula(c: Vector2, r: float) -> void:
 	_regla(c, r, Vector2.RIGHT, ancho)
 	_regla(c, r, Vector2.LEFT, ancho)
 	var filas := _regla(c, r, Vector2.DOWN, caida)
-	var libre := Reticula.dibujar(self, c, r, inventario.puesto.mira, jugador.zoom(), TINTA_MIRA, suya[1], filas)
+	var libre := Reticula.dibujar(self, c, r, inventario.puesto.mira, jugador.zoom(), tinta, suya[1], filas)
 	for i in filas.size():
-		_texto_en(str(_metros_escritos[i]), c + Vector2(libre[i] + 7.0, filas[i]), 20, TINTA_MIRA)
+		_texto_en(str(_metros_escritos[i]), c + Vector2(libre[i] + 7.0, filas[i]), 20, tinta)
 
 
 var _metros_escritos := PackedInt32Array()
@@ -2628,6 +2647,7 @@ var _metros_escritos := PackedInt32Array()
 ## Devuelve a cuántos píxeles del centro quedaron las distancias escritas.
 func _regla(c: Vector2, r: float, eje: Vector2, mils: PackedFloat32Array) -> PackedFloat32Array:
 	var escritas := PackedFloat32Array()
+	var tinta := tinta_mira()
 	_metros_escritos.clear()
 	var ppm := pixeles_por_mil()
 	var ultima := INF
@@ -2643,33 +2663,32 @@ func _regla(c: Vector2, r: float, eje: Vector2, mils: PackedFloat32Array) -> Pac
 		ultima = x
 		var p := c + eje * x
 		var con_texto := absf(x - ultimo_texto) >= hueco and x > (46.0 if vertical else 72.0)
-		# La lectura del láser tapa el pie de la regla de caída
-		if eje == Vector2.DOWN and x > r * 0.56 and x < r * 0.84:
-			con_texto = false
 		# Las de los lados cuelgan de la línea: por encima no asoma nada
 		var cruz := Vector2(-eje.y, eje.x) * (13.0 if con_texto else 7.0)
-		draw_line(p - cruz if vertical else p, p + (cruz if vertical else cruz.abs()), TINTA_MIRA, 1.4, true)
+		draw_line(p - cruz if vertical else p, p + (cruz if vertical else cruz.abs()), tinta, 1.4, true)
 		if con_texto:
 			ultimo_texto = x
 			escritas.append(x)
 			_metros_escritos.append((i + 1) * 100)
 			if not vertical:
-				_texto(str((i + 1) * 100), p + Vector2(0, 27), 20, TINTA_MIRA)
+				_texto(str((i + 1) * 100), p + Vector2(0, 27), 20, tinta)
 	return escritas
 
 
-func _lectura(c: Vector2, r: float) -> void:
-	var texto := "- - - -"
+func _texto_de_distancia() -> String:
 	if midiendo:
-		texto = "· · ·"
-	elif distancia == -2.0:
-		texto = "SIN ECO"
-	elif distancia >= 0.0:
-		texto = "%s m" % miles(roundi(distancia))
+		return "· · ·"
+	if distancia == -2.0:
+		return "SIN ECO"
+	return "%s m" % miles(roundi(distancia)) if distancia >= 0.0 else "- - - -"
+
+
+## Por el telémetro, la distancia va dentro de su ventana.
+func _lectura(c: Vector2, r: float) -> void:
 	var p := c + Vector2(0, r * 0.70)
 	var e := clampf(r / 460.0, 0.66, 1.0)
 	draw_style_box(_caja_estilo(Color(0, 0, 0, 0.72), int(16 * e)), Rect2(p - Vector2(150, 38) * e, Vector2(300, 76) * e))
-	_texto(texto, p, int(48 * e), LED)
+	_texto(_texto_de_distancia(), p, int(48 * e), LED)
 
 
 ## MARCAR: se lo pides al observador. Sin él queda apagado y mides tú con el telémetro.

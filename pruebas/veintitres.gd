@@ -1,6 +1,6 @@
 class_name Veintitres
 extends RefCounted
-## Pruebas de las miras por etapas: 0.23.0, los aumentos de cada una; 0.24.0, su dibujo.
+## Pruebas de las miras por etapas: 0.23.0, los aumentos de cada una; 0.24.0, su dibujo; 0.25.0, el vidrio.
 
 var t: Object           ## pruebas/probar.gd
 var juego: Principal
@@ -163,3 +163,116 @@ func reticulas() -> void:
 		t.revisar(filas.slice(2).all(func(n: int) -> bool: return n >= 1), "por la %s se leen las distancias %s" % [Objeto.CATALOGO[id].corto, filas])
 	t.revisar(Apariencia.de_reticula(o)[0] == &"aro", "el centro que elegiste sigue ahí con cualquier mira")
 	juego.apuntar(false)
+
+
+# --- 0.25.0 -----------------------------------------------------------------------------------------
+
+func vidrio() -> void:
+	await _abrir()
+	var j := juego.jugador
+	var v := juego.vista_mira
+	juego.empunar(&"rifle")
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	juego.clima.mezcla = 1.0
+	juego.clima.fijo = true
+	juego.clima.grados = 28
+	Principal.campana.minutos = 13 * 60
+	await t.esperar(0.6)
+	# Luz: toda en el más bajo, y menos en cada paso
+	for id: StringName in Armeria.AUMENTOS:
+		juego.apuntar(false)
+		_con_mira(id)
+		juego.apuntar(true)
+		await t.esperar(0.6)
+		var luces: Array[float] = []
+		for i in 5:
+			j.aumento = i
+			luces.append(v.luz_del_vidrio())
+		var baja := true
+		for i in range(1, 5):
+			baja = baja and luces[i] < luces[i - 1]
+		t.revisar(baja and luces[0] == 1.0 and luces[-1] >= 0.6, "la %s pierde luz al acercar y nunca queda a oscuras (%.2f)" % [Objeto.CATALOGO[id].corto, luces[-1]])
+	# Calor: con aumento y sol, y nada en lo demás
+	j.aumento = 0
+	var poco := v.calor()
+	j.aumento = 4
+	_con_mira(&"mira_636")
+	j.aumento = 4
+	await t.cuadros(3)
+	var mucho := v.calor()
+	t.revisar(poco == 0.0 and mucho > 0.6 and v._aire.visible, "el calor se ve en 36× (%.2f) y no en 1×" % mucho)
+	juego.clima.grados = 8
+	t.revisar(v.calor() < mucho * 0.4, "con frío tiembla menos")
+	juego.clima.grados = 28
+	Ajustes.graficos = 0
+	t.revisar(v.calor() == 0.0, "con los gráficos en BAJA se apaga")
+	Ajustes.graficos = 1
+	juego.clima.poner(Clima.Cielo.LLUVIA)
+	juego.clima.mezcla = 1.0
+	t.revisar(v.calor() == 0.0, "con lluvia no hay calor")
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	juego.clima.mezcla = 1.0
+	Principal.campana.minutos = 23 * 60
+	t.revisar(v.calor() == 0.0, "ni de noche")
+	Principal.campana.minutos = 13 * 60
+	# La sombra se corre al girar y vuelve
+	await t.esperar(2.0)
+	var quieto := v.ojo.length()
+	for i in 12:
+		j.guinada += 0.004
+		await t.process_frame
+	var girando := v.ojo.length()
+	await t.esperar(2.0)
+	t.revisar(quieto < 0.3 and girando > quieto + 0.3 and v.ojo.length() < 0.3, "la sombra se corre al girar (%.2f a %.2f) y vuelve sola (%.2f)" % [quieto, girando, v.ojo.length()])
+	# La distancia va fuera del vidrio y no pisa ningún botón, con las dos distribuciones y en varias pantallas
+	var h := juego.hud
+	var tenia := h.size
+	var fuera := true
+	juego.deriva = 0.4
+	h.deriva = 0.4
+	v.gotas = 0.6
+	for dist: int in 2:
+		Ajustes.distribucion = dist
+		for tam: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(2576, 1159), Vector2(1920, 1440)]:
+			h.size = tam
+			v.size = tam
+			h._ubicar_botones()
+			var d: Rect2 = h._pasivos[&"distancia"]
+			var c := h.centro_mira()
+			var libre: bool = c.distance_to(c.clamp(d.position, d.end)) > h.radio_mira() and Rect2(Vector2.ZERO, tam).encloses(d)
+			if not libre:
+				print("        sobre el vidrio o fuera: ", d, " ", c, " ", h.radio_mira(), " en ", tam, " distribución ", dist)
+			for id: StringName in h._botones:
+				if Mando.chocan(&"distancia", d, id, h._botones[id]):
+					print("        choca con ", id, " en ", tam, " distribución ", dist)
+					libre = false
+				if id != &"deriva_cero" and Mando.chocan(&"deriva_cero", h._botones[&"deriva_cero"], id, h._botones[id]):
+					print("        DERIVA A 0 choca con ", id, " en ", tam, " distribución ", dist)
+					libre = false
+			fuera = fuera and libre
+	h.size = tenia
+	v.size = tenia
+	juego.deriva = 0.0
+	v.gotas = 0.0
+	Ajustes.distribucion = 0
+	t.revisar(fuera, "la distancia queda fuera del vidrio y no tapa ningún botón")
+	# Nada de esto toca a dónde mira ni a dónde va la bala
+	var hacia := j.direccion()
+	var camara := -j.camara_del_lente().global_basis.z
+	t.revisar(hacia.angle_to(camara) < 0.0005 + absf(j.golpe_retroceso), "y el arma sigue apuntando a donde mira la cruz")
+	# Sucio y con calor a la vez: las dos capas en orden
+	v.gotas = 0.6
+	await t.cuadros(3)
+	t.revisar(v._aire.visible and v._copia.visible and v._lente.visible and v._aire.get_index() < v._copia.get_index() and v._copia.get_index() < v._lente.get_index(), "con el lente mojado siguen las dos capas, en orden")
+	v.gotas = 0.0
+	# Visor electrónico: ni calor ni pérdida de luz, y la retícula se aclara
+	juego.inventario.clip.objetos.clear()
+	juego.inventario.clip.poner(Objeto.nuevo(&"clip_termico"), Vector2i.ZERO)
+	juego.vida.pila_gafas = 100.0
+	juego._al_tocar(&"gafas")
+	await t.esperar(0.3)
+	t.revisar(juego.termica() and v.calor() == 0.0 and v.luz_del_vidrio() == 1.0 and juego.hud.tinta_mira().r > 0.8, "por la térmica no hay calor ni se pierde luz, y la retícula va clara")
+	juego._al_tocar(&"gafas")
+	juego.apuntar(false)
+	await t.esperar(0.3)
+	t.revisar(not v._aire.visible and not v._copia.visible, "y al soltar la mira se quita todo")

@@ -868,6 +868,7 @@ func _gafas(delta: float) -> void:
 	var digital := zoom_digital()
 	vida.pila_gafas = maxf(0.0, vida.pila_gafas - delta * 100.0 / (datos.dura as float) * gasto_digital(digital))
 	(gafas.material as ShaderMaterial).set_shader_parameter("digital", digital)
+	(gafas.material as ShaderMaterial).set_shader_parameter("grano", 0.25 + 0.75 * jugador.parte_del_zoom() if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty() else 0.0)
 	if vida.pila_gafas <= 0.0:
 		alternar_nocturna()
 		hud.avisar("Las gafas se quedaron sin batería: usa Pilas AA", Hud.LED)

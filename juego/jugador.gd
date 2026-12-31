@@ -200,6 +200,17 @@ func aumentos() -> Array[float]:
 	return AUMENTOS_TELEMETRO if vista == Vista.TELEMETRO else aumentos_mira
 
 
+## En qué parte de su recorrido está la mira: 0 en el aumento más bajo, 1 en el más alto.
+func parte_del_zoom() -> float:
+	var pasos := aumentos()
+	return clampf(inverse_lerp(pasos[0], pasos[-1], zoom()), 0.0, 1.0) if con_lente() else 0.0
+
+
+## Cuánto se mueve el cuerpo al andar, de 0 a 1, y en qué punto del paso va.
+func vaiven() -> Vector2:
+	return Vector2(cos(_paso_fase), absf(sin(_paso_fase)) * 2.0 - 1.0) * minf(1.0, _andar)
+
+
 ## Con otra mira puesta, el paso en el que estaba puede no existir.
 func poner_mira(id: StringName) -> void:
 	aumentos_mira = Armeria.aumentos(id)

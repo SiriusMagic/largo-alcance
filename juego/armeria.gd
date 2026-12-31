@@ -290,6 +290,10 @@ static func aumentos(mira: StringName) -> Array[float]:
 	return pasos
 
 
+## Cuánta luz deja pasar cada una en su aumento más alto. En el más bajo pasa toda.
+const LUZ := {&"mira_525": 0.80, &"mira_636": 0.72, &"mira_110": 0.86}
+
+
 ## Las que no llevan mira de aumento también acercan al apuntar, cada una lo suyo: grados de campo, y menos es más cerca.
 const AL_APUNTAR := {&"pistola": 52.0, &"subfusil": 50.0, &"escopeta": 50.0, &"carabina": 46.0, &"asalto": 44.0, &"ligera": 41.0}
 

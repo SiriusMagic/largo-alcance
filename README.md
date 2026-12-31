@@ -38,6 +38,16 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.25.0
+
+- **Sombra del ojo:** al girar, al andar y con el retroceso, la sombra entra por un lado del vidrio y vuelve sola al centro. Con poco aumento casi no estorba; con mucho, entra más.
+- **Luz:** cuanto más acercas, menos luz llega. La 1-10 pierde menos y la 6-36 más (`Armeria.LUZ`); de noche se nota más. Los visores electrónicos no la pierden.
+- **Calor:** de día y con sol, el aire tiembla desde unos 6 aumentos, más con más grados, y el viento que cruza lo corre de lado (`juego/vidrio.gdshader`). No sale en la nieve, de noche, con lluvia, con visor ni con los gráficos en BAJA.
+- **Grano:** los visores de la mira, de fósforo y térmico, meten más ruido con más aumento.
+- **La distancia medida** sale fuera del vidrio, debajo de la deriva: adentro tapaba las marcas de abajo.
+- **Retícula en lo oscuro:** clara en la térmica y encendida con tu color de noche sin visor.
+- Todo es aspecto: no cambia hacia dónde apunta el arma ni la bala.
+
 ## Lo que llegó en la 0.24.0
 
 - **Una retícula por mira** (`juego/reticula.gd`): media herradura en la 1-10, que se enciende con 1 y 2 aumentos; ramas de puntos en la 5-25, y una escalera con el centro abierto en la 6-36. Son dibujos propios.
@@ -155,6 +165,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/mando.gd`, `juego/opacidad.gdshader` | Dónde va cada botón, su tamaño y su opacidad |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
 | `juego/reticula.gd` | El dibujo de cada mira |
+| `juego/vidrio.gdshader` | El aire caliente que tiembla dentro de la mira |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
 | `juego/vainas.gd` | Los casquillos que caen |
 | `herramientas/hacer_voces.py` | Graba las voces de reserva en `sonidos/voces` |

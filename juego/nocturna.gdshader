@@ -12,6 +12,7 @@ uniform float aspecto = 1.7778;
 uniform float instante = 0.0;
 uniform float realce = 3.2;       // la térmica no depende de la luz: de noche se levanta
 uniform float termica = 0.0;      // 1: lo tibio en blanco y lo demás en gris oscuro
+uniform float grano = 0.0;        // puesto en la mira, cuánto ruido suma el sensor: 0 a 1 según el aumento
 uniform float digital = 1.0;      // zoom digital de la térmica: 1 = nada. Sube el tamaño del píxel y el grano
 
 float azar(vec2 p) {
@@ -38,7 +39,9 @@ void fragment() {
 		float g = 0.07 + 0.30 * gris;
 		g = mix(g, 0.46 + 0.56 * calor, smoothstep(0.10, 0.34, calor));
 		vec2 punto = pasos > 0.0 ? floor(SCREEN_UV / cuadro) : floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0);
-		g += (azar(punto + floor(instante * 20.0) * 5.7) - 0.5) * 0.045 * (1.0 + 0.4 * pasos);
+		g += (azar(punto + floor(instante * 20.0) * 5.7) - 0.5) * 0.045 * (1.0 + 0.25 * pasos + 0.5 * grano);
+		// Cada columna del sensor lee un poco distinto, y cambia de a poco
+		g += (azar(vec2(punto.x, floor(instante * 0.7))) - 0.5) * 0.022 * grano;
 		if (bateria < 0.15) {
 			g *= 0.62 + 0.38 * step(0.35, azar(vec2(floor(instante * 13.0), 3.0)));
 		}
@@ -47,8 +50,10 @@ void fragment() {
 	float luz = dot(texture(pantalla, SCREEN_UV).rgb, vec3(0.30, 0.50, 0.20));
 	luz = 1.0 - exp(-luz * ganancia);
 	luz = luz * 0.92 + 0.035;
-	float grano = azar(floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0) + floor(instante * 24.0) * 7.13) - 0.5;
-	luz += grano * (0.13 - 0.07 * luz);
+	float grueso = azar(floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 2.0) + floor(instante * 24.0) * 7.13) - 0.5;
+	luz += grueso * (0.13 - 0.07 * luz) * (1.0 + 0.6 * grano);
+	// Chispas sueltas, como en los visores de verdad con poca luz
+	luz += grano * 0.40 * step(0.9985, azar(floor(SCREEN_UV / SCREEN_PIXEL_SIZE / 3.0) + floor(instante * 18.0) * 3.77)) * (1.0 - luz);
 	if (bateria < 0.15) {
 		luz *= 0.62 + 0.38 * step(0.35, azar(vec2(floor(instante * 13.0), 3.0)));
 	}

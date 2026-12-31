@@ -34,6 +34,8 @@ var _del_arma := SubViewport.new()
 var _camara_arma := Camera3D.new()
 var _fondo := ColorRect.new()
 var _lente := ColorRect.new()
+var _aire := ColorRect.new()      ## el temblor del calor, solo dentro del vidrio
+var _copia := BackBufferCopy.new() ## el lente sucio se dibuja sobre lo que ya tembló
 var _aro := MeshInstance3D.new()  ## tapa lo aumentado que queda fuera del vidrio: así no se pinta dos veces
 var _tomada := Vector2.ZERO     ## hacia dónde miraba cuando se tomó la imagen
 var _sobra := SOBRA
@@ -78,6 +80,13 @@ func _ready() -> void:
 	_lente.material = l
 	_lente.mouse_filter = MOUSE_FILTER_IGNORE
 	_lente.visible = false
+	var t := ShaderMaterial.new()
+	t.shader = preload("res://juego/vidrio.gdshader")
+	_aire.material = t
+	_aire.mouse_filter = MOUSE_FILTER_IGNORE
+	_aire.visible = false
+	_copia.copy_mode = BackBufferCopy.COPY_MODE_RECT
+	_copia.visible = false
 	_hacer_aro()
 
 
@@ -106,8 +115,9 @@ func _hacer_aro() -> void:
 func colocar(pantalla: CanvasLayer) -> void:
 	pantalla.add_child(self)
 	pantalla.move_child(self, pantalla.get_node("Hud").get_index())
-	pantalla.add_child(_lente)
-	pantalla.move_child(_lente, pantalla.get_node("Copia").get_index())
+	for capa: Node in [_aire, _copia, _lente]:
+		pantalla.add_child(capa)
+		pantalla.move_child(capa, pantalla.get_node("Copia").get_index())
 	juego.jugador.camara_del_lente().add_child(_aro)
 
 
@@ -199,6 +209,8 @@ func _process(delta: float) -> void:
 	if not usar:
 		visible = false
 		_lente.visible = false
+		_aire.visible = false
+		_copia.visible = false
 		_hay = false
 		_afuera.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_del_arma.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -214,7 +226,7 @@ func _process(delta: float) -> void:
 	var c := Vector2(hueco.x, hueco.y)
 	var r := hueco.z
 	_poner_aro(c, r)
-	var zoom := clampf((j.zoom() - 5.0) / 31.0, 0.0, 1.0)
+	var zoom := cuanto_aumento()
 	var m := _fondo.material as ShaderMaterial
 	m.set_shader_parameter("pantalla", size)
 	m.set_shader_parameter("centro", c)
@@ -223,8 +235,10 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("hay_afuera", 1.0 if _hay else 0.0)
 	# Hasta que el arma llega a la cara, por el vidrio no se ve nada
 	m.set_shader_parameter("abre", smoothstep(0.80, 0.97, j.cuanto_apunta()))
-	m.set_shader_parameter("ojo", ojo * (0.05 + 0.10 * zoom))
-	m.set_shader_parameter("libre", clampf(0.92 - 0.10 * zoom - 0.12 * ojo.length(), 0.5, 0.94))
+	# Con más aumento hay menos sitio para el ojo: la sombra entra antes y más adentro
+	m.set_shader_parameter("ojo", ojo * (0.05 + 0.24 * zoom))
+	m.set_shader_parameter("libre", clampf(0.93 - 0.12 * zoom - 0.10 * ojo.length(), 0.5, 0.94))
+	m.set_shader_parameter("pasa", luz_del_vidrio())
 	var arena := juego.clima.arena()
 	m.set_shader_parameter("arena", arena * 0.34)
 	m.set_shader_parameter("llueve", juego.clima.agua() * juego.cobertura(j.global_position))
@@ -234,7 +248,49 @@ func _process(delta: float) -> void:
 	if casco:
 		var f: Color = juego.fuente_nocturna().dato("fosforo")
 		m.set_shader_parameter("fosforo", Vector3(f.r, f.g, f.b))
+	_ver_aire(c, r)
 	_ver_lente(c, r)
+
+
+## De 0 a 1: con 5 aumentos o menos la mira perdona todo, y con 36 no perdona nada.
+func cuanto_aumento() -> float:
+	return clampf((juego.jugador.zoom() - 5.0) / 31.0, 0.0, 1.0)
+
+
+## La luz que llega al ojo: con más aumento, menos, y de noche se nota más. Lo que pasa por un visor electrónico no la pierde.
+func luz_del_vidrio() -> float:
+	if juego.nocturna:
+		return 1.0
+	var queda: float = Armeria.LUZ.get(juego.inventario.puesto.mira, 0.8) * (0.90 if juego.campana.es_noche() else 1.0)
+	return lerpf(1.0, queda, pow(juego.jugador.parte_del_zoom(), 1.3))
+
+
+## El aire que tiembla: de día, con sol y desde unos 6 aumentos. En la nieve, de noche, con lluvia o por un visor electrónico, no.
+func calor() -> float:
+	if juego.nocturna or juego.mundo.nevado or juego.campana.es_noche() or Ajustes.nivel() == 0:
+		return 0.0
+	var c := juego.clima
+	var sol := clampf((c.luz() - 0.55) / 0.45, 0.0, 1.0) * (1.0 - minf(1.0, c.agua())) * (1.0 - c.arena())
+	var hora := fposmod(juego.campana.hora(), 24.0)
+	sol *= smoothstep(7.0, 10.5, hora) * (1.0 - smoothstep(16.0, 18.5, hora))
+	return sol * smoothstep(8.0, 32.0, float(c.grados) + 4.0) * smoothstep(4.0, 30.0, juego.jugador.zoom())
+
+
+func _ver_aire(c: Vector2, r: float) -> void:
+	var hay := calor()
+	_aire.visible = hay > 0.02
+	if not _aire.visible:
+		return
+	_aire.size = Vector2.ONE * r * 2.0
+	_aire.position = c - Vector2.ONE * r
+	var m := _aire.material as ShaderMaterial
+	var viento := juego.clima.viento()
+	m.set_shader_parameter("calor", hay)
+	# Solo el viento que cruza la vista corre las ondas de lado
+	m.set_shader_parameter("corre", clampf(viento.dot(Basis(Vector3.UP, juego.jugador.guinada) * Vector3.RIGHT) * 0.12, -1.2, 1.2))
+	m.set_shader_parameter("instante", fposmod(juego.clima.tiempo, 600.0))
+	m.set_shader_parameter("alto", size.y)
+	m.set_shader_parameter("radio", r)
 
 
 ## El arma y las manos, en su propia capa y siempre al día, con el fondo transparente.
@@ -285,6 +341,8 @@ func _mover_sombra(mira: Vector2, delta: float) -> void:
 	meta.y += juego.jugador.golpe_retroceso / campo * 5.0
 	var t := juego.clima.tiempo
 	meta += Vector2(sin(t * 0.9), sin(t * 1.3 + 1.0)) * (0.02 if juego.vida.aguantando else 0.07) * (0.5 if juego.campana.personaje == &"francotirador" else 1.0)
+	# Al andar, la cabeza sube y baja y pierde el centro
+	meta += juego.jugador.vaiven() * Vector2(0.45, 0.60)
 	ojo = ojo.lerp(meta.limit_length(1.0), 1.0 - exp(-(11.0 if meta.length() > ojo.length() else 4.5) * delta))
 
 
@@ -319,10 +377,12 @@ func _ver_afuera(mira: Vector2) -> void:
 
 func _ver_lente(c: Vector2, r: float) -> void:
 	_lente.visible = sucio() > 0.02 or limpiando >= 0.0
+	_copia.visible = _lente.visible and _aire.visible
 	if not _lente.visible:
 		return
 	_lente.size = Vector2.ONE * r * 2.0
 	_lente.position = c - Vector2.ONE * r
+	_copia.rect = Rect2(_lente.position, _lente.size).grow(24.0)
 	var m := _lente.material as ShaderMaterial
 	m.set_shader_parameter("gotas", gotas)
 	m.set_shader_parameter("vaho", vaho)

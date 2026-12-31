@@ -12,6 +12,7 @@ uniform float hay_afuera = 0.0;
 uniform float abre = 1.0;               // 0: el arma todavía no llega a la cara y el vidrio está negro
 uniform vec2 ojo = vec2(0.0);           // -1 a 1: hacia dónde se corre la sombra
 uniform float libre = 0.86;             // parte del radio sin sombra
+uniform float pasa = 1.0;               // la que deja pasar el vidrio: con más aumento, menos
 uniform vec3 fosforo = vec3(0.45, 1.0, 0.5);
 uniform float ganancia = 0.0;           // con gafas en el casco, afuera también se ve en fósforo
 uniform float arena = 0.0;
@@ -57,6 +58,7 @@ void fragment() {
 		negro = negro * negro * (3.0 - 2.0 * negro);
 		// Un filo oscuro pegado al vidrio, siempre
 		negro = max(negro, 0.85 * smoothstep(0.955, 1.0, r));
+		negro = 1.0 - (1.0 - negro) * pasa;
 		COLOR = vec4(0.0, 0.0, 0.0, mix(1.0, negro, abre));
 	}
 }
