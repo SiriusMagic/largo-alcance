@@ -76,11 +76,14 @@ func territorio_mapa() -> void:
 			largo += d
 			malo = maxf(malo, absf(m.altura(c[i].x, c[i].y) - m.altura(c[i + 1].x, c[i + 1].y)) / maxf(d, 1.0))
 	t.revisar(malo < 0.42, "los caminos suman %.1f km y su cuesta más dura es de %.0f %%" % [largo / 1000.0, malo * 100.0])
+	# Las de tiro largo se prueban una por una, con su gente, en la parte `tiro_largo`
 	var ven := 0
-	for r in m.ruinas:
+	var cortas: Array = m.ruinas.filter(func(r: Ruina) -> bool: return (Abierto.RUINAS[m.ruinas.find(r)][0] as Vector2).distance_to(Abierto.RUINAS[m.ruinas.find(r)][1]) <= Abierto.LARGO)
+	for r: Ruina in cortas:
 		var tr := r.troneras[0]
 		var a: Vector2 = Abierto.RUINAS[m.ruinas.find(r)][1]
 		var ojo := tr.centro + Vector3(tr.sale.x, 0, tr.sale.y) * 0.6 + Vector3(0, 1.35, 0)
+		var antes := ven
 		for k in 9:
 			var p := a + (Vector2.ZERO if k == 8 else Vector2.from_angle(TAU * k / 8.0) * 24.0)
 			var hacia := Vector3(p.x, m.altura(p.x, p.y) + 1.5, p.y)
@@ -88,7 +91,9 @@ func territorio_mapa() -> void:
 			if espacio.intersect_ray(q).is_empty():
 				ven += 1
 				break
-	t.revisar(ven >= m.ruinas.size() - 1, "%d de %d ruinas ven su puesto desde el boquete" % [ven, m.ruinas.size()])
+		if ven == antes:
+			print("        no lo ve: ", Abierto.RUINAS[m.ruinas.find(r)], " ", r.nombre if "nombre" in r else "")
+	t.revisar(ven >= cortas.size() - 1, "%d de %d ruinas ven su puesto desde el boquete" % [ven, cortas.size()])
 	for c in Abierto.CLAROS:
 		var q := PhysicsShapeQueryParameters3D.new()
 		var cil := CylinderShape3D.new()

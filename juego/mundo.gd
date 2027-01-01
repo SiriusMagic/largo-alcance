@@ -1013,7 +1013,7 @@ func _aldea() -> void:
 	while puestas.size() < 14 and intentos < 2000:
 		intentos += 1
 		var p := Vector2(-190, 120) + Vector2(azar.randfn(0, 55), azar.randfn(0, 70))
-		var medida := Vector3(azar.randf_range(7, 13), azar.randf_range(3.2, 6.5), azar.randf_range(7, 12))
+		var medida := Vector3(azar.randf_range(7, 13), remap(azar.randf_range(3.2, 6.5), 3.2, 6.5, 3.3, 3.8), azar.randf_range(7, 12))      # un piso, con puerta de 2,10 m
 		if _tapa_un_tiro(p, 18.0):
 			continue
 		var choca := false

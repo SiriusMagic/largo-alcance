@@ -15,6 +15,7 @@ const PAISAJE: Array[Dictionary] = [
 	{"cesped": 70.0, "detalle": 12.0, "viento": 1, "hierba": 100.0, "arbol": 120.0, "arbol_selva": 72.0, "bruma": 300.0, "mata": 52.0, "matas_lejos": 300.0},
 	{"cesped": 110.0, "detalle": 20.0, "viento": 2, "hierba": 140.0, "arbol": 150.0, "arbol_selva": 78.0, "bruma": 340.0, "mata": 64.0, "matas_lejos": 400.0},
 	{"cesped": 120.0, "detalle": 30.0, "viento": 2, "hierba": 160.0, "arbol": 190.0, "arbol_selva": 100.0, "bruma": 460.0, "mata": 80.0, "matas_lejos": 480.0}]
+const CAMPO_NUEVO := 55                       ## con 64, lo lejano se veía un cuarto más chico y las distancias parecían mayores
 const FPS: Array[int] = [30, 45, 60, 90, 120]
 
 
@@ -52,7 +53,8 @@ static var selector := 0                      ## 0 cambia al abrir la mira, 1 si
 static var giro_h := 40
 static var giro_v := 40
 static var invertir_y := false
-static var campo_vista := 64                  ## grados de alto en primera persona
+static var campo_vista := CAMPO_NUEVO         ## grados de alto en primera persona
+static var campo_visto := true                ## el de fábrica ya pasó de 64 a 55
 static var corporal := false                  ## la cámara corporal
 static var por_modo := {}                     ## modo -> {ajuste: valor}: lo que cambia en el campo de tiro o en las operaciones
 static var modo := &"campana"                 ## el que se está jugando; no se guarda
@@ -82,7 +84,7 @@ static var _leido := false
 static var _de_fabrica := {}                  ## se llena sola la primera vez con lo de arriba
 
 const _SUELTOS: Array[String] = ["primera", "apuntar", "al_tiro", "sin_acostarse", "auto_carrera", "carrera_suelo", "giroscopio", "sensibilidad", "seguir_zoom", "graficos", "fps", "botones", "distribucion", "opacidad_general", "ocultos", "perfil", "perfiles", "ofrecer",
-	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "corporal", "por_modo",
+	"rotacion", "sens_ads", "sens_medio", "sens_alto", "sens_disparo", "usa_ads", "usa_medio", "usa_alto", "usa_disparo", "selector", "giro_h", "giro_v", "invertir_y", "campo_vista", "campo_visto", "corporal", "por_modo",
 	"vol_maestro", "vol_inicio", "vol_combate", "vol_interfaz", "vol_ambiente", "vol_lluvia_fuera", "vol_lluvia_dentro", "vol_voz", "vol_radio", "voces", "charlas", "oye_observador", "oye_base", "inicio_mudo",
 	"pasto_vivo", "rocas", "bruma", "periferia", "favoritos", "sabe_medir"]
 
@@ -96,7 +98,7 @@ const FILAS: Array = [
 	[&"programa", &"sensibilidad", "PROGRAMACIÓN DE SENSIBILIDAD", &"lista", {"de": ["LENTA", "MEDIA", "RÁPIDA", "PERSONALIZADO"]}, "Pone de una vez las cinco barras. Si mueves una, pasa a PERSONALIZADO."],
 	[&"sens_disparo", &"sensibilidad", "SENSIBILIDAD DE DISPARO", &"barra", {"usa": &"usa_disparo"}, "Mientras tienes el dedo en FUEGO. En NO, no cambia al disparar."],
 	[&"selector", &"sensibilidad", "SELECTOR DE SENSIBILIDAD", &"lista", {"de": ["CAMBIAR AL ABRIR MIRA (ADS)", "SIEMPRE LA DE CÁMARA"]}, "Cuándo entran las sensibilidades de apuntado y de mira."],
-	[&"campo_vista", &"sensibilidad", "ALCANCE DE VISIÓN (FOV EN 1.ª PERSONA)", &"barra", {"min": 60, "max": 90, "fin": "°"}, "Más grados: ves más a los lados y todo queda un poco más chico."],
+	[&"campo_vista", &"sensibilidad", "ALCANCE DE VISIÓN (FOV EN 1.ª PERSONA)", &"barra", {"min": 50, "max": 90, "fin": "°"}, "Con 55, las distancias se ven como son. Más grados: ves más a los lados, y todo parece más chico y más lejos."],
 	[&"corporal", &"sensibilidad", "CÁMARA CORPORAL (1.ª PERSONA)", &"sino", {}, "Sin punto central: la bala sale del cañón y va a donde apunta el arma. Pruébala en CAMPO DE TIRO."],
 	[&"seguir_zoom", &"sensibilidad", "SINCRONIZAR SENSIBILIDAD CON ZOOM", &"sino", {}, "El dedo mueve la imagen lo mismo a cualquier aumento."],
 	[&"giroscopio", &"sensibilidad", "GIROSCOPIO", &"sino", {}, "Apuntas inclinando el teléfono."],
@@ -167,6 +169,8 @@ static func leer() -> void:
 			guion.set(cual, valor)
 	if not c.has_section_key("ajustes", "distribucion"):
 		_a_perfiles()
+	if not c.has_section_key("ajustes", "campo_visto"):
+		_al_campo_nuevo()
 	graficos = clampi(graficos, 0, GRAFICOS.size() - 1)
 	fps = fps if fps in FPS else 60
 
@@ -197,6 +201,12 @@ static func cambiar_perfil(i: int) -> void:
 	perfiles[perfil] = foto_distribucion()
 	perfil = i
 	_poner_distribucion(perfiles.get(i, distribucion_limpia(1 if i == 1 else 0)))
+
+
+## El 64 era el de fábrica: quien lo tiene no lo eligió, y pasa al nuevo. Otro número es suyo y se queda.
+static func _al_campo_nuevo() -> void:
+	if campo_vista == 64:
+		campo_vista = CAMPO_NUEVO
 
 
 ## Quien ya jugaba estrena la distribución nueva y mantiene para apuntar; la que tenía queda entera en la segunda.

@@ -17,7 +17,7 @@ var blancos: Array[Blanco] = []
 # Lo que escribe el juego y la pantalla muestra
 var torreta := 0.0
 var deriva := 0.0                ## positiva = derecha
-var distancia := -1.0            ## última lectura del láser; -1 = nada, -2 = fuera de alcance
+var distancia := -1.0            ## última lectura del láser; -1 = nada, -2 = al cielo, -3 = hay algo, pero más lejos de lo que mide
 var blanco_medido := 0           ## número del blanco de la última lectura; 0 = ninguno
 var midiendo := false
 var cargando := 0.0              ## 1 = recién disparado, 0 = lista
@@ -2410,6 +2410,9 @@ func _brujula() -> void:
 		var d := a - Vector2(jugador.position.x, jugador.position.z)
 		var x := clampf(rad_to_deg(angle_difference(deg_to_rad(ahora), atan2(d.x, -d.y))) * por_grado, -medio, medio)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(x, 20), c + Vector2(x + 9, 30), c + Vector2(x, 40), c + Vector2(x - 9, 30)]), NARANJA)
+		# Sus metros, del lado del centro: son los del rombo, no los de lo que miras
+		var cuanto := "%s m" % miles(roundi(objetivo))
+		_texto(cuanto, c + Vector2(x + (-1.0 if x > 0.0 else 1.0) * (17.0 + _ancho(cuanto, 20) * 0.5), 31), 20, NARANJA, true)
 
 
 ## Colores de la silueta: gris mientras todo está bien.
@@ -2954,8 +2957,10 @@ func _texto_de_distancia() -> String:
 	if midiendo:
 		return "· · ·"
 	if distancia == -2.0:
-		return "SIN ECO"
-	return "%s m" % miles(roundi(distancia)) if distancia >= 0.0 else "- - - -"
+		return "CIELO"
+	if distancia == -3.0:
+		return "MÁS DE %s m" % miles(roundi(juego.alcance_laser()))
+	return "%s m" % miles(roundi(distancia)) if distancia >= 0.0 else "TOCA MEDIR"
 
 
 ## Por el telémetro, la distancia va dentro de su ventana.
@@ -2963,7 +2968,7 @@ func _lectura(c: Vector2, r: float) -> void:
 	var p := c + Vector2(0, r * 0.70)
 	var e := clampf(r / 460.0, 0.66, 1.0)
 	draw_style_box(_caja_estilo(Color(0, 0, 0, 0.72), int(16 * e)), Rect2(p - Vector2(150, 38) * e, Vector2(300, 76) * e))
-	_texto(_texto_de_distancia(), p, int(48 * e), LED)
+	_texto_max(_texto_de_distancia(), p, int(48 * e), LED, 276.0 * e)
 
 
 ## MARCAR: se lo pides al observador. Sin él queda apagado y mides tú con el telémetro.

@@ -1233,7 +1233,9 @@ func poner_hora(hora: float) -> void:
 			e.ambient_light_energy = maxf(e.ambient_light_energy, 0.70)
 		e.ambient_light_color = mezcla.call(2)
 		e.fog_light_color = (mezcla.call(5) as Color).lerp(Color("b08a5c") if not campana.es_noche() else Color("3a2e22"), 0.85 * clima.arena())
-		e.fog_density = _niebla_base * Ajustes.bruma / 100.0 * mundo.aire_espeso * clima.niebla() * (0.5 if e == limpio else 1.0)
+		e.fog_density = _niebla_base * Ajustes.bruma / 100.0 * mundo.aire_espeso * (clima.niebla_por_el_lente() if e == limpio else clima.niebla())
+		if e == limpio and Ajustes.nivel() == 0 and mundo.selva == null and not mundo.nevado:
+			e.fog_density *= 1.3          # en BAJA la mira no lleva el efecto del aire: la bruma hace las dos cosas
 		e.fog_sky_affect = clampf((clima.niebla() - 2.0) / 9.0, 0.0, 0.92)
 	var cielo := ($Ambiente as WorldEnvironment).environment.sky.sky_material as ShaderMaterial
 	cielo.set_shader_parameter("claro", mezcla.call(6))
@@ -3413,7 +3415,8 @@ func medir() -> void:
 	hud.blanco_medido = 0
 	if eco.is_empty():
 		punto_medido = Vector3.INF
-		hud.distancia = -2.0
+		# Sin lectura por dos motivos distintos: apuntas al cielo, o a algo que queda más lejos de lo que mide el aparato
+		hud.distancia = -2.0 if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * 6000.0, 1)).is_empty() else -3.0
 		hud.correccion_ideal = NAN
 	else:
 		punto_medido = eco.position

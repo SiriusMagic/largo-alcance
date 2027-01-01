@@ -14,6 +14,9 @@ const DATOS := {
 	Cielo.DESPEJADO: [4.6, 1.0, 1.0, 1.0], Cielo.NUBLADO: [5.8, 1.3, 1.0, 0.55], Cielo.LLUVIA: [6.2, 1.7, 0.85, 0.25],
 	Cielo.TORMENTA: [10.5, 3.2, 0.60, 0.05], Cielo.NIEBLA: [1.8, 9.0, 0.45, 0.25], Cielo.ARENA: [12.5, 13.0, 0.35, 0.10],
 	Cielo.NEVADA: [4.2, 3.4, 0.80, 0.45], Cielo.VENTISCA: [14.0, 13.0, 0.36, 0.10]}
+## En el valle, con buen tiempo, el aire es limpio: 24 km de vista nublado y 32 despejado. Con lo de arriba eran 8, y un poblado a 700 m
+## parecía estar a dos kilómetros. Lo demás tapa lo de siempre, y la selva y la nieve también.
+const AIRE_LIMPIO := {Cielo.DESPEJADO: 0.34, Cielo.NUBLADO: 0.45}
 ## Qué suele venir después, según el mapa.
 const SIGUE := {&"valle": [Cielo.DESPEJADO, Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA, Cielo.ARENA],
 	&"selva": [Cielo.DESPEJADO, Cielo.NUBLADO, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.LLUVIA, Cielo.TORMENTA, Cielo.NIEBLA],
@@ -97,7 +100,11 @@ func _dato(k: int) -> float:
 
 ## Cuánto se espesa el aire.
 func niebla() -> float:
-	return _dato(1)
+	return lerpf(_espesor(antes), _espesor(cielo), mezcla)
+
+
+func _espesor(c: Cielo) -> float:
+	return AIRE_LIMPIO.get(c, DATOS[c][1]) if mapa == &"valle" else DATOS[c][1]
 
 
 ## Cuánto alcanzan a verte, de 0 a 1.
@@ -112,6 +119,16 @@ func luz() -> float:
 ## Arena en el aire, de 0 a 1.
 func arena() -> float:
 	return mezcla if cielo == Cielo.ARENA else (1.0 - mezcla if antes == Cielo.ARENA else 0.0)
+
+
+## Lo que tapa por un lente. Un buen vidrio deja pasar la mitad del mal tiempo, pero no limpia el aire: con cielo bueno, de lejos pierde
+## contraste igual que a simple vista.
+func niebla_por_el_lente() -> float:
+	return lerpf(_por_el_lente(antes), _por_el_lente(cielo), mezcla)
+
+
+func _por_el_lente(c: Cielo) -> float:
+	return _espesor(c) * (1.0 if mapa == &"valle" and c in AIRE_LIMPIO else 0.5)
 
 
 ## Cuánta nieve cae, de 0 a 1.

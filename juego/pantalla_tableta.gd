@@ -213,6 +213,10 @@ func _hoja_mapa() -> void:
 	else:
 		_panelito(MAPA)
 		_texto("Dibujando el mapa…", MAPA.get_center(), 26, TENUE)
+	# Desde qué muro se le tira de lejos al puesto elegido
+	var muro := Abierto.tiro_largo(StringName(String(elegido).trim_prefix("puesto_"))) if String(elegido).begins_with("puesto_") else []
+	if not muro.is_empty():
+		draw_dashed_line(Territorio.en_el_mapa(MAPA, muro[0]), Territorio.en_el_mapa(MAPA, Abierto.donde(StringName(String(elegido).trim_prefix("puesto_")))), Color("ffd9a0"), 3.0, 12.0)
 	for s: Array in Abierto.SITIOS:
 		var id := StringName("puesto_" + String(s[0]))
 		var p := Territorio.en_el_mapa(MAPA, s[2])
@@ -278,6 +282,12 @@ func _ficha(r: Rect2) -> void:
 		y += 46
 		var cerca := _vivac_de(Abierto.donde(id))
 		_renglon(x, y, ancho, "Vivac más cercano", "%s, %s m" % [cerca[0], Hud.miles(roundi(cerca[1]))])
+		var largo := Abierto.tiro_largo(id)
+		y += 46
+		if largo.is_empty():
+			_renglon(x, y, ancho, "Tiro largo", "lo tapan los cerros", TENUE)
+		else:
+			_renglon(x, y, ancho, "Tiro largo", "a %s m, desde el %s" % [Hud.miles(roundi(largo[1])), Escuadra.rumbo_de(Vector3(largo[0].x - Abierto.donde(id).x, 0, largo[0].y - Abierto.donde(id).y))])
 		for c in t.ofrecen:
 			if c.sitio == id:
 				y += 74
@@ -319,7 +329,7 @@ func _ficha(r: Rect2) -> void:
 		y += 64
 		_parrafo("Toca un puesto para ir hacia él, o un vivac para viajar.", Vector2(x, y), ancho, 24, TENUE)
 		y = r.end.y - 250
-		for f: Array in [[LED, "Puesto"], [VERDE, "Puesto limpio"], [&"tienda", "Vivac"], [Color("8fd0a0"), "Claro del helicóptero"], [Color("e8b27a"), "Muros en ruinas"]]:
+		for f: Array in [[LED, "Puesto"], [VERDE, "Puesto limpio"], [&"tienda", "Vivac"], [Color("8fd0a0"), "Claro del helicóptero"], [Color("e8b27a"), "Muros (con marco: tiro largo)"]]:
 			if f[0] is StringName:
 				_tienda(Vector2(x + 12, y), 10, MENTA)
 			else:
