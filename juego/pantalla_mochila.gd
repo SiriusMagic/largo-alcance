@@ -1107,7 +1107,7 @@ func _dibujar_mochila() -> void:
 	_texto_der(decimal(kilos), Vector2(fin - _ancho(limite, 28), 108), 28, LED if pasa else LETRA)
 	var barra := Rect2(x + 17, 129, _ancho_panel() - 34, 6)
 	draw_rect(barra, Color(1, 1, 1, 0.14))
-	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(), 1.0), 6)), LED if pasa else (AMBAR if kilos > 34.0 else Color("b9bdb8")))
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * minf(inv.carga(), 1.0), 6)), LED if pasa else (AMBAR if kilos > juego.inventario.limite() * 0.85 else Color("b9bdb8")))
 	_texto_en("SOBRECARGA: no puedes correr" if pasa else "Desliza la lista. Para mover algo, sostenlo un momento", Vector2(x + 17, 152), 21, LED if pasa else APAGADO)
 	_barra_de_lo_elegido()
 	for id: StringName in _botones:
@@ -1729,7 +1729,7 @@ func _dibujar_vida() -> void:
 		["Pulso", "%d lpm" % roundi(v.pulso), v.color_pulso()],
 		["Ropa mojada", "%d %%" % roundi(v.humedad * 100.0), AMBAR if v.humedad > 0.5 else VERDE],
 		["Viento", "%s m/s" % decimal(amb.viento), AMBAR if amb.viento > 9.0 else VERDE],
-		["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos()), decimal(juego.inventario.limite())], LED if carga > 1.0 else (AMBAR if carga > 0.6 else VERDE)],
+		["Peso", "%s de %s kg" % [decimal(juego.inventario.kilos()), decimal(juego.inventario.limite())], LED if carga > 1.0 else (AMBAR if carga > 0.85 else VERDE)],
 		["Te oyen a", "%d m" % roundi(v.alcance_ruido()), AMBAR if v.ruido >= 0.6 else VERDE],
 		["Torcedura", "%d %%" % roundi(v.torcedura) if v.torcedura >= 1.0 else "Ninguna", AMBAR if v.torcedura >= 1.0 else VERDE],
 		["Herida sucia", "%d %%" % ceili(v.sucia) if v.sucia >= 1.0 else "No", AMBAR if v.sucia >= 1.0 else VERDE],

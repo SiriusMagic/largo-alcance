@@ -1313,7 +1313,7 @@ func _boton_herramientas() -> void:
 	var cual := Ruedas.elegida(juego, &"herramientas")
 	for o in Ruedas.opciones(juego, &"herramientas"):
 		if o.id == cual:
-			var puesta: bool = (cual == &"linterna" and juego.linterna_puesta) or (cual in [&"nocturna", &"termica"] and juego.nocturna) or (cual == &"laser" and juego.laser_puesto)
+			var puesta: bool = (cual == &"linterna" and juego.linterna_puesta) or (cual in [&"nocturna", &"termica"] and juego.nocturna) or (cual == &"laser" and juego.laser_puesto) or (cual == &"anemometro" and juego.anemometro.abierto)
 			_redondo(&"telemetro", o.texto, Callable(Iconos, o.icono), puesta, 0.42)
 			if not o.viva:
 				draw_circle(_centro(&"telemetro"), (_botones[&"telemetro"] as Rect2).size.x * 0.5, Color(0, 0, 0, 0.30), true, -1.0, true)
@@ -2290,7 +2290,7 @@ func _cuadro_mochila() -> void:
 	draw_rect(caja, Color(LED if carga > 1.0 else HUESO, 0.70), false, 2.5)
 	Iconos.mochila(self, Vector2(caja.get_center().x, caja.position.y + 46 * e), 31 * e, LETRA)
 	_negrita("MOCHILA", Vector2(caja.get_center().x, caja.position.y + 95 * e), int(19 * e), LETRA)
-	_texto_max("%s / %s kg" % [decimal(inventario.kilos()), decimal(inventario.limite()).trim_suffix(",0")], Vector2(caja.get_center().x, caja.position.y + 118 * e), int(21 * e), LED if carga > 1.0 else (AMBAR if carga > 0.75 else Color("a9d08e")), caja.size.x - 10)
+	_texto_max("%s / %s kg" % [decimal(inventario.kilos()), decimal(inventario.limite()).trim_suffix(",0")], Vector2(caja.get_center().x, caja.position.y + 118 * e), int(21 * e), LED if carga > 1.0 else (AMBAR if carga > 0.85 else Color("a9d08e")), caja.size.x - 10)
 
 
 ## Las casillas chicas de al lado: chaleco, portacargadores y granadas.

@@ -316,6 +316,29 @@ func bipode_suelo() -> void:
 		var ya := c.apoyado
 		j.saltando = false
 		t.revisar(estaba and not ya, "si %s, se recoge" % que)
+	# A rastras, a la velocidad de verdad, se recoge; al parar se abre donde quedaste
+	await _pone(aqui, frente, Jugador.Postura.ACOSTADO, 1.2)
+	var abierto := c.apoyado
+	var iba := j.global_position
+	var visto := 0
+	juego.hud.palanca = Vector2(0, -0.5)
+	for k in 90:
+		await t.physics_frame
+		if k > 20 and c.apoyado:
+			visto += 1
+	juego.hud.palanca = Vector2.ZERO
+	var anduvo := Vector2(j.global_position.x - iba.x, j.global_position.z - iba.z).length()
+	t.revisar(abierto and visto == 0 and anduvo > 0.2, "a rastras, con media palanca, va recogido (%.1f m en 1,5 s)" % anduvo)
+	await t.esperar(1.2)
+	t.revisar(c.apoyado and _tocan(), "y al parar se abre otra vez, en el sitio nuevo")
+	# Lo que pesa: el equipo de siempre con cada arma larga y su mira más pesada, frente al límite para correr
+	for id: StringName in [&"fusil_762", &"ametralladora", &"ametralladora_762"]:
+		_con(id)
+		var sin := juego.inventario.kilos()
+		_con(id, Miras.X8)
+		var con := juego.inventario.kilos()
+		t.revisar(absf(con - sin - 0.66) < 0.001, "%s: %.1f kg, y %.1f con la 4-8; corre hasta %.0f" % [Armeria.ARMAS[id].nombre, sin, con, juego.inventario.limite()])
+	_con(&"ametralladora")
 	# Salta y se mueve menos
 	var salto := {}
 	for apoya: bool in [true, false]:
@@ -397,6 +420,16 @@ func bipode_bordes() -> void:
 	_con(&"ametralladora")
 	var bajo := _caja(aqui + va * 0.85 + Vector3(0, 0.125, 0), Vector3(3.0, 2.25, 0.35))
 	await _pone(aqui, mira, Jugador.Postura.DE_PIE, 1.0)
+	t.revisar(c.apoyado, "sobre el muro, abierto")
+	for d: Array in [["caminando", -0.5], ["al trote", -1.0]]:
+		j.guinada += PI * 0.5                 # de lado, a lo largo del muro
+		j.global_position = aqui
+		juego.hud.palanca = Vector2(0, d[1])
+		await t.esperar(0.5)
+		t.revisar(not c.apoyado, "%s a %.1f m/s, recogido" % [d[0], Vector2(j.velocity.x, j.velocity.z).length()])
+		juego.hud.palanca = Vector2.ZERO
+		await _pone(aqui, mira, Jugador.Postura.DE_PIE, 1.0)
+		t.revisar(c.apoyado, "y al volver se abre")
 	juego.hud.carrera = true
 	await t.physics_frame
 	await t.physics_frame

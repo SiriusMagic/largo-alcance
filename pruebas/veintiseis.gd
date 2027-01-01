@@ -219,7 +219,7 @@ func cajas() -> void:
 	c.repuestos = 0
 	c.placas = [0.0, 100.0]
 	c._otra_vez = 0.0
-	for k in 160:
+	for k in 260:
 		await t.esperar(0.25)
 		if c.placas[0] >= 100.0:
 			break
@@ -309,7 +309,7 @@ func imposible() -> void:
 	print("  lleva: ", lleva)
 	t.revisar(lleva.get(&"placa_compuesta", 0) >= 1 and lleva.get(&"tambor_50g", 0) >= 1 and lleva.get(&"tambor_762", 0) >= 1 and lleva.get(&"racion", 0) >= 2 and lleva.get(&"venda", 0) >= 4 and lleva.get(&"primeros_auxilios", 0) >= 1, "de repuesto: carretes, placas, curas y comida")
 	t.revisar(encima.all(func(o: Objeto) -> bool: return not o.es_cargador() or o.balas == o.caben()), "y los cargadores, llenos")
-	t.revisar(inv.kilos() <= inv.limite() and inv.kilos() > 80.0, "pesa %.1f de %.0f kg" % [inv.kilos(), inv.limite()])
+	t.revisar(inv.kilos() <= inv.aguanta() and inv.kilos() > 80.0 and not juego.vida.puede_correr(inv.carga()), "pesa %.1f de %.0f kg: se lleva, pero no se corre" % [inv.kilos(), inv.limite()])
 	var gasto := c.presupuesto
 	b._tocar(&"kit_imposible")
 	t.revisar(b.modal == &"" and c.presupuesto == gasto and "equipada" in b._aviso, "otra vez, ya no falta nada: «%s»" % b._aviso)

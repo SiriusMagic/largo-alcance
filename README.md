@@ -44,6 +44,16 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 - **Cada una** tiene modelo, peso, precio y tiempo para llegar al ojo: cuanto más aumento, más precisa y más lenta. Un fusil con mira de aumento se usa por su ocular, solo con el botón del aumento; su tiro sigue siendo directo y de cerca.
 - **El punto no se corre** (`juego/colimado.gdshader`): el punto rojo y la holográfica se dibujan en su vidrio por dirección, a donde va el tiro, aunque se mueva la cabeza o el arma con la cámara corporal. Fuera del vidrio se corta.
 - **El bípode se abre solo** (`juego/cobijo.gd`, `juego/bipode.gd`): acostado en cualquier mapa, y de pie o agachado frente a una ventana, un muro bajo o una roca a la altura del arma. Antes solo se buscaba en las repisas de las ruinas y con un rifle de precisión. Las ametralladoras traen el suyo; los rifles de precisión necesitan la pieza. Las patas tocan la superficie en primera y en tercera persona, y se recogen al correr, saltar, moverse o girar. Apoyada, el arma salta menos y se abre la mitad. Busca con pocos rayos: unos 24 por segundo quieto y 4 apoyado.
+
+## Lo que llegó en la 0.37.0
+
+Moverse y cargar como de verdad, y un anemómetro de mano.
+
+- **Pasos de verdad** (`Jugador.TOPE`, `PASO`, `PASO_LENTO`): con el equipo de siempre, 0,6 m/s a rastras, 1,4 agachado, 1,3 caminando (media palanca), 2,7 al trote (palanca a fondo) y 4,5 corriendo. Antes eran 1,2, 3,2, 1,7, 5,2 y 13. Cuesta arriba se va más lento, y despacio ya no se resbala hacia atrás en las escaleras ni en las laderas empinadas. Los pasos suenan y se mueven con la zancada de cada marcha. MARCHA ×4 va ahora al trote, sola y sin agotarte, hasta que tocas la palanca. Para lo largo siguen igual las camionetas y el viaje entre vivacs.
+- **Cansancio** (`juego/supervivencia.gd`, el mismo de antes): caminar y trotar por llano casi no cansan; correr agota en unos 12 s, más con poco peso y menos al límite. La cuesta y los kilos cuentan. Sin aliento se corta la carrera, el paso baja hasta un 28 % y el pulso sigue alto; parado, en unos 6 s se puede correr otra vez. Los enemigos y tu escuadra corren ahora a la misma escala (de 3,6 a 5 m/s), el helicóptero espera 80 s en el suelo en vez de 45 y en la cacería tardan más en salir a buscarte, porque tú también tardas más en alejarte. Agua, comida y descanso se gastan más o menos lo mismo por kilómetro que antes.
+- **Kilos**: los de cada cosa ya eran de verdad. Lo que cambió es hasta dónde se corre: 30 kg sin mochila, 42 con la media y 55 con la más grande (antes 45, 70 y 95). De ahí para arriba se puede cargar lo mismo que antes, pero sin correr ni saltar y más despacio; una partida guardada con más peso abre con todo.
+- **Anemómetro de mano** (`juego/anemometro.gd`): verde, con hélice y pantalla; $260 en la tienda, en equipo táctico, y se saca con la rueda de herramientas. Marca el viento que le entra de frente donde estás: hay que girar hasta que marque más. Agachado y acostado sopla menos, detrás de un muro llega un cuarto y bajo techo nada. También da la temperatura. **Solo informa**: el viento no mueve la bala, eso es de la 1.0.0.
+
 ## Lo que llegó en la 0.36.0
 
 Que las distancias se vean como son, y tiros de verdad lejanos.
@@ -250,6 +260,7 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/corporal.gd`, `juego/corporal.gdshader` | La cámara corporal: el margen del arma, la respiración, el ladeo y la curva |
+| `juego/anemometro.gd` | El anemómetro de mano: modelo, hélice, pantalla y lo que mide |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |
 | `juego/pantalla_mochila.gd` | La lista de la mochila, Vida, Misión y Mapa |

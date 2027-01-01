@@ -4,7 +4,7 @@ extends RefCounted
 ## Primero lo que no puede faltar, y con los kilos que sobren hasta el tope de la mochila, los extras en orden.
 
 const NOMBRE := "Misión imposible"
-const DICE := "Lo más caro de todo: rifle .50 semiautomático y fusil con carrete, traje antiexplosivos, casco pesado, visor, comida, curas y placas"
+const DICE := "Lo más caro de todo: rifle .50 semiautomático y fusil con carrete, traje antiexplosivos, casco pesado, visor, comida, curas y placas. Pesa tanto que no corres"
 ## Lo que va puesto. El casco pesado no lleva montura: por eso el visor es el de mano, y la mira térmica va en el rifle.
 const PUESTO := {&"espaldar": &"mochila_expedicion", &"torso": &"blindado_explosivos", &"cabeza": &"casco_pesado", &"oidos": &"auricular_pro", &"cara": &"mascara_visor",
 	&"frente": &"placa_compuesta", &"espalda": &"placa_compuesta", &"costado_izq": &"placa_compuesta", &"costado_der": &"placa_compuesta",
@@ -49,7 +49,7 @@ static func kit(c: Campana) -> Dictionary:
 			while quedan > 0:
 				var o := Objeto.nuevo(f[0], mini(quedan, tope))
 				quedan -= o.cantidad
-				if grupo == EXTRAS and inv.kilos() + o.kilos() > inv.limite():
+				if grupo == EXTRAS and inv.kilos() + o.kilos() > inv.aguanta():
 					break
 				if not inv.guardar(o):
 					break

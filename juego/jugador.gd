@@ -2,13 +2,16 @@ class_name Jugador
 extends CharacterBody3D
 ## El operador: camina en primera o en tercera persona con la misma cámara, y mira por el rifle o el telémetro.
 
-const PASO_LENTO := 1.7        ## poca palanca: casi no hace ruido
-const PASO := 5.2              ## palanca a fondo
+## Metros por segundo sin nada encima. Con el equipo de siempre (dos tercios del límite) quedan un 15 % más abajo:
+## arrastrarse 0,6, agachado 1,45, caminar 1,3, trote 2,7 y correr 4,6.
+const PASO_LENTO := 1.55       ## media palanca: caminar, casi sin ruido
+const PASO := 3.2              ## palanca a fondo: trote
+const CORRE_DESDE := 3.5       ## de aquí para arriba es correr: se te ve más y el arma va abajo
 const LIMITE := 1960.0
 enum Vista { VALLE, MIRA, TELEMETRO }
 enum Postura { DE_PIE, AGACHADO, ACOSTADO }
 const OJOS: Array[float] = [1.62, 1.10, 0.42]        ## altura de los ojos en cada postura
-const TOPE: Array[float] = [13.0, 3.2, 1.2]          ## metros por segundo en cada postura; de pie, corriendo
+const TOPE: Array[float] = [5.4, 1.9, 0.7]           ## metros por segundo en cada postura; de pie, corriendo
 const ASOMO := 0.45                                  ## metros que se corre la cabeza al inclinarse
 const AUMENTOS_TELEMETRO: Array[float] = [4.0, 8.0, 16.0]
 const CAMPO_BASE := 40.0       ## grados de campo vertical a 1 aumento
@@ -169,6 +172,11 @@ func subida() -> float:
 		return 0.0
 	var n := get_floor_normal()
 	return clampf(-n.dot(plana.normalized()) / maxf(n.y, 0.3), -1.0, 1.0)
+
+
+## Metros entre un pie y el otro a esa rapidez: paso corto al caminar, zancada larga al correr.
+static func zancada(rapidez: float) -> float:
+	return 0.45 + 0.235 * rapidez
 
 
 func poner_cobijo(t: Ruina.Tronera, bono: float) -> void:
@@ -404,6 +412,9 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	var nada := en_el_agua()
 	if nada:
 		tope = nado.tope(fuerza, apuntando or con_lente())
+	# Cuesta arriba se va más lento, como de verdad; en una ladera de 42 %, a poco más de la mitad
+	if not nada:
+		tope *= 1.0 - 0.45 * clampf(subida(), 0.0, 0.75)
 	# Con la mira abierta se camina despacio
 	tope *= aguante * (1.0 if nada else 0.36 if vista == Vista.TELEMETRO else (0.45 if apuntando or vista == Vista.MIRA else 1.0))
 	var frena := 9.0
@@ -432,7 +443,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	var plana := Vector3(velocity.x, 0, velocity.z).lerp(meta, 1.0 - exp(-frena * delta))
 	velocity.x = plana.x
 	velocity.z = plana.z
-	velocity.y = velocity.y - (PESO_SALTO if saltando else 22.0) * delta if not is_on_floor() else -1.0
+	velocity.y = velocity.y - (PESO_SALTO if saltando else 22.0) * delta if not is_on_floor() else -minf(1.0, 0.05 + 0.19 * plana.length())      # despacio, apretar más contra el suelo te bajaría de las escaleras y las cuestas
 	floor_snap_length = 0.0 if nada else 1.0
 	if nada:
 		# El agua te sostiene: sube o baja hasta su altura, sin caer
@@ -488,7 +499,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_figura.apoyar(apoyo if _figura.visible and not _figura.sin_cabeza else Vector3.INF, delta)
 	_ojos = lerpf(_ojos, nado.alto_de_los_ojos() - position.y if nada else OJOS[postura] + alza, 1.0 - exp(-(9.0 if nada else 14.0) * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
-	_paso_fase += plana.length() * delta * 1.45
+	_paso_fase += plana.length() * delta * PI / zancada(plana.length())
 	# Con la mira puesta, el arma se ve igual que al apuntar con cualquier otra: la dibuja VistaMira
 	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos") and not echado_en_el_agua and not en_la_tableta
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
@@ -502,7 +513,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	elif vista == Vista.MIRA:
 		en_mano.avanzar(self, false, delta)
 	_paso_acumulado += plana.length() * delta
-	if _paso_acumulado > 2.1 and is_on_floor():
+	if _paso_acumulado > zancada(plana.length()) and is_on_floor():
 		_paso_acumulado = 0.0
 		piso.emit()
 	if mundo != null and not con_lente():

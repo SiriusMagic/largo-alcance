@@ -28,6 +28,7 @@ const DESPEJADO := 1.5                    ## por encima del borde, hacia adelant
 const MIRA_CADA := 0.15                   ## segundos entre una búsqueda y otra, quieto
 const REPASA_CADA := 0.30                 ## y ya apoyado
 const SE_ALEJA := 0.35
+const MUEVE := Vector2(0.10, 0.18)        ## metros por segundo para abrirlo y para recogerlo: a rastras, a 0,3, ya se recoge
 const CORTO := 3.5                        ## hasta dónde se revisa que el muro no lo tape
 const DICE := {En.ASOMADO: "ASOMADO", En.ADENTRO: "ADENTRO", En.SOMBRA: "EN LA SOMBRA"}
 
@@ -90,8 +91,8 @@ func _apoyar(hondo: float, delta: float) -> void:
 	var era := sobre
 	apoyado = false
 	var puede := not juego.en_escena() and j.a_bordo == null and not j.saltando and not juego.hud.carrera and not j.en_el_agua() and j.is_on_floor() \
-		and not juego.sigilo.activo() and not juego.arrastre.activo() and not juego.por_el_dron()
-	var quieto := Vector2(j.velocity.x, j.velocity.z).length() < (1.0 if antes else 0.5)
+		and not juego.sigilo.activo() and not juego.arrastre.activo() and not juego.por_el_dron() and not j.manos_ocupadas
+	var quieto := Vector2(j.velocity.x, j.velocity.z).length() < (MUEVE.y if antes else MUEVE.x)
 	if puede and tronera != null and (juego.de_mira() or lleva_bipode()):
 		_en_la_tronera(hondo, antes, quieto)
 	if not apoyado and puede and quieto and lleva_bipode():

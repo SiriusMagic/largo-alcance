@@ -68,6 +68,14 @@ var ruido := 0.0                 ## lo que oiría alguien, de 0 a 1
 var fase := 0.0                  ## por dónde va el latido, para dibujarlo
 
 
+const SIN_ALIENTO := 10.0        ## con menos piernas que esto se deja de correr
+const PARA_ARRANCAR := 25.0      ## y hacen falta estas para echar a correr otra vez
+
+## Lo que cuesta moverse a esa rapidez, de 0 (quieto) a 1 (corriendo): caminar, casi nada; el trote, un tercio.
+static func brio(rapidez: float) -> float:
+	return pow(clampf(rapidez / 5.0, 0.0, 1.1), 1.75)
+
+
 static func _enteras() -> Dictionary:
 	var d := {}
 	for z: StringName in ZONAS:
@@ -77,14 +85,16 @@ static func _enteras() -> Dictionary:
 
 ## `carga` es peso entre límite, `subida` la pendiente a favor (+) o en contra, `ambiente` {lluvia, viento, grados, cota}.
 func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente: Dictionary, delta: float) -> void:
-	var corre := smoothstep(6.5, 11.0, rapidez)
-	var esfuerzo := clampf(rapidez / 13.0 * (0.6 + 0.6 * carga) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * 0.6, 0.0, 1.4)
-	agua = maxf(0.0, agua - delta * (0.018 + 0.10 * esfuerzo) * gasto)
-	comida = maxf(0.0, comida - delta * (0.010 + 0.04 * esfuerzo) * gasto)
+	var corre := smoothstep(3.0, 4.0, rapidez)
+	# Lo que se gasta subiendo depende de cuánto subes por segundo
+	var trepa := maxf(subida, 0.0) * minf(rapidez / 3.4, 1.0)
+	var esfuerzo := clampf(brio(rapidez) * (0.6 + 0.6 * carga) + trepa * 0.6, 0.0, 1.4)
+	agua = maxf(0.0, agua - delta * (0.013 + 0.075 * esfuerzo) * gasto)
+	comida = maxf(0.0, comida - delta * (0.007 + 0.028 * esfuerzo) * gasto)
 	if postura == 2 and rapidez < 0.2:
 		descanso = minf(100.0, descanso + delta * 0.25)
 	else:
-		descanso = maxf(0.0, descanso - delta * (0.008 + 0.14 * esfuerzo))
+		descanso = maxf(0.0, descanso - delta * (0.006 + 0.09 * esfuerzo))
 	# Ropa y temperatura: la lluvia moja, el viento y la altura enfrían, el esfuerzo calienta
 	var llueve: float = ambiente.lluvia
 	humedad = clampf(humedad + delta * (llueve / 420.0 * ropa_moja if abrigo <= 0.0 else 0.0) - delta * (0.0 if llueve > 0.0 else 1.0 / 300.0), 0.0, 1.0)
@@ -116,10 +126,11 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 		aire = minf(100.0, aire + doble * delta * (14.0 - 12.0 * minf(esfuerzo, 1.0)))
 	# Con más del 60 % del límite, las cuestas y la carrera cansan más
 	var pesado := maxf(0.0, carga - 0.6)
-	var cansa := corre * (2.2 + 2.6 * carga + 2.0 * pesado) + maxf(subida, 0.0) * minf(rapidez / 5.0, 1.0) * (7.0 + 9.0 * pesado)
+	# Correr vacía las piernas en segundos: unos 20 con poco peso, 14 con el equipo de siempre y 10 al límite
+	var cansa := corre * (3.8 + 4.4 * carga + 4.0 * pesado) + trepa * (6.0 + 9.0 * pesado)
 	if ambiente.get("arena", 0.0) > 0.3 and corre > 0.0:
 		cansa *= 1.0 + 0.45 * (ambiente.arena as float)
-	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * doble * (0.5 + descanso / 200.0)), 0.0, 100.0)
+	piernas = clampf(piernas + delta * (-cansa if cansa > 0.6 else 5.0 * doble * (0.5 + descanso / 200.0) * lerpf(1.0, 0.25, minf(rapidez / 3.0, 1.0))), 0.0, 100.0)
 	torcedura = maxf(0.0, torcedura - delta * 0.03)
 	calmante = maxf(0.0, calmante - delta)
 	if estomago > 0.0:
@@ -132,6 +143,8 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	# Pulso
 	var tranquilo := 60.0 + 5.5 * carga + (0.0 if agua > 25.0 else 12.0) + 10.0 * absf(temperatura - 36.4)
 	var latidos := tranquilo + 95.0 * minf(esfuerzo, 1.1) - (5.0 if aguantando else 0.0)
+	# Sin aliento, el corazón sigue a tope aunque ya te hayas parado
+	latidos += 30.0 * (1.0 - smoothstep(0.0, 45.0, piernas))
 	if calma > 0.0:
 		latidos = lerpf(58.0, latidos, 0.62)
 	pulso = lerpf(pulso, latidos, 1.0 - exp(-delta / (4.0 if latidos > pulso else 9.0 + 12.0 * pesado)))
@@ -153,7 +166,7 @@ func avanzar(rapidez: float, postura: int, carga: float, subida: float, ambiente
 	elif sucia < 1.0 and agua > 40.0 and comida > 40.0 and Dificultad.de("sana"):
 		salud = minf(100.0, salud + 0.05 * delta)
 	# Ruido propio menos lo que tapan la lluvia y el viento
-	var pasos: float = clampf(rapidez / 13.0, 0.0, 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
+	var pasos: float = minf(brio(rapidez), 1.0) * ([1.0, 0.6, 0.5][postura] as float) * (0.75 + 0.5 * carga)
 	pasos *= ropa_ruido
 	if cojera() > 20.0:
 		pasos *= 1.35
@@ -265,10 +278,13 @@ func caida(rapidez: float) -> void:
 func velocidad(carga: float) -> float:
 	var v := 1.0 - 0.2 * minf(carga, 1.0) - 0.15 * clampf(carga - 0.6, 0.0, 0.4)
 	if carga > 1.0:
-		v *= maxf(0.45, 0.65 - (carga - 1.0))
+		# De más se anda igual, pero despacio: con 91 kg, a paso de caminar
+		v *= maxf(0.55, 0.80 - 0.45 * (carga - 1.0))
 	v *= lerpf(0.55, 1.0, smoothstep(0.0, 30.0, minf(descanso, minf(agua, comida))))
 	if temperatura < 35.6:
 		v *= 0.85
+	# Sin aliento se frena hasta recuperarlo
+	v *= lerpf(0.72, 1.0, smoothstep(0.0, 25.0, piernas))
 	return maxf(0.3, v * (1.0 - 0.45 * smoothstep(15.0, 80.0, cojera())) * (1.0 - 0.40 * pierna_herida()))
 
 
@@ -278,7 +294,7 @@ func cojera() -> float:
 
 
 func puede_correr(carga: float) -> bool:
-	return carga <= 1.0 and piernas > 0.0 and cojera() < 50.0 and pierna_herida() < 0.6
+	return carga <= 1.0 and piernas > SIN_ALIENTO and cojera() < 50.0 and pierna_herida() < 0.6
 
 
 ## Cuánto le falta a la peor de esas zonas, de 0 a 1. Un analgésico lo disimula.
