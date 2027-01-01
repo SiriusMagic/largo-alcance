@@ -54,6 +54,12 @@ func _draw() -> void:
 			draw_rect(Rect2(p - Vector2(5.5, 4.5), Vector2(11, 9)), Color(0.12, 0.11, 0.09, 0.8), false, 1.5)
 	for f in juego.mundo.fuentes:
 		draw_circle(en.call(Vector2(f.x, f.z)), 4, Color("7fc0e6"))
+	if Abierto.puesto:
+		for v: Array in Abierto.VIVACS:
+			var p: Vector2 = en.call(v[2])
+			if Rect2(Vector2.ZERO, size).grow(-8).has_point(p):
+				draw_circle(p, 9, Color(0.03, 0.06, 0.05, 0.85))
+				draw_polyline(PackedVector2Array([p + Vector2(-6, 4), p + Vector2(0, -6), p + Vector2(6, 4), p + Vector2(-6, 4)]), Color("7fd6a4"), 2, true)
 	# Cono de lo que miras
 	var a := -juego.jugador.guinada - juego.jugador.mirada.x
 	var frente := Vector2(sin(a), -cos(a))

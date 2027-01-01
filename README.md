@@ -38,6 +38,16 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.35.0
+
+- **Vivacs** (`juego/vivac.gd`): seis en el territorio, en rincones llanos a más de 170 m de cualquier puesto o ronda. Ahí esperas al amanecer, al mediodía, al atardecer, a la noche o a otro tiempo; te curas con tu escuadra en una hora; guardas, y caminas a otro vivac con la pantalla en negro. Solo se puede sin nadie a 130 m ni nadie alerta a 320.
+- **El pronóstico** da los cinco tiempos que vienen y siempre se cumple: `Clima` los echa a suertes por adelantado. Dice cuánto te ven y qué más cambia. Es ambiente y sigilo; no toca la bala.
+- **La tableta** (`juego/tableta.gd`, `juego/pantalla_tableta.gd`): se abre tocando el minimapa del territorio. Es un modelo con tus dos manos, y el juego sigue mientras la miras; un golpe la guarda y de noche su luz te alumbra. El mapa elige destino o vivac; hay una hoja de contratos y otra del vivac.
+- **Contratos** (`juego/contratos.gd`): cuatro por salida, uno a la vez, de $1 500 a $3 500: sin ruido, de noche, con mal tiempo, el jefe desde 400 m y solo mirar.
+- **Camuflaje en el suelo** (`juego/exposicion.gd`): 15 % echado, 30 más en pasto o barro, 18 más quieto y 8 más con lluvia, hasta 65 %, encima de la ropa, la postura y la sombra. El barro se te queda 6 minutos o hasta que entras al agua. En tierra pelada y seca no suma, y a quien ya pelea contigo lo engaña menos.
+- **Lo que limpias se queda limpio** en la salida siguiente; con los diez, vuelven. Al limpiar, esperar, viajar o salir de la app se guarda solo (`juego/punto.gd`, el mismo de Protector), y si te abaten sigues desde ahí.
+- **Cómo suena** (`juego/acustica.gd`): los cerros devuelven tu tiro a su distancia, adentro de una casa hay cuarto, y los tiros, explosiones y voces detrás de un muro llegan apagados.
+
 ## Lo que llegó en la 0.34.0
 
 - **Territorio abierto** (`juego/abierto.gd`, `juego/territorio.gd`): un mapa de 2,56 × 2,56 km que se recorre sin cortes, con 14 km de caminos, diez puestos, 13 muros en ruinas con vista a alguno, una casa sin nadie, cinco claros y cuatro camionetas que se pueden reparar. Cobras por cada puesto limpio y, con uno, ya puedes irte desde el claro más cercano. Cuando queda uno de cada siete, los demás huyen.

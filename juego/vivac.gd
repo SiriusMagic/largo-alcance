@@ -78,6 +78,8 @@ func por_que_no() -> String:
 		var m := mas_cercano(juego.jugador.global_position)
 		var p: Vector2 = datos(m[0])[2]
 		return "%s está a %s m, al %s" % [datos(m[0])[1], Hud.miles(roundi(m[1])), Escuadra.rumbo_de(Vector3(p.x, 0, p.y) - juego.jugador.global_position)]
+	if juego.arrastre.activo():
+		return "Suelta primero lo que arrastras"
 	if is_instance_valid(juego.recogida) and juego.recogida.fase != Recogida.Fase.SE_VA:
 		return "El helicóptero ya viene por ti"
 	var yo := juego.jugador.global_position

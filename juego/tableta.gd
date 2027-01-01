@@ -40,6 +40,8 @@ func por_que_no() -> String:
 		return "Ahora no"
 	if juego.jugador.a_bordo != null:
 		return "Conduciendo no puedes usar la tableta"
+	if juego.arrastre.activo() or juego.sigilo.activo():
+		return "Tienes las manos ocupadas"
 	if juego.nado.en_agua():
 		return "En el agua no puedes usar la tableta"
 	return ""
@@ -103,7 +105,7 @@ func _process(_delta: float) -> void:
 		return
 	var c := juego.jugador.camara_activa()
 	var medio := tan(deg_to_rad(c.fov) * 0.5)
-	global_transform = c.global_transform * Transform3D(Basis(), Vector3(0, 0, -ALTO_PANTALLA / (2.0 * OCUPA * medio)))
+	global_transform = c.global_transform * Transform3D(Basis(), Vector3(0, 0, -ALTO_PANTALLA / (2.0 * ocupa(pantalla.size) * medio)))
 	_cuerpo.position = Vector3(0, baja(), 0)
 
 
@@ -112,9 +114,14 @@ func baja() -> float:
 	return -0.26 * pow(1.0 - sube, 2.0) + 0.0010 * sin(_t * 1.3)
 
 
+## En una pantalla casi cuadrada manda el ancho: tienen que caber el cristal y las manos.
+static func ocupa(talla: Vector2) -> float:
+	return minf(OCUPA, 0.84 * talla.x / maxf(talla.y, 1.0) * ALTO_PANTALLA / ANCHO_PANTALLA)
+
+
 ## Dónde cae el cristal en la pantalla del teléfono.
 func cristal(talla: Vector2) -> Rect2:
-	var alto := talla.y * OCUPA
+	var alto := talla.y * ocupa(talla)
 	var r := Rect2(Vector2.ZERO, Vector2(alto * ANCHO_PANTALLA / ALTO_PANTALLA, alto))
 	r.position = (talla - r.size) * 0.5 - Vector2(0, baja() / ALTO_PANTALLA * alto)
 	return r

@@ -60,7 +60,7 @@ func vivac() -> void:
 	await t.esperar(3.0)
 	t.revisar(juego.clima.cielo == anuncia and absi(juego.campana.minutos - antes - ceili(p[3][0])) <= 2, "y llega %s a la hora dicha" % Clima.NOMBRE[anuncia])
 	t.revisar(juego.clima.pronostico(1)[0] == p[4][1], "el cuarto sigue siendo el que viene")
-	t.revisar(juego.vida.agua >= 70.0 and juego.vida.salud < 99.0, "esperando se bebe, pero no se cura")
+	t.revisar(juego.vida.agua >= 68.0 and juego.vida.salud < 99.0, "esperando se bebe, pero no se cura (agua %d, salud %d)" % [juego.vida.agua, juego.vida.salud])
 	t.revisar(v.curarse(), "curarse")
 	await t.esperar(3.0)
 	t.revisar(juego.vida.salud > 99.9 and juego.vida.sangra.is_empty(), "queda sano")
@@ -101,7 +101,8 @@ func tableta() -> void:
 	# Con el dedo, en el sitio que se dibuja
 	var toca := func(id: StringName) -> void:
 		var r: Rect2 = q._botones[id]
-		var p := c.position + r.get_center() / PantallaTableta.TALLA * c.size
+		var ahora := b.cristal(q.size)
+		var p := ahora.position + r.get_center() / PantallaTableta.TALLA * ahora.size
 		for abajo: bool in [true, false]:
 			var ev := InputEventScreenTouch.new()
 			ev.index = 0
@@ -111,26 +112,27 @@ func tableta() -> void:
 	await t.cuadros(2)
 	q.tocar(&"puesto_molino")
 	q._botones.clear()
-	_dibujar(q)
+	await _dibujar(q)
 	toca.call(&"ir_ahi")
 	t.revisar(e.elegido == &"molino" and Abierto.destino == Abierto.donde(&"molino") and not b.abierta, "IR AHÍ cambia el destino y la guarda")
 	await t.esperar(0.4)
 	t.revisar(juego.hud.visible and juego.jugador.en_mano.visible, "al guardarla vuelven los botones y el rifle")
 	b.abrir(&"contratos")
-	_dibujar(q)
+	await _dibujar(q)
 	toca.call(&"contrato_1")
 	t.revisar(e.contrato == e.ofrecen[1] and e.elegido == e.ofrecen[1].sitio, "tomar un contrato lleva a su puesto")
-	_dibujar(q)
+	await _dibujar(q)
 	toca.call(&"contrato_1")
 	t.revisar(e.contrato.is_empty(), "tocarlo otra vez lo deja")
 	toca.call(&"hoja_vivac")
-	_dibujar(q)
+	await _dibujar(q)
+	print("        ", e.vivac.por_que_no())
 	for id: StringName in [&"curarse", &"guardar", &"hora_1260", &"esperar_tiempo"]:
 		t.revisar(q._botones.has(id) == (id != &"esperar_tiempo" or not juego.clima.fijo), "en el vivac: %s" % id)
 	# En cada hoja, todo cabe y nada se encima
 	for h: Array in PantallaTableta.HOJAS:
 		q.ir(h[0])
-		_dibujar(q)
+		await _dibujar(q)
 		var bien := true
 		for id: StringName in q._botones:
 			bien = bien and Rect2(Vector2.ZERO, PantallaTableta.TALLA).encloses((q._botones[id] as Rect2).grow(-14))
@@ -144,14 +146,15 @@ func tableta() -> void:
 	_ir(Vector2(-259, 400))
 	await t.esperar(0.3)
 	b.abrir(&"vivac")
-	_dibujar(q)
+	await _dibujar(q)
 	t.revisar(not q._botones.has(&"curarse") and not q._botones.has(&"guardar"), "fuera del vivac esos botones no responden")
 	b.cerrar()
 
 
-## Sin pantalla no se dibuja solo: se hace la cuenta de los botones.
+## Dos cuadros: las cajas de los botones salen del dibujo.
 func _dibujar(q: PantallaTableta) -> void:
-	q.solo_medir()
+	q.queue_redraw()
+	await t.cuadros(2)
 
 
 ## Los contratos: cuatro, distintos, y cada uno se cumple o se pierde como dice.

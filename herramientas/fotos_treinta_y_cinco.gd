@@ -72,6 +72,12 @@ func toma_noche() -> void:
 func toma_suelo() -> void:
 	await _alla(-330, 250, Vector2(150, 50))
 	_sin_escuadra()
+	var x := juego.exposicion
+	for i in 3000:
+		var p := Vector2(-330, 250) + Vector2(i % 55 - 27, i / 55 - 27) * 3.0
+		if x._hay_pasto(Vector3(p.x, 0, p.y)) and not juego.mundo._hay_casa(p.x, p.y, 4.0):
+			await _ponerse(p.x, p.y, Vector2(150, 50))
+			break
 	juego.jugador.postura = Jugador.Postura.ACOSTADO
 	await esperar(6.0)
 	await guardar("35-suelo")

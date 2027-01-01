@@ -423,7 +423,8 @@ func _hoja_vivac() -> void:
 		_texto(Vivac.HORAS[i][1], c, 23, LUZ if si else Color("55645f"))
 		_texto("%02d:%02d" % [h / 60, h % 60], c + Vector2(0, 32), 22, TENUE if si else Color("55645f"))
 	var cual: String = (Clima.NOMBRE[p[mini(tiempo, p.size() - 1)][1]] as String).to_lower()
-	_boton(&"esperar_tiempo", Rect2(860, 514, 400, 86), "HASTA QUE VENGA %s" % cual.to_upper(), true, si and p.size() > 1, 23)
+	var a_las := (ahora + ceili(p[mini(tiempo, p.size() - 1)][0])) % 1440
+	_boton(&"esperar_tiempo", Rect2(860, 514, 400, 86), "A LAS %02d:%02d: %s" % [a_las / 60, a_las % 60, cual.to_upper()], true, si and p.size() > 1, 23)
 	# Curarse y guardar
 	_boton(&"curarse", Rect2(20, 660, 615, 100), "", true, si)
 	_texto("CURARSE Y DESCANSAR", Vector2(327, 692), 27, LUZ if si else Color("55645f"))
