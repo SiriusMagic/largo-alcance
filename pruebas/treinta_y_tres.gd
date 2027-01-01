@@ -42,7 +42,7 @@ func dron_vuelo() -> void:
 	var con := Operaciones.LISTA.keys().filter(func(op: StringName) -> bool: return Dron.disponible(op))
 	var sin := Operaciones.LISTA.keys().filter(func(op: StringName) -> bool: return not Dron.disponible(op))
 	print("        con dron: ", con, "\n        sin dron: ", sin)
-	t.revisar(con.size() == 11 and &"practica" in sin and &"duelo" in sin and &"protector" in sin and &"orilla" in con, "está en %d misiones de %d" % [con.size(), Operaciones.LISTA.size()])
+	t.revisar(con.size() == 12 and &"practica" in sin and &"duelo" in sin and &"protector" in sin and &"orilla" in con, "está en %d misiones de %d" % [con.size(), Operaciones.LISTA.size()])
 	var d := await _abrir(&"reconocer")
 	var c := Vector3(d.centro.x, juego.mundo.altura(d.centro.x, d.centro.y), d.centro.y)
 	var p := d._avion.global_position

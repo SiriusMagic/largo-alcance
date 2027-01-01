@@ -3109,7 +3109,7 @@ func quince() -> void:
 	revisar(nuevo.piezas().is_empty() and nuevo.balas == 5 and nuevo.kilos() < suyo.kilos() - 2.0, "un rifle comprado viene sin piezas y con su cargador (%.2f kg)" % nuevo.kilos())
 	revisar(Armeria.se_oye(nuevo) > 1.4 and absf(Armeria.se_oye(suyo) - 1.0) < 0.01, "sin supresor se oye más lejos: %.2f y %.2f" % [Armeria.se_oye(nuevo), Armeria.se_oye(suyo)])
 	revisar(not Armeria.admite(&"rifle_50", &"boca") and Armeria.admite(&"rifle_308", &"boca"), "el .50 no admite supresor")
-	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 160000, "los encargos pagan de $8 000 a $18 000, y los grandes, $50 000 y $160 000")
+	revisar(Operaciones.LISTA.keys().all(func(k: StringName) -> bool: return k in [&"practica", &"caceria", &"protector", &"territorio"] or (Operaciones.LISTA[k].pago >= 8000 and Operaciones.LISTA[k].pago <= 18000)) and Operaciones.LISTA[&"caceria"].pago == 50000 and Operaciones.LISTA[&"protector"].pago == 160000 and Operaciones.LISTA[&"territorio"].pago == 5000, "los encargos pagan de $8 000 a $18 000, los grandes, $50 000 y $160 000, y el territorio, $5 000 por puesto")
 	# Armar un rifle en la armería
 	c = Campana.new()
 	c.presupuesto = 20000
