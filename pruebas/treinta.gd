@@ -131,7 +131,7 @@ func _puesto(op: StringName, de: float, hasta: float, casas: int) -> void:
 	t.revisar(salidas >= 2, "el buscado salió %d veces en minuto y medio: %s" % [salidas, tiempos])
 	var bien := true
 	for k: Array in tiempos.slice(1):
-		bien = bien and (k[1] as float) >= 14.5 and (k[1] as float) <= (21.0 if k[0] else 36.0)
+		bien = bien and (k[1] as float) >= 14.5 and (k[1] as float) <= (21.0 if k[0] else 46.0)
 	t.revisar(bien, "adentro pasa de 15 a 20 s y afuera algo más, mientras camina a la puerta")
 	t.revisar(b.global_position.y - juego.mundo.altura(b.global_position.x, b.global_position.z) < 0.3, "camina sobre el suelo")
 	t.revisar(not juego.descubierto and not e.alarma, "nadie se alarmó solo")

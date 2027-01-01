@@ -7,9 +7,10 @@ extends Node3D
 
 const DESPIERTA := 420.0                  ## metros
 const DUERME := 480.0                     ## algo más, para que no parpadee en el borde
-const POR_LA_MIRA := 1600.0
+const POR_LA_MIRA := 2000.0
 const TRAS := 11.0                        ## segundos fuera de vista antes de dormir
 const TOPE: Array[int] = [22, 26, 32, 40] ## despiertos a la vez, según la calidad
+const DE_MAS := 6                         ## y estos más, solo para los que tienes en la mira: dormido, la bala lo atraviesa
 const POR_CUADRO := 2                     ## cuántos despiertan en un mismo cuadro
 const ANDA := 1.35
 const TURNOS := 24                        ## en cuántos cuadros da la vuelta a la lista
@@ -143,7 +144,9 @@ func _urge(f: Ficha, yo: Vector3, con_lente: bool) -> float:
 	if todos_despiertos:
 		return d
 	if con_lente and _en_el_lente(f.p):
-		return -2000.0 + d
+		# Por el lente, primero el que esté más cerca de la cruz, no de ti
+		var juego := patrullas.principal
+		return -2000.0 + (d if juego.por_el_dron() else 1200.0 * juego.jugador.direccion().angle_to(f.p + Vector3(0, 1.0, 0) - juego.jugador.ojos()) / maxf(_campo * 1.15, 0.03))
 	if f.oyo != Vector3.INF:
 		return -500.0 + d
 	return d if d < DESPIERTA else INF
@@ -168,17 +171,19 @@ func _despertar_a_quien_toque(yo: Vector3, con_lente: bool) -> void:
 		return
 	piden.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for par: Array in piden.slice(0, 40 if todos_despiertos else POR_CUADRO):
-		if despiertos() >= tope() and not _hacer_sitio(par[0], yo):
+		if despiertos() >= tope() and not _hacer_sitio(par[0], yo) and ((par[0] as float) > -500.0 or despiertos() >= tope() + DE_MAS):
 			return
 		despertar(par[1])
 
 
 ## Cuando ya no caben más, duerme al que menos falta hace: el más lejano que esté tranquilo y no estés mirando.
+## Si el que pide está en tu mira también vale uno inquieto que quedó muy lejos y no te ve: al despertar sigue como estaba. Sin esto, con
+## muchos alarmados en otra parte, el que apuntabas seguía siendo una ficha y la bala lo atravesaba.
 func _hacer_sitio(urge: float, yo: Vector3) -> bool:
 	var peor: Ficha = null
 	var lejos := maxf(urge + 40.0, 60.0)
 	for f in fichas:
-		if f.despierto and _puede_dormir(f) and _t - f.visto > 1.0:
+		if f.despierto and _t - f.visto > 1.0 and (_puede_dormir(f) or (urge < -500.0 and _estorba(f, yo))):
 			var d := f.guardia.position.distance_to(yo)
 			if d > lejos:
 				lejos = d
@@ -187,6 +192,11 @@ func _hacer_sitio(urge: float, yo: Vector3) -> bool:
 		return false
 	dormir(peor)
 	return true
+
+
+func _estorba(f: Ficha, yo: Vector3) -> bool:
+	var g := f.guardia
+	return g.en_pie and g.position.distance_to(yo) > 700.0 and not g.te_ve and not g.sujeto and g.a_bordo == null and patrullas.principal.arrastre.quien != g
 
 
 func _puede_dormir(f: Ficha) -> bool:

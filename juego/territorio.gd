@@ -19,7 +19,7 @@ var perdidos: Array[StringName] = []
 var elegido := &""                        ## el puesto que elegiste; vacío, el más cercano
 var _cuantos := {}                        ## puesto -> los que había
 var _reloj_ := 0.0
-var _dicho := {}
+var _dicho := {}                          ## muros de tiro largo que ya se anunciaron
 
 
 func _init() -> void:
@@ -146,8 +146,17 @@ func guia() -> String:
 	var s := _va_a()
 	var d := juego.falta_al_objetivo()
 	if d > (Abierto.sitio(s)[3] as float) + 60.0:
-		return "%s: a %s m, al %s" % [_nombre(s), Hud.miles(roundi(d)), Escuadra.rumbo_de(Vector3(Abierto.destino.x, 0, Abierto.destino.y) - juego.jugador.global_position)]
+		var va := Vector3(Abierto.destino.x, 0, Abierto.destino.y) - juego.jugador.global_position
+		return "%s: a %s m, al %s, %s" % [_nombre(s), Hud.miles(roundi(d)), Escuadra.rumbo_de(va), de_que_lado(va)]
 	return "%s: quedan %d" % [_nombre(s), quedan(s)]
+
+
+## Lo mismo, según hacia dónde miras: así no se confunde con lo que tienes delante.
+func de_que_lado(va: Vector3) -> String:
+	var giro := angle_difference(juego.jugador.guinada + juego.jugador.mirada.x, atan2(-va.x, -va.z))
+	if absf(giro) < 0.45:
+		return "de frente"
+	return "a tu espalda" if absf(giro) > 2.4 else ("a tu izquierda" if giro > 0.0 else "a tu derecha")
 
 
 ## Dónde cae un punto del territorio dentro de ese cuadro.
@@ -214,6 +223,18 @@ func avanzar(delta: float) -> void:
 		_limpiar(s, n)
 	_mirar_contrato()
 	_elegir_destino()
+	_en_un_muro_largo()
+
+
+## Al llegar a un muro de tiro largo se dice qué se ve desde ahí y a cuánto.
+func _en_un_muro_largo() -> void:
+	var yo := Vector2(juego.jugador.position.x, juego.jugador.position.z)
+	for s: Array in Abierto.SITIOS:
+		var r := Abierto.tiro_largo(s[0])
+		if r.is_empty() or _dicho.has(s[0]) or yo.distance_to(r[0]) > 9.0:
+			continue
+		_dicho[s[0]] = true
+		juego.hud.avisar("Tiro largo: %s, a %s m por el boquete" % [s[1], Hud.miles(roundi(r[1]))], Hud.LETRA, 6.0)
 
 
 func _limpiar(s: StringName, quedaban: int) -> void:

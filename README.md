@@ -38,6 +38,18 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.36.0
+
+Que las distancias se vean como son, y tiros de verdad lejanos.
+
+- **Aire limpio** (`Clima.AIRE_LIMPIO`): con buen tiempo la niebla del valle dejaba ver 8 km, como una neblina, y un poblado a 700 m parecía estar a dos kilómetros. Ahora son 24 km nublado y 32 despejado: a 750 m tapa el 11 %, antes el 30. La lluvia, la tormenta, la niebla, la arena, la selva y la nieve tapan lo de siempre, y los enemigos te ven desde tan lejos como antes.
+- **Campo de visión** de 55 grados en vez de 64: lo lejano se ve un 20 % más grande. Quien tenía otro número lo conserva, y el arma ocupa en la pantalla lo mismo que antes.
+- **Tiros largos** (`Abierto.tiro_largo`): siete muros nuevos en el territorio abierto, de 1 400 a 1 760 m de su puesto y con la vista despejada. Los busca `herramientas/buscar_lejos.gd`. En los mapas llevan un marco, y en la tableta cada puesto dice desde dónde. La caída mayor sale sola de la distancia: `juego/balistica.gd` no cambió.
+- **El aire en la mira** (`juego/vidrio.gdshader`): de 650 m a 2 km la imagen pierde contraste y filo, también a 20×; ondula apenas con nubes y más con sol; y en la orilla del vidrio los colores se separan un poco. De cerca queda limpia y la retícula siempre es nítida. En BAJA lo hace la bruma sola.
+- **Telémetro**: donde decía «- - - -» ahora dice TOCA MEDIR, CIELO o MÁS DE 500 m. La brújula escribe los metros junto al rombo y la guía añade de qué lado queda.
+- **Casas de un piso** de 3,3 a 3,8 m: las había de 6 m con puertas de 2,10.
+- **Enemigos en la mira**: despierta primero el que está junto a la cruz. Con muchos alarmados en otra parte, el que apuntabas podía seguir dormido y la bala lo atravesaba.
+
 ## Lo que llegó en la 0.35.0
 
 - **Vivacs** (`juego/vivac.gd`): seis en el territorio, en rincones llanos a más de 170 m de cualquier puesto o ronda. Ahí esperas al amanecer, al mediodía, al atardecer, a la noche o a otro tiempo; te curas con tu escuadra en una hora; guardas, y caminas a otro vivac con la pantalla en negro. Solo se puede sin nadie a 130 m ni nadie alerta a 320.
@@ -261,7 +273,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/mando.gd`, `juego/opacidad.gdshader` | Dónde va cada botón, su tamaño y su opacidad |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
 | `juego/reticula.gd` | El dibujo de cada mira |
-| `juego/vidrio.gdshader` | El aire caliente que tiembla dentro de la mira |
+| `juego/vidrio.gdshader` | El aire dentro de la mira: ondeo, contraste y filo según la distancia, y la orilla del vidrio |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |
 | `juego/vainas.gd` | Los casquillos que caen |
 | `herramientas/hacer_voces.py` | Graba las voces de reserva en `sonidos/voces` |

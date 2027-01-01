@@ -254,6 +254,24 @@ func libre(x: float, z: float, tam: float) -> bool:
 	return not Abierto.tapa_una_ruina(p, tam)
 
 
+## Si la copa de un árbol se cruza entre un muro de tiro largo y su puesto. La vista se abre hasta medio puesto de ancho.
+func _corta_un_tiro_largo(x: float, z: float, cima: float) -> bool:
+	for r: Array in Abierto.RUINAS:
+		var a: Vector2 = r[0]
+		var b: Vector2 = r[1]
+		var largo_ := a.distance_to(b)
+		if largo_ < Abierto.LARGO:
+			continue
+		var va := (b - a) / largo_
+		var d := Vector2(x, z) - a
+		var f := d.dot(va) / largo_
+		if f <= 0.0 or f >= 1.0 or absf(d.dot(va.orthogonal())) > lerpf(4.0, 26.0, f):
+			continue
+		if cima > lerpf(relieve.altura(a.x, a.y) + 1.4, relieve.altura(b.x, b.y) + 0.2, f):
+			return true
+	return false
+
+
 func _sector(i: int, j: int, cuenta: Dictionary) -> SectorDatos:
 	var s := SectorDatos.new()
 	var esquina := Vector2(i, j) * Abierto.SECTOR - Vector2.ONE * Abierto.MEDIO
@@ -274,6 +292,8 @@ func _sector(i: int, j: int, cuenta: Dictionary) -> SectorDatos:
 	var arbol := func(cual: StringName, foto: int, x: float, z: float, alto: float) -> void:
 		var y := relieve.altura(x, z)
 		var t := Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * azar.randf_range(0.85, 1.15), alto, alto * azar.randf_range(0.85, 1.15))), Vector3(x, y - 0.12, z))
+		if _corta_un_tiro_largo(x, z, y + alto * 1.15):
+			return
 		anota.call(cual, t)
 		arboles.append([foto, t])
 		sombras.append(_sombra(x, z, alto * (0.24 if cual == &"cedro" else 0.38), alto * 0.30))

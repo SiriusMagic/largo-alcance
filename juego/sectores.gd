@@ -6,7 +6,7 @@ extends Node3D
 
 const CERCA := 210.0                      ## metros al borde del sector desde los que se carga
 const SUELTA := 340.0                     ## y desde los que se quita
-const MIRA := 1500.0                      ## hasta dónde pide sectores la mira
+const MIRA := 2000.0                      ## hasta dónde pide sectores la mira
 const AGUANTA := 9.0                      ## segundos que se queda uno que ya no miras
 const CABEN := 18                         ## cuántos hay a la vez, como mucho: si sobran, sale el que menos falta hace
 const A_LA_VEZ := 2                       ## cuántos se leen a la vez

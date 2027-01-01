@@ -28,6 +28,7 @@ const AGARRES := {
 const BOCAS := {&"carabina": -0.485, &"fusil_viejo": -0.485, &"fusil_762": -0.585, &"subfusil": -0.24, &"escopeta": -0.58, &"escopeta_auto": -0.58, &"pistola_sil": -0.27,
 	&"fusil_bullpup": -0.40, &"carabina_corta": -0.345, &"carabina_palanca": -0.52, &"subfusil_45": -0.26, &"subfusil_compacto": -0.17, &"ametralladora": -0.56, &"ametralladora_762": -0.62,
 	&"escopeta_doble": -0.44, &"pistola_chica": -0.090, &"revolver": -0.150}
+const LARGO_A_LA_VISTA := 0.62        ## metros del ojo al medio del arma
 const CADERA := Vector3(0.150, -0.185, -0.58)
 const CADERA_RIFLE := Vector3(0.165, -0.225, -0.66)
 const CADERA_PISTOLA := Vector3(0.115, -0.150, -0.46)
@@ -420,6 +421,9 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 		# En el pecho, el arma queda más cerca y más alta: se la ve grande, desde abajo
 		lugar += Vector3(-0.055, 0.055, 0.19) * (1.0 - apunta)
 		suelto = maxf(0.0, 1.0 - 2.0 * apunta)
+	if not libre:
+		# Con menos campo de visión todo se agranda: el arma se aleja lo justo para medir en la pantalla lo mismo que con 64 grados
+		lugar.z -= LARGO_A_LA_VISTA * maxf(0.0, tan(deg_to_rad(32.0)) / tan(deg_to_rad(Jugador.campo_primera() * 0.5)) - 1.0) * (1.0 - apunta)
 	lugar += Vector3(cos(_fase) * 0.011 * _anda, -absf(sin(_fase)) * 0.013 * _anda + sin(_respira * 1.7) * 0.0022, 0) * suelto
 	lugar += Vector3(-_demora.x * 0.55, _demora.y * 0.55, 0) * suelto
 	lugar += Vector3(0.0, 0.010 * apunta - 0.004, 0.055) * _patada * (0.35 if por_la_mira else 1.0)

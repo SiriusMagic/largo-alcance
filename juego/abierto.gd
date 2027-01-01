@@ -41,7 +41,12 @@ const RUINAS: Array = [
 	[Vector2(949, 182), Vector2(640, 420), &"cuarto", Ruina.ALTA], [Vector2(-442, 490), Vector2(-590, -60), &"cuarto", Ruina.BAJA], [Vector2(890, -930), Vector2(890, -270), &"cuarto", Ruina.ALTA],
 	[Vector2(-190, 10), Vector2(-190, -650), &"cuarto", Ruina.ALTA], [Vector2(-119, -239), Vector2(400, -540), &"cuarto", Ruina.ALTA], [Vector2(-397, 571), Vector2(-890, 440), &"torre", Ruina.ALTA],
 	[Vector2(-1085, 102), Vector2(-890, 440), &"cuarto", Ruina.BAJA], [Vector2(988, -641), Vector2(670, -960), &"cuarto", Ruina.ALTA], [Vector2(40, -960), Vector2(670, -960), &"doble", Ruina.ALTA],
-	[Vector2(-424, -1012), Vector2(-840, -840), &"cuarto", Ruina.ALTA]]
+	[Vector2(-424, -1012), Vector2(-840, -840), &"cuarto", Ruina.ALTA],
+	# Los de tiro largo, de 1.400 a 1.760 m: los encuentra herramientas/buscar_lejos.gd. A la antena, los huertos y el campamento los tapan los cerros
+	[Vector2(1032, -1164), Vector2(150, 50), &"cuarto", Ruina.ALTA], [Vector2(-259, 1092), Vector2(400, -540), &"cuarto", Ruina.ALTA], [Vector2(974, 327), Vector2(-190, -650), &"cuarto", Ruina.ALTA],
+	[Vector2(974, -591), Vector2(-260, 520), &"cuarto", Ruina.ALTA], [Vector2(328, -1047), Vector2(640, 420), &"cuarto", Ruina.ALTA], [Vector2(-153, 173), Vector2(670, -960), &"cuarto", Ruina.ALTA],
+	[Vector2(1137, 1128), Vector2(890, -270), &"cuarto", Ruina.ALTA]]
+const LARGO := 1300.0                     ## metros al puesto desde los que un muro es de tiro largo
 ## Casas en las que se entra: [puesto o sitio, corrido, giro, muebles, con gas]
 const CASAS: Array = [
 	[&"refugio", Vector2(0, 0), 0.4, [&"cajones", &"cama", &"despensa"], true],
@@ -56,11 +61,11 @@ const CASAS: Array = [
 	[&"huertos", Vector2(30, -38), 0.3, [&"despensa", &"cama", &"cajones"], true],
 	[&"caserio", Vector2(-24, 18), 0.6, [&"cajones", &"armario", &"cama"], true],
 	[&"caserio", Vector2(26, -14), -0.8, [&"despensa", &"cama", &"cajon_municion"], false]]
-## Casas macizas, de paisaje: [puesto, corrido, medida, giro]
+## Casas macizas, de paisaje: [puesto, corrido, medida, giro]. De un piso: con puertas de 2,10 m, el techo va entre 3,3 y 3,8
 const MACIZAS: Array = [
-	[&"aldea", Vector2(-8, -34), Vector3(11, 4.2, 9), 0.1], [&"aldea", Vector2(-52, -8), Vector3(9, 5.6, 8), -0.3], [&"aldea", Vector2(12, 74), Vector3(10, 3.8, 9), 0.4], [&"aldea", Vector2(72, 14), Vector3(12, 6.0, 9), 0.2],
-	[&"aldea", Vector2(-34, 68), Vector3(8, 3.6, 8), -0.2], [&"aldea", Vector2(-76, 28), Vector3(9, 4.0, 10), 0.3], [&"aldea", Vector2(22, -68), Vector3(10, 4.6, 8), -0.5], [&"aldea", Vector2(-40, -58), Vector3(9, 3.6, 9), 0.6],
-	[&"huertos", Vector2(-22, -44), Vector3(9, 3.8, 8), 0.2], [&"caserio", Vector2(-6, -36), Vector3(10, 4.4, 8), 0.1], [&"caserio", Vector2(8, 40), Vector3(9, 3.8, 9), -0.3], [&"caserio", Vector2(44, 16), Vector3(8, 5.2, 8), 0.5]]
+	[&"aldea", Vector2(-8, -34), Vector3(11, 3.4, 9), 0.1], [&"aldea", Vector2(-52, -8), Vector3(9, 3.7, 8), -0.3], [&"aldea", Vector2(12, 74), Vector3(10, 3.3, 9), 0.4], [&"aldea", Vector2(72, 14), Vector3(12, 3.8, 9), 0.2],
+	[&"aldea", Vector2(-34, 68), Vector3(8, 3.3, 8), -0.2], [&"aldea", Vector2(-76, 28), Vector3(9, 3.4, 10), 0.3], [&"aldea", Vector2(22, -68), Vector3(10, 3.5, 8), -0.5], [&"aldea", Vector2(-40, -58), Vector3(9, 3.3, 9), 0.6],
+	[&"huertos", Vector2(-22, -44), Vector3(9, 3.3, 8), 0.2], [&"caserio", Vector2(-6, -36), Vector3(10, 3.5, 8), 0.1], [&"caserio", Vector2(8, 40), Vector3(9, 3.3, 9), -0.3], [&"caserio", Vector2(44, 16), Vector3(8, 3.6, 8), 0.5]]
 const POZOS: Array[Vector2] = [Vector2(158, 6), Vector2(-8, 786), Vector2(-884, 398), Vector2(676, -948)]
 const CHARCAS: Array[float] = [980.0, 560.0, -200.0, -820.0]      ## en lo más bajo del cauce, por su z
 ## Camionetas tiradas junto al camino: [sitio, giro]
@@ -129,9 +134,18 @@ static func tapa_una_ruina(p: Vector2, tam: float) -> bool:
 		if d.length() < 7.0 + tam:
 			return true
 		var sale := d.dot(va)
-		if sale > 0.0 and sale < 140.0 and absf(d.dot(va.orthogonal())) < 2.5 + tam + sale * 0.05:
+		if sale > 0.0 and sale < (320.0 if c.distance_to(r[1]) > LARGO else 140.0) and absf(d.dot(va.orthogonal())) < 2.5 + tam + sale * 0.05:
 			return true
 	return false
+
+
+## Los muros desde donde se tira largo a ese puesto: [sitio, metros].
+static func tiro_largo(a: StringName) -> Array:
+	for r: Array in RUINAS:
+		var d := (r[0] as Vector2).distance_to(r[1])
+		if d > LARGO and r[1] == donde(a):
+			return [r[0], d]
+	return []
 
 
 # --- Armarlo ------------------------------------------------------------------------------------------

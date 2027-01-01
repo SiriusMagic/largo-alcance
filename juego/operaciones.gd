@@ -74,7 +74,7 @@ const LUGARES := {
 	&"caceria": [32.35, 68.55, "600 – 1000 m", "Pastores cerca del campamento. Después, a correr."],
 	&"buscado": [34.62, 65.05, "370 – 600 m", "Sin gorra, barba larga canosa, chaqueta oscura abierta y un escolta."],
 	&"duelo": [34.95, 62.95, "1 500 – 2 300 m", "Destello, polvo, golpe y estampido. No tires dos veces desde el mismo muro."],
-	&"territorio": [32.95, 66.40, "300 – 1500 m", "Mucho terreno: lleva agua, comida y munición de sobra."],
+	&"territorio": [32.95, 66.40, "300 – 1750 m", "Mucho terreno: lleva agua, comida y munición de sobra."],
 	&"finca": [-9.40, -64.30, "540 – 620 m", "Sin sombrero, perilla canosa, camisa oscura abierta, radio y dos escoltas."],
 	&"orilla": [-3.45, -58.90, "40 – 80 m", "Mira térmica y silenciador. Pégate a la otra orilla: la luz del muelle llega al agua."],
 	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],

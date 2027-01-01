@@ -201,7 +201,11 @@ func vidrio() -> void:
 	_con_mira(&"mira_636")
 	j.aumento = 4
 	await t.cuadros(3)
+	v.lejos = 100.0
+	var de_cerca := v.calor()
+	v.lejos = 1500.0
 	var mucho := v.calor()
+	t.revisar(de_cerca == 0.0, "a 100 m no tiembla nada")
 	t.revisar(poco == 0.0 and mucho > 0.6 and v._aire.visible, "el calor se ve en 36× (%.2f) y no en 1×" % mucho)
 	juego.clima.grados = 8
 	t.revisar(v.calor() < mucho * 0.4, "con frío tiembla menos")

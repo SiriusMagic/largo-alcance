@@ -115,6 +115,9 @@ func _nombrar_casas(de: Vector3) -> void:
 func _poblar(p: Patrullas) -> void:
 	var orden := range(puertas.size())
 	_mezclar(orden)
+	# Primero las que tienen otra cerca: de una casa sola a la siguiente se tarda un minuto
+	var juntas := orden.filter(func(i: int) -> bool: return _dos_casas(i).size() > 1 and (_dos_casas(i)[1].p as Vector2).distance_to(puertas[i].p) < 34.0)
+	orden = juntas + orden.filter(func(i: int) -> bool: return not i in juntas)
 	var parecidos: Array = GenteDelLugar.PARECIDOS[mapa].duplicate()
 	if _azar.randf() < 0.5:
 		parecidos.resize(2)              # los dos primeros salen siempre

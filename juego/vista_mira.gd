@@ -42,6 +42,9 @@ var _sobra := SOBRA
 var _cuadro := 0
 var _hay := false
 var _iba := Vector2.ZERO
+var lejos := 0.0                ## metros de aire hasta lo que hay en la cruz; cambia con suavidad
+var _hasta := 0.0
+var _mide := 0.0
 
 
 func _ready() -> void:
@@ -248,6 +251,7 @@ func _process(delta: float) -> void:
 	if casco:
 		var f: Color = juego.fuente_nocturna().dato("fosforo")
 		m.set_shader_parameter("fosforo", Vector3(f.r, f.g, f.b))
+	_medir_el_aire(delta)
 	_ver_aire(c, r)
 	_ver_lente(c, r)
 
@@ -265,20 +269,41 @@ func luz_del_vidrio() -> float:
 	return lerpf(1.0, queda, pow(juego.jugador.parte_del_zoom(), 1.3))
 
 
-## El aire que tiembla: de día, con sol y desde unos 6 aumentos. En la nieve, de noche, con lluvia o por un visor electrónico, no.
+## El aire que tiembla: de día y desde unos 4 aumentos, mucho con sol y apenas nublado. Hace falta aire de por medio: a 200 m no se nota.
+## En la nieve, de noche, con lluvia o por un visor electrónico, no.
 func calor() -> float:
 	if juego.nocturna or juego.mundo.nevado or juego.campana.es_noche() or Ajustes.nivel() == 0:
 		return 0.0
 	var c := juego.clima
-	var sol := clampf((c.luz() - 0.55) / 0.45, 0.0, 1.0) * (1.0 - minf(1.0, c.agua())) * (1.0 - c.arena())
+	var seco := (1.0 - minf(1.0, c.agua())) * (1.0 - c.arena())
+	var sol := maxf(clampf((c.luz() - 0.55) / 0.45, 0.0, 1.0), 0.24 * smoothstep(0.30, 0.55, c.luz())) * seco
 	var hora := fposmod(juego.campana.hora(), 24.0)
 	sol *= smoothstep(7.0, 10.5, hora) * (1.0 - smoothstep(16.0, 18.5, hora))
-	return sol * smoothstep(8.0, 32.0, float(c.grados) + 4.0) * smoothstep(4.0, 30.0, juego.jugador.zoom())
+	return sol * smoothstep(8.0, 32.0, float(c.grados) + 4.0) * smoothstep(4.0, 30.0, juego.jugador.zoom()) * smoothstep(150.0, 1200.0, lejos)
+
+
+## Cuánto aire hay de más, de 0 a 1: nada hasta los 650 m y todo a los dos kilómetros.
+func de_lejos() -> float:
+	return smoothstep(650.0, 2000.0, lejos)
+
+
+## Cinco veces por segundo, a cuánto está lo que apuntas.
+func _medir_el_aire(delta: float) -> void:
+	_mide -= delta
+	if _mide <= 0.0:
+		_mide = 0.2
+		var desde := juego.jugador.ojos()
+		var eco := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + juego.jugador.direccion() * 2500.0, 1))
+		_hasta = 2500.0 if eco.is_empty() else desde.distance_to(eco.position)
+	lejos = lerpf(lejos, _hasta, 1.0 - exp(-5.0 * delta))
 
 
 func _ver_aire(c: Vector2, r: float) -> void:
+	var zoom := juego.jugador.zoom()
 	var hay := calor()
-	_aire.visible = hay > 0.02
+	var aire := de_lejos()
+	# El visor electrónico dibuja su propia imagen, y en BAJA no se copia la pantalla: ahí lo de lejos lo apaga solo la bruma
+	_aire.visible = Ajustes.nivel() > 0 and not juego.nocturna and (hay > 0.02 or aire > 0.02 or zoom >= 8.0)
 	if not _aire.visible:
 		return
 	_aire.size = Vector2.ONE * r * 2.0
@@ -291,6 +316,11 @@ func _ver_aire(c: Vector2, r: float) -> void:
 	m.set_shader_parameter("instante", fposmod(juego.clima.tiempo, 600.0))
 	m.set_shader_parameter("alto", size.y)
 	m.set_shader_parameter("radio", r)
+	m.set_shader_parameter("velo", 0.20 * aire)
+	m.set_shader_parameter("suave", 1.25 * aire * smoothstep(5.0, 20.0, zoom))
+	m.set_shader_parameter("borde", smoothstep(4.0, 24.0, zoom))
+	var tono := juego.jugador.ambiente_mira().fog_light_color
+	m.set_shader_parameter("aire", Vector3(tono.r, tono.g, tono.b))
 
 
 ## El arma y las manos, en su propia capa y siempre al día, con el fondo transparente.
