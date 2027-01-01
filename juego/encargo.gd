@@ -33,6 +33,7 @@ static func de(j: Principal) -> Encargo:
 		&"identificar": return Identificar.new()
 		&"duelo": return Duelo.new()
 		&"orilla": return Orilla.new()
+		&"territorio": return Territorio.new()
 	return null
 
 
@@ -71,6 +72,11 @@ func desplegar(_p: Patrullas) -> void:
 
 func avance() -> Array:
 	return [0, 1, ""]
+
+
+## Ya puedes irte cobrando, aunque quede por hacer.
+func basta() -> bool:
+	return false
 
 
 func guia() -> String:

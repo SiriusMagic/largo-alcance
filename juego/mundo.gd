@@ -25,6 +25,7 @@ var mapa := &"valle"
 var nevado := false                   ## el mapa de nieve: el suelo enfría, quedan huellas y se ve el aliento
 var selva: Selva                      ## arma el otro mapa; nada en el valle
 var nieve: Nieve                      ## y este, el nevado
+var abierto: Abierto                  ## y este, el territorio que se carga por sectores
 var fuegos: Array[Vector3] = []       ## fogatas donde se entra en calor
 var huellas: Huellas                  ## las que quedan en la nieve
 var casas: Array[Casa] = []           ## en las que se entra
@@ -55,6 +56,11 @@ func construir(mirador: Vector3, blancos: Array[Vector3]) -> void:
 		add_child(_cuerpo)
 		selva = Selva.new()
 		selva.construir(self)
+		return
+	if Abierto.puesto:
+		add_child(_cuerpo)
+		abierto = Abierto.new()
+		abierto.construir(self)
 		return
 	for b in blancos:
 		_lineas.append(PackedVector2Array([Vector2(mirador.x, mirador.z), Vector2(b.x, b.z)]))
@@ -485,6 +491,8 @@ func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
 		return selva.crece_pasto(x, z, ruido, suerte)
 	if nieve != null:
 		return nieve.crece_pasto(x, z, ruido, suerte)
+	if abierto != null:
+		return abierto.crece_pasto(x, z, ruido, suerte)
 	# Tupido cerca del cauce y a manchas en lo demás. Nada en el agua, el camino ni la roca
 	var cauce := absf(x - camino(z))
 	if cauce < 5.0 or (z < 1035.0 and absf(x - pista(z)) < 3.0):
@@ -956,6 +964,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
 	var de_selva := de in [&"selva", &"finca", &"ribera"]
 	var limpios := Selva.claros(de)
 	var de_nieve := de == &"nieve"
+	var abierto := de == &"abierto"
 	var ancho := 384
 	var paso := TerrenoDatos.MITAD * 2.0 / ancho
 	var alto := int(TerrenoDatos.LARGO * TerrenoDatos.CELDA / paso)
@@ -963,7 +972,7 @@ static func imagen_mapa(relieve: TerrenoDatos, de := &"valle") -> Image:
 	bytes.resize(ancho * alto * 3)
 	for iy in alto:
 		var z := (iy + 0.5) * paso - TerrenoDatos.MITAD
-		var cauce := Selva.rio(z) if de_selva else (Nieve.senda(z) if de_nieve else camino(z))
+		var cauce := Selva.rio(z) if de_selva else (Nieve.senda(z) if de_nieve else (Abierto.cauce(z) if abierto else camino(z)))
 		for ix in ancho:
 			var x := (ix + 0.5) * paso - TerrenoDatos.MITAD
 			var h := relieve.altura(x, z)
@@ -1164,6 +1173,8 @@ func ver_detalle_lejano(si: bool) -> void:
 		if es_hierba:
 			var multi := (nodo as MultiMeshInstance3D).multimesh
 			multi.visible_instance_count = -1 if pocas >= 1.0 else ceili(multi.instance_count * pocas)
+	if abierto != null and abierto.sectores != null:
+		abierto.sectores.ver(si)
 
 
 var _del_aire := false

@@ -2403,7 +2403,7 @@ func _brujula() -> void:
 	_texto(RUMBOS.get(roundi(ahora) % 360, "%03d" % (roundi(ahora) % 360)), c + Vector2(0, 3), 30, LETRA, true)
 	if objetivo >= 0.0:
 		# Rombo naranja: el punto de tiro mientras caminas; después, el objetivo
-		var a: Vector2 = Operaciones.PUNTO_DE_TIRO if objetivo > 2060.0 else Operaciones.JEFE
+		var a: Vector2 = Abierto.destino if Abierto.puesto else (Operaciones.PUNTO_DE_TIRO if objetivo > 2060.0 else Operaciones.JEFE)
 		var d := a - Vector2(jugador.position.x, jugador.position.z)
 		var x := clampf(rad_to_deg(angle_difference(deg_to_rad(ahora), atan2(d.x, -d.y))) * por_grado, -medio, medio)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(x, 20), c + Vector2(x + 9, 30), c + Vector2(x, 40), c + Vector2(x - 9, 30)]), NARANJA)

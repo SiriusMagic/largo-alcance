@@ -1120,7 +1120,7 @@ func _informe_tactico(caja: Rect2) -> void:
 	var pide: float = Dificultad.de("paga") if d.guardias else 1.0
 	var filas: Array = [["Misión", d.nombre], ["Tipo", d.tipo], ["Hora", "%02d:%02d · %s" % [minuto / 60, minuto % 60, Operaciones.momento(minuto)]],
 		["Clima", "%s · Viento %s m/s" % [NOMBRE_CIELO[Operaciones.cielo(id, _c)], decimal(Operaciones.sopla(id, _c))]], ["Temperatura", "%d °C" % Operaciones.grados(id, _c)],
-		["Distancia", Operaciones.LUGARES[id][2]], ["Enemigos", Operaciones.gente(id)], ["Pago", "%s USD%s" % [dolares(roundi(d.pago * pide)), " por placa" if d.por_uno else ""]]]
+		["Distancia", Operaciones.LUGARES[id][2]], ["Enemigos", Operaciones.gente(id)], ["Pago", "%s USD%s" % [dolares(roundi(d.pago * pide)), " por %s" % d.get("por", "placa") if d.por_uno else ""]]]
 	var x := caja.position.x + 26
 	var fin := caja.end.x - 26
 	var pie := caja.end.y - 26 - 128
@@ -1182,7 +1182,7 @@ func _terreno_de_mision() -> void:
 	var x := mapa.end.x + 30
 	var ancho := marco.end.x - 36 - x
 	var y := 10.0 + parrafo(d.texto, Vector2(x, marco.position.y + 122), ancho, 27, LETRA, 1.32)
-	for f: Array in [["Enemigos", Operaciones.gente(_c.operacion)], ["Paga", "%s USD%s" % [dolares(roundi(d.pago * (Dificultad.de("paga") if d.guardias else 1.0))), " por placa" if d.por_uno else ""]]]:
+	for f: Array in [["Enemigos", Operaciones.gente(_c.operacion)], ["Paga", "%s USD%s" % [dolares(roundi(d.pago * (Dificultad.de("paga") if d.guardias else 1.0))), " por %s" % d.get("por", "placa") if d.por_uno else ""]]]:
 		_texto_en(f[0], Vector2(x, y + 14), 26, APAGADO)
 		_texto_en(f[1], Vector2(x + 150, y + 14), 27, LETRA)
 		y += 44
@@ -1359,13 +1359,31 @@ func _misiones() -> void:
 
 var _otros_mapas := {}                ## el de la selva y el nevado: se dibujan la primera vez que se miran
 
+func _mapa_del_territorio(caja: Rect2, dibujo: Texture2D) -> void:
+	draw_rect(caja, Color(0.055, 0.066, 0.076, 1))
+	var lado := minf(caja.size.x, caja.size.y)
+	var marco := Rect2(caja.get_center() - Vector2.ONE * lado * 0.5, Vector2.ONE * lado)
+	PantallaMochila.pintar_territorio(self, dibujo, marco)
+	for s: Array in Abierto.SITIOS:
+		var p := Territorio.en_el_mapa(marco, s[2])
+		draw_circle(p, 9, NEGRO)
+		draw_circle(p, 7, LED)
+	var baja := Territorio.en_el_mapa(marco, Abierto.CLAROS[0])
+	draw_circle(baja, 7, LETRA)
+	_texto_en("Bajas aquí", baja + Vector2(15, 0), 23, LETRA, true)
+	_texto("N", Vector2(marco.get_center().x, marco.position.y + 22), 28, LETRA, true)
+
+
 func _mapa_mision(caja: Rect2) -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
 	var cual := Operaciones.terreno(_c.operacion)
 	var selva := cual != &"valle"
 	if selva and not _otros_mapas.has(cual):
-		_otros_mapas[cual] = Mundo.hacer_mapa(Nieve.datos() if cual == &"nieve" else Selva.datos(cual), cual)
+		_otros_mapas[cual] = Mundo.hacer_mapa(Abierto.datos().terreno if cual == &"abierto" else (Nieve.datos() if cual == &"nieve" else Selva.datos(cual)), cual)
+	if cual == &"abierto":
+		_mapa_del_territorio(caja, _otros_mapas[cual])
+		return
 	var dibujo: Texture2D = _otros_mapas[cual] if selva else _mapa
 	# Solo el centro del valle, donde pasa todo
 	var noche: bool = _c.operacion in [&"infiltrar", &"caceria"]

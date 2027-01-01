@@ -1830,6 +1830,9 @@ func _dibujar_mapa() -> void:
 	if _mapa == null:
 		_mapa = _hacer_mapa()
 	var lado := size.y - 120.0
+	if juego.mundo.abierto != null:
+		_dibujar_territorio()
+		return
 	var selva := juego.mundo.selva != null
 	# De noche se llega desde el sur: ahí se ve el valle entero
 	var todo := juego.campana.operacion == &"infiltrar"
@@ -1918,5 +1921,73 @@ func _dibujar_mapa() -> void:
 	_texto_en("Cada cuadro: %d m" % cuadro, Vector2(x, y + 84), 28, HUESO)
 
 
+## El territorio abierto: caminos, los diez puestos con cuántos quedan, los claros y los muros en ruinas.
+func _dibujar_territorio() -> void:
+	var lado := size.y - 120.0
+	var marco := Rect2(size.x * 0.5 - lado * 0.5 - 150, 92, lado, lado)
+	pintar_territorio(self, _mapa, marco)
+	var a_mapa := func(p: Vector3) -> Vector2: return Territorio.en_el_mapa(marco, Vector2(p.x, p.z))
+	var e := juego.encargo as Territorio
+	for s: Array in Abierto.SITIOS:
+		var p: Vector2 = Territorio.en_el_mapa(marco, s[2])
+		var limpio: bool = e != null and s[0] in e.limpios
+		draw_circle(p, 11, NEGRO)
+		draw_circle(p, 9, VERDE if limpio else (NARANJA if s[2] == Abierto.destino else LED))
+		_texto_en("%s%s" % [s[1], "" if limpio or e == null else "  %d" % e.quedan(s[0])], p + Vector2(17, 0), 22, LETRA, true)
+	for g in juego.patrullas.guardias:
+		if g.en_pie and (g.marcado or g.visto):
+			draw_circle(a_mapa.call(g.global_position), 8, NEGRO)
+			draw_circle(a_mapa.call(g.global_position), 6, AMBAR if g.marcado else HUESO)
+	if juego.patrullas.dormidos != null:
+		for q in juego.patrullas.dormidos.marcados():
+			draw_circle(a_mapa.call(q), 8, NEGRO)
+			draw_circle(a_mapa.call(q), 6, AMBAR)
+	for bulto in juego.inventario.bultos:
+		if bulto.cuerpo == &"" and bulto.mueble == &"":
+			draw_rect(Rect2((a_mapa.call(bulto.lugar) as Vector2) - Vector2(7, 7), Vector2(14, 14)), DORADO)
+	var yo: Vector2 = a_mapa.call(juego.jugador.global_position)
+	var frente := Vector2(-sin(juego.jugador.guinada), -cos(juego.jugador.guinada))
+	var lado_v := Vector2(-frente.y, frente.x)
+	draw_colored_polygon(PackedVector2Array([yo, yo + frente * 90 + lado_v * 44, yo + frente * 90 - lado_v * 44]), Color(1, 1, 1, 0.16))
+	draw_colored_polygon(PackedVector2Array([yo + frente * 20, yo - frente * 13 + lado_v * 13, yo - frente * 6, yo - frente * 13 - lado_v * 13]), Color.WHITE)
+	_texto("N", marco.position + Vector2(marco.size.x * 0.5, 24), 32, LETRA, true)
+	var x := marco.end.x + 46
+	var y := 150.0
+	_texto_en("Territorio abierto", Vector2(x, y), 36, LETRA)
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Puesto y cuántos quedan"], [NARANJA, "A donde vas"], [VERDE, "Puesto limpio"], [Color("8fd0a0"), "Claro para irse"], [Color("e8b27a"), "Muros en ruinas"], [AMBAR, Operaciones.nombrar("Talibán marcado")], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
+		y += 50
+		draw_circle(Vector2(x + 12, y), 10, fila[0])
+		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)
+	y += 70
+	_texto_en("Cota: %s m" % miles(juego.hud.cota()), Vector2(x, y), 28, HUESO)
+	_texto_en("Rumbo: %03d" % (roundi(juego.hud.rumbo()) % 360), Vector2(x, y + 42), 28, HUESO)
+	_texto_en("Cada cuadro: 256 m", Vector2(x, y + 84), 28, HUESO)
+
+
+## Lo que comparten el mapa de la mochila y el de la base.
+static func pintar_territorio(en: CanvasItem, dibujo: Texture2D, marco: Rect2) -> void:
+	var medio := Abierto.MEDIO
+	var pixel := dibujo.get_width() / (TerrenoDatos.MITAD * 2.0)
+	en.draw_texture_rect_region(dibujo, marco, Rect2(Vector2.ONE * (TerrenoDatos.MITAD - medio) * pixel, Vector2.ONE * medio * 2.0 * pixel))
+	for k in range(1, Abierto.LADO):
+		var t := k * marco.size.x / Abierto.LADO
+		en.draw_line(marco.position + Vector2(t, 0), marco.position + Vector2(t, marco.size.y), Color(0, 0, 0, 0.14), 1)
+		en.draw_line(marco.position + Vector2(0, t), marco.position + Vector2(marco.size.x, t), Color(0, 0, 0, 0.14), 1)
+	for camino in Abierto.caminos():
+		var linea := PackedVector2Array()
+		for p in camino:
+			linea.append(Territorio.en_el_mapa(marco, p))
+		en.draw_polyline(linea, Color("efe2bb"), maxf(2.0, marco.size.x / 320.0), true)
+	for w in Abierto.CHARCAS:
+		en.draw_circle(Territorio.en_el_mapa(marco, Vector2(Abierto.cauce(w), w)), 5, Color("7fb6d6"))
+	for w in Abierto.POZOS:
+		en.draw_circle(Territorio.en_el_mapa(marco, w), 5, Color("7fb6d6"))
+	for r: Array in Abierto.RUINAS:
+		en.draw_rect(Rect2(Territorio.en_el_mapa(marco, r[0]) - Vector2(4, 4), Vector2(8, 8)), Color("e8b27a"))
+	for c in Abierto.CLAROS:
+		en.draw_arc(Territorio.en_el_mapa(marco, c), 9, 0, TAU, 20, Color("8fd0a0"), 3, true)
+	en.draw_rect(marco, Color(0, 0, 0, 0.5), false, 2)
+
+
 func _hacer_mapa() -> ImageTexture:
-	return Mundo.hacer_mapa(juego.mundo.datos, Selva.cara() if juego.mundo.selva != null else juego.mundo.mapa)
+	return Mundo.hacer_mapa(juego.mundo.datos, Selva.cara() if juego.mundo.selva != null else (&"abierto" if juego.mundo.abierto != null else juego.mundo.mapa))

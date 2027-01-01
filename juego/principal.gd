@@ -145,6 +145,11 @@ func _ready() -> void:
 	clima.mapa = lugar_es
 	Selva.con_finca = not en_base and Operaciones.terreno(campana.operacion) == &"finca"
 	Selva.con_ribera = not en_base and Operaciones.terreno(campana.operacion) == &"ribera"
+	Abierto.puesto = not en_base and Operaciones.terreno(campana.operacion) == &"abierto"
+	if Abierto.puesto:
+		Abierto.destino = Abierto.SITIOS[0][2]
+		Abierto.recoge = Abierto.CLAROS[0]
+		mundo.datos = Abierto.datos().terreno
 	if lugar_es == &"selva":
 		mundo.datos = Selva.datos()
 	elif lugar_es == &"nieve":
@@ -260,6 +265,8 @@ func _ready() -> void:
 	pantalla_mochila.cerrada.connect(func() -> void: get_tree().paused = false)
 	var recupera := Operaciones.clase(campana.operacion) == &"recuperar" and not en_base
 	var sitio := Vector3(8.0, 0, 1070.0) if not recupera else Operaciones.donde_esta_la_radio(campana.operacion)
+	if mundo.abierto != null:
+		sitio = Vector3(Abierto.REFUGIO.x + 7.0, 0, Abierto.REFUGIO.y - 5.0)
 	sitio.y = mundo.altura(sitio.x, sitio.z)
 	mostrar_bulto(inventario.dejar_mochila(sitio, recupera))
 	if campana.alijo and not en_base:
@@ -281,6 +288,8 @@ func _ready() -> void:
 		$Pantalla.move_child(nevada, lluvia.get_index() + 1)
 	if not en_base:
 		_amueblar()
+		if mundo.abierto != null:
+			mundo.abierto.sectores.empezar_en(jugador.global_position)
 		fauna = Fauna.new()
 		fauna.juego = self
 		add_child(fauna)
@@ -531,6 +540,8 @@ func medir_senal() -> float:
 	if mundo.selva != null:
 		s = minf(s, 100.0) * lerpf(0.68, 0.95, cobertura(jugador.global_position))
 	# En el Mirador hay un repetidor: desde ahí siempre se puede pedir el helicóptero
+	if encargo is Territorio:
+		s = maxf(s, 80.0 if &"antena" in (encargo as Territorio).limpios else 34.0)
 	return clampf(maxf(s, 45.0 if en_salida() else 0.0), 0.0, 100.0)
 
 
@@ -664,7 +675,7 @@ var _dibujando := -1
 
 ## El relieve visto desde arriba. La primera vez se dibuja aparte, para que el juego no se detenga.
 func mapa() -> Texture2D:
-	var cual := Selva.cara() if mundo.selva != null else mundo.mapa
+	var cual := Selva.cara() if mundo.selva != null else (&"abierto" if mundo.abierto != null else mundo.mapa)
 	if _mapas.has(cual):
 		if _mapas[cual] is Image:
 			_mapas[cual] = ImageTexture.create_from_image(_mapas[cual])
@@ -788,6 +799,10 @@ func _marcar_calor(si: bool) -> void:
 				continue
 			n.material_overlay = _calor[f[1]] if not por_el_dron() else dron.con_que_calor(f[1], f[0])
 			_tibios.append(n)
+	if patrullas.dormidos != null:            # los que duermen lejos también dan calor
+		var n := patrullas.dormidos._dibujo
+		n.material_overlay = _calor[0] if not por_el_dron() else dron.con_que_calor(0, n)
+		_tibios.append(n)
 
 
 ## Con el visor en la mano no hay con qué sostener el arma.
@@ -1420,6 +1435,8 @@ func _physics_process(delta: float) -> void:
 	jugador.mover(palanca, delta, hud.carrera)
 	arrastre.avanzar(delta)
 	mundo.cesped.seguir(jugador.global_position)
+	if mundo.abierto != null:
+		mundo.abierto.avanzar(self, delta)
 	mundo.pisar(jugador.global_position, [0.0, 1.0, 1.7][jugador.postura])
 	if fauna != null and not en_escena():
 		fauna.avanzar(delta)
@@ -2128,21 +2145,29 @@ func _amueblar() -> void:
 const TIRADAS: Array = [[842.0, 9.0, 0.5], [402.0, -10.0, 2.4]]
 
 func _abandonadas() -> void:
+	if mundo.abierto != null:
+		for i in Abierto.TIRADAS.size():
+			_dejar_tirada(Abierto.TIRADAS[i][0], Abierto.TIRADAS[i][1], 910 + i)
+		return
 	for i in TIRADAS.size():
 		var t: Array = TIRADAS[i]
 		var x := (Nieve.senda(t[0]) if mundo.nevado else Mundo.camino(t[0])) + (t[1] as float)
-		var c := Camioneta.new()
-		c.juego = self
-		c.tirada = true
-		c.position = Vector3(x, mundo.altura(x, t[0]) - 0.12, t[0])
-		c.rotation.y = t[2]
-		add_child(c)
-		volante.carros.append(c)
-		var b := Inventario.Bulto.new()
-		b.lugar = c.to_global(Vector3(0, 0.4, 0))
-		b.mueble = &"camioneta"
-		b.dentro = Botin.de_mueble(&"camioneta", 900 + i)
-		inventario.bultos.append(b)
+		_dejar_tirada(Vector2(x, t[0]), t[2], 900 + i)
+
+
+func _dejar_tirada(p: Vector2, giro: float, semilla: int) -> void:
+	var c := Camioneta.new()
+	c.juego = self
+	c.tirada = true
+	c.position = Vector3(p.x, mundo.altura(p.x, p.y) - 0.12, p.y)
+	c.rotation.y = giro
+	add_child(c)
+	volante.carros.append(c)
+	var b := Inventario.Bulto.new()
+	b.lugar = c.to_global(Vector3(0, 0.4, 0))
+	b.mueble = &"camioneta"
+	b.dentro = Botin.de_mueble(&"camioneta", semilla)
+	inventario.bultos.append(b)
 
 
 ## La casa cuya puerta tienes al lado, o nada.

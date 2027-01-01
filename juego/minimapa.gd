@@ -35,12 +35,15 @@ func _draw() -> void:
 	var otra := PackedVector2Array()
 	for k in 15:
 		var z := yo.y + (k - 7) * 45.0
-		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else (Nieve.senda(z) if juego.mundo.nevado else Mundo.camino(z)), z)))
+		linea.append(en.call(Vector2(Selva.rio(z) if juego.mundo.selva != null else (Nieve.senda(z) if juego.mundo.nevado else (Abierto.cauce(z) if Abierto.puesto else Mundo.camino(z))), z)))
 		otra.append(en.call(Vector2(Mundo.pista(z), z)))
 	if juego.mundo.selva != null:
 		draw_polyline(linea, Color("5f8a92"), 2.0 * Selva.borde_del_agua() * por_metro, true)
 	elif juego.mundo.nevado:
 		draw_polyline(linea, Color("6d6f74", 0.85), 4, true)
+	elif Abierto.puesto:
+		draw_polyline(linea, Color("8fa5a0", 0.7), 7, true)
+		_caminos(yo, en)
 	else:
 		draw_polyline(linea, Color("8fa5a0", 0.7), 7, true)
 		draw_polyline(otra, Color("e0d2ab"), 4, true)
@@ -62,8 +65,11 @@ func _draw() -> void:
 	for g in juego.patrullas.guardias:
 		if g.en_pie and (g.marcado or g.visto or g.estado == Guardia.Estado.ALERTA):
 			_punto(en.call(Vector2(g.global_position.x, g.global_position.z)), Lienzo.LED if g.estado == Guardia.Estado.ALERTA else Lienzo.AMBAR, "", hud)
+	if juego.patrullas.dormidos != null:
+		for p in juego.patrullas.dormidos.marcados():
+			_punto(en.call(Vector2(p.x, p.z)), Lienzo.AMBAR, "", hud)
 	if hud.objetivo >= 0.0:
-		var meta: Vector2 = Operaciones.PUNTO_DE_TIRO if hud.objetivo > 2060.0 else Operaciones.JEFE
+		var meta: Vector2 = Abierto.destino if Abierto.puesto else (Operaciones.PUNTO_DE_TIRO if hud.objetivo > 2060.0 else Operaciones.JEFE)
 		_punto(en.call(meta), Lienzo.NARANJA, "", hud)
 	if is_instance_valid(juego.recogida):
 		_punto(en.call(Vector2(juego.recogida.lugar.x, juego.recogida.lugar.z)), Lienzo.VERDE, "H", hud)
@@ -75,6 +81,22 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([medio + frente * 13, medio - frente * 9 + lado * 9, medio - frente * 4, medio - frente * 9 - lado * 9]), Color(0, 0, 0, 0.8))
 	draw_colored_polygon(PackedVector2Array([medio + frente * 10, medio - frente * 6.5 + lado * 6.5, medio - frente * 3, medio - frente * 6.5 - lado * 6.5]), Color.WHITE)
 	_letra("N", Vector2(size.x * 0.5, 12), 17)
+
+
+## Los caminos del territorio abierto que pasan por aquí.
+func _caminos(yo: Vector2, en: Callable) -> void:
+	for camino in Abierto.caminos():
+		var tramo := PackedVector2Array()
+		for p in camino:
+			if absf(p.x - yo.x) < ANCHO * 0.6 and absf(p.y - yo.y) < ANCHO * 0.6:
+				tramo.append(en.call(p))
+			elif tramo.size() > 1:
+				draw_polyline(tramo, Color("e0d2ab"), 4, true)
+				tramo = PackedVector2Array()
+			else:
+				tramo.clear()
+		if tramo.size() > 1:
+			draw_polyline(tramo, Color("e0d2ab"), 4, true)
 
 
 ## Lo que está lejos queda pegado al borde, en su dirección.

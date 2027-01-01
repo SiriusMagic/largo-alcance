@@ -33,6 +33,8 @@ const LISTA := {
 		"texto": "Un francotirador te espera en la ladera de enfrente, de 1 500 a 2 300 m. No hay marcas: brilla su lente antes de tirar, su tiro levanta polvo y el estampido llega después del golpe, un segundo por cada 600 m. Tu observador solo dice por qué lado. Él se cambia de piedra tras uno o dos tiros. Si te quedas quieto, cada bala te cae más cerca: hay otro muro a tu izquierda."},
 	&"orilla": {"nombre": "La casa de la orilla", "mapa": &"selva", "tipo": "Infiltración por el agua", "guardias": true, "pago": 18000, "por_uno": false, "noche": true, "gente": "10 hombres armados y un cocinero", "hora": 90, "cielo": Clima.Cielo.DESPEJADO,
 		"texto": "Amazonas, 1:30 de la mañana, solo. Llegas nadando a la casa de Dámaso Quillabrava, el del sombrero y el puro. Búscalo detrás del vidrio con la mira térmica y dale de un tiro con silenciador. Si te sumerges antes de 1,5 s, buscan en la orilla y no dan la alarma. Tu bote espera río abajo. Si te descubren, paga el 60 %. Si le das al cocinero, la misión falla."},
+	&"territorio": {"nombre": "Territorio abierto", "tipo": "Mundo abierto", "guardias": true, "pago": 5000, "por_uno": true, "por": "puesto", "gente": "125 talibanes en 10 puestos",
+		"texto": "Dos kilómetros y medio de lado, sin cortes. Diez puestos y las patrullas de los caminos: ve a pie o repara una camioneta, y empieza por donde quieras. Cobras por cada puesto que limpias. Con uno ya puedes irte, desde cualquiera de los cinco claros."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
@@ -59,6 +61,7 @@ const BAJADAS := {
 	&"selva_pista": [Selva.CAMPO, Selva.BAJADA, 720.0],
 	&"nieve_puesto": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
 	&"nieve_radio": [Nieve.CAMPO, Nieve.BAJADA, 980.0],
+	&"territorio": [Vector2(-260, 520), Vector2(-420, 1010), 170.0],
 }
 ## Dónde está cada una en el mapa del mundo: [latitud norte, longitud este, desde qué distancia se suele tirar, qué conviene saber]
 const LUGARES := {
@@ -71,6 +74,7 @@ const LUGARES := {
 	&"caceria": [32.35, 68.55, "600 – 1000 m", "Pastores cerca del campamento. Después, a correr."],
 	&"buscado": [34.62, 65.05, "370 – 600 m", "Sin gorra, barba larga canosa, chaqueta oscura abierta y un escolta."],
 	&"duelo": [34.95, 62.95, "1 500 – 2 300 m", "Destello, polvo, golpe y estampido. No tires dos veces desde el mismo muro."],
+	&"territorio": [32.95, 66.40, "300 – 1500 m", "Mucho terreno: lleva agua, comida y munición de sobra."],
 	&"finca": [-9.40, -64.30, "540 – 620 m", "Sin sombrero, perilla canosa, camisa oscura abierta, radio y dos escoltas."],
 	&"orilla": [-3.45, -58.90, "40 – 80 m", "Mira térmica y silenciador. Pégate a la otra orilla: la luz del muelle llega al agua."],
 	&"protector": [36.71, 67.11, "20 – 400 m", "Oleadas de hombres contra el hospital, de día y de noche."],
@@ -104,6 +108,8 @@ static func mapa(cual: StringName) -> StringName:
 static func terreno(cual: StringName) -> StringName:
 	if clase(cual) == &"orilla":
 		return &"ribera"
+	if clase(cual) == &"territorio":
+		return &"abierto"
 	return &"finca" if clase(cual) == &"identificar" and mapa(cual) == &"selva" else mapa(cual)
 
 
@@ -152,6 +158,8 @@ static func gente(cual: StringName) -> String:
 
 ## Dónde está lo que se busca y dónde te deja el helicóptero.
 static func objetivo(cual: StringName) -> Vector2:
+	if Abierto.puesto and terreno(cual) == &"abierto":
+		return Abierto.destino
 	return BAJADAS[cual][0] if BAJADAS.has(cual) else JEFE
 
 
@@ -202,6 +210,8 @@ static func recogida(cual: StringName) -> Vector2:
 		return Duelo.RECOGIDA
 	if clase(cual) == &"orilla":
 		return Selva.BOTE
+	if terreno(cual) == &"abierto":
+		return Abierto.recoge
 	return bajada(cual) if clase(cual) == &"caceria" or clase(cual) in Hospital.EN else Recogida.LUGAR
 
 
@@ -213,6 +223,8 @@ static func salida(cual: StringName) -> String:
 		return "frente del hospital"
 	if clase(cual) == &"orilla":
 		return "bote"
+	if terreno(cual) == &"abierto":
+		return "claro más cercano"
 	if clase(cual) in [&"identificar", &"duelo"]:
 		return "claro detrás de tu puesto"
 	return "Mirador" if mapa(cual) == &"valle" else "claro de extracción"
@@ -246,6 +258,8 @@ static func avance(cual: StringName, juego: Principal) -> Array:
 
 static func cumplida(cual: StringName, juego: Principal) -> bool:
 	var a := avance(cual, juego)
+	if juego.encargo != null and juego.encargo.basta():
+		return true
 	return a[1] > 0 and a[0] >= a[1]
 
 

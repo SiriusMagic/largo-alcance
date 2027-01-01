@@ -5,7 +5,8 @@ extends "res://herramientas/demo_tienda.gd"
 const SITIOS := {
 	&"valle": [["Mirador", Vector2(0, 1080), Vector2(-60, 400)], ["Cauce", Vector2(-70, 640), Vector2(-150, 200)], ["Ladera", Vector2(230, 420), Vector2(-120, 60)], ["Aldea", Vector2(-110, 300), Vector2(-190, 120)], ["Escombros", Vector2(262, 172), Vector2(224, 126)], ["Adentro", Vector2(523, 729), Vector2(222, 135)]],
 	&"selva": [["Claro", Vector2(0, 1088), Vector2(-20, 470)], ["Bosque", Vector2(38, 700), Vector2(-20, 470)], ["Río", Vector2(-165, 610), Vector2(-150, 300)], ["Campamento", Vector2(-20, 500), Vector2(-20, 400)]],
-	&"nieve": [["Claro", Vector2(0, 1088), Vector2(-40, 420)], ["Pinar", Vector2(60, 1500), Vector2(-40, 420)], ["Lago", Vector2(40, 830), Vector2(-40, 420)], ["Puesto", Vector2(-40, 480), Vector2(-40, 380)]]}
+	&"nieve": [["Claro", Vector2(0, 1088), Vector2(-40, 420)], ["Pinar", Vector2(60, 1500), Vector2(-40, 420)], ["Lago", Vector2(40, 830), Vector2(-40, 420)], ["Puesto", Vector2(-40, 480), Vector2(-40, 380)]],
+	&"abierto": [["Llegada", Vector2(-420, 1005), Vector2(-260, 520)], ["Loma", Vector2(-161, 230), Vector2(150, 50)], ["Aldea", Vector2(100, 110), Vector2(150, 50)], ["Cauce", Vector2(330, 120), Vector2(400, -540)], ["Fuerte", Vector2(-190, -590), Vector2(150, 50)], ["Pinar", Vector2(-560, 330), Vector2(-890, 440)]]}
 
 
 func medir() -> Array:
@@ -19,17 +20,17 @@ func medir() -> Array:
 
 func correr() -> void:
 	var que := OS.get_cmdline_user_args()
-	var mapa: StringName = &"selva" if "selva" in que else (&"nieve" if "nieve" in que else &"valle")
+	var mapa: StringName = &"selva" if "selva" in que else (&"nieve" if "nieve" in que else (&"abierto" if "abierto" in que else &"valle"))
 	DirAccess.make_dir_recursive_absolute("res://salida")
 	seed(4)
 	Ajustes.leer()
 	var c := Campana.new()
 	c.lluvia = false
-	c.operacion = {&"selva": &"selva_rio", &"nieve": &"nieve_puesto", &"valle": &"despejar"}[mapa]
+	c.operacion = {&"selva": &"selva_rio", &"nieve": &"nieve_puesto", &"valle": &"despejar", &"abierto": &"territorio"}[mapa]
 	c.minutos = 11 * 60
 	Principal.campana = c
 	Principal.en_base = false
-	Principal.con_guardias = false
+	Principal.con_guardias = mapa == &"abierto"
 	change_scene_to_file("res://juego/principal.tscn")
 	await escena()
 	await process_frame
@@ -41,6 +42,13 @@ func correr() -> void:
 		juego.escuadra.hide()
 	juego.fauna.hide()
 	juego.hud.hide()
+	if mapa == &"abierto":
+		if "cpu" in que:
+			await _cpu_abierto()
+		else:
+			await _abierto("todo" in que)
+		quit()
+		return
 	if "tiempos" in que:
 		await _tiempos(mapa)
 		quit()
@@ -76,6 +84,61 @@ func correr() -> void:
 						n.visible = n.get_meta(&"antes")
 					print("   PARTE|%s|%s|%d|%d" % [s[0], tipo[0], m[0] - sin[0], m[1] - sin[1]])
 	quit()
+
+
+## El territorio con sectores y enemigos dormidos, o (`todo`) con los cien sectores puestos y los 125 despiertos.
+func _abierto(todo: bool) -> void:
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(0.6)
+	var s := juego.mundo.abierto.sectores
+	var d := juego.patrullas.dormidos
+	s.todo_puesto = todo
+	d.todos_despiertos = todo
+	for q: int in ([0, 2] if not "q0" in OS.get_cmdline_user_args() else [0]):
+		Ajustes.graficos = q
+		juego.aplicar_ajustes()
+		for l: Array in SITIOS[&"abierto"]:
+			poner(l[1], l[2], -0.04)
+			for i in 900:
+				await physics_frame
+				var falta := s.hay.values().any(func(x: Sectores.Sector) -> bool: return x.va != Sectores.Va.PUESTO) or (todo and (s.hay.size() < 100 or d.fichas.any(func(f: Dormidos.Ficha) -> bool: return not f.despierto)))
+				if i > 30 and not falta:
+					break
+			poner(l[1], l[2], -0.04)
+			juego.vida.salud = 100.0
+			var m: Array = await medir()
+			var t0 := Time.get_ticks_usec()
+			var cpu := 0.0
+			for i in 8:
+				await process_frame
+				cpu += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			print("ABIERTO|%s|%s|%s|%d tri|%d llam|%.0f ms cuadro|%.1f ms física|%d despiertos|%d sectores|%d nodos|%.0f MB|%.0f MB de video" % ["todo" if todo else "sectores", Ajustes.GRAFICOS[q][0], l[0], m[0], m[1], (Time.get_ticks_usec() - t0) / 8000.0, cpu / 8.0, d.despiertos(), s.cuenta().sectores,
+				Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+
+
+## Milisegundos por cuadro que cuestan los enemigos: con 125 despiertos y con los lejanos dormidos. Desde cuatro sitios.
+func _cpu_abierto() -> void:
+	if is_instance_valid(juego.insercion):
+		juego.insercion.tiempo = 99.0
+	await esperar(0.5)
+	Ajustes.graficos = 0
+	juego.aplicar_ajustes()
+	var p := juego.patrullas
+	for todos: bool in [false, true]:
+		p.dormidos.todos_despiertos = todos
+		for l: Array in SITIOS[&"abierto"].slice(0, 4):
+			poner(l[1], l[2], -0.04)
+			for i in 90:
+				await physics_frame
+			juego.vida.salud = 100.0
+			for g in p.guardias:
+				if g.estado == Guardia.Estado.PATRULLA:
+					g.detallar(10.0, true)
+			var t0 := Time.get_ticks_usec()
+			for i in 240:
+				p.avanzar(1.0 / 60.0)
+			print("CPU|%s|%s|%.2f ms por cuadro|%d despiertos" % ["125 despiertos" if todos else "con dormidos", l[0], (Time.get_ticks_usec() - t0) / 240000.0, p.dormidos.despiertos()])
 
 
 ## Qué parte del cuadro se va en las fotos de los árboles, el pasto y lo demás. Dibujando sin tarjeta gráfica:

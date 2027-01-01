@@ -148,7 +148,7 @@ func manejar(palanca: Vector2, delta: float, freno: float) -> float:
 	var p := global_position + paso
 	var lejos: float = juego.mundo.limite - 6.0
 	p.x = clampf(p.x, -lejos, lejos)
-	p.z = clampf(p.z, -Jugador.LIMITE + 6.0, TerrenoDatos.SUR - 96.0)
+	p.z = clampf(p.z, -Jugador.LIMITE + 6.0, TerrenoDatos.SUR - 96.0) if not Abierto.puesto else clampf(p.z, -lejos, lejos)
 	_apoyar(p, plano)
 	for i in _ruedas.size():
 		_ruedas[i].rotate_object_local(Vector3.RIGHT, -rapidez * delta / 0.36)

@@ -450,7 +450,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_hundido = lerpf(_hundido, 0.0, 1.0 - exp(-7.0 * delta))
 	var lejos := LIMITE if mundo == null else mundo.limite
 	position.x = clampf(position.x, -lejos, lejos)
-	position.z = clampf(position.z, -LIMITE, TerrenoDatos.SUR - 90.0)
+	position.z = clampf(position.z, -LIMITE, TerrenoDatos.SUR - 90.0) if not Abierto.puesto else clampf(position.z, -lejos, lejos)
 	# Red de seguridad: si algo lo mete bajo el terreno, vuelve a la superficie
 	var piso_y: float = suelo.call(position.x, position.z)
 	if position.y < piso_y - 0.5:

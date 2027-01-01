@@ -19,6 +19,7 @@ var _otra_bengala := 0.0         ## segundos hasta poder lanzar la siguiente
 var _desde_que_vieron := INF     ## segundos desde la última vez que te descubrieron
 var _reloj_cuerpos := 0.0
 var jefe: Guardia                ## el objetivo de la salida de noche
+var dormidos: Dormidos           ## los que están lejos, en el territorio abierto
 
 
 func desplegar(juego: Principal) -> void:
@@ -355,6 +356,8 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 	guardias.append(g)
 	g.vio.connect(func(quien: Guardia) -> void:
 		_desde_que_vieron = 0.0
+		if dormidos != null:
+			dormidos.oyeron(quien.global_position, 140.0)
 		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
@@ -397,6 +400,9 @@ static func _tramo_del_camino(desde: float, hasta: float, corrido: float) -> Pac
 
 func retirar() -> void:
 	jefe = null
+	if is_instance_valid(dormidos):
+		dormidos.queue_free()
+		dormidos = null
 	if is_instance_valid(camioneta):
 		camioneta.queue_free()
 	for g in guardias:
@@ -432,6 +438,8 @@ func avanzar(delta: float) -> void:
 	var oido: float = principal.vida.alcance_ruido() * Dificultad.de("oido")
 	var yo := principal.jugador.global_position
 	_cuadro += 1
+	if dormidos != null:
+		dormidos.avanzar(delta)
 	for i in guardias.size():
 		var g := guardias[i]
 		g.debe += delta
@@ -529,6 +537,8 @@ const FINOS := [3, 5, 8, 12]       ## cuántos enemigos llevan el modelo con hue
 func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0, a_ciegas := false) -> void:
 	var radio := OIDO_TIRO * fuerte * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	var oyeron: Array[Guardia] = []
+	if dormidos != null:
+		dormidos.oyeron(lugar, radio)
 	for g in guardias:
 		if not g.en_pie:
 			continue
@@ -551,6 +561,8 @@ func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0, a_ciegas 
 func oyeron_el_helicoptero(lugar: Vector3) -> int:
 	var radio := OIDO_HELICOPTERO * (0.75 if principal.clima.lluvia != Clima.Lluvia.NADA else 1.0)
 	var van := 0
+	if dormidos != null:
+		dormidos.oyeron(lugar, minf(radio, 700.0))
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and not g.es_jefe and g.global_position.distance_to(lugar) < radio:
 			g.acudir(lugar)
@@ -721,6 +733,8 @@ func _al_caer(caido: Guardia) -> void:
 	if oleada and caido.a_bordo == null and principal.encargo == null:
 		caidos_oleada += 1
 		_deben = minf(_deben + (1.5 if caidos_oleada > 6 else 1.0), TOPE_ACTIVOS)
+	if dormidos != null:
+		dormidos.oyeron(caido.global_position, 60.0)
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(caido.global_position) < 60.0 and g.hay_linea(caido.global_position + Vector3(0, 0.8, 0)) and (not caido.callado or g._mira_hacia(caido.global_position)):
 			if principal.nado.engana():

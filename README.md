@@ -38,6 +38,14 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.34.0
+
+- **Territorio abierto** (`juego/abierto.gd`, `juego/territorio.gd`): un mapa de 2,56 × 2,56 km que se recorre sin cortes, con 14 km de caminos, diez puestos, 13 muros en ruinas con vista a alguno, una casa sin nadie, cinco claros y cuatro camionetas que se pueden reparar. Cobras por cada puesto limpio y, con uno, ya puedes irte desde el claro más cercano. Cuando queda uno de cada siete, los demás huyen.
+- **Por sectores** (`juego/sectores.gd`): cien cuadros de 256 m. Las plantas, las rocas, las sombras, los choques y las casas por dentro se leen en segundo plano y se ponen por partes, con 2 ms por cuadro. Entran a 210 m y salen a 340; nunca hay más de unos 18. También entra el que miras con la mira o con el dron, hasta 1 500 m. El suelo, las fotos de los árboles, los puestos y la silueta de cada casa están siempre; solo el matorral y las piedras aparecen al acercarte, a más de 200 m.
+- **Enemigos que duermen** (`juego/dormidos.gd`): 125 en el mapa. Más allá de 420 m son una ficha que sigue su ronda sobre el terreno, y se dibujan todos en una llamada. Despiertan de cerca, en la mira, en el dron, o si oyen un tiro o el helicóptero; los que están en la mira van primero. Nunca hay más de 22 (calidad baja) a 40 despiertos. Al dormir conservan su salud, sus marcas y su ánimo.
+- **El mapa sale de** `herramientas/hornear_abierto.gd`, que hace el relieve, los caminos (por la cuesta más suave) y los cien archivos de `mundo/abierto/`. Con los mismos números, siempre el mismo mapa.
+- **Lo que se gana**, en la computadora y en calidad baja, contra el mismo mapa con todo cargado y despierto: los enemigos cuestan 0,45 ms por cuadro en vez de 1,1; hay un 35 % menos de nodos y de 20 a 35 % menos de llamadas de dibujo (`herramientas/medir.gd -- abierto`).
+
 ## Lo que llegó en la 0.33.0
 
 - **Dron de reconocimiento** (`juego/dron.gd`): un avión sin armas, de ala fija, cola en V y hélice atrás, con una torreta con cámara bajo la nariz. Da vueltas a 220 m de alto y 180 m del centro del objetivo, una cada 78 s. Está incluido, sin comprarlo, en 11 misiones; no lo hay en el campo de tiro, en las dos de reconocer a alguien, en el duelo ni en las del hospital. La hoja de cada misión lo dice.

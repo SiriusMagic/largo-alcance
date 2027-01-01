@@ -83,6 +83,11 @@ func colocar(de: Principal, pantalla: Node) -> void:
 # --- El vuelo ------------------------------------------------------------------------------------------
 
 func avanzar(delta: float) -> void:
+	if Abierto.puesto and not mirando and centro != Abierto.destino:
+		# En el territorio abierto cambia de puesto contigo: vuela hasta el que toca
+		centro = centro.move_toward(Abierto.destino, 45.0 * delta)
+		foco = centro
+		_suelo = juego.mundo.altura(centro.x, centro.y)
 	_volar(delta)
 	if not _dicho and not juego.campana.vio_dron and not juego.en_escena():
 		_espera -= delta
