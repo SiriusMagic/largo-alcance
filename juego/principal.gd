@@ -26,6 +26,7 @@ static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 
 var clima := Clima.new()
 var sigilo := Sigilo.new(self)     ## neutralizar por la espalda
+var anemometro := Anemometro.new() ## el de mano: solo informa
 var arrastre := Arrastre.new(self) ## llevar a rastras a un caído
 var vista_mira := VistaMira.new()    ## el lente, el tubo y el mundo alrededor al apuntar
 var corporal := Corporal.new()        ## la cámara corporal
@@ -94,6 +95,7 @@ var _proxima_ubicacion := 0.0    ## segundos hasta poder pedir coordenadas otra 
 var _reloj_senal := 0.0
 var _destello := 0.0
 var recogida: Recogida
+var _trota_solo := false          ## con MARCHA sigue hacia adelante sin el pulgar; tocar la palanca lo toma
 var marcha := false              ## el tiempo pasa más rápido mientras caminas
 var _fogata: OmniLight3D
 var impactos := 0
@@ -226,6 +228,8 @@ func _ready() -> void:
 	jugador.nado = nado
 	vainas.juego = self
 	add_child(vainas)
+	anemometro.juego = self
+	add_child(anemometro)
 	hud.jugador = jugador
 	hud.patrullas = patrullas
 	hud.con_guardias = con_guardias
@@ -921,7 +925,7 @@ func _gafas(delta: float) -> void:
 		# Salió de la mira, o se quitó lo que llevaba
 		nocturna = false
 		poner_hora(campana.hora())
-	jugador.manos_ocupadas = con_visor_en_mano()
+	jugador.manos_ocupadas = con_visor_en_mano() or anemometro.sube > 0.0
 	gafas.visible = nocturna and not en_escena() and not por_el_dron()
 	$Pantalla/Copia.visible = gafas.visible
 	var con_calor := termica() if not por_el_dron() else dron.optica == Dron.Optica.TERMICO
@@ -1469,6 +1473,10 @@ func _physics_process(delta: float) -> void:
 	var palanca := hud.palanca if hud.palanca != Vector2.ZERO else teclas
 	if hud.carrera:
 		palanca = Vector2(palanca.x * 0.6, -1.0)
+	elif palanca != Vector2.ZERO or not marcha:
+		_trota_solo = false
+	elif _trota_solo:
+		palanca = Vector2(0, -1)
 	hud.moviendose = palanca != Vector2.ZERO
 	volante.avanzar(palanca, delta)
 	hud.vehiculo = volante.ofrece()
@@ -1477,6 +1485,7 @@ func _physics_process(delta: float) -> void:
 		jugador.aguante *= Arrastre.LENTO
 	jugador.mover(palanca, delta, hud.carrera)
 	arrastre.avanzar(delta)
+	anemometro.avanzar(delta)
 	mundo.cesped.seguir(jugador.global_position)
 	if mundo.abierto != null:
 		mundo.abierto.avanzar(self, delta)
@@ -2035,7 +2044,7 @@ func _avanzar_pase(delta: float) -> void:
 	hud.pase = {}
 	if _pase.is_empty():
 		return
-	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 1.5:
+	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 0.9:
 		_pase = {}
 		hud.avisar("Te moviste: no terminó", Hud.AMBAR, 2.0)
 		return
@@ -2080,7 +2089,8 @@ func fallar() -> void:
 func _puede_correr(carga: float) -> bool:
 	if jugador.con_lente() or jugador.postura != Jugador.Postura.DE_PIE:
 		return false
-	if vida.puede_correr(carga):
+	# Para echar a correr hace falta un poco de aire; el que ya corre sigue hasta vaciarse
+	if vida.puede_correr(carga) and (hud.carrera or vida.piernas >= Supervivencia.PARA_ARRANCAR):
 		return true
 	hud.avisar("Vas con sobrecarga: suelta peso" if carga > 1.0 else ("Con esa torcedura no puedes correr" if vida.torcedura >= 50.0 else "Sin aliento: descansa las piernas"))
 	return false
@@ -2615,6 +2625,8 @@ func _al_tocar(id: StringName) -> void:
 		return
 	if not nado.puede(id):
 		return
+	if anemometro.abierto and id in Anemometro.GUARDAN:
+		anemometro.guardar()
 	if arrastre.activo() and id in Arrastre.SUELTAN:
 		arrastre.soltar()
 	if String(id).begins_with("rueda_"):
@@ -2749,7 +2761,9 @@ func _al_tocar(id: StringName) -> void:
 		&"marcha":
 			marcha = not marcha
 			if marcha:
-				hud.carrera = _puede_correr(inventario.carga())
+				# La marcha larga va al trote, que no agota: corriendo se acabaría en tres segundos
+				hud.carrera = false
+				_trota_solo = true
 				hud.moviendose = true
 		&"filo":
 			usar_filo()
@@ -3032,7 +3046,7 @@ func _al_pisar() -> void:
 	if que == &"":
 		sonar(&"paso", lerpf(-26.0, -11.0, clampf(vida.ruido * 1.4, 0.0, 1.0)), randf_range(0.9, 1.1))
 		return
-	var fuerte := 0.16 if jugador.postura != Jugador.Postura.DE_PIE and va < 1.7 else (0.42 if va < 1.9 else (0.66 if va < 4.2 else 0.95))
+	var fuerte := 0.16 if jugador.postura != Jugador.Postura.DE_PIE and va < 1.75 else (0.42 if va < 1.6 else (0.66 if va < 2.3 else 0.95))
 	vida.ruido = maxf(vida.ruido, fuerte)
 	sonar(que, lerpf(-30.0, -7.0, fuerte), randf_range(0.88, 1.12))
 

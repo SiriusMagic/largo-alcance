@@ -9,7 +9,7 @@ const DE := {&"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", 
 const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
 const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
 const INYECTORES: Array[StringName] = [&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante"]
-const HERRAMIENTAS: Array[StringName] = [&"telemetro", &"nocturna", &"termica", &"brujula", &"linterna", &"laser", &"energia"]
+const HERRAMIENTAS: Array[StringName] = [&"telemetro", &"nocturna", &"termica", &"brujula", &"linterna", &"laser", &"energia", &"anemometro"]
 
 
 static func opciones(j: Principal, cual: StringName) -> Array[Dictionary]:
@@ -101,6 +101,8 @@ static func _herramientas(j: Principal) -> Array[Dictionary]:
 				lista.append({"id": id, "texto": "BRÚJULA", "dato": "rumbo", "icono": "brujula", "viva": inv.cuantos(&"brujula") > 0})
 			&"linterna":
 				lista.append({"id": id, "texto": "LINTERNA", "dato": "encendida" if j.linterna_puesta else "", "icono": "linterna", "viva": inv.cuantos(&"linterna") > 0})
+			&"anemometro":
+				lista.append({"id": id, "texto": "ANEMÓMETRO", "dato": "midiendo" if j.anemometro.abierto else "viento", "icono": "helice", "viva": inv.cuantos(&"anemometro") > 0})
 			&"laser":
 				lista.append({"id": id, "texto": "LÁSER", "dato": "encendido" if j.laser_puesto else "", "icono": "laser", "viva": inv.lleva(inv.laser)})
 			&"energia":
@@ -111,7 +113,7 @@ static func _herramientas(j: Principal) -> Array[Dictionary]:
 static func herramienta(j: Principal, id: StringName) -> void:
 	for o in _herramientas(j):
 		if o.id == id and not o.viva:
-			j.hud.avisar("No llevas %s" % {&"telemetro": "telémetro", &"nocturna": "visión nocturna", &"termica": "mira térmica en el rifle", &"brujula": "brújula", &"linterna": "linterna", &"laser": "láser", &"energia": "panel solar"}[id], Hud.AMBAR, 2.0)
+			j.hud.avisar("No llevas %s" % {&"telemetro": "telémetro", &"nocturna": "visión nocturna", &"termica": "mira térmica en el rifle", &"brujula": "brújula", &"linterna": "linterna", &"laser": "láser", &"energia": "panel solar", &"anemometro": "anemómetro: está en la tienda"}[id], Hud.AMBAR, 2.0)
 			return
 	match id:
 		&"telemetro":
@@ -130,6 +132,8 @@ static func herramienta(j: Principal, id: StringName) -> void:
 				j.alternar_nocturna()
 		&"brujula":
 			j.mirar_brujula()
+		&"anemometro":
+			j.anemometro.alternar()
 		&"linterna":
 			j.alternar_linterna()
 		&"laser":

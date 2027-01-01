@@ -289,8 +289,8 @@ func rumbo(j: Jugador) -> Vector3:
 func _sin_arma(j: Jugador, corriendo: bool, delta: float) -> void:
 	var rapidez := Vector2(j.velocity.x, j.velocity.z).length()
 	arrastre = Vector2.ZERO
-	_fase += rapidez * delta * 1.45
-	_corre = lerpf(_corre, (1.0 if corriendo else 0.35) if rapidez > 2.0 and j.is_on_floor() else 0.0, 1.0 - exp(-7.0 * delta))
+	_fase += rapidez * delta * PI / Jugador.zancada(rapidez)
+	_corre = lerpf(_corre, (1.0 if corriendo else 0.35) if rapidez > 1.8 and j.is_on_floor() else 0.0, 1.0 - exp(-7.0 * delta))
 	if gesto.activo():
 		_tiempo_sena = 9.0
 	_mover_sena(delta)
@@ -386,9 +386,9 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	_saque = minf(1.0, _saque + delta / 0.45)
 	_respira += delta
 	_anda = lerpf(_anda, clampf(rapidez / Jugador.PASO, 0.0, 1.8) if j.is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
-	_fase += rapidez * delta * 1.45
+	_fase += rapidez * delta * PI / Jugador.zancada(rapidez)
 	var libre := j.con_corporal()
-	_corre = lerpf(_corre, 1.0 if corriendo and rapidez > 5.0 and not (libre and j.encarado > 0.0) else 0.0, 1.0 - exp(-9.0 * delta))
+	_corre = lerpf(_corre, 1.0 if corriendo and rapidez > Jugador.CORRE_DESDE * 0.8 and not (libre and j.encarado > 0.0) else 0.0, 1.0 - exp(-9.0 * delta))
 	_patada = lerpf(_patada, 0.0, 1.0 - exp(-13.0 * delta))
 	_demora = _demora.lerp(arrastre.limit_length(40.0) * 0.0009, 1.0 - exp(-12.0 * delta))
 	arrastre = Vector2.ZERO

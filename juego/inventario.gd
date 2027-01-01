@@ -2,7 +2,8 @@ class_name Inventario
 extends RefCounted
 ## Lo que lleva encima el operador, y lo que quedó tirado en el valle.
 
-const LIMITE := 45.0
+const LIMITE := 30.0             ## kilos hasta los que se corre, sin mochila. Con la más grande, 55: la carga extrema de verdad
+const AGUANTA := 45.0            ## y hasta los que se puede armar un paquete; entre uno y otro solo se camina
 ## Lo que siempre va: uniforme, botas, mochila y fundas. Lo demás está en ranuras y pesa aparte.
 const KILOS_PUESTO := 0.0
 
@@ -246,6 +247,11 @@ var de_mas := 0.0                ## kilos de más mientras dura el inyector
 ## Cuánto aguantas sin sobrecarga: depende de la mochila.
 func limite() -> float:
 	return (LIMITE if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("limite") as float) + de_mas
+
+
+## Lo más que se le puede echar a esa mochila al armar un paquete. De `limite` para arriba ya no corres.
+func aguanta() -> float:
+	return (AGUANTA if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("aguanta_kg", AGUANTA) as float) + de_mas
 
 
 ## El primer cargador portátil que lleves, o nada.

@@ -6,7 +6,7 @@ extends Encargo
 enum Paso { LEJOS, VIENEN, HABLAN, DECIDIDO }
 const CAMPAMENTO := Vector2(50, -1440)
 const SALE := 1560.0                      ## metros al jefe desde los que aparecen los pastores
-const AVISA := {&"soltar": 120.0, &"atar": 540.0, &"abatir": 55.0}
+const AVISA := {&"soltar": 200.0, &"atar": 900.0, &"abatir": 95.0}
 const TARDA_ATAR := 12.0
 
 var paso := Paso.LEJOS
@@ -201,8 +201,8 @@ func _acercarse(delta: float) -> void:
 		juego.jugador.cabeceo = atan2(va.y, Vector2(va.x, va.z).length())
 		juego.jugador.mover(Vector2.ZERO, 0.001)
 		hoja_texto = ["TE ENCONTRARON", "Un pastor y un niño. No están armados.", [
-			[&"soltar", "DEJARLOS IR", "El niño avisa: salen a buscarte en 2 minutos"],
-			[&"atar", "ATARLOS", "Tardas 12 s. Los encuentran en unos 9 minutos"],
+			[&"soltar", "DEJARLOS IR", "El niño avisa: salen a buscarte en unos 3 minutos"],
+			[&"atar", "ATARLOS", "Tardas 12 s. Los encuentran en unos 15 minutos"],
 			[&"abatir", "ABATIR AL PASTOR", "El niño escapa y avisa enseguida. Cobras la mitad"]]]
 		juego._abrir(&"pastores")
 

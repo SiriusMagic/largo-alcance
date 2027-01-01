@@ -308,7 +308,7 @@ func _limite(tapa: float) -> float:
 	if jugador.nado != null and jugador.nado.bajo_el_agua():
 		return Nado.TE_VEN_ABAJO
 	var limite: float = VISTA[jugador.postura] * (1.0 - 0.25 * tapa) * jugador.se_nota * (0.5 if jugador.entre_matas else 1.0)
-	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
+	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > Jugador.CORRE_DESDE:
 		limite *= 1.3
 	limite *= Dificultad.de("vista") * jugador.delata * jugador.tras_el_muro(global_position) * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
 	if jugador.nado != null:
@@ -491,7 +491,7 @@ func _patrullar(delta: float) -> void:
 		_quieto(delta, rotation.y + sin(_reloj * 0.9) * 0.010)
 		return
 	var meta := ruta[_tramo]
-	if _ir(Vector3(meta.x, 0, meta.y), 1.35 * nervioso, delta, 0.5 if escondido else 1.5):
+	if _ir(Vector3(meta.x, 0, meta.y), 1.1 * nervioso, delta, 0.5 if escondido else 1.5):
 		_tramo = (_tramo + 1) % ruta.size()
 		if escondido:
 			# 0 es el escondite, 2 el sitio desde donde se asoma; los otros son de paso
@@ -506,10 +506,10 @@ func _investigar(delta: float) -> void:
 	if _reloj < 1.6:
 		_quieto(delta, _rumbo(ultimo))
 	elif _flanco != Vector3.INF:
-		if _ir(_flanco, 3.4, delta, 4.0) or _reloj > 70.0:
+		if _ir(_flanco, 3.0, delta, 4.0) or _reloj > 70.0:
 			_flanco = Vector3.INF
 			_reloj = 1.6
-	elif _ir(ultimo, 4.4 if _acude else 2.1, delta) or _reloj > (240.0 if _acude else maxf(40.0, _plazo)):
+	elif _ir(ultimo, 3.6 if _acude else 2.1, delta) or _reloj > (240.0 if _acude else maxf(40.0, _plazo)):
 		_pasar(Estado.BUSCA)
 
 
@@ -531,7 +531,7 @@ func _buscar(delta: float) -> void:
 		_espera -= delta
 		_quieto(delta, rotation.y + _lado * 0.8 * delta)
 	elif _flanco != Vector3.INF:
-		if _ir(_flanco, 3.4, delta, 4.0):
+		if _ir(_flanco, 3.0, delta, 4.0):
 			_flanco = Vector3.INF
 	elif _ir(ultimo, 2.6, delta):
 		# Ya llegó: revisa los alrededores un rato más
@@ -560,7 +560,7 @@ func _combatir(delta: float) -> void:
 		# Corre a la siguiente cubierta
 		_postura = 0
 		_corre -= delta
-		if _ir(_puesto, 5.0 * (k.prisa as float), delta, 0.8) or _corre <= 0.0:
+		if _ir(_puesto, 4.5 * (k.prisa as float), delta, 0.8) or _corre <= 0.0:
 			_puesto = Vector3.INF
 			_gatillo = _azar.randf_range(0.5, 1.1)
 		return
@@ -610,7 +610,7 @@ func _combatir(delta: float) -> void:
 		_corre = _azar.randf_range(4.0, 7.0)
 		if d > 40.0 and not turno:
 			_agazapado = _azar.randf_range(0.8, 1.8)
-	_ir(ultimo, 4.4 * (k.prisa as float), delta)
+	_ir(ultimo, 3.9 * (k.prisa as float), delta)
 
 
 var _puesto := Vector3.INF               ## la cubierta a la que corre en pleno combate
@@ -713,7 +713,7 @@ func _cubrirse(delta: float) -> void:
 		return
 	if _refugio != Vector3.INF and _reloj < 9.0:
 		_postura = 0
-		if _ir(_refugio, 5.2, delta, 0.7):
+		if _ir(_refugio, 4.6, delta, 0.7):
 			_refugio = Vector3.INF
 			_reloj = 0.4
 		return
@@ -745,7 +745,7 @@ func huir(de: Vector3, segundos: float) -> void:
 
 func _huir(delta: float) -> void:
 	_postura = 0
-	if _ir(_refugio, 6.0 if en_panico else 5.4, delta, 6.0) or _reloj > _dura:
+	if _ir(_refugio, 5.0 if en_panico else 4.6, delta, 6.0) or _reloj > _dura:
 		if en_panico:
 			huir(jugador.global_position, 240.0)     # ya no vuelve
 			return
@@ -775,7 +775,7 @@ func punteria(d: float) -> float:
 	p *= [1.0, 0.62, 0.40][jugador.postura]
 	p *= lerpf(0.55, 1.0, clampf(jugador.luz, 0.0, 1.0))
 	p *= clampf(0.55 + 0.45 * jugador.se_nota / (0.55 if jugador.luz < 0.35 else 1.0), 0.6, 1.05)
-	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > 6.0:
+	if Vector2(jugador.velocity.x, jugador.velocity.z).length() > Jugador.CORRE_DESDE:
 		p *= 0.5
 	if jugador.ladeo != 0.0:
 		p *= 0.7

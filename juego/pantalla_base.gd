@@ -1295,15 +1295,15 @@ func _conviene_llevar(caja: Rect2) -> void:
 	var capa := inv.capa.objetos[0] if not inv.capa.objetos.is_empty() else null
 	var filas: Array = [["Traje ghillie de selva", capa != null and capa.dato("bioma") == &"selva"], ["Arma corta o fusil", not inv.colgada.objetos.is_empty() or not inv.pistolera.objetos.is_empty()],
 		["Purificador para el agua del río", inv.cuantos(&"purificador") > 0], ["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0],
-		["Pilas AA: hay poca señal", inv.cuantos(&"pila_aa") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+		["Pilas AA: hay poca señal", inv.cuantos(&"pila_aa") > 0], ["Menos del 75 % de carga", inv.carga() < 0.75]]
 	if Operaciones.clase(_c.operacion) == &"orilla":
 		filas = [["Mira térmica delante de la mira", inv.clip.objetos.any(func(o: Objeto) -> bool: return o.dato("termica") == true)], ["Silenciador en el rifle", inv.puesto.boca == &"supresor"],
 			["Pilas AA para la térmica", inv.cuantos(&"pila_aa") > 0], ["Pistola, por si te encuentran", not inv.pistolera.objetos.is_empty()],
-			["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+			["Torniquete y vendas", inv.cuantos(&"torniquete") > 0 and inv.cuantos(&"venda") > 0], ["Menos del 75 % de carga", inv.carga() < 0.75]]
 	elif Operaciones.mapa(_c.operacion) == &"nieve":
 		filas = [["Manta térmica: para tirar y dormir", inv.cuantos(&"manta_termica") > 0], ["Ropa para %d °C" % Operaciones.grados(_c.operacion, _c), (_c.vestuario.rango()[0] as int) <= -5],
 			["Camuflaje blanco", _c.vestuario.camuflaje(&"nieve") >= 0.8 or (capa != null and capa.dato("bioma") == &"nieve")], ["Telémetro", not inv.visor.objetos.is_empty()],
-			["Botellas llenas y raciones", inv.cuantos(&"botella") + inv.cuantos(&"agua") > 0 and inv.cuantos(&"racion") > 0], ["Menos del 60 % de carga", inv.carga() < 0.6]]
+			["Botellas llenas y raciones", inv.cuantos(&"botella") + inv.cuantos(&"agua") > 0 and inv.cuantos(&"racion") > 0], ["Menos del 75 % de carga", inv.carga() < 0.75]]
 	for i in filas.size():
 		var p := caja.position + Vector2(24 + (i % 2) * caja.size.x * 0.5, 80 + (i / 2) * 44)
 		draw_circle(p + Vector2(9, 0), 8, VERDE if filas[i][1] else Color(HUESO, 0.25))
@@ -1470,7 +1470,7 @@ func _otras_alertas() -> Array[String]:
 	if inv.puesto.dato("ranura") == &"principal" and inv.puesto.mira == &"":
 		a.append("Tu rifle no tiene mira: ponla en ARMERÍA")
 	if kilos > inv.limite():
-		a.append("Pasas de %s kg: puedes salir, pero no correrás" % decimal(inv.limite()))
+		a.append("Pasas de %s kg: puedes salir, pero sin correr y más lento" % decimal(inv.limite()))
 	elif kilos > inv.limite() * 0.85:
 		a.append("Vas pesado: %s kg" % decimal(kilos))
 	if not Operaciones.LISTA[_c.operacion].guardias:

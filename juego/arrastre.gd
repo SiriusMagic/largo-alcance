@@ -6,7 +6,7 @@ extends RefCounted
 const CERCA := 2.3                         ## metros para agarrarlo, a cualquier parte del cuerpo
 const LARGO := 1.65                        ## de las botas a los hombros
 const MANO := 0.55                         ## de los hombros a ti
-const LENTO := 0.42                        ## por cuánto se camina, agachado
+const LENTO := 0.60                        ## por cuánto se camina, agachado
 const RUIDO := 0.16
 const SE_VE := 55.0                        ## metros a los que una patrulla ve un cuerpo a la vista
 ## Lo que lo esconde -> [a cuántos metros lo ven, lo que se dice al soltarlo]

@@ -156,6 +156,7 @@ const EQUIPO := {
 	&"telemetro_100": {"nombre": "Telémetro 100 m", "categoria": &"tactico", "kilos": 0.15, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 100.0, "gasta": 0.2, "zoom": 1, "hace_ver": "Mide hasta 100 m con 4 aumentos", "precio": 90},
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
+	&"anemometro": {"nombre": "Anemómetro de mano", "categoria": &"tactico", "kilos": 0.25, "w": 1, "h": 2, "max": 1, "hace_ver": "Mide el viento donde estás, de frente, y la temperatura. Solo informa: el viento todavía no mueve la bala", "precio": 260},
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
 	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 2900},
 	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 3895},
@@ -174,15 +175,15 @@ const EQUIPO := {
 	&"supresor": {"nombre": "Supresor", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "pieza": &"boca", "corto": "puesto", "hace_ver": "El tiro se oye desde un tercio menos de distancia. No entra en los .50", "precio": 1250},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
-	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 5), "limite": 55.0, "hace_ver": "25 celdas. Pesa poco", "precio": 210},
-	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 8), "limite": 70.0, "hace_ver": "40 celdas. La de siempre", "precio": 390},
-	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 11), "limite": 86.0, "hace_ver": "55 celdas. Aguanta 16 kg más que la media", "precio": 760},
-	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 6), "limite": 62.0, "hace_ver": "30 celdas. Alta y angosta", "precio": 260},
-	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 66.0, "hace_ver": "35 celdas. Se abre entera, con todo a la vista", "precio": 330},
-	&"mochila_municion": {"nombre": "Mochila de munición (40 L)", "categoria": &"mochila", "kilos": 2.00, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 9), "limite": 84.0, "hace_ver": "45 celdas y aguanta mucho peso", "precio": 640},
-	&"mochila_arma": {"nombre": "Mochila larga (55 L)", "categoria": &"mochila", "kilos": 2.70, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 12), "limite": 88.0, "hace_ver": "60 celdas. Alta: un arma larga entra de pie", "precio": 820},
-	&"mochila_blindada": {"nombre": "Mochila reforzada (45 L)", "categoria": &"mochila", "kilos": 2.20, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 10), "limite": 85.0, "hace_ver": "50 celdas. De tela gruesa", "precio": 700},
-	&"mochila_expedicion": {"nombre": "Mochila de expedición (80 L)", "categoria": &"mochila", "kilos": 3.60, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 16), "limite": 95.0, "hace_ver": "La más grande: 80 celdas. Pesa bastante", "precio": 1480},
+	&"mochila_ligera": {"nombre": "Mochila ligera (25 L)", "categoria": &"mochila", "kilos": 0.90, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 5), "limite": 36.0, "aguanta_kg": 55.0, "hace_ver": "25 celdas. Pesa poco", "precio": 210},
+	&"mochila_media": {"nombre": "Mochila media (35 L)", "categoria": &"mochila", "kilos": 1.50, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 8), "limite": 42.0, "aguanta_kg": 70.0, "hace_ver": "40 celdas. La de siempre", "precio": 390},
+	&"mochila_grande": {"nombre": "Mochila de asalto (50 L)", "categoria": &"mochila", "kilos": 2.40, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 11), "limite": 50.0, "aguanta_kg": 86.0, "hace_ver": "55 celdas. Aguanta 8 kg más que la media", "precio": 760},
+	&"mochila_patrulla": {"nombre": "Mochila de patrulla (30 L)", "categoria": &"mochila", "kilos": 1.15, "w": 2, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 6), "limite": 39.0, "aguanta_kg": 62.0, "hace_ver": "30 celdas. Alta y angosta", "precio": 260},
+	&"mochila_cuadrada": {"nombre": "Mochila de médico (32 L)", "categoria": &"mochila", "kilos": 1.40, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 7), "limite": 41.0, "aguanta_kg": 66.0, "hace_ver": "35 celdas. Se abre entera, con todo a la vista", "precio": 330},
+	&"mochila_municion": {"nombre": "Mochila de munición (40 L)", "categoria": &"mochila", "kilos": 2.00, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 9), "limite": 48.0, "aguanta_kg": 84.0, "hace_ver": "45 celdas y aguanta casi como la grande", "precio": 640},
+	&"mochila_arma": {"nombre": "Mochila larga (55 L)", "categoria": &"mochila", "kilos": 2.70, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 12), "limite": 51.0, "aguanta_kg": 88.0, "hace_ver": "60 celdas. Alta: un arma larga entra de pie", "precio": 820},
+	&"mochila_blindada": {"nombre": "Mochila reforzada (45 L)", "categoria": &"mochila", "kilos": 2.20, "w": 3, "h": 3, "ranura": &"mochila", "bolsas": Vector2i(5, 10), "limite": 48.0, "aguanta_kg": 85.0, "hace_ver": "50 celdas. De tela gruesa", "precio": 700},
+	&"mochila_expedicion": {"nombre": "Mochila de expedición (80 L)", "categoria": &"mochila", "kilos": 3.60, "w": 3, "h": 4, "ranura": &"mochila", "bolsas": Vector2i(5, 16), "limite": 55.0, "aguanta_kg": 95.0, "hace_ver": "La más grande: 80 celdas. Pasando de 55 kg ya no corres", "precio": 1480},
 	&"panel_chico": {"nombre": "Panel solar 6 W", "categoria": &"tactico", "kilos": 0.28, "w": 1, "h": 2, "ranura": &"panel", "vatios": 6.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 240},
 	&"panel_solar": {"nombre": "Panel solar 10 W", "categoria": &"tactico", "kilos": 0.45, "w": 1, "h": 2, "ranura": &"panel", "vatios": 10.0, "hace_ver": "Va en la tapa de la mochila o puesto al sol", "precio": 480},
 	&"panel_grande": {"nombre": "Panel solar 15 W", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"panel", "vatios": 15.0, "hace_ver": "Carga rápido, pero pesa el doble", "precio": 890},
@@ -594,6 +595,10 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				m.poner(Molde.tubo([[0.0, 0.20 if y > 0 else 0.13, 0.20 if y > 0 else 0.13], [0.12, 0.18 if y > 0 else 0.12, 0.18 if y > 0 else 0.12]], 2.0, 18), Colores.liso(Color("27405a"), 0.15, 0.3), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, y, 0.70)))
 			m.poner(Molde.bloque(Vector3(0.20, 0.06, 0.34), 5.0), rojo, Transform3D(Basis(), Vector3(0, 0.55, -0.1)))
 			return Vector3(16, -36, 0)
+		&"anemometro":
+			Anemometro.cuerpo_en(m, 11.0, Transform3D.IDENTITY)
+			Anemometro.helice_en(m, 11.0, Transform3D(Basis(Vector3.BACK, 0.35), Anemometro.CENTRO * 11.0))
+			return Vector3(8, -26, 0)
 		&"telemetro_2000", &"telemetro_3000":
 			var militar := id == &"telemetro_3000"
 			var piel := Colores.polimero() if militar else Colores.liso(Color("3a3f44"), 0.6)

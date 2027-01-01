@@ -208,7 +208,7 @@ func sin_bloqueos() -> void:
 	t.revisar(malas.is_empty(), "todo entra en cualquier hueco donde quepa %s" % [malas.slice(0, 6)])
 	# La vitrina dice cuánto entra
 	var cap := Blindaje.capacidad(inv, &"mochila_expedicion")
-	t.revisar(cap[&"general"][1] == 80 and cap[&"cargador"][1] == 40 and cap[&"arma"][1] == 4 and cap[&"kilos"][1] == 50, "la de expedición: 80 celdas, 40 cargadores o 4 armas largas, y 50 kg más %s" % [cap])
+	t.revisar(cap[&"general"][1] == 80 and cap[&"cargador"][1] == 40 and cap[&"arma"][1] == 4 and cap[&"kilos"][1] == 25, "la de expedición: 80 celdas, 40 cargadores o 4 armas largas, y 25 kg más %s" % [cap])
 	# Una partida de la 0.19.0 con la mochila repartida en bolsillos: nada se mueve ni se pierde
 	inv.espaldar.objetos.clear()
 	inv.espaldar.poner(Objeto.nuevo(&"mochila_expedicion"), Vector2i.ZERO)

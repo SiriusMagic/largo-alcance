@@ -194,7 +194,7 @@ func blindaje() -> void:
 			t.revisar(encima == "", "vitrina de %s ordenada por %s, sin botones encimados %s" % [cual, Estante.ORDENES[cual][b.orden_tienda].to_lower(), encima])
 	b.en_vitrina = &"mochila_expedicion"
 	b._tocar(&"pedir_y_poner")
-	t.revisar(Inventario.en_ranura(inv.espaldar) == &"mochila_expedicion" and is_equal_approx(inv.limite(), 95.0), "PEDIR Y PONERME la compra y la deja puesta")
+	t.revisar(Inventario.en_ranura(inv.espaldar) == &"mochila_expedicion" and is_equal_approx(inv.limite(), 55.0), "PEDIR Y PONERME la compra y la deja puesta")
 
 
 # --- Personajes, cuaderno, apariencia y dificultad -------------------------------------------------

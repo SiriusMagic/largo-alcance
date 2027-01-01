@@ -228,7 +228,7 @@ func _seguir(delta: float) -> void:
 		postura = 1 if callado else (0 if falta > 14.0 else mini(jugador.postura, 1))
 		# Va a tu paso y un poco más, para no quedarse atrás
 		var tuyo := Vector2(jugador.velocity.x, jugador.velocity.z).length()
-		_ir(puesto, clampf(tuyo * 0.9 + falta * 0.8, 1.5, [13.5, 4.2][postura]), delta, 0.7)
+		_ir(puesto, clampf(tuyo * 0.9 + falta * 0.8, 1.5, [6.2, 2.6][postura]), delta, 0.7)
 		return
 	_andando = false
 	if mandado:
@@ -247,7 +247,7 @@ func _marchar(puesto: Vector3, falta: float, delta: float) -> void:
 		escuadra.metas[rol] = global_position
 		escuadra.tapados.erase(rol)
 	postura = 0
-	_ir(puesto, clampf(falta * 1.6, 2.0, 6.2), delta, 0.7)
+	_ir(puesto, clampf(falta * 1.6, 1.6, 4.8), delta, 0.7)
 
 
 func _postura_mandada() -> int:
@@ -376,7 +376,7 @@ func _cubrirse(delta: float) -> void:
 		postura = 0
 		if _corre > 45.0 and cubierta.fija:
 			poner(cubierta.p)
-		_ir(cubierta.p, 6.2 if blanco != null or susto > 0.0 or cubierta.fija else 4.5, delta, 0.35)
+		_ir(cubierta.p, 5.0 if blanco != null or susto > 0.0 or cubierta.fija else 3.4, delta, 0.35)
 		return
 	_andando = false
 	_corre = 0.0
@@ -464,7 +464,7 @@ func _ir_por_repuestos(delta: float) -> void:
 	postura = 0
 	_andando = true
 	recado.lleva += delta
-	if recado.lleva > 60.0 or _ir(recado.p, 5.0, delta, 1.5):
+	if recado.lleva > 60.0 or _ir(recado.p, 4.4, delta, 1.5):
 		escuadra.saca_de_la_caja(self, recado.que)
 		recado = {}
 
@@ -478,11 +478,11 @@ func _llevar(delta: float) -> void:
 		return
 	postura = 0
 	if carga.en != Cajas.En.BRAZOS:
-		if _ir(carga.lugar, 5.4, delta, 1.2):
+		if _ir(carga.lugar, 4.8, delta, 1.2):
 			carga.levantar()
 			figura.tomar(&"caja")
 		return
-	if _ir(carga.destino, 3.1, delta, 1.35):
+	if _ir(carga.destino, 2.2, delta, 1.35):
 		carga.dejar()
 		carga = null
 		estado = Estado.SIGUE
@@ -503,7 +503,7 @@ func _atender(delta: float) -> void:
 	if Vector2(donde.x - position.x, donde.z - position.z).length() > 1.7 or absf(donde.y - position.y) > 1.6:
 		postura = 0
 		_curando = 0.0
-		_ir(donde, 6.5, delta, 1.6)
+		_ir(donde, 5.0, delta, 1.6)
 		return
 	postura = 1
 	_quieto(delta, _rumbo(donde))

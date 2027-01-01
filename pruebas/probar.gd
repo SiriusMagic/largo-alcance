@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores", "ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos", "escala", "escala_ayuda", "corporal", "agua", "ventana", "ribera", "vidrio_casa", "orilla", "orilla_mal", "bote", "dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos", "territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo", "vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica", "aire", "campo", "medir_lejos", "tiro_largo"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores", "ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos", "escala", "escala_ayuda", "corporal", "agua", "ventana", "ribera", "vidrio_casa", "orilla", "orilla_mal", "bote", "dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos", "territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo", "vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica", "aire", "campo", "medir_lejos", "tiro_largo", "pasos", "cuestas", "cansancio", "kilos", "anemometro"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -82,6 +82,7 @@ func correr() -> void:
 			"agua", "ventana", "ribera", "vidrio_casa", "orilla", "orilla_mal", "bote": await TreintaYDos.new(self).call(parte)
 			"dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos": await TreintaYTres.new(self).call(parte)
 			"aire", "campo", "medir_lejos", "tiro_largo": await TreintaYSeis.new(self).call(parte)
+			"pasos", "cuestas", "cansancio", "kilos", "anemometro": await TreintaYSiete.new(self).call(parte)
 			"vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica": await TreintaYCinco.new(self).call(parte)
 			"territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo": await TreintaYCuatro.new(self).call(parte)
 			"misiones": await misiones()
@@ -312,7 +313,7 @@ func tactil() -> void:
 	arrastrar(0, base + Vector2(0, -125), Vector2(0, -75))
 	await esperar(1.5)
 	var normal := Vector2(j.velocity.x, j.velocity.z).length()
-	revisar(lento > 0.5 and lento < 1.8 and normal > 3.5 and normal < 5.3, "paso silencioso %.1f m/s y normal %.1f m/s" % [lento, normal])
+	revisar(lento > 0.5 and lento < 1.8 and normal > 2.2 and normal < 3.3, "paso silencioso %.1f m/s y normal %.1f m/s" % [lento, normal])
 	# Más arriba del borde: carrera fija, y sigue al soltar
 	arrastrar(0, base + Vector2(0, -200), Vector2(0, -75))
 	dedo(0, base + Vector2(0, -200), false)
@@ -321,10 +322,10 @@ func tactil() -> void:
 	arrastrar(1, Vector2(1200, 400), Vector2(100, 0))
 	await esperar(2.0)
 	var rapido := Vector2(j.velocity.x, j.velocity.z).length()
-	revisar(juego.hud.carrera and rapido > 9.0, "carrera fija sin el pulgar: %.1f m/s" % rapido)
+	revisar(juego.hud.carrera and rapido > 3.8, "carrera fija sin el pulgar: %.1f m/s" % rapido)
 	revisar(j.guinada < antes, "y mira con otro dedo a la vez")
 	revisar(juego.vida.ruido > ruido_lento + 0.15 and juego.vida.pulso > 80.0, "correr hace más ruido y sube el pulso (%d)" % roundi(juego.vida.pulso))
-	revisar(j.position.distance_to(inicio) > 20.0, "avanzó %.0f m" % j.position.distance_to(inicio))
+	revisar(j.position.distance_to(inicio) > 8.0, "avanzó %.0f m" % j.position.distance_to(inicio))
 	dedo(1, Vector2(1200, 400), false)
 	dedo(0, base, true)
 	arrastrar(0, base + Vector2(0, 80), Vector2(0, 80))
@@ -1016,7 +1017,7 @@ func guardias() -> void:
 	var lluvia := {"lluvia": 1.0, "viento": 6.0, "grados": 18.0, "cota": 1420.0}
 	var seco := {"lluvia": 0.0, "viento": 2.0, "grados": 18.0, "cota": 1420.0}
 	var metros := {}
-	for caso: Array in [["quieto", 0.0, 0, seco], ["despacio", 1.5, 0, seco], ["andando", 4.5, 0, seco], ["corriendo", 11.0, 0, seco], ["corriendo con lluvia", 11.0, 0, lluvia], ["acostado", 1.0, 2, seco]]:
+	for caso: Array in [["quieto", 0.0, 0, seco], ["despacio", 1.3, 0, seco], ["andando", 2.7, 0, seco], ["corriendo", 4.6, 0, seco], ["corriendo con lluvia", 4.6, 0, lluvia], ["acostado", 0.6, 2, seco]]:
 		for i in 100:
 			v.avanzar(caso[1], caso[2], 0.71, 0.0, caso[3], 0.05)
 		metros[caso[0]] = v.alcance_ruido()
@@ -1400,8 +1401,10 @@ func noche() -> void:
 	juego._al_tocar(&"marcha")
 	var antes := juego.falta_al_objetivo()
 	await esperar(5.0)
-	revisar(Engine.time_scale == 4.0 and antes - juego.falta_al_objetivo() > 80.0, "la marcha ×4 avanza %d m en 5 s" % roundi(antes - juego.falta_al_objetivo()))
-	juego.hud.carrera = false
+	revisar(Engine.time_scale == 4.0 and antes - juego.falta_al_objetivo() > 40.0 and juego.vida.piernas > 50.0, "la marcha ×4 avanza %d m en 5 s" % roundi(antes - juego.falta_al_objetivo()))
+	juego.hud.palanca = Vector2(0, -0.6)
+	await esperar(0.3)
+	juego.hud.palanca = Vector2.ZERO
 	await esperar(0.3)
 	revisar(Engine.time_scale == 1.0, "al parar, el tiempo vuelve a su ritmo")
 	# El camino se puede andar: sin paredes en todo el cauce
@@ -1468,6 +1471,8 @@ func noche() -> void:
 	j.position = rec.lugar + Vector3(20, 0.2, 0)
 	await esperar(0.2)
 	revisar(juego.hud.salida == &"", "de lejos no se puede subir")
+	for x: Guardia in juego.patrullas.guardias:
+		x.en_pie = false       # los que trajo la camioneta tampoco
 	await esperar(Recogida.ESPERA)
 	revisar(rec.fase == Recogida.Fase.SE_VA and juego.hud.salida == &"llamar", "si no subes se va, y se puede llamar otra vez")
 	juego._al_tocar(&"radio")

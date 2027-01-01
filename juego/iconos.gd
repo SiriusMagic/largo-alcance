@@ -876,6 +876,17 @@ static func brujula(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_colored_polygon(PackedVector2Array([c - va, c - lado, c + lado]), Color(color, color.a * 0.45))
 
 
+## El anemómetro: el aro con sus palas sobre el mango.
+static func helice(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var eje := c - Vector2(0, t * 0.30)
+	d.draw_arc(eje, t * 0.58, 0, TAU, 32, color, t * 0.10, true)
+	for k in 3:
+		var va := Vector2.from_angle(TAU * k / 3.0 - 0.9) * t * 0.46
+		var lado := va.orthogonal() * 0.30
+		d.draw_colored_polygon(PackedVector2Array([eje, eje + va * 0.75 + lado, eje + va, eje + va * 0.55 - lado * 0.35]), color)
+	d.draw_rect(Rect2(c + Vector2(-0.27, 0.36) * t, Vector2(0.54, 0.62) * t), color)
+
+
 static func linterna(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.95, -0.20) * t, c + Vector2(-0.05, -0.20) * t, c + Vector2(0.18, -0.38) * t, c + Vector2(0.34, -0.38) * t, c + Vector2(0.34, 0.38) * t, c + Vector2(0.18, 0.38) * t, c + Vector2(-0.05, 0.20) * t, c + Vector2(-0.95, 0.20) * t]), color)
 	for y: float in [-0.42, 0.0, 0.42]:
