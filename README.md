@@ -41,6 +41,7 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 ## Lo que llegó en la 0.38.2
 
 - **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.
+- **De dónde sale el peso** (`Inventario.desglose`): en la mochila, debajo de los signos vitales, cuatro renglones: armas, balas y cargadores, protección, y ropa y equipo. Suman lo mismo que los kilos de arriba. Un arma cuenta con su mira, sus piezas y el cargador puesto, aunque esté vacío: el carrete .50 pesa 6,8 kg y el cargador de diez, 1,85.
 
 ## Lo que llegó en la 0.38.1
 

@@ -1,7 +1,7 @@
 class_name TreintaYOcho
 extends RefCounted
 ## Pruebas de la 0.38.0: las miras de cada clase de arma, el punto que se queda sobre el blanco y el bípode que se abre solo.
-##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar diadema
+##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar diadema peso
 
 var t: Object
 var juego: Principal
@@ -635,3 +635,79 @@ func diadema() -> void:
 			sin.free()
 			con.free()
 	mundo.free()
+
+
+## De la 0.38.2: el peso es la suma de lo que se ve, el desglose suma lo mismo y nada queda escondido al quitarse o romperse una prenda.
+func peso() -> void:
+	# El equipo de las capturas: el de Misión imposible sin una sola bala y con la mochila vacía
+	var inv := Inventario.new()
+	for c in inv.sitios():
+		c.objetos.clear()
+	for ranura: StringName in Imposible.PUESTO:
+		if ranura != &"filo":
+			(inv.get(ranura) as Contenedor).objetos.append(Objeto.nuevo(Imposible.PUESTO[ranura]))
+	inv.ajustar_chaleco()
+	for d: Array in [[inv.arnes, &"arnes"], [inv.colgada, &"colgada"]]:
+		var o := Objeto.nuevo(Imposible.ARMAS[d[1]][0])
+		o.montado = Imposible.ARMAS[d[1]][1]
+		o.tiros.clear()
+		if d[1] == &"arnes":
+			o.mira = &"mira_525"
+			o.montura = &"montura_34"
+			o.bipode = &"bipode"
+		(d[0] as Contenedor).objetos.append(o)
+	var va := inv.desglose()
+	print("        ", va)
+	t.revisar(absf(inv.kilos() - 55.48) < 0.01, "el traje, las placas y las dos armas sin balas: %.2f kg" % inv.kilos())
+	t.revisar(absf(va[&"armas"] - 24.03) < 0.01 and va[&"balas"] == 0.0 and absf(va[&"proteccion"] - 24.70) < 0.01 and absf(va[&"equipo"] - 6.75) < 0.01, "24,0 de armas, 24,7 de protección y 6,8 de equipo")
+	inv.arnes.objetos[0].montado = &"cargador_50g"
+	t.revisar(inv.kilos() < inv.limite(), "con el cargador de diez baja a %.1f kg y ya se corre" % inv.kilos())
+	# Poner, quitar y romper al azar: lo que pesa se ve, y el desglose cuadra
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 382
+	var mal := {}
+	var hechos := 0
+	for vuelta in 24:
+		inv = Inventario.new()
+		inv.ropa = Vestuario.new()
+		inv.almacen = Contenedor.new("Depósito", 12, 40) if vuelta % 3 != 0 else null
+		for paso in 30:
+			var ids := [&"blindado_explosivos", &"chaleco_ligero", &"porta_cuatro", &"porta_minimo", &"pechera_cuatro", &"mochila_expedicion", &"mochila_ligera", &"mochila_media", &"placa_compuesta", &"placa_acero", &"casco_pesado", &"tambor_50g", &"botella", &"caja_50"]
+			var antes := inv.censo()
+			match azar.randi_range(0, 3):
+				0:
+					var en: Contenedor = [inv.torso, inv.espaldar][azar.randi_range(0, 1)]
+					if not en.objetos.is_empty() and inv.quitar_pieza(en, inv.almacen, Vector2i(-1, -1)):
+						hechos += 1
+						if inv.censo() != antes:
+							mal["se pierde algo al quitar"] = true
+				1:
+					inv.guardar(Objeto.nuevo(ids[azar.randi_range(0, ids.size() - 1)]))
+				2:
+					var o := Objeto.nuevo(ids[azar.randi_range(0, 7)])
+					if inv.almacen != null and inv.almacen.guardar(o):
+						antes = inv.censo()
+						hechos += 1 if inv.cambiar_pieza(o, inv.torso if o.dato("ranura") == &"chaleco" else inv.espaldar) else 0
+						if inv.censo() != antes:
+							mal["se pierde algo al cambiar"] = true
+				3:
+					if not inv.torso.objetos.is_empty() and azar.randf() < 0.3:
+						inv.torso.objetos[0].estado = 0.0
+						inv.quitar_rotas([] as Array[Objeto])
+			for c in inv.sitios():
+				if c.objetos.is_empty():
+					continue
+				if not c.sostiene():
+					mal["placa sin chaleco que la sostenga"] = true
+				for o in c.objetos:
+					if c.ranura == &"" and not Rect2i(0, 0, c.ancho, c.alto).encloses(Rect2i(o.celda, o.medida())):
+						mal["%s guarda algo fuera de la vista" % c.nombre] = true
+			va = inv.desglose()
+			if absf((va.values() as Array).reduce(func(a: float, b: float) -> float: return a + b, 0.0) - inv.kilos()) > 0.001:
+				mal["el desglose no suma lo mismo"] = true
+			var suma := 0.0
+			for r in PantallaMochila.renglones_de_peso(inv):
+				suma += r
+			if absf(suma - snappedf(inv.kilos(), 0.1)) > 0.001:
+				mal["los renglones redondeados no suman lo mismo"] = true
+	t.revisar(mal.is_empty() and hechos > 60, "%d cambios de chaleco y mochila: nada escondido, nada perdido y el desglose cuadra %s" % [hechos, mal.keys()])

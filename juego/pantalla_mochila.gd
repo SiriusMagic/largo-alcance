@@ -1553,6 +1553,38 @@ func _panel_vital() -> void:
 		_texto_en(fila[0], Vector2(caja.position.x + 18, y), 21, APAGADO)
 		_texto_der(fila[1], Vector2(fin, y), 24, fila[2])
 		y += 35
+	_desglose(Rect2(caja.position + Vector2(0, caja.size.y + 12), Vector2(caja.size.x, 196)))
+
+
+const QUE_PESA: Array = [[&"armas", "Armas"], [&"balas", "Balas y cargadores"], [&"proteccion", "Protección"], [&"equipo", "Ropa y equipo"]]
+
+## De dónde salen los kilos de arriba. Lo que se pierde al redondear va al renglón más pesado, para que la suma dé lo mismo.
+func _desglose(caja: Rect2) -> void:
+	var inv := juego.inventario
+	draw_style_box(_borde(Color(0.10, 0.12, 0.135, 0.94), LINEA), caja)
+	var x := caja.position.x + 18
+	var fin := caja.end.x - 18
+	_texto_en("Lo que cargas:", Vector2(x, caja.position.y + 28), 24, LETRA)
+	_texto_der("%s kg" % decimal(inv.kilos()), Vector2(fin, caja.position.y + 28), 24, LED if inv.carga() > 1.0 else LETRA)
+	draw_line(Vector2(x, caja.position.y + 48), Vector2(fin, caja.position.y + 48), LINEA, 1)
+	var va := renglones_de_peso(inv)
+	for i in QUE_PESA.size():
+		var y := caja.position.y + 72 + i * 33
+		_texto_en(QUE_PESA[i][1], Vector2(x, y), 21, APAGADO)
+		_texto_der(decimal(va[i]), Vector2(fin, y), 23, LETRA)
+
+
+static func renglones_de_peso(inv: Inventario) -> Array[float]:
+	var va := inv.desglose()
+	var lista: Array[float] = []
+	var total := 0.0
+	var mayor := 0
+	for i in QUE_PESA.size():
+		lista.append(snappedf(va[QUE_PESA[i][0]], 0.1))
+		total += lista[i]
+		mayor = i if lista[i] > lista[mayor] else mayor
+	lista[mayor] += snappedf(inv.kilos(), 0.1) - total
+	return lista
 
 
 func _par(nombre: String, valor: String, x: float, y: float, color: Color) -> void:
