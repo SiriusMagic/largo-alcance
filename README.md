@@ -38,6 +38,13 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.38.1
+
+Dos arreglos en el soldado, sobre la 0.38.0:
+
+- **Las gafas nocturnas salen del casco** (`Operador._gafas`): seguían con las medidas del casco anterior, más grande, y quedaban a unos 10 cm del nuevo, en el aire. Ahora llevan placa, bisagra y puente, levantadas o puestas.
+- **La mira queda sujeta al rifle** (`juego/mira_ligera.gd`): las anillas del modelo ligero perdían casi todas sus caras a unos pasos y solo se veía la mira. En la partida, la mira, las anillas y el riel se hacen ahora con pocas caras fijas, y se ven hasta la misma distancia. En la base, el modelo detallado ya no las simplifica.
+
 ## Lo que llegó en la 0.38.0
 
 - **Miras por clase de arma** (`juego/miras.gd`), en la ranura Mira de ARMERÍA. Pistolas: hierro y punto rojo. Subfusiles, escopetas y carabina de palanca: además, holográfica. Fusiles de asalto, carabina corta y ametralladoras: además, 1-4×24 y 4-8×32. Los rifles de precisión conservan las cuatro suyas y suman la 4-8, el punto rojo y las de hierro. Volver a la de fábrica es gratis, y las armas que traían punto rojo lo conservan. Sin niveles ni desbloqueos.
@@ -302,6 +309,7 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/maquetas.gd` | Cada cosa en 3D, y su foto para la cuadrícula |
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
+| `juego/mira_ligera.gd` | La mira, las anillas y el riel del rifle de precisión que se ven en la partida |
 | `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
 | `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos lejanos |
 | `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |

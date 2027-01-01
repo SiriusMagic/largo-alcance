@@ -100,7 +100,9 @@ func aligerar() -> void:
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		var nombre := StringName(malla.name)
 		var hasta := 0.0
-		if nombre in DE_CERCA or malla.get_parent().name == &"cuchillo":
+		if nombre in [&"montura", &"riel"]:
+			hasta = 0.0                   # se va con la mira que sostiene
+		elif nombre in DE_CERCA or malla.get_parent().name == &"cuchillo":
 			hasta = 13.0
 		elif nombre in DE_MEDIO:
 			hasta = 32.0
@@ -265,6 +267,26 @@ func _pegar(nodo: Node3D, hueso: int, en := Transform3D.IDENTITY) -> void:
 	eje.add_child(nodo)
 	add_child(eje)
 	_pegados.append([eje, hueso])
+
+
+## Las gafas nocturnas, a la medida del casco nuevo: la placa del frente, la bisagra y el puente que une los dos tubos. En metros de la cabeza
+## de _tocado. Las medidas heredadas eran del casco de antes, más grande, y por eso quedaban a diez centímetros del nuevo, en el aire.
+const BISAGRA := Vector3(0, 0.113, -0.148)
+
+func _gafas(m: Molde) -> void:
+	var como: StringName = traje.get(&"gafas", &"")
+	if como == &"" or not traje.get(&"cabeza", &"") in Inventario.CON_MONTURA:
+		return
+	var negro := Colores.polimero()
+	# La placa entra en el casco, y la bisagra sale de ella
+	m.poner(Molde.bloque(Vector3(0.036, 0.044, 0.030), 5.0), negro, Transform3D(Basis(Vector3.RIGHT, -0.12), BISAGRA + Vector3(0, 0.0, 0.020)))
+	m.poner(Molde.tubo([[-0.020, 0.0085, 0.0085], [0.020, 0.0085, 0.0085]], 2.0, 12), negro, Transform3D(Basis(Vector3.BACK, PI * 0.5), BISAGRA))
+	var base := Transform3D(Basis(Vector3.RIGHT, 0.0 if como == &"puestas" else 2.45), BISAGRA)
+	m.poner(Molde.bloque(Vector3(0.026, 0.066, 0.020), 5.0), negro, base * Transform3D(Basis(), Vector3(0, -0.030, -0.002)))
+	m.poner(Molde.bloque(Vector3(0.064, 0.016, 0.022), 5.0), negro, base * Transform3D(Basis(), Vector3(0, -0.056, -0.004)))
+	for x: float in [-0.029, 0.029]:
+		m.poner(Molde.tubo([[-0.026, 0.015, 0.015], [-0.020, 0.0195, 0.0195], [0.026, 0.0185, 0.0185], [0.032, 0.023, 0.023], [0.058, 0.023, 0.023]], 2.0, 14), negro, base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.066, 0.0)))
+		m.poner(Molde.tubo([[0.058, 0.0175, 0.0175], [0.059, 0.0165, 0.0165]], 2.0, 14), Colores.liso(Color("2f6b45"), 0.15, 0.4), base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.066, 0.0)))
 
 
 func _aros(m: Molde) -> void:

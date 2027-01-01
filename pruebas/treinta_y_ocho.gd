@@ -1,7 +1,7 @@
 class_name TreintaYOcho
 extends RefCounted
 ## Pruebas de la 0.38.0: las miras de cada clase de arma, el punto que se queda sobre el blanco y el bípode que se abre solo.
-##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas
+##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar
 
 var t: Object
 var juego: Principal
@@ -505,3 +505,92 @@ func _bajo(en: Vector3, j: Jugador) -> String:
 		var toca := juego.cobijo._rayo(ojos + va * d + Vector3(0, 0.06, 0), ojos + va * d - Vector3(0, 1.0, 0))
 		s += "nada " if toca.is_empty() else "%.2f/%.2f " % [ojos.y - toca.position.y, toca.normal.y]
 	return s
+
+
+func _puntos(nodo: Node, hasta: Node3D) -> PackedVector3Array:
+	var va := PackedVector3Array()
+	var mallas: Array = nodo.find_children("*", "MeshInstance3D", true, false)
+	if nodo is MeshInstance3D:
+		mallas.append(nodo)
+	for malla: MeshInstance3D in mallas:
+		var en := Transform3D()
+		var sube: Node = malla
+		while sube != hasta and sube is Node3D:
+			en = (sube as Node3D).transform * en
+			sube = sube.get_parent()
+		for s in malla.mesh.get_surface_count():
+			va.append_array(en * (malla.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	return va
+
+
+## De la 0.38.1: las gafas salen del casco y la mira se sostiene en el riel, de cerca y de lejos.
+func sin_flotar() -> void:
+	var mundo := Node3D.new()
+	juego.add_child(mundo)
+	for casco: StringName in [&"casco", &"casco_ligero", &"casco_pesado", &"boonie"]:
+		for como: StringName in [&"arriba", &"puestas"]:
+			var o := Operador.new()
+			mundo.add_child(o)
+			o.rehacer(Operador.TRAJE.merged({&"cabeza": casco, &"gafas": como}, true))
+			var solas := Node3D.new()
+			mundo.add_child(solas)
+			var m := Molde.new()
+			o._gafas(m)
+			m.en(solas)
+			var suyas := _puntos(solas, solas)
+			if not casco in Inventario.CON_MONTURA:
+				t.revisar(suyas.is_empty(), "%s no lleva gafas" % casco)
+			else:
+				# El casco, en la pose de su modelo, igual que _tocado en reposo
+				var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + Operador.EN_LA_CABEZA)
+				var frente := INF
+				var suyo := o.soldado.find_child("casco", true, false) as MeshInstance3D
+				for p in _puntos(suyo, suyo):
+					if absf(p.x) < 0.03 and p.y > 1.74 and p.y < 1.81:
+						frente = minf(frente, p.z)
+				var atras := -INF
+				for p in suyas:
+					atras = maxf(atras, (a * p).z if absf((a * p).y - 1.775) < 0.03 else -INF)
+				t.revisar(frente < 0.0 and atras >= frente, "%s, gafas %s: el soporte entra en el casco (%.1f mm)" % [casco, como, (atras - frente) * 1000.0])
+			o.free()
+			solas.free()
+	for arma: StringName in [&"rifle", &"rifle_308", &"rifle_50", &"rifle_50_auto", &"rifle_tirador"]:
+		for cual: StringName in [&"mira_525", &"mira_636", &"mira_110", &"mira_4", &"mira_8", &"punto_rojo", &"hierro"]:
+			for fino: bool in [false, true]:
+				var o := Operador.new()
+				o.detallado = fino
+				mundo.add_child(o)
+				o.rehacer(Operador.TRAJE.merged({&"rifle": arma, &"mira": cual, &"montura": &"montura_34", &"larga": &"carabina"}, true))
+				if not fino:
+					o.aligerar()
+				var nota := "%s con %s, %s" % [arma, cual, "en la base" if fino else "en la partida"]
+				var anillas := o._rifle_modelo.find_child("montura", true, false) as MeshInstance3D
+				if cual in [&"punto_rojo", &"hierro"]:
+					t.revisar(anillas == null, nota + ": sin anillas vacías")
+					o.free()
+					continue
+				var tubo: MeshInstance3D = null
+				for que: StringName in MiraLigera.TUBO:
+					if tubo == null:
+						tubo = o._rifle_modelo.find_child(que, true, false)
+				if anillas == null or tubo == null:
+					t.revisar(false, nota + ": tiene mira y anillas")
+					o.free()
+					continue
+				var de := INF
+				var a := -INF
+				for p in _puntos(anillas, anillas.get_parent()):
+					de = minf(de, p.z)
+					a = maxf(a, p.z)
+				var bajo := INF
+				for p in _puntos(tubo, tubo.get_parent()):
+					if p.y > 0.13 and p.y < 0.27:
+						bajo = minf(bajo, p.z)
+				t.revisar(de <= 0.0403 and a >= bajo, "%s: las anillas van del riel (%.1f mm) al tubo (%.1f mm)" % [nota, de * 1000.0, bajo * 1000.0])
+				var junto := anillas.visibility_range_end == 0.0 or (tubo.visibility_range_end > 0.0 and anillas.visibility_range_end >= tubo.visibility_range_end)
+				if fino:
+					t.revisar(junto and anillas.lod_bias >= 4.0, nota + ": no se deshacen al alejarse")
+				else:
+					t.revisar(junto and anillas.mesh is ArrayMesh and _puntos(anillas, anillas.get_parent()).size() > 100 and (RenderingServer.mesh_get_surface(anillas.mesh.get_rid(), 0).get("lods", []) as Array).is_empty(), nota + ": se ven tan lejos como la mira")
+				o.free()
+	mundo.free()

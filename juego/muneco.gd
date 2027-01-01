@@ -791,7 +791,7 @@ static func hacer_rifle(con: Dictionary, bipode := false, fino := false) -> Node
 		# La grande: riel de disipar calor, asa y muelle a la vista
 		for k in 6:
 			m.poner(Molde.tubo([[-0.60 + k * 0.045, 0.024, 0.024], [-0.582 + k * 0.045, 0.024, 0.024]], 2.0, 12), negro)
-		m.poner(Molde.bloque(Vector3(0.024, 0.20, 0.016), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.05, 0.072)))
+		m.poner(Molde.bloque(Vector3(0.024, 0.20, 0.016), 5.0), negro, Transform3D(Basis(), Vector3(0, -0.05, 0.046)))
 	if forma.has("semi"):
 		# Semiautomático: tubo de gases encima del cañón
 		m.poner(Molde.tubo([[forma.boca + 0.14, 0.007, 0.007, 0, 0.022], [-0.24, 0.007, 0.007, 0, 0.022]], 2.0, 10), negro)

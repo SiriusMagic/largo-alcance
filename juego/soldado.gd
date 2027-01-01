@@ -311,6 +311,8 @@ static func rifle(con: Dictionary, abierto := false, fino := false) -> Node3D:
 	for malla: MeshInstance3D in todo.get_children():
 		if not van.has(StringName(malla.name)):
 			continue
+		if not fino and (malla.name == &"montura" or malla.name in MiraLigera.TUBO):
+			continue                      # en la partida, las de MiraLigera
 		todo.remove_child(malla)
 		malla.owner = null
 		malla.transform = van[StringName(malla.name)] * DE_PIE
@@ -329,6 +331,18 @@ static func rifle(con: Dictionary, abierto := false, fino := false) -> Node3D:
 				&"arpillera":
 					m = tela(Color("a08a5e"), &"", {"hilos": 9.0, "relieve": 1.6})
 			malla.set_surface_override_material(k, m)
+		if malla.name in [&"montura", &"chasis"] or malla.name in MiraLigera.TUBO:
+			malla.lod_bias = 4.0          # que las anillas no se deshagan al alejarse la cámara de la base
 		nodo.add_child(malla)
 	todo.free()
+	if not fino:
+		nodo.add_child(MiraLigera.riel())
+		for que: StringName in van:
+			if que in MiraLigera.TUBO:
+				var tubo := MiraLigera.mira(que)
+				if que == MiraLigera.ARENA and acabado == &"pintura":
+					tubo.set_surface_override_material(0, pol)
+				nodo.add_child(tubo)
+			elif que == &"montura":
+				nodo.add_child(MiraLigera.montura())
 	return nodo
