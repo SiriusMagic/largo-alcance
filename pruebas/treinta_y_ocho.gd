@@ -1,7 +1,7 @@
 class_name TreintaYOcho
 extends RefCounted
 ## Pruebas de la 0.38.0: las miras de cada clase de arma, el punto que se queda sobre el blanco y el bípode que se abre solo.
-##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar
+##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar diadema
 
 var t: Object
 var juego: Principal
@@ -593,4 +593,45 @@ func sin_flotar() -> void:
 				else:
 					t.revisar(junto and anillas.mesh is ArrayMesh and _puntos(anillas, anillas.get_parent()).size() > 100 and (RenderingServer.mesh_get_surface(anillas.mesh.get_rid(), 0).get("lods", []) as Array).is_empty(), nota + ": se ven tan lejos como la mira")
 				o.free()
+	mundo.free()
+
+
+## De la 0.38.2: la diadema de las orejeras, pegada a lo que se lleve en la cabeza y sin atravesarlo.
+func diadema() -> void:
+	var mundo := Node3D.new()
+	juego.add_child(mundo)
+	var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + Operador.EN_LA_CABEZA)
+	for fino: bool in [false, true]:
+		for que: Array in [[&"casco", &""], [&"casco_ligero", &""], [&"casco_pesado", &""], [&"", &""], [&"gorra", &""], [&"coleta", &""], [&"rizos", &""], [&"", &"gorra_negra"], [&"", &"pasamontanas"], [&"casco", &"pasamontanas"], [&"boonie", &""]]:
+			var traje := Operador.TRAJE.merged({&"cabeza": que[0], &"bajo_casco": que[1], &"oidos": &""}, true)
+			var sin := Operador.new()
+			sin.detallado = fino
+			mundo.add_child(sin)
+			sin.rehacer(traje)
+			var alto := -INF              # lo más alto que hay debajo de la cinta
+			for pieza: StringName in [&"cabeza", &"pelo", &"casco", &"gorra", &"boonie"]:
+				if sin.soldado.piezas.has(pieza):
+					for p in _puntos(sin.soldado.piezas[pieza], sin.soldado.piezas[pieza]):
+						if absf(p.z - Diadema.COPA.z) < 0.011:
+							alto = maxf(alto, p.y + (0.008 if pieza == &"gorra" else 0.0))
+			for p in _puntos(sin._tocado, sin._tocado):
+				p = a * p
+				if absf(p.z - Diadema.COPA.z) < 0.011:
+					alto = maxf(alto, p.y)
+			var con := Operador.new()
+			con.detallado = fino
+			mundo.add_child(con)
+			var antes := Time.get_ticks_usec()
+			con.rehacer(traje.merged({&"oidos": &"orejeras"}, true))
+			var tarda := (Time.get_ticks_usec() - antes) / 1000.0
+			var suya: ArrayMesh = Diadema._hechas[[fino, que[0], que[1], traje.get(&"cara", &""), traje.get(&"accesorio", &""), traje.get(&"lentes", false)]]
+			var caja := suya.get_aabb()
+			var nota := "%s %s%s" % [que[0] if que[0] != &"" else &"sin casco", que[1], ", en la base" if fino else ""]
+			if que[0] == &"boonie":
+				t.revisar(caja.end.y < 1.74 and caja.end.z > 0.05, "%s: pasa por la nuca, debajo del ala (%.0f ms)" % [nota, tarda])
+			else:
+				var libre := (caja.end.y - Diadema.GRUESO - alto) * 1000.0
+				t.revisar(libre > 0.0 and libre < 9.0, "%s: la diadema queda a %.1f mm (%.0f ms)" % [nota, libre, tarda])
+			sin.free()
+			con.free()
 	mundo.free()

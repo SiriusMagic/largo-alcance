@@ -38,6 +38,10 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.38.2
+
+- **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.
+
 ## Lo que llegó en la 0.38.1
 
 Dos arreglos en el soldado, sobre la 0.38.0:
@@ -310,6 +314,7 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/iconos.gd` | Los iconos, dibujados con líneas |
 | `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
 | `juego/mira_ligera.gd` | La mira, las anillas y el riel del rifle de precisión que se ven en la partida |
+| `juego/diadema.gd` | La diadema de las orejeras, medida sobre lo que se lleva en la cabeza |
 | `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
 | `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos lejanos |
 | `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |
