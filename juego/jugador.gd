@@ -94,7 +94,7 @@ func _ready() -> void:
 	forma.position.y = 0.88
 	add_child(forma)
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | Sacos.CAPA_RAMPA      # y las rampas de los escalones de sacos, que solo existen para ti
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 1.0
 	add_child(_figura)

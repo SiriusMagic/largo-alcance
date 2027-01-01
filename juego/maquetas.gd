@@ -279,6 +279,13 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 				m.poner(vara[0], Colores.metal(), vara[1])
 			m.poner(Molde.bloque(Vector3(0.52, 0.10, 0.44), 5.0), Colores.liso(Color(0.62, 0.74, 0.80), 0.35), Transform3D(Basis(), Vector3(0, -0.36, 0)))
 			angulo = Vector3(24, -30, 0)
+		&"saco_terrero":
+			# Un atado de sacos doblados, con su cordel
+			for k in 6:
+				m.poner(Molde.bloque(Vector3(1.82 - 0.06 * (k % 2), 0.15, 1.02 + 0.05 * (k % 3)), 6.0), Colores.tela(Color("b39a68").darkened(0.05 * (k % 3)), 2.2), Transform3D(Basis(Vector3.UP, 0.035 * ((k * 2) % 5 - 2)), Vector3(0.02 * (k % 2), -0.40 + k * 0.155, 0)))
+			for x: float in [-0.48, 0.48]:
+				m.poner(Molde.bloque(Vector3(0.05, 1.00, 1.16), 6.0), Colores.tela(Color("6f5a35"), 1.2), Transform3D(Basis(), Vector3(x, -0.01, 0)))
+			angulo = Vector3(26, -32, 0)
 		&"manta_termica":
 			_rollo(m, Colores.tela(Color("5d6656"), 1.4), correa, 1.0, 0.36)
 			for lado: float in [-1.0, 1.0]:

@@ -5,9 +5,9 @@ extends RefCounted
 ## Cada opción: {id, texto, dato, icono | foto, viva}. Las apagadas se ven, pero no se pueden elegir.
 
 ## Botón -> rueda que abre al mantenerlo
-const DE := {&"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
-const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
-const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
+const DE := {&"mochila": &"mochila", &"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
+const TITULO := {&"mochila": ["MOCHILA", "Y SACOS"], &"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
+const ICONO := {&"mochila": "mochila", &"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
 const INYECTORES: Array[StringName] = [&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante"]
 const HERRAMIENTAS: Array[StringName] = [&"telemetro", &"nocturna", &"termica", &"brujula", &"linterna", &"laser", &"energia", &"anemometro"]
 
@@ -20,6 +20,7 @@ static func opciones(j: Principal, cual: StringName) -> Array[Dictionary]:
 		&"armas": return _armas(j)
 		&"jeringa": return _jeringa(j)
 		&"granadas": return _granadas(j)
+		&"mochila": return _mochila(j)
 	return []
 
 
@@ -53,6 +54,12 @@ static func elegida(j: Principal, cual: StringName) -> StringName:
 
 static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 	match cual:
+		&"mochila":
+			match id:
+				&"soltar": j.suelta.soltar()
+				&"ponersela": j.suelta.ponersela()
+				&"abrir": j._al_tocar(&"mochila")
+				_: j.sacos.elegir(id)
 		&"herramientas":
 			j.campana.elegidos[cual] = id
 			herramienta(j, id)
@@ -78,6 +85,23 @@ static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 		&"granadas":
 			j.campana.elegidos[cual] = id
 			j.hud.avisar("%s lista: toca para lanzarla" % (Granada.CUALES[id][1] as String).capitalize(), Hud.LETRA, 2.0)
+
+
+## Arriba, dejarla en el suelo o ponérsela. Lo demás se arma con los sacos terreros que lleves.
+static func _mochila(j: Principal) -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	var s := j.suelta
+	if s.hay():
+		lista.append({"id": &"ponersela", "texto": "PONÉRTELA", "dato": "+%s kg" % Lienzo.decimal(s.kilos()) if s.al_lado() else "%s m" % Lienzo.miles(ceili(s.lejos())), "icono": "mochila_sube", "viva": s.al_lado(), "por": "Tu mochila está %s" % s.donde()})
+	else:
+		var pesa := s.kilos()
+		lista.append({"id": &"soltar", "texto": "AL SUELO", "dato": "−%s kg" % Lienzo.decimal(pesa) if pesa > 0.0 else "", "icono": "mochila_baja", "viva": pesa > 0.0, "por": "No llevas mochila"})
+	var n := j.sacos.llevas()
+	var no := "No llevas sacos terreros: están en SUMINISTROS" if not s.hay() else "No tienes sacos a mano"
+	for d: Array in [[&"plataforma", "plataforma", "al alto del muro"], [&"tronera", "tronera", "con hueco"], [&"parapeto", "parapeto", "para tapar"], [&"cama", "cama_de_sacos", "1 fila"], [&"saco", "saco", "×%d" % n]]:
+		lista.append({"id": d[0], "texto": Sacos.TIPOS[d[0]].corto, "dato": d[2] if n > 0 else "—", "icono": d[1], "viva": n > 0, "por": no})
+	lista.append({"id": &"abrir", "texto": "ABRIR", "dato": "", "icono": "morral", "viva": true})
+	return lista
 
 
 # --- Herramientas -------------------------------------------------------------------------
