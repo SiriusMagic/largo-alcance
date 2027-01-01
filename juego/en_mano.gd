@@ -72,13 +72,23 @@ func rehacer(traje: Dictionary) -> void:
 			agarre.alza *= 1.12
 		var nodo := Node3D.new()
 		var modelo := Armeria.del_sitio(traje, ranura, true)
+		var mira: StringName = traje.get(&"mira" if ranura == &"rifle" else StringName("mira_" + ranura), &"")
+		if not Miras.admite(id, mira):
+			mira = &""
+		agarre = Miras.agarre(id, mira, agarre)
+		var patas := Bipode.de(modelo, id, traje.get(&"bipode" if ranura == &"rifle" else StringName("bipode_" + ranura), &"") != &"")
+		if patas != null:
+			for p: MeshInstance3D in patas.mallas():
+				_acercar(p)
 		modelo.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
 		nodo.add_child(modelo)
 		for pieza in modelo.get_children():
 			if pieza is MeshInstance3D:
 				_acercar(pieza as MeshInstance3D)
 		add_child(nodo)
-		_armas[ranura] = {"nodo": nodo, "agarre": agarre, "boca": Apariencia.boca(id, traje.get(&"apariencia", {}).get(ranura, {}).get("largo", 0), traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "amuleto": modelo.get_node_or_null(^"amuleto"), "lente": Armeria.FORMAS.has(id)}
+		_armas[ranura] = {"nodo": nodo, "agarre": agarre, "boca": Apariencia.boca(id, traje.get(&"apariencia", {}).get(ranura, {}).get("largo", 0), traje.get(&"boca" if ranura == &"rifle" else &"boca_larga", &"") != &""), "amuleto": modelo.get_node_or_null(^"amuleto"), "lente": Armeria.FORMAS.has(id) and Miras.de_aumento(mira), "ocular": Miras.ocular(id, mira), "patas": patas, "vidrio": modelo.get_node_or_null(^"vidrio")}
+		if _armas[ranura].vidrio != null:
+			Miras.pintar_vidrio(_armas[ranura].vidrio, mira, traje.get(&"apariencia", {}).get(ranura, {}).get("reticula", &""))
 	_hacer_manos_sena(traje)
 	_brazos = Brazos.new(traje)
 	add_child(_brazos)
@@ -86,6 +96,18 @@ func rehacer(traje: Dictionary) -> void:
 		n.layers = VistaMira.CAPA_ARMA
 	_ver()
 
+
+## Dónde queda el ocular de la mira puesta, en el espacio del arma.
+func ocular() -> Vector3:
+	return _armas[arma].ocular if _armas.has(arma) else VistaMira.OCULAR
+
+
+## Las patas del arma de las manos, si lleva.
+func patas() -> Bipode:
+	return _armas[arma].patas if _armas.has(arma) else null
+
+
+var _reposa := 0.0                    ## 0 a 1: con el bípode apoyado el arma descansa a la altura de los ojos
 
 ## El arma que se ve ahora, o nada.
 func nodo_puesto() -> Node3D:
@@ -409,12 +431,16 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 	if gesto.activo():
 		_tiempo_sena = 9.0
 	nodo.visible = gesto.arriba < 0.98
-	var suelto := 1.0 - apunta * 0.88
+	_reposa = lerpf(_reposa, 1.0 if j.apoyo != Vector3.INF else 0.0, 1.0 - exp(-8.0 * delta))
+	var suelto := (1.0 - apunta * 0.88) * (1.0 - 0.75 * _reposa)
 	var lugar := (CADERA_PISTOLA if corta else (CADERA_RIFLE if a.lente else CADERA)).lerp(Vector3(0, -(agarre.alza as float), -(agarre.ojo as float)), apunta)
+	# Sobre el bípode, el arma descansa arriba y al frente aunque no apuntes
+	lugar = lugar.lerp(Vector3(0.075, -0.150, -0.56), _reposa * (1.0 - apunta))
 	var por_la_mira := j.vista == Jugador.Vista.MIRA
 	if por_la_mira:
 		# El ocular queda justo donde el vidrio mide lo que toca
-		lugar = CADERA_RIFLE.lerp(Vector3(0, -VistaMira.OCULAR.y, -VistaMira.OCULAR.z - _lejos), apunta)
+		var suyo: Vector3 = a.ocular
+		lugar = CADERA_RIFLE.lerp(Vector3(0, -suyo.y, -suyo.z - _lejos), apunta)
 		suelto *= 0.35
 	if libre and not por_la_mira:
 		# En el pecho, el arma queda más cerca y más alta: se la ve grande, desde abajo
@@ -449,6 +475,11 @@ func avanzar(j: Jugador, corriendo: bool, delta: float) -> void:
 		nodo.transform = Transform3D(gira, eje) * Transform3D(Basis.from_euler(giro), lugar - eje)
 	else:
 		nodo.transform = Transform3D(Basis.from_euler(giro), lugar)
+	if a.vidrio != null:
+		# El punto marca por dónde sale el tiro: el eje del arma con la cámara corporal, y el centro de la vista sin ella
+		((a.vidrio as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("rumbo", -nodo.basis.z.normalized() if libre else Vector3.FORWARD)
+	if a.patas != null:
+		(a.patas as Bipode).avanzar(j.apoyo != Vector3.INF, j.apoyo, delta)
 	# La izquierda va por el cargador y vuelve
 	var ida := smoothstep(0.15, 0.6, mete)
 	_brazos.visible = nodo.visible

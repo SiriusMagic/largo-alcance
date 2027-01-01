@@ -10,7 +10,8 @@ const PISTOLAS := {
 	&"pistola_chica": {"frente": -0.080, "cola": 0.072, "mango": -0.086, "ancho": 0.0250, "martillo": false, "riel": 0},
 	&"pistola_45": {"frente": -0.104, "cola": 0.080, "mango": -0.100, "ancho": 0.0236, "martillo": true, "riel": 0}}
 
-var grupo := &""                 ## &"cargador", &"cerca" (los puntos blancos de las miras) o &"lejos" (el vidrio del visor)
+var grupo := &""                 ## &"cargador", &"cerca" (los puntos blancos de las miras), &"lejos" (el vidrio del visor), &"visor" y &"visor_lejos" (el
+                                 ## punto rojo de fábrica, que se quita al poner otra mira) o &"bipode" (las patas recogidas)
 var m: Molde:
 	get:
 		if not _moldes.has(grupo):
@@ -36,7 +37,8 @@ static func _de(cual: StringName, datos := []) -> Material:
 
 ## El arma lista para usar. `de_cerca`: para mirarla por el alza. `puesto`: el cargador que lleva, si no es el suyo.
 ## Los modelos vienen horneados en modelos/armas (herramientas/hornear_armas.gd): hacerlos aquí trabaría el teléfono.
-static func modelo(id: StringName, de_cerca: bool, puesto := &"") -> Node3D:
+## `sin_visor`: le pusieron otra mira en lugar de la que trae.
+static func modelo(id: StringName, de_cerca: bool, puesto := &"", sin_visor := false) -> Node3D:
 	if not _escenas.has(id):
 		var ruta := "res://modelos/armas/%s.scn" % id
 		_escenas[id] = load(ruta) if ResourceLoader.exists(ruta) else hornear(id)
@@ -46,7 +48,7 @@ static func modelo(id: StringName, de_cerca: bool, puesto := &"") -> Node3D:
 		lleva = &"cargador"
 	for pieza: MeshInstance3D in nodo.get_children():
 		var de: StringName = pieza.get_meta(&"grupo")
-		if de in [&"", lleva, &"cerca" if de_cerca else &"lejos"]:
+		if de in [&"", &"bipode", lleva, &"cerca" if de_cerca else &"lejos"] or (not sin_visor and (de == &"visor" or (de == &"visor_lejos" and not de_cerca))):
 			var receta: Array = pieza.get_meta(&"receta")
 			pieza.material_override = _de(receta[0], receta[1])
 		else:
@@ -59,7 +61,7 @@ static func modelo(id: StringName, de_cerca: bool, puesto := &"") -> Node3D:
 static func hornear(id: StringName) -> PackedScene:
 	var nodo := Node3D.new()
 	nodo.name = String(id)
-	var solo_uno: bool = Armeria.ARMAS[id].ranura == &"filo"
+	var solo_uno: bool = id in Miras.MODELOS or Armeria.ARMAS[id].ranura == &"filo"
 	for lleva: StringName in ([&"cargador"] if solo_uno else [&"cargador", &"grande", &"tambor"]):
 		var f := Forja.new()
 		f.grande = lleva == &"grande"
@@ -108,6 +110,9 @@ static func filo(id: StringName, acabado := &"pavonado") -> Node3D:
 func _hacer(id: StringName) -> void:
 	if PISTOLAS.has(id):
 		_pistola(id)
+		return
+	if id in Miras.MODELOS:
+		_mira(id)
 		return
 	if Armeria.ARMAS[id].ranura == &"filo":
 		Filos.hacer(self, id)
@@ -415,6 +420,7 @@ func _guion(y: float, base: float, alto: float, de: Material) -> void:
 
 ## Visor de punto rojo: un tubo hueco sobre su montura, con la torreta y la rueda del brillo.
 func _punto_rojo(desde: float, hasta: float, alto: float, base: float, de: Material) -> void:
+	grupo = &"visor"
 	var r := 0.0225
 	var largo := hasta - desde
 	m.poner(Perfil.aro([[desde, r - 0.0012], [desde + 0.0012, r + 0.0008], [desde + largo * 0.20, r + 0.0008], [desde + largo * 0.24, r - 0.0006], [hasta - largo * 0.24, r - 0.0006], [hasta - largo * 0.20, r + 0.0008], [hasta - 0.0012, r + 0.0008], [hasta, r - 0.0012], [hasta, r - 0.0034], [desde, r - 0.0034]], 28, Vector2(0, alto)), de)
@@ -423,7 +429,7 @@ func _punto_rojo(desde: float, hasta: float, alto: float, base: float, de: Mater
 	m.poner(Perfil.torno([[0.0, 0.0072], [0.0010, 0.0080], [0.0080, 0.0080], [0.0092, 0.0070]], 18), de, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, y, alto + r - 0.0020)))
 	m.poner(Perfil.torno([[0.0, 0.0080], [0.0010, 0.0088], [0.0090, 0.0088], [0.0102, 0.0076]], 18), de, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(r - 0.0020, y, alto)))
 	_tornillo(y, base + 0.0040, 0.0034, 0.0140, de, true)
-	grupo = &"lejos"
+	grupo = &"visor_lejos"
 	m.poner(Perfil.torno([[desde + 0.004, r - 0.0034], [desde + 0.0042, r - 0.0034]], 24, Vector2(0, alto)), _de(&"liso", [Color("1b2c3a"), 0.10, 0.4]))
 	m.poner(Perfil.torno([[hasta - 0.0042, r - 0.0034], [hasta - 0.004, r - 0.0034]], 24, Vector2(0, alto)), _de(&"liso", [Color("1b2c3a"), 0.10, 0.4]))
 	grupo = &""
@@ -444,6 +450,83 @@ func _guardamanos(desde: float, hasta: float, w: float, abajo: float, arriba: fl
 func _culata(puntos: Array, ancho: float, de: Material, goma: Material, fin: float, arriba: float, abajo: float) -> void:
 	_p(puntos, ancho, de, ancho * 0.26)
 	_p([[fin - 0.0010, abajo + 0.002, 0.003], [fin + 0.0120, abajo - 0.001, 0.004], [fin + 0.0120, arriba, 0.004], [fin - 0.0010, arriba - 0.001, 0.002]], ancho * 0.94, goma, 0.0050)
+
+
+# --- Miras ----------------------------------------------------------------------------------
+
+## Las que se compran aparte. La base va en z = 0 y el centro, a la altura de Miras.ALTO.
+func _mira(id: StringName) -> void:
+	var negro := _de(&"pavon", [Color("26292c"), 0.55, 0.3])
+	var acero := _de(&"pavon", [Color("33373b"), 0.42])
+	var vidrio := _de(&"liso", [Color("1b2c3a"), 0.10, 0.4])
+	var alto: float = Miras.ALTO[id]
+	match id:
+		&"v_alza": _alza(0.0, 0.0, alto, negro)
+		&"v_guion": _guion(0.0, 0.0, alto, negro)
+		&"v_punto", &"v_punto_chico":
+			var chico := id == &"v_punto_chico"
+			var v: Vector2 = Miras.VIDRIO[id]
+			var largo := 0.021 if chico else 0.024
+			var pie := alto - v.y - 0.0022
+			# El cuerpo con la pila, y un marco delgado alrededor del vidrio
+			_p([[-largo, 0.0], [largo, 0.0], [largo, pie * 0.62, 0.002], [largo * 0.55, pie, 0.002], [-largo * 0.72, pie, 0.002], [-largo, pie * 0.70, 0.002]], v.x * 2.0 + 0.0010, negro, 0.0014)
+			_marco(v, alto, -0.0062 if chico else -0.0080, 0.0062 if chico else 0.0080, 0.0022 if chico else 0.0026, negro)
+			_tornillo(largo * 0.30, pie * 0.45, 0.0026 if chico else 0.0036, v.x + 0.0012, acero, true)
+			for k in 2:
+				_placa(Vector2(largo * 0.62 + k * 0.005, pie * 0.42), Vector2(0.0024, pie * 0.35), v.x + 0.0007, negro, Color(0.10, 0.10, 0.10))
+			_cristal(v, alto, vidrio)
+		&"v_holo":
+			var v: Vector2 = Miras.VIDRIO[id]
+			var pie := alto - v.y - 0.0030
+			# Base larga con la pila atravesada adelante, botones atrás y una visera alrededor de la ventana
+			_p([[-0.042, 0.0], [0.044, 0.0], [0.044, pie * 0.80, 0.003], [0.030, pie, 0.002], [-0.030, pie, 0.002], [-0.042, pie * 0.72, 0.004]], 0.0400, negro, 0.0024)
+			m.poner(Perfil.torno([[-0.0240, 0.0062], [-0.0225, 0.0078], [0.0225, 0.0078], [0.0240, 0.0062]], 16), acero, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, -0.036, pie * 0.45)))
+			_marco(v, alto, -0.0200, 0.0180, 0.0032, negro)
+			for x: float in [-0.0085, 0.0085]:
+				_p([[0.0430, pie * 0.28, 0.001], [0.0462, pie * 0.28, 0.001], [0.0462, pie * 0.62, 0.001], [0.0430, pie * 0.62, 0.001]], 0.0110, _de(&"plastico", [Color("1d1f21")]), 0.0008, x)
+			for y: float in [-0.022, 0.022]:
+				_tornillo(y, 0.0050, 0.0036, 0.0206, acero, true)
+			_cristal(v, alto, vidrio)
+		&"v_14", &"v_8":
+			var larga := id == &"v_8"
+			var fin: float = Miras.OCULAR[Miras.X8 if larga else Miras.X4]
+			var r := 0.0150
+			var ancha := 0.0230 if larga else 0.0162
+			# Tubo hueco: por el ocular se ve el mundo aumentado
+			var frente := -0.118 if larga else -0.112
+			m.poner(Perfil.aro([[frente, ancha - 0.0012], [frente + 0.0014, ancha], [frente + (0.040 if larga else 0.020), ancha], [frente + (0.062 if larga else 0.030), r], [fin - 0.060, r], [fin - 0.046, 0.0222], [fin - 0.030, 0.0222], [fin - 0.029, 0.0232], [fin - 0.006, 0.0232], [fin - 0.005, 0.0240], [fin, 0.0236],
+				[fin, 0.0216], [fin - 0.040, 0.0196], [fin - 0.056, 0.0125], [frente + 0.060, 0.0125], [frente + 0.016, ancha - 0.0030], [frente, ancha - 0.0024]], 28, Vector2(0, alto)), negro)
+			# Torretas, el aro del aumento y la montura de una pieza
+			m.poner(Perfil.torno([[0.0, 0.0108], [0.0010, 0.0116], [0.0090, 0.0116], [0.0102, 0.0102]], 20), negro, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.006, alto + r - 0.0020)))
+			m.poner(Perfil.torno([[0.0, 0.0108], [0.0010, 0.0116], [0.0084, 0.0116], [0.0096, 0.0102]], 20), negro, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(r - 0.0020, -0.006, alto)))
+			for k in 10:
+				var a := TAU * k / 10.0
+				m.poner(Molde.bloque(Vector3(0.0026, 0.0130, 0.0016), 4.0), negro, Transform3D(Basis(Vector3.UP, a), Vector3(0, 0, alto)) * Transform3D(Basis(), Vector3(0, fin - 0.038, 0.0226)))
+			_p([[-0.050, 0.0], [0.040, 0.0], [0.036, 0.0100, 0.003], [-0.046, 0.0100, 0.003]], 0.0250, negro, 0.0016)
+			for y: float in [-0.036, 0.022]:
+				_p([[y - 0.0080, 0.0060], [y + 0.0080, 0.0060], [y + 0.0080, alto, 0.001], [y - 0.0080, alto, 0.001]], 0.0200, negro, 0.0014)
+				m.poner(Perfil.aro([[y - 0.0080, r + 0.0006], [y - 0.0072, r + 0.0030], [y + 0.0072, r + 0.0030], [y + 0.0080, r + 0.0006]], 24, Vector2(0, alto)), negro)
+				_tornillo(y, alto, 0.0026, r + 0.0046, acero, true)
+			m.poner(Perfil.torno([[frente + 0.0060, ancha - 0.0026], [frente + 0.0062, ancha - 0.0026]], 24, Vector2(0, alto)), vidrio)
+			grupo = &"lejos"
+			m.poner(Perfil.torno([[fin - 0.0042, 0.0210], [fin - 0.0040, 0.0210]], 24, Vector2(0, alto)), vidrio)
+			grupo = &""
+
+
+## Las cuatro paredes de una ventana, con las esquinas cortadas.
+func _marco(v: Vector2, alto: float, desde: float, hasta: float, grueso: float, de: Material) -> void:
+	var g := grueso
+	for x: float in [-1.0, 1.0]:
+		_l([[x * v.x, alto - v.y - g], [x * (v.x + g), alto - v.y - g], [x * (v.x + g), alto + v.y, 0.001], [x * v.x, alto + v.y]] if x > 0.0 else [[x * (v.x + g), alto - v.y - g], [x * v.x, alto - v.y - g], [x * v.x, alto + v.y], [x * (v.x + g), alto + v.y, 0.001]], desde, hasta, de, 0.0005)
+	_l([[-v.x - g, alto + v.y - 0.0004], [v.x + g, alto + v.y - 0.0004], [v.x + g - 0.0020, alto + v.y + g], [-v.x - g + 0.0020, alto + v.y + g]], desde, hasta, de, 0.0005)
+	_l([[-v.x - g, alto - v.y - g], [v.x + g, alto - v.y - g], [v.x + g, alto - v.y], [-v.x - g, alto - v.y]], desde, hasta, de, 0.0004)
+
+
+## Visto de lejos, el vidrio es una placa oscura. De cerca lo pone Miras, con su punto.
+func _cristal(v: Vector2, alto: float, de: Material) -> void:
+	grupo = &"lejos"
+	_l([[-v.x, alto - v.y], [v.x, alto - v.y], [v.x, alto + v.y], [-v.x, alto + v.y]], -0.0006, 0.0006, de, 0.0)
+	grupo = &""
 
 
 # --- Fusiles ------------------------------------------------------------------------------
@@ -743,9 +826,11 @@ func _ametralladora(pesada: bool) -> void:
 	_culata([[0.356, 0.0240, 0.006], [0.470, 0.0220, 0.020], [0.652, 0.0280, 0.004], [0.652, -0.0960, 0.006], [0.600, -0.0960, 0.012], [0.560, -0.0500, 0.030], [0.470, -0.0340, 0.020], [0.356, -0.0320, 0.004]], 0.0420, c, goma, 0.652, 0.0280, -0.0960)
 	_placa(Vector2(0.520, -0.0060), Vector2(0.090, 0.0070), 0.0212, c, Color(0.14, 0.14, 0.14))
 	# Bípode recogido
+	grupo = &"bipode"
 	for lado: float in [-1.0, 1.0]:
 		_barra(Vector3(lado * 0.0100, -0.388, -0.0300), Vector3(lado * 0.0230, -0.180, -0.0560), 0.0062, negro)
 		_p([[-0.190, -0.0520, 0.004], [-0.166, -0.0520, 0.004], [-0.160, -0.0660, 0.004], [-0.190, -0.0680, 0.004]], 0.0130, negro, 0.0030, lado * 0.0240)
+	grupo = &""
 	_alza(0.250, 0.0480, 0.074, negro)
 	_guion(boca + 0.090, 0.0080, 0.074, negro)
 

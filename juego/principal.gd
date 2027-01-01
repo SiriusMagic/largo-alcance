@@ -728,7 +728,7 @@ func alternar_nocturna() -> void:
 		return
 	else:
 		nocturna = true
-		_por_clip = en_mira and not inventario.clip.objetos.is_empty()
+		_por_clip = en_mira and con_clip()
 		jugador.apuntando = false
 		_destello = 0.0 if termica() else 0.5
 		_reloj_calor = 0.0
@@ -740,9 +740,14 @@ func alternar_nocturna() -> void:
 	poner_hora(campana.hora())
 
 
+## Mirando por el rifle de precisión con un visor delante. La mira de otra arma no lo lleva.
+func con_clip() -> bool:
+	return jugador.vista == Jugador.Vista.MIRA and de_mira() and not inventario.clip.objetos.is_empty()
+
+
 ## Con qué se ve de noche ahora mismo: el visor de la mira, el de mano o las gafas del casco.
 func fuente_nocturna() -> Objeto:
-	if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty():
+	if con_clip():
 		return inventario.clip.objetos[0]
 	if inventario.nocturnas.objetos.is_empty():
 		return null
@@ -942,7 +947,7 @@ func _gafas(delta: float) -> void:
 	var digital := zoom_digital()
 	vida.pila_gafas = maxf(0.0, vida.pila_gafas - delta * 100.0 / (datos.dura as float) * gasto_digital(digital))
 	(gafas.material as ShaderMaterial).set_shader_parameter("digital", digital)
-	(gafas.material as ShaderMaterial).set_shader_parameter("grano", 0.25 + 0.75 * jugador.parte_del_zoom() if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty() else 0.0)
+	(gafas.material as ShaderMaterial).set_shader_parameter("grano", 0.25 + 0.75 * jugador.parte_del_zoom() if con_clip() else 0.0)
 	if vida.pila_gafas <= 0.0:
 		alternar_nocturna()
 		hud.avisar("Las gafas se quedaron sin batería: usa Pilas AA", Hud.LED)
@@ -1033,6 +1038,7 @@ func traje() -> Dictionary:
 	for que in Objeto.PIEZAS:
 		t[que] = &"" if primera == null else primera.get(que)
 		t[StringName(que + "_larga")] = &"" if inventario.colgada.objetos.is_empty() else inventario.colgada.objetos[0].get(que)
+	t[&"mira_pistola"] = &"" if inventario.pistolera.objetos.is_empty() else inventario.pistolera.objetos[0].mira
 	t[&"clip"] = Inventario.en_ranura(inventario.clip)
 	t[&"laser"] = Inventario.en_ranura(inventario.laser)
 	return t
@@ -2965,7 +2971,10 @@ func apuntar(si: bool) -> void:
 	hud.carrera = false
 	if si and _bajar_visor() and inventario.clip.objetos.is_empty() and campana.es_noche():
 		hud.avisar("Guardaste el visor de mano. Un visor de mira te deja ver por el lente", Hud.AMBAR, 3.0)
-	if de_mira() or jugador.vista == Jugador.Vista.MIRA:
+	if si and de_mira() and inventario.cargado(arma).mira == &"":
+		hud.avisar("Este rifle no tiene mira: ponle una en ARMERÍA", Hud.AMBAR, 3.0)
+		return
+	if con_aumento() or jugador.vista == Jugador.Vista.MIRA:
 		_cambiar_vista(Jugador.Vista.MIRA if si else Jugador.Vista.VALLE)
 	else:
 		jugador.apuntando = si and recargando <= 0.0
@@ -3341,11 +3350,11 @@ func _abrir(cual: StringName) -> void:
 
 
 func _cambiar_vista(vista: Jugador.Vista) -> void:
-	if vista == Jugador.Vista.MIRA and not empunar_la_de_mira():
-		hud.avisar("No llevas un rifle con mira: pon uno en la base", Hud.AMBAR, 3.0)
+	if vista == Jugador.Vista.MIRA and de_mira() and not con_aumento():
+		hud.avisar("Este rifle no tiene mira%s: ponle una en ARMERÍA" % ("" if inventario.puesto.mira == &"" else " de aumento"), Hud.AMBAR, 3.0)
 		return
-	if vista == Jugador.Vista.MIRA and inventario.puesto.mira == &"":
-		hud.avisar("Este rifle no tiene mira: ponle una en ARMERÍA", Hud.AMBAR, 3.0)
+	if vista == Jugador.Vista.MIRA and not empunar_la_de_mira():
+		hud.avisar("No llevas un arma con mira de aumento: pon una en la base", Hud.AMBAR, 3.0)
 		return
 	if vista == Jugador.Vista.TELEMETRO:
 		inventario.traer(inventario.visor)       # si iba en la mochila, se saca
@@ -3593,7 +3602,7 @@ func disparar(con_toque := true) -> void:
 		fauna.ruido_fuerte(jugador.global_position, 260.0 * se_oye, true)
 	deslumbrar(0.22 if Objeto.BALAS[tipo].has("traza") else 0.12)
 	# Agachado y acostado, el rifle salta menos
-	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * (0.028 if cobijo.apoyado else [0.14, 0.08, 0.04 if inventario.puesto.bipode != &"" else 0.065][jugador.postura] as float) * (datos.salto as float)
+	jugador.golpe_retroceso = (jugador.campo() if jugador.con_lente() else 0.6) * (0.028 if cobijo.apoyado else [0.14, 0.08, 0.065][jugador.postura] as float) * (datos.salto as float)
 	if jugador.con_corporal():
 		corporal.patear(jugador.golpe_retroceso)
 
@@ -3631,7 +3640,7 @@ func _datos_de_serie() -> Dictionary:
 ## Si lo que tenías en las manos ya no está, toma la primera que lleves. Con las manos libres se queda así.
 func _ver_que_tienes() -> void:
 	var o := inventario.cargado(arma)
-	jugador.encara_a = Apariencia.rapidez_al_apuntar(0 if o == null else o.largo)
+	jugador.encara_a = Apariencia.rapidez_al_apuntar(0 if o == null else o.largo) * (1.0 if o == null or de_mira() and o.de_aumento() else Miras.ENCARA.get(o.mira, 1.0) as float)
 	if arma != &"manos" and inventario.cargado(arma) == null:
 		empunar(inventario.primera())
 
@@ -3678,18 +3687,23 @@ func de_mira() -> bool:
 	return inventario.de_mira(arma)
 
 
+## Si el arma de las manos se usa por un ocular con aumentos: cualquier rifle de precisión, o un fusil con su 1-4 o su 4-8.
+func con_aumento() -> bool:
+	return inventario.con_aumento(arma)
+
+
 ## Lo que acerca el arma de las manos: los pasos de su mira, o lo que hace apuntar con ella si no lleva.
 func _poner_la_mira() -> void:
-	jugador.lente = de_mira()
+	jugador.lente = con_aumento()
 	jugador.poner_mira(inventario.puesto.mira)
 	var o := inventario.cargado(arma)
 	jugador.campo_encarado = Jugador.CAMPO_ENCARADO if o == null or jugador.lente else Armeria.campo_al_apuntar(o.id)
 
 
-## Se pone en las manos un rifle con mira, si lleva alguno.
+## Se pone en las manos un arma con mira de aumento, si lleva alguna.
 func empunar_la_de_mira() -> bool:
 	for cual: StringName in [arma, &"rifle", &"larga"]:
-		if inventario.de_mira(cual):
+		if inventario.con_aumento(cual):
 			empunar(cual)
 			return true
 	return false
@@ -3766,7 +3780,11 @@ func empunar(cual: StringName) -> void:
 ## Cuánto se puede desviar el tiro, en radianes: menos apuntando, quieto y agachado.
 func abertura() -> float:
 	var quieto := Vector2(jugador.velocity.x, jugador.velocity.z).length() < 0.6
-	return (datos_arma().get("abre", 0.030) as float) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if jugador.apuntando or jugador.con_corporal() else 1.0) * (1.0 if quieto or jugador.con_corporal() else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
+	var mira: StringName = &"" if inventario.cargado(arma) == null else inventario.cargado(arma).mira
+	# Un rifle de precisión con miras de hierro o punto rojo, bien apuntado, sigue siendo preciso
+	if de_mira() and jugador.apuntando and mira != &"":
+		return Miras.CON_RIFLE * ([1.6, 1.0, 0.6][jugador.postura] as float) * (1.0 if quieto else 3.0) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0)
+	return (datos_arma().get("abre", 0.030) as float) * (Miras.CIERRA.get(mira, 1.0) as float if apunta_ya() or jugador.con_corporal() else 1.0) * (0.8 if campana.personaje == &"francotirador" else 1.0) * (0.30 if apunta_ya() or jugador.con_corporal() else 1.0) * (1.0 if quieto or jugador.con_corporal() else 1.9) * ([1.0, 0.75, 0.6][jugador.postura] as float) * (1.0 + vida.brazos_mal()) * (0.5 if cobijo.apoyado else 1.0) * (0.60 if laser_puesto and laser_se_ve() else 1.0)
 
 
 ## La boca del arma dibujada. Con la punta metida en una pared, el tiro sale de este lado.
@@ -3791,6 +3809,7 @@ func _fogonazo(rumbo: Vector3) -> void:
 
 
 ## Pistola y fusil: el tiro sale hacia el centro de la pantalla y llega al instante, solo de cerca.
+const APOYADA := 0.22              ## lo que queda del salto de una ametralladora sobre su bípode
 const SILENCIOSA := 0.2            ## hasta aquí, un arma de apoyo cuenta como silenciada
 
 func disparar_apoyo(con_toque: bool) -> void:
@@ -3798,7 +3817,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 		return
 	if con_toque and recargando > 0.0 and inventario.cargado(arma).balas > 0 and not de_mira():
 		cancelar_recarga()
-	if de_mira() or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.con_lente() or limpiando() or _soltar_lo_de_las_manos():
+	if de_mira() or recarga > 0.0 or recargando > 0.0 or _cambio > 0.0 or jugador.vista == Jugador.Vista.TELEMETRO or limpiando() or _soltar_lo_de_las_manos():
 		return
 	var datos: Dictionary = datos_arma()
 	var puesta := inventario.cargado(arma)
@@ -3846,9 +3865,10 @@ func disparar_apoyo(con_toque: bool) -> void:
 	var rumbo := boca.direction_to(meta)
 	_fogonazo(rumbo)
 	jugador.en_mano.patear(clampf((datos.salto as float) * 26.0, 0.25, 1.0))
-	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + (datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
+	var salta := (datos.salto as float) * (APOYADA if cobijo.apoyado else [1.0, 0.7, 0.5][jugador.postura] as float)
+	jugador.golpe_retroceso = minf(0.08, jugador.golpe_retroceso + salta)
 	if jugador.con_corporal():
-		corporal.patear((datos.salto as float) * ([1.0, 0.7, 0.5][jugador.postura] as float))
+		corporal.patear(salta)
 	nado.disparaste((datos.fuerte as float) <= SILENCIOSA)
 	patrullas.se_oyo_un_tiro(jugador.global_position, false, datos.fuerte, cobijo.tapa_fogonazo)
 	if is_instance_valid(escuadra):

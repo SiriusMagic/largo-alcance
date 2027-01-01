@@ -60,7 +60,7 @@ func margen() -> Vector2:
 
 
 func apoyado() -> bool:
-	return juego.cobijo.apoyado or (juego.de_mira() and juego.jugador.postura == Jugador.Postura.ACOSTADO and juego.inventario.puesto.bipode != &"")
+	return juego.cobijo.apoyado
 
 
 ## El dedo o el giroscopio movieron la puntería: el arma va por delante hasta el borde y lo que sobra gira el cuerpo.

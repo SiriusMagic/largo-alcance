@@ -131,6 +131,7 @@ func mostrar_arma(o: Objeto, prueba := &"") -> void:
 	t[StringName("cargador_" + que)] = o.montado
 	for cual in Objeto.PIEZAS:
 		t[cual] = o.get(cual)
+	t[&"mira_de"] = o.mira
 	var r := Armeria.modelo(o.id, t, true)
 	Apariencia.vestir(r, o.id, Apariencia.de(o).merged(prueba_de, true))
 	# En la mesa se mira el lado del cerrojo: el amuleto pasa a este costado para que se vea

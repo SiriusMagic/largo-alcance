@@ -58,8 +58,10 @@ func _armar() -> void:
 	add_child(_tocado)
 	add_child(_encima)
 	_accesorios()
+	_patas.clear()
 	_rifle_modelo = Armeria.del_sitio(traje, &"rifle", detallado)
 	add_child(_rifle_modelo)
+	_poner_patas(_rifle_modelo, &"rifle", &"bipode")
 	if traje.get(&"larga", &"") != &"":
 		_colgada = Armeria.del_sitio(traje, &"larga", detallado)
 		add_child(_colgada)
@@ -69,8 +71,24 @@ func _armar() -> void:
 		var modelo := Armeria.del_sitio(traje, cual, detallado)
 		add_child(modelo)
 		_de_apoyo[cual] = modelo
+		if cual == &"larga":
+			_poner_patas(modelo, cual, &"bipode_larga")
 	_g.resize(14)
 	animar(0.0, 0.0)
+
+
+var _patas := {}                 ## ranura -> Bipode, de las armas que lo llevan
+
+func _poner_patas(modelo: Node3D, ranura: StringName, pieza: StringName) -> void:
+	var b := Bipode.de(modelo, traje.get(ranura, &"rifle" if ranura == &"rifle" else &""), traje.get(pieza, &"") != &"")
+	if b != null:
+		_patas[ranura] = b
+
+
+## Abre las patas del arma que tiene en las manos donde tocan, o las recoge con INF.
+func apoyar(punto: Vector3, delta: float) -> void:
+	for ranura: StringName in _patas:
+		(_patas[ranura] as Bipode).avanzar(punto != Vector3.INF and ranura == arma, punto, delta)
 
 
 const DE_CERCA: Array[StringName] = [&"parche_brazo", &"parche_brazo_borde", &"parche_pecho", &"parche_pecho_borde", &"reloj", &"auricular", &"pistola_funda"]

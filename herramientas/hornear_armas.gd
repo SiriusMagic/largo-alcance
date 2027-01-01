@@ -6,7 +6,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute("res://modelos/armas")
 	var ids: Array = OS.get_cmdline_user_args()
 	if ids.is_empty():
-		ids = Forja.todas()
+		ids = Forja.todas() + Miras.MODELOS
 	for id: String in ids:
 		var e := Forja.hornear(StringName(id))
 		var error := ResourceSaver.save(e, "res://modelos/armas/%s.scn" % id, ResourceSaver.FLAG_COMPRESS)

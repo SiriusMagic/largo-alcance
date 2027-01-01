@@ -169,8 +169,13 @@ const EQUIPO := {
 	&"mira_636": {"nombre": "Mira 6-36×56", "categoria": &"tactico", "kilos": 1.35, "w": 2, "h": 1, "pieza": &"mira", "corto": "6-36×56", "hace_ver": "De 6 a 36 aumentos. La que más acerca, y la más pesada", "precio": 3000},
 	&"mira_110": {"nombre": "Mira 1-10×24", "categoria": &"tactico", "kilos": 0.62, "w": 2, "h": 1, "pieza": &"mira", "corto": "1-10×24", "hace_ver": "De 1 a 10 aumentos. En 1 ves como sin mira: para la selva y las casas", "precio": 2500},
 	&"mira_4": {"nombre": "Mira 4×24 con escala", "categoria": &"tactico", "kilos": 0.58, "w": 2, "h": 1, "pieza": &"mira", "corto": "4×24 escala", "hace_ver": "4 aumentos fijos. Su escala te dice a cuántos metros está un enemigo de pie", "precio": 1450},
+	&"mira_8": {"nombre": "Mira 4-8×32", "categoria": &"tactico", "kilos": 0.66, "w": 2, "h": 1, "pieza": &"mira", "corto": "4-8×32", "hace_ver": "4 y 8 aumentos. De asalto, ametralladora y precisión", "precio": 1900},
+	&"mira_14": {"nombre": "Mira 1-4×24", "categoria": &"tactico", "kilos": 0.46, "w": 2, "h": 1, "pieza": &"mira", "corto": "1-4×24", "hace_ver": "1, 2 y 4 aumentos. De asalto y ametralladora", "precio": 1350},
+	&"holografica": {"nombre": "Mira holográfica", "categoria": &"tactico", "kilos": 0.27, "w": 1, "h": 1, "pieza": &"mira", "corto": "holográfica", "hace_ver": "Ventana ancha con un aro. Para armas largas", "precio": 620},
+	&"punto_rojo": {"nombre": "Punto rojo", "categoria": &"tactico", "kilos": 0.10, "w": 1, "h": 1, "pieza": &"mira", "corto": "punto rojo", "hace_ver": "Chico y rápido. También para pistolas", "precio": 390},
+	&"hierro": {"nombre": "Miras de hierro", "categoria": &"tactico", "kilos": 0.08, "w": 1, "h": 1, "pieza": &"mira", "corto": "de hierro", "hace_ver": "De respaldo: livianas y sin aumento", "precio": 95},
 	&"montura_34": {"nombre": "Montura de 34 mm", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "pieza": &"montura", "corto": "34 mm", "hace_ver": "Las anillas que sujetan la mira al riel. Sin ella no se puede poner una mira", "precio": 230},
-	&"bipode": {"nombre": "Bípode plegable", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "pieza": &"bipode", "corto": "plegable", "hace_ver": "Acostado, el rifle salta menos y ves el lente más grande", "precio": 340},
+	&"bipode": {"nombre": "Bípode plegable", "categoria": &"tactico", "kilos": 0.42, "w": 2, "h": 1, "pieza": &"bipode", "corto": "plegable", "hace_ver": "Se abre solo al acostarte o frente a una ventana, un muro o una roca: saltas y te mueves menos", "precio": 340},
 	&"supresor": {"nombre": "Supresor", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "pieza": &"boca", "corto": "puesto", "hace_ver": "El tiro se oye desde un tercio menos de distancia. No entra en los .50", "precio": 1250},
 	&"laser_rojo": {"nombre": "Láser rojo para el arma", "categoria": &"tactico", "kilos": 0.11, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(1.0, 0.13, 0.09), "hace_ver": "Desde la cadera el tiro se abre 40 % menos. Encendido te ven más", "precio": 280},
 	&"laser_ir": {"nombre": "Láser infrarrojo para el arma", "categoria": &"tactico", "kilos": 0.14, "w": 1, "h": 1, "ranura": &"laser", "punto": Color(0.95, 1.0, 0.95), "ir": true, "hace_ver": "Solo se ve con visión nocturna: ayuda igual y no te delata", "precio": 1050},
@@ -288,7 +293,9 @@ const AUMENTOS := {
 	&"mira_525": [5.0, 10.0, 15.0, 20.0, 25.0],
 	&"mira_636": [6.0, 12.0, 18.0, 24.0, 36.0],
 	&"mira_110": [1.0, 2.0, 4.0, 6.0, 10.0],
-	&"mira_4": [4.0]}
+	&"mira_4": [4.0],
+	&"mira_14": [1.0, 2.0, 4.0],
+	&"mira_8": [4.0, 8.0]}
 
 static func aumentos(mira: StringName) -> Array[float]:
 	var pasos: Array[float] = []
@@ -297,7 +304,7 @@ static func aumentos(mira: StringName) -> Array[float]:
 
 
 ## Cuánta luz deja pasar cada una en su aumento más alto. En el más bajo pasa toda.
-const LUZ := {&"mira_525": 0.80, &"mira_636": 0.72, &"mira_110": 0.86, &"mira_4": 0.90}
+const LUZ := {&"mira_525": 0.80, &"mira_636": 0.72, &"mira_110": 0.86, &"mira_4": 0.90, &"mira_14": 0.92, &"mira_8": 0.86}
 
 
 ## Las que no llevan mira de aumento también acercan al apuntar, cada una lo suyo: grados de campo, y menos es más cerca.
@@ -367,6 +374,8 @@ static func se_oye(o: Objeto) -> float:
 
 ## Si esa pieza se puede montar en ese rifle.
 static func admite(arma: StringName, pieza: StringName) -> bool:
+	if pieza == &"mira":
+		return not Miras.de(arma).is_empty()
 	return ARMAS[arma].ranura == &"principal" and (pieza != &"boca" or not arma in [&"rifle_50", &"rifle_50_auto"])
 
 
@@ -404,14 +413,20 @@ static func catalogo() -> Dictionary:
 ## `de_cerca`: con las miras abiertas, para apuntar por ellas en primera persona.
 static func modelo(id: StringName, traje: Dictionary, bipode := false, de_cerca := false) -> Node3D:
 	if FORMAS.has(id):
-		return Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode, bipode or de_cerca)
+		var rifle: Node3D = Operador.hacer_rifle(traje.merged({&"rifle": id}, true), bipode, bipode or de_cerca)
+		Miras.poner(rifle, id, traje.get(&"mira", &""), de_cerca)
+		return rifle
 	var que := "pistola" if ARMAS[id].ranura == &"pistola" else "larga"
-	var nodo := Forja.modelo(id, de_cerca, traje.get(StringName("cargador_" + que), &""))
+	var mira: StringName = traje.get(&"mira_de", &"")
+	if not Miras.admite(id, mira):
+		mira = &""
+	var nodo := Forja.modelo(id, de_cerca, traje.get(StringName("cargador_" + que), &""), mira != &"")
 	_pintar(nodo, traje.get(StringName("acabado_" + que), &"fabrica"), traje.get(&"patron", &"arido"))
 	if traje.get(&"laser", &"") != &"" and lleva_laser(id):
 		var m := Molde.new()
 		_laser_puesto(m, Vector3(0.034, -0.10 if clase(id) != &"subfusil" else -0.02, 0.006))
 		m.en(nodo)
+	Miras.poner(nodo, id, mira, de_cerca)
 	return nodo
 
 
@@ -428,6 +443,8 @@ static func del_sitio(traje: Dictionary, sitio: StringName, de_cerca := false) -
 				t[que] = traje[StringName(que + "_larga")]
 	elif sitio == &"rifle" and not FORMAS.has(id):
 		t = traje.merged({&"acabado_larga": traje.get(&"arma", &"fabrica"), &"cargador_larga": traje.get(&"cargador_rifle", &"")}, true)
+	if not FORMAS.has(id):
+		t = t.merged({&"mira_de": traje.get(&"mira" if sitio == &"rifle" else StringName("mira_" + sitio), &"")}, true)
 	var nodo := modelo(id, t, false, de_cerca)
 	Apariencia.vestir(nodo, id, traje.get(&"apariencia", {}).get(sitio, {}))
 	return nodo
@@ -524,6 +541,8 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 			for lugar: Array in [[Vector3(0.08, 0.10, 0), Basis(), 0.30 if id == &"mira_636" else 0.24], [Vector3(0.08, 0, 0.10), Basis(Vector3.RIGHT, PI * 0.5), 0.22]]:
 				m.poner(Molde.tubo([[0.0, 0.15, 0.15], [0.08, 0.15, 0.15], [0.09, 0.13, 0.13], [lugar[2], 0.13, 0.13]], 2.0, 20), gris, Transform3D(lugar[1], lugar[0]))
 			return Vector3(14, -24, 0)
+		&"hierro", &"punto_rojo", &"holografica", &"mira_14", &"mira_8":
+			return null              # las arma Miras
 		&"montura_34":
 			m.poner(Molde.bloque(Vector3(1.30, 0.16, 0.42), 6.0), negro, Transform3D(Basis(), Vector3(0, -0.42, 0)))
 			for x: float in [-0.42, 0.42]:

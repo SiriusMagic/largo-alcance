@@ -1,0 +1,474 @@
+class_name TreintaYOcho
+extends RefCounted
+## Pruebas de la 0.38.0: las miras de cada clase de arma, el punto que se queda sobre el blanco y el bípode que se abre solo.
+##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas
+
+var t: Object
+var juego: Principal
+
+
+func _init(de: Object) -> void:
+	t = de
+	juego = t.juego
+
+
+func _abrir(op := &"practica", cambia := Callable()) -> void:
+	await Diecinueve.new(t)._abrir(op, false, func(c: Campana) -> void:
+		c.escuadra = []
+		if cambia.is_valid():
+			cambia.call(c))
+	juego = t.juego
+	juego.patrullas.set_physics_process(false)
+	for g in juego.patrullas.guardias:
+		g.position.y -= 400.0
+		g.set_physics_process(false)
+
+
+func _con(id: StringName, mira := &"") -> Objeto:
+	var inv := juego.inventario
+	var ranura: StringName = Armeria.ARMAS[id].ranura
+	var c: Contenedor = {&"pistola": inv.pistolera, &"principal": inv.arnes}.get(ranura, inv.colgada)
+	c.objetos.clear()
+	var o := Objeto.nuevo(id).completar()
+	if mira != &"" or ranura != &"principal":
+		o.mira = mira
+	c.objetos.append(o)
+	juego.apuntar(false)
+	juego.vestir()
+	juego.empunar({&"pistola": &"pistola", &"principal": &"rifle"}.get(ranura, &"larga"))
+	juego.vestir()
+	juego._cambio = 0.0
+	return o
+
+
+# --- Qué admite cada una -----------------------------------------------------------------------
+
+func miras_de_cada() -> void:
+	await _abrir()
+	var clases := {&"pistola": [Miras.PUNTO], &"subfusil": [Miras.PUNTO, Miras.HOLO], &"escopeta": [Miras.PUNTO, Miras.HOLO], &"fusil_762": [Miras.PUNTO, Miras.HOLO, Miras.X4, Miras.X8],
+		&"ametralladora": [Miras.PUNTO, Miras.HOLO, Miras.X4, Miras.X8], &"carabina": [Miras.HIERRO, Miras.HOLO, Miras.X4, Miras.X8]}
+	for id: StringName in clases:
+		t.revisar(Miras.de(id) == Array(clases[id], TYPE_STRING_NAME, &"", null), "%s admite %s" % [Armeria.ARMAS[id].nombre, Miras.de(id)])
+	var todas := true
+	for id: StringName in Armeria.FORMAS:
+		for m: StringName in [&"mira_4", &"mira_110", &"mira_525", &"mira_636", Miras.X8]:
+			todas = todas and Miras.admite(id, m)
+	t.revisar(todas, "los rifles de precisión conservan sus cuatro y ganan la 4-8")
+	t.revisar(Miras.de(&"cuchillo").is_empty(), "un cuchillo no lleva mira")
+	for m in Miras.NUEVAS:
+		var d: Dictionary = Objeto.CATALOGO[m]
+		t.revisar(d.kilos > 0.0 and Campana.PRECIO[m] > 0 and d.hace_ver != "", "%s pesa %.2f kg y cuesta $%d" % [d.nombre, d.kilos, Campana.PRECIO[m]])
+	# Cada arma con cada una: se monta, se ve y queda alineada con el ojo
+	var j := juego.jugador
+	j.set_physics_process(true)
+	var malas: Array = []
+	var cuantas := 0
+	for id: StringName in Armeria.ARMAS:
+		if Armeria.ARMAS[id].ranura == &"filo":
+			continue
+		for m: StringName in ([&""] if Armeria.ARMAS[id].ranura != &"principal" else []) + Array(Miras.de(id)):
+			var pelada := Objeto.nuevo(id).completar()
+			pelada.mira = &""
+			var o := _con(id, m)
+			cuantas += 1
+			juego.apuntar(true)
+			await t.esperar(0.05)
+			j._apunta = 1.0
+			j.en_mano._saque = 1.0
+			await t.esperar(0.05)
+			var con_lente := Miras.de_aumento(m)
+			if j.con_lente() != con_lente:
+				malas.append([id, m, "lente"])
+			if m != &"" and absf(o.kilos() - pelada.kilos() - (Objeto.CATALOGO[m].kilos as float)) > 0.001:
+				malas.append([id, m, "peso"])
+			var a: Dictionary = j.en_mano._armas[j.en_mano.arma]
+			if (a.vidrio != null) != Miras.con_punto(id, m):
+				malas.append([id, m, "vidrio"])
+			if a.vidrio != null:
+				# El vidrio queda delante del ojo y en el centro
+				var v: Vector3 = j.en_mano.global_transform.affine_inverse() * (a.vidrio as Node3D).global_position
+				if Vector2(v.x, v.y).length() > 0.006 or v.z > -0.12 or v.z < -0.75:
+					malas.append([id, m, "centro", v])
+			if not con_lente:
+				var fov := j.camara_activa().fov
+				if fov > 80.0 or fov < 20.0:
+					malas.append([id, m, "campo", fov])
+	t.revisar(malas.is_empty() and cuantas > 80, "las %d combinaciones de arma y mira se montan, pesan y quedan en el ojo%s" % [cuantas, "" if malas.is_empty() else ": %s" % [malas]])
+	# Lo que cambia al apuntar
+	_con(&"fusil_762")
+	juego._ver_que_tienes()
+	var hierro := j.encara_a
+	_con(&"fusil_762", Miras.X8)
+	juego._ver_que_tienes()
+	t.revisar(j.encara_a < hierro * 0.75, "la 4-8 tarda más en llegar al ojo (%.2f y %.2f)" % [j.encara_a, hierro])
+	_con(&"rifle")
+	juego._ver_que_tienes()
+	t.revisar(is_equal_approx(j.encara_a, Apariencia.rapidez_al_apuntar(0)), "el rifle de precisión encara igual que antes")
+
+
+# --- El taller y la partida guardada -------------------------------------------------------------
+
+func miras_taller() -> void:
+	var c := Campana.new()
+	c.presupuesto = 20000
+	Principal.campana = c
+	Principal.en_base = true
+	await t._abrir_escena()
+	juego = t.juego
+	var b := juego.base
+	for id: StringName in [&"subfusil", &"carabina", &"ametralladora", &"pistola"]:
+		var o := Objeto.nuevo(id)
+		c.deposito.guardar(o)
+		if not id in c.vitrina:
+			c.vitrina.append(id)
+		if id == &"subfusil":
+			await t._pulsar(&"ir_armero")
+		b.ver_arma(o)
+		await t._pulsar(&"pieza_mira")
+		var hay: Array = b.opciones_de(&"mira").map(func(x: Array) -> StringName: return x[0])
+		t.revisar(hay.size() == Miras.de(id).size() + 1 and hay[0] == &"nada", "%s: el taller ofrece la de fábrica y %s" % [Armeria.ARMAS[id].nombre, hay.slice(1)])
+		var tenia := c.presupuesto
+		var quiere: StringName = Miras.de(id)[0]
+		await t._pulsar(StringName("opcion_" + quiere))
+		await t._pulsar(&"comprar_opcion")
+		t.revisar(o.mira == quiere and c.presupuesto == tenia - c.precio(quiere), "comprada y puesta, sin montura: %s" % Objeto.CATALOGO[quiere].nombre)
+		await t._pulsar(&"opcion_nada")
+		t.revisar(o.mira == &"" and t._hay(quiere) == 1, "y se vuelve a la de fábrica, gratis")
+		await t._pulsar(StringName("opcion_" + quiere))
+		t.revisar(o.mira == quiere and t._hay(quiere) == 0, "la que ya es tuya se pone sin pagar")
+		await t._pulsar(&"cerrar_pieza")
+	var texto := c.a_texto()
+	var otra := Campana.de_texto(texto)
+	t.revisar(otra.a_texto() == texto and otra.deposito.todo().filter(func(o: Objeto) -> bool: return o.mira in Miras.NUEVAS).size() >= 4, "se guardan y se abren con su mira")
+	# Las partidas de antes
+	for v: String in ["0.14.0"]:
+		var vieja: Campana = t._leer(v)
+		t.revisar(vieja != null and vieja.inventario.puesto.mira == &"mira_525" and Campana.de_texto(vieja.a_texto()).a_texto() == vieja.a_texto(), "una partida de la %s abre con su mira de siempre" % v)
+		for o: Objeto in vieja.deposito.todo():
+			if Armeria.ARMAS.has(o.id) and o.mira != &"" and not Miras.admite(o.id, o.mira):
+				t.revisar(false, "%s trae una mira que no admite: %s" % [o.id, o.mira])
+
+
+# --- El punto ------------------------------------------------------------------------------------
+
+## A dónde cae el punto, en píxeles, y a dónde va el tiro.
+func _punto_y_tiro() -> Array[Vector2]:
+	var j := juego.jugador
+	var cam := j.camara_activa()
+	var v: MeshInstance3D = j.en_mano._armas[j.en_mano.arma].vidrio
+	var r: Vector3 = (v.material_override as ShaderMaterial).get_shader_parameter("rumbo")
+	var eje := j.en_mano.global_basis * r
+	var tiro := j.rumbo_del_arma() if j.con_corporal() else -cam.global_basis.z
+	return [cam.unproject_position(cam.global_position + eje * 100.0), cam.unproject_position(cam.global_position + tiro * 100.0)]
+
+
+func punto_fijo() -> void:
+	await _abrir()
+	var j := juego.jugador
+	j.set_physics_process(true)
+	for corporal: bool in [false, true]:
+		Ajustes.corporal = corporal
+		juego.aplicar_ajustes()
+		for m: StringName in [&"", Miras.HOLO]:
+			_con(&"carabina", m)
+			juego.apuntar(true)
+			await t.esperar(1.0)
+			var peor := 0.0
+			var corre := 0.0
+			for paso in 40:
+				j._apuntar_mas(deg_to_rad(0.9 * sin(paso * 0.5)), deg_to_rad(0.5 * cos(paso * 0.4)))
+				await t.cuadros(1)
+				var d := _punto_y_tiro()
+				peor = maxf(peor, d[0].distance_to(d[1]))
+				corre = maxf(corre, d[0].distance_to(juego.hud.size * 0.5))
+			t.revisar(peor < 2.5, "%s, %s: el punto se aparta del tiro %.1f píxeles como mucho%s" % ["cámara corporal" if corporal else "cámara normal", "holográfica" if m != &"" else "punto de fábrica", peor, " y recorre %d" % corre if corporal else ""])
+	# Corriendo la cabeza, el punto no se corre: se dibuja por dirección
+	Ajustes.corporal = false
+	juego.aplicar_ajustes()
+	var codigo := (load("res://juego/colimado.gdshader") as Shader).code
+	t.revisar("rumbo" in codigo and "VERTEX" in codigo, "el dibujo sale de la dirección y no de un sitio del vidrio")
+	juego.apuntar(false)
+
+
+# --- Un fusil con mira de aumento ----------------------------------------------------------------------
+
+func fusil_con_lente() -> void:
+	await _abrir()
+	var j := juego.jugador
+	j.set_physics_process(true)
+	for caso: Array in [[&"fusil_762", Miras.X4, [1.0, 2.0, 4.0]], [&"ametralladora", Miras.X8, [4.0, 8.0]]]:
+		var o := _con(caso[0], caso[1])
+		juego.apuntar(true)
+		await t.esperar(1.2)
+		t.revisar(j.vista == Jugador.Vista.MIRA and juego.con_aumento() and not juego.de_mira(), "%s con %s apunta por el ocular" % [Armeria.ARMAS[caso[0]].nombre, Objeto.CATALOGO[caso[1]].nombre])
+		for k in 6:
+			juego._al_tocar(&"menos")
+		var ve: Array[float] = [j.zoom()]
+		for k in 5:
+			juego._al_tocar(&"mas")
+			if j.zoom() != ve[-1]:
+				ve.append(j.zoom())
+		t.revisar(ve == Array(caso[2], TYPE_FLOAT, &"", null), "sus aumentos: %s" % [ve])
+		var b: Dictionary = juego.hud._botones
+		t.revisar(b.has(&"mas") and b.has(&"menos") and not b.has(&"subir") and not b.has(&"izquierda"), "en pantalla solo está el aumento, sin torretas")
+		var quedan := o.balas
+		juego.recarga = 0.0
+		juego.disparar_apoyo(true)
+		await t.esperar(0.05)
+		t.revisar(o.balas == quedan - 1 and j.vista == Jugador.Vista.MIRA, "dispara sin salir del ocular")
+		t.revisar(juego.get_children().filter(func(n: Node) -> bool: return n is Bala).is_empty(), "y su tiro sigue siendo el de siempre, directo")
+		juego.apuntar(false)
+		await t.esperar(0.5)
+		t.revisar(j.vista == Jugador.Vista.VALLE, "y al soltar vuelve")
+	# Un rifle de precisión con punto rojo y con hierro
+	for m: StringName in [Miras.PUNTO, Miras.HIERRO]:
+		var o := _con(&"rifle_308", m)
+		juego.apuntar(true)
+		await t.esperar(1.0)
+		t.revisar(j.vista == Jugador.Vista.VALLE and j.apuntando and juego.abertura() < 0.004, "el rifle .308 con %s apunta con el arma en la cara" % Objeto.CATALOGO[m].nombre)
+		var quedan := o.balas
+		juego.recarga = 0.0
+		juego.disparar()
+		await t.esperar(0.05)
+		t.revisar(o.balas == quedan - 1, "y dispara")
+		juego.apuntar(false)
+		await t.esperar(2.0)
+	# La pistola también
+	_con(&"pistola", Miras.PUNTO)
+	juego.apuntar(true)
+	await t.esperar(0.8)
+	t.revisar(j.apuntando and j.en_mano._armas[&"pistola"].vidrio != null, "la pistola lleva su punto rojo chico")
+	juego.apuntar(false)
+
+
+# --- El bípode ------------------------------------------------------------------------------------------------
+
+func _pone(p: Vector3, mira: Vector3, postura: int, espera := 0.7) -> void:
+	var j := juego.jugador
+	j.global_position = p
+	j.velocity = Vector3.ZERO
+	j.postura = postura as Jugador.Postura
+	var va := mira - p
+	j.guinada = atan2(-va.x, -va.z)
+	j.cabeceo = 0.0
+	await t.esperar(espera)
+
+
+## Las patas que se ven tocan lo que dice el cobijo, con las dos puntas a esa altura.
+func _tocan(tolera := 0.03) -> bool:
+	var patas := juego.jugador.en_mano.patas()
+	if patas == null or not patas.visible:
+		return false
+	for p in patas.puntas():
+		if absf(p.y - juego.cobijo.punto.y) > tolera or Vector2(p.x - juego.cobijo.punto.x, p.z - juego.cobijo.punto.z).length() > 0.60:
+			return false
+	return true
+
+
+func _caja(centro: Vector3, medida: Vector3) -> StaticBody3D:
+	var s := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = medida
+	f.shape = b
+	s.add_child(f)
+	s.position = centro
+	juego.add_child(s)
+	return s
+
+
+func bipode_suelo() -> void:
+	await _abrir()
+	var j := juego.jugador
+	j.set_physics_process(true)
+	var c := juego.cobijo
+	var aqui := j.global_position
+	var frente := Vector3(-60, aqui.y, 400)
+	for caso: Array in [[&"ametralladora", true], [&"ametralladora_762", true], [&"rifle", true], [&"rifle_308", true], [&"carabina", false]]:
+		var o := _con(caso[0])
+		await _pone(aqui, frente, Jugador.Postura.DE_PIE)
+		t.revisar(not c.apoyado, "%s: de pie y sin nada delante, recogido" % Armeria.ARMAS[caso[0]].nombre)
+		await _pone(aqui, frente, Jugador.Postura.ACOSTADO, 1.2)
+		t.revisar(c.apoyado == caso[1] and (not caso[1] or c.sobre == Cobijo.Sobre.SUELO), "acostado, %s" % ("se abre solo" if caso[1] else "no lleva patas"))
+		if not caso[1]:
+			continue
+		t.revisar(_tocan(), "y las patas tocan el suelo")
+		t.revisar(c.texto().ends_with("BÍPODE APOYADO"), "lo dice bajo el camuflaje")
+		if Armeria.ARMAS[caso[0]].ranura == &"principal":
+			o.bipode = &""
+			juego.vestir()
+			await t.esperar(0.5)
+			t.revisar(not c.apoyado, "sin la pieza, no")
+	# Se recoge solo
+	_con(&"ametralladora")
+	for que: String in ["se levanta", "salta", "camina"]:
+		await _pone(aqui, frente, Jugador.Postura.ACOSTADO, 1.2)
+		var estaba := c.apoyado
+		match que:
+			"se levanta": j.postura = Jugador.Postura.DE_PIE
+			"salta": j.saltando = true
+			"camina":
+				for k in 40:
+					j.velocity.x = 2.5
+					j.move_and_slide()
+					await t.physics_frame
+		await t.esperar(0.05)
+		var ya := c.apoyado
+		j.saltando = false
+		t.revisar(estaba and not ya, "si %s, se recoge" % que)
+	# Salta y se mueve menos
+	var salto := {}
+	for apoya: bool in [true, false]:
+		var o := _con(&"ametralladora")
+		await _pone(aqui, frente, Jugador.Postura.ACOSTADO, 1.2)
+		if not apoya:
+			c.apoyado = false
+		j.golpe_retroceso = 0.0
+		juego.recarga = 0.0
+		o.balas = maxi(o.balas, 10)
+		juego.disparar_apoyo(true)
+		salto[apoya] = [j.golpe_retroceso, juego.abertura()]
+		await t.esperar(0.5)
+	t.revisar(salto[true][0] < salto[false][0] * 0.6 and salto[true][0] > 0.0, "sobre las patas salta %.4f y sin ellas %.4f" % [salto[true][0], salto[false][0]])
+	# Cuántos rayos gasta
+	await _pone(aqui, frente, Jugador.Postura.ACOSTADO, 1.0)
+	var r0 := c.rayos
+	await t.esperar(2.0)
+	t.revisar(c.rayos - r0 <= 10, "apoyado gasta %.1f rayos por segundo" % ((c.rayos - r0) / 2.0))
+	await _pone(aqui, frente, Jugador.Postura.DE_PIE, 1.0)
+	r0 = c.rayos
+	await t.esperar(2.0)
+	t.revisar(c.rayos - r0 <= 50, "buscando de pie, %.1f" % ((c.rayos - r0) / 2.0))
+
+
+func bipode_bordes() -> void:
+	await _abrir()
+	var j := juego.jugador
+	j.set_physics_process(true)
+	var c := juego.cobijo
+	var aqui := j.global_position
+	var va := Vector3(-60, aqui.y, 400) - aqui
+	va.y = 0.0
+	va = Vector3(0, 0, signf(va.z))
+	var mira := aqui + va * 50.0
+	for id: StringName in [&"ametralladora", &"rifle"]:
+		_con(id)
+		# Un muro bajo: se apoya a la altura que le toca a cada postura
+		for caso: Array in [[1.25, Jugador.Postura.DE_PIE, true], [1.25, Jugador.Postura.AGACHADO, false], [0.75, Jugador.Postura.AGACHADO, true], [0.75, Jugador.Postura.DE_PIE, false], [2.2, Jugador.Postura.DE_PIE, false]]:
+			var muro := _caja(aqui + va * 0.85 + Vector3(0, (caso[0] as float) * 0.5 - 0.5, 0), Vector3(3.0, (caso[0] as float) + 1.0, 0.35))
+			await _pone(aqui, mira, caso[1], 1.1)
+			var dice: String = ["de pie", "agachado", "acostado"][caso[1]]
+			t.revisar(c.apoyado == caso[2] and (not caso[2] or c.sobre == Cobijo.Sobre.BORDE and absf(c.punto.y - aqui.y - (caso[0] as float)) < 0.06 and _tocan(0.05)), "%s, %s frente a un muro de %.2f m: %s" % [Armeria.ARMAS[id].nombre, dice, caso[0], "apoyado" if caso[2] else "no"])
+			if caso[2]:
+				var sobre := j.ojos().y - c.punto.y
+				t.revisar(sobre > 0.12 and sobre < 0.50, "con los ojos %.2f m por encima" % sobre)
+				juego.apuntar(true)
+				await t.esperar(0.7)
+				t.revisar(c.apoyado and not c.bloqueado, "apuntando sigue apoyado y el cañón libre")
+				juego.apuntar(false)
+				await t.esperar(0.3)
+				j.guinada += PI
+				await t.esperar(0.6)
+				t.revisar(not c.apoyado, "de espaldas se recoge")
+			muro.free()
+		# Una ventana: pared abajo y arriba, con el hueco en medio
+		var partes := [_caja(aqui + va * 0.85 + Vector3(0, 0.1, 0), Vector3(3.0, 1.9, 0.30)), _caja(aqui + va * 0.85 + Vector3(0, 2.6, 0), Vector3(3.0, 1.0, 0.30)), _caja(aqui + va * 0.85 + Vector3(1.1, 1.5, 0), Vector3(0.9, 3.0, 0.30)), _caja(aqui + va * 0.85 + Vector3(-1.1, 1.5, 0), Vector3(0.9, 3.0, 0.30))]
+		await _pone(aqui, mira, Jugador.Postura.DE_PIE, 0.9)
+		var de_pie := c.apoyado
+		await _pone(aqui, mira, Jugador.Postura.AGACHADO, 0.9)
+		t.revisar((de_pie or c.apoyado), "en una ventana de 1,05 m de repisa se apoya (%s)" % ("de pie" if de_pie else "agachado"))
+		for s: Node in partes:
+			s.free()
+		# Una roca
+		var roca := StaticBody3D.new()
+		var f := CollisionShape3D.new()
+		var e := SphereShape3D.new()
+		e.radius = 0.95
+		f.shape = e
+		roca.add_child(f)
+		roca.position = aqui + va * 1.05 + Vector3(0, 0.30, 0)
+		juego.add_child(roca)
+		await _pone(aqui - va * 0.1, mira, Jugador.Postura.DE_PIE, 0.9)
+		de_pie = c.apoyado
+		await _pone(aqui - va * 0.1, mira, Jugador.Postura.AGACHADO, 0.9)
+		t.revisar(de_pie or (c.apoyado and _tocan(0.05)), "sobre una roca de 1,25 m también")
+		roca.free()
+	# Quitar lo que lo sostiene lo suelta
+	_con(&"ametralladora")
+	var bajo := _caja(aqui + va * 0.85 + Vector3(0, 0.125, 0), Vector3(3.0, 2.25, 0.35))
+	await _pone(aqui, mira, Jugador.Postura.DE_PIE, 1.0)
+	juego.hud.carrera = true
+	await t.physics_frame
+	await t.physics_frame
+	t.revisar(not c.apoyado, "si corre, se recoge")
+	juego.hud.carrera = false
+	await t.esperar(1.0)
+	var estaba := c.apoyado
+	bajo.free()
+	await t.esperar(0.6)
+	t.revisar(estaba and not c.apoyado and j.alza == 0.0, "si el muro desaparece, se suelta y los ojos vuelven a su altura")
+
+
+## Los mapas de verdad: acostado en cualquier parte, y las rocas que alcanzan la altura.
+func bipode_mapas() -> void:
+	for op: StringName in [&"despejar", &"nieve_puesto", &"selva_rio", &"escombros"]:
+		await _abrir(op)
+		_con(&"ametralladora")
+		var j := juego.jugador
+		j.set_physics_process(true)
+		var c := juego.cobijo
+		var m := juego.mundo
+		var base := j.global_position
+		var azar := RandomNumberGenerator.new()
+		azar.seed = 38
+		var son := 0
+		var abre := 0
+		for i in 14:
+			var p := Vector2(base.x + azar.randf_range(-180, 180), base.z + azar.randf_range(-180, 180))
+			if m.agua_en(p.x, p.y) if m.has_method(&"agua_en") else false:
+				continue
+			var lugar := Vector3(p.x, m.altura(p.x, p.y) + 0.05, p.y)
+			await _pone(lugar, lugar + Vector3(azar.randf_range(-1, 1), 0, azar.randf_range(-1, 1)) * 30.0, Jugador.Postura.ACOSTADO, 0.8)
+			if not j.is_on_floor() or j.en_el_agua() or j.get_floor_normal().y < 0.86:
+				continue
+			son += 1
+			abre += 1 if c.apoyado and _tocan(0.08) else 0
+		t.revisar(son >= 4 and abre >= son * 0.8, "%s: acostado se abre en %d de %d sitios" % [op, abre, son])
+		# Las rocas con cuerpo
+		var hay := 0
+		var sirve := 0
+		for f: CollisionShape3D in m.find_children("*", "CollisionShape3D", true, false):
+			if not f.shape is SphereShape3D or hay >= 14:
+				continue
+			var r := (f.shape as SphereShape3D).radius
+			var en := f.global_position
+			var suelo := m.altura(en.x, en.z)
+			var alto := en.y + r - suelo
+			if alto < 0.72 or alto > 1.50 or Vector2(en.x - base.x, en.z - base.z).length() > 900.0:
+				continue
+			hay += 1
+			var antes := sirve
+			var nota := ""
+			for k in 4:
+				var ang := TAU * k / 4.0
+				var de := en + Vector3(cos(ang), 0, sin(ang)) * (r + 0.42)
+				de.y = m.altura(de.x, de.z) + 0.05
+				await _pone(de, en, Jugador.Postura.DE_PIE if alto > 1.1 else Jugador.Postura.AGACHADO, 0.45)
+				if c.apoyado and c.sobre == Cobijo.Sobre.BORDE:
+					sirve += 1
+					break
+				nota += " [%.2f de la roca, pie %+.2f, rayo %s]" % [Vector2(j.global_position.x - en.x, j.global_position.z - en.z).length() - r, j.global_position.y - suelo, _bajo(en, j)]
+			if sirve == antes:
+				print("        roca de %.2f m, radio %.2f:%s" % [alto, r, nota])
+		if hay > 0:
+			t.revisar(sirve >= hay * 0.5, "%s: se apoya en %d de %d rocas de esa altura" % [op, sirve, hay])
+
+
+func _bajo(en: Vector3, j: Jugador) -> String:
+	var ojos := j.global_position + Vector3(0, Jugador.OJOS[j.postura], 0)
+	var va := Vector3(en.x - ojos.x, 0, en.z - ojos.z).normalized()
+	var s := ""
+	for d: float in Cobijo.AL_FRENTE:
+		var toca := juego.cobijo._rayo(ojos + va * d + Vector3(0, 0.06, 0), ojos + va * d - Vector3(0, 1.0, 0))
+		s += "nada " if toca.is_empty() else "%.2f/%.2f " % [ojos.y - toca.position.y, toca.normal.y]
+	return s

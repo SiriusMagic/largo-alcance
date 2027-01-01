@@ -72,12 +72,15 @@ func piezas_de(o: Objeto) -> Array:
 	var boca: float = Armeria.FORMAS[o.id].boca if principal else 0.0
 	lista_p.append([&"cerrojo", "Cerrojo" if principal and Armeria.de_cerrojo(o.id) else "Mecanismo", "%d %%" % roundi(o.cerrojo), Vector3(-0.03, 0.33, 0.012) if principal else (Vector3(0, 0.05, 0.030) if corta else Vector3(0, 0.22, 0.02)), true, o.cerrojo])
 	if principal:
-		lista_p.append([&"mira", "Mira", _nombre_corto(o.mira), Vector3(0, 0.200, 0.135), true, 100.0 if o.mira != &"" else 0.0])
+		lista_p.append([&"mira", "Mira", _nombre_corto(o.mira), Vector3(0, 0.200, 0.135) if o.mira == &"" or o.de_aumento() else Vector3(0, 0.200, 0.085), true, 100.0 if o.mira != &"" else 0.0])
 		lista_p.append([&"montura", "Montura", _nombre_corto(o.montura), Vector3(0, 0.265, 0.050), false, 100.0 if o.montura != &"" else 0.0])
 		lista_p.append([&"bipode", "Bípode", _nombre_corto(o.bipode), Vector3(0.02, -0.235, -0.060), false, 100.0])
 		if Armeria.admite(o.id, &"boca"):
 			lista_p.append([&"boca", "Supresor", "ninguno" if o.boca == &"" else "gastado %d %%" % roundi(o.supresor), Vector3(0, boca - 0.09, 0.02), true, 100.0 - (o.supresor if o.boca != &"" else 0.0)])
-	if principal and mia and o.mira != &"":
+	elif not Miras.de(o.id).is_empty():
+		var s := Miras.sitio(o.id)
+		lista_p.append([&"mira", "Mira", "de fábrica" if o.mira == &"" else _nombre_corto(o.mira), Vector3(0, s.x, s.y + 0.03), true, 100.0])
+	if principal and mia and o.de_aumento():
 		lista_p.append([&"malla", "Lente", "malla puesta" if not inv.malla.objetos.is_empty() else ("rejilla puesta" if _ropa().puesto[&"rejilla"] else "sin malla"), Vector3(0, 0.02, 0.120), true, 100.0])
 		lista_p.append([&"clip", "Visor", _corto_de(inv.clip) if not inv.clip.objetos.is_empty() else "ninguno", Vector3(0, -0.06, 0.110), true, 100.0])
 	lista_p.append([&"acabado", "Acabado", Vestuario.PIEZAS[_acabado(o)].nombre if o.camo == &"" else Apariencia.CAMUFLAJES[o.camo][0], Vector3(0, 0.57, -0.02) if not corta else Vector3(0, 0.065, -0.070), false, 100.0])
@@ -110,7 +113,8 @@ func tengo_suelto(id: StringName) -> Objeto:
 ## Seis números de 0 a 100 para comparar. `cambio`: una pieza distinta de la que tiene, por probar.
 const NUMEROS: Array[String] = ["DAÑO", "CADENCIA", "PRECISIÓN", "MOVILIDAD", "ALCANCE", "CONTROL"]
 
-const MIRA_SUMA := {&"mira_4": 6.0, &"mira_110": 8.0, &"mira_525": 14.0, &"mira_636": 17.0}
+## Lo que suma cada una a la precisión de un rifle
+const MIRA_SUMA := {&"hierro": -12.0, &"punto_rojo": -8.0, &"mira_8": 9.0, &"mira_4": 6.0, &"mira_110": 8.0, &"mira_525": 14.0, &"mira_636": 17.0}
 
 func numeros(o: Objeto, cambio := {}) -> Array[int]:
 	var largo: int = cambio.get(&"largo", o.largo)
@@ -131,7 +135,7 @@ func numeros(o: Objeto, cambio := {}) -> Array[int]:
 		alcance = 88.0 + ((d.get("fuerte", 1.0) as float) - 1.0) * 14.0
 		control = 92.0 - 27.0 * (d.salto as float) + (9.0 if con.call(&"bipode") != &"" else 0.0)
 	else:
-		precision = 92.0 - 2300.0 * (d.get("abre", 0.02) as float)
+		precision = 92.0 - 2300.0 * (d.get("abre", 0.02) as float) * (Miras.CIERRA.get(con.call(&"mira"), 1.0) as float)
 		alcance = 12.0 + 0.16 * (d.get("alcance", 60.0) as float)
 		control = 96.0 - 1700.0 * (d.salto as float)
 	var lista_n: Array[int] = []
@@ -194,10 +198,14 @@ func opciones_de(cual: StringName) -> Array:
 			if not c.objetos.is_empty():
 				lista_o.append([&"nada", "Quitar", "Vuelve al depósito", false, true, 0])
 		&"mira", &"montura", &"bipode", &"boca":
-			for id: StringName in Objeto.CATALOGO:
-				if Objeto.CATALOGO[id].get("pieza") == cual:
+			var principal: bool = Armeria.ARMAS[o.id].ranura == &"principal"
+			if not principal:
+				# La de fábrica siempre está: es gratis volver a ella
+				lista_o.append([&"nada", Miras.de_fabrica(o.id), "La que trae", o.mira == &"", true, 0])
+			for id: StringName in (Objeto.CATALOGO.keys() if principal else Array(Miras.de(o.id))):
+				if Objeto.CATALOGO[id].get("pieza") == cual and (cual != &"mira" or Miras.admite(o.id, id)):
 					lista_o.append([id, Objeto.CATALOGO[id].nombre, Objeto.CATALOGO[id].hace_ver, o.get(cual) == id, tengo_suelto(id) != null, _c.precio(id)])
-			if o.get(cual) != &"":
+			if o.get(cual) != &"" and principal:
 				if cual == &"boca" and o.supresor >= 1.0:
 					var otro := tengo_suelto(&"supresor")
 					lista_o.append([&"supresor_nuevo", "Cambiarlo por uno nuevo", "El tuyo está gastado al %d %%" % roundi(o.supresor), false, otro != null and otro.estado > 99.0, _c.precio(&"supresor")])
@@ -264,10 +272,11 @@ func _montar(id: StringName) -> void:
 
 ## Pone, cambia o quita una pieza del rifle. Lo que sale vuelve al depósito. Falso, y todo igual, si no se puede.
 func _montar_pieza(o: Objeto, cual: StringName, id: StringName) -> bool:
-	if cual == &"mira" and id != &"nada" and o.montura == &"":
+	var con_anillas: bool = Armeria.ARMAS[o.id].ranura == &"principal"
+	if con_anillas and cual == &"mira" and Miras.de_aumento(id) and o.montura == &"":
 		avisar("Primero ponle la montura", AMBAR)
 		return false
-	if cual == &"montura" and id == &"nada" and o.mira != &"":
+	if cual == &"montura" and id == &"nada" and o.de_aumento():
 		avisar("Quita primero la mira", AMBAR)
 		return false
 	var entra: Objeto = null if id == &"nada" else tengo_suelto(&"supresor" if id == &"supresor_nuevo" else id)
@@ -459,10 +468,14 @@ func _panel_opciones(p: Rect2) -> void:
 		if caja.end.y < dentro.position.y or caja.position.y > dentro.end.y:
 			continue
 		var id := StringName("opcion_" + d[0])
-		boton(id, caja, "", d[3] or elegida == d[0])
+		# La que queda a medias abajo no se sale del panel
+		var hasta := p.end.y - 14.0
+		boton(id, Rect2(caja.position, Vector2(caja.size.x, minf(h, hasta - caja.position.y))), "", d[3] or elegida == d[0])
 		_recortes[id] = dentro
 		var foto := Rect2(caja.position + Vector2(8, 12), Vector2(104, h - 24))
-		if pieza == &"acabado":
+		if foto.end.y > hasta:
+			pass
+		elif pieza == &"acabado":
 			_muestra_de_acabado(d[0], foto)
 		elif Objeto.CATALOGO.has(d[0]):
 			_foto_en(d[0], foto)
@@ -471,8 +484,11 @@ func _panel_opciones(p: Rect2) -> void:
 			draw_rect(Rect2(foto.get_center() - Vector2(medio_c, 4), Vector2(medio_c * 2 - 12, 8)), HUESO)
 			draw_rect(Rect2(foto.get_center() + Vector2(medio_c - 14, -7), Vector2(14, 14)), HUESO)
 		else:
-			icono("equis" if d[0] == &"nada" else "reticula", foto.get_center(), 22)
-		_texto_max_izq(d[1], caja.position + Vector2(124, 28), 23, LETRA, w - 144)
+			icono("equis" if d[0] == &"nada" and d[2] != "La que trae" else "reticula", foto.get_center(), 22)
+		if caja.position.y + 40 < hasta:
+			_texto_max_izq(d[1], caja.position + Vector2(124, 28), 23, LETRA, w - 144)
+		if caja.position.y + 84 > hasta:
+			continue
 		if con_barras and not d[3]:
 			# Qué ganas y qué pierdes con esta, en los mismos números de arriba
 			var otros := numeros(arma_vista, _con_opcion(d[0]))
@@ -497,6 +513,8 @@ func _panel_opciones(p: Rect2) -> void:
 			var filas := _partir(d[2], w - (205 if pieza == &"mira" else 150), 18)
 			for k in mini(2, filas.size()):
 				_texto_en(filas[k], caja.position + Vector2(124, 54 + k * 21), 18, APAGADO)
+		if caja.end.y > hasta:
+			continue
 		if pieza == &"mira" and d[0] != &"nada":
 			Reticula.muestra(self, Vector2(caja.end.x - 35, caja.end.y - 34), 25.0, d[0])
 		var dice := "PUESTO" if d[3] else ("TUYO" if d[4] else "Comprar • %s" % dolares(d[5]))

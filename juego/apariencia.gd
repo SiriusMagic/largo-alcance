@@ -68,7 +68,7 @@ static var _sitios := {}                     ## arma -> dónde van las calcoman�
 static func de(o: Objeto) -> Dictionary:
 	if o == null:
 		return {}
-	return {"camo": o.camo, "amuleto": o.amuleto, "calcos": o.calcos, "largo": o.largo}
+	return {"camo": o.camo, "amuleto": o.amuleto, "calcos": o.calcos, "largo": o.largo, "reticula": o.reticula}
 
 
 ## Los números del arma con su cañón.
@@ -175,7 +175,7 @@ static func _estirar(nodo: Node3D, id: StringName, largo: int) -> void:
 		return
 	for p in nodo.get_children():
 		var pieza := p as MeshInstance3D
-		if pieza == null or pieza.mesh.get_aabb().position.y > desde - 0.01:
+		if pieza == null or pieza.has_meta(&"de_mira") or pieza.name == &"vidrio" or pieza.mesh.get_aabb().position.y > desde - 0.01:
 			continue
 		var nueva := ArrayMesh.new()
 		for s in pieza.mesh.get_surface_count():
@@ -202,7 +202,7 @@ static func _lugares(nodo: Node3D, id: StringName) -> Array:
 	var todas := PackedVector3Array()
 	for p in nodo.get_children():
 		var pieza := p as MeshInstance3D
-		if pieza == null or pieza.name in [&"canon", &"supresor", &"freno", &"bipode", &"bipode_abierto", &"mira_525", &"mira_636", &"mira_110"]:
+		if pieza == null or pieza.has_meta(&"de_mira") or pieza.name == &"vidrio" or pieza.name in [&"canon", &"supresor", &"freno", &"bipode", &"bipode_abierto", &"mira_525", &"mira_636", &"mira_110"]:
 			continue
 		todas.append_array(pieza.transform * pieza.mesh.get_faces())
 	var desde := INF
@@ -401,7 +401,11 @@ static func reticula(en: CanvasItem, c: Vector2, r: float, cual: StringName, col
 
 ## La de esa arma: [forma, color]. Sin elegir, un punto rojo.
 static func de_reticula(o: Objeto) -> Array:
-	if o == null or o.reticula == &"":
+	return partir_reticula(&"" if o == null else o.reticula)
+
+
+static func partir_reticula(cual: StringName) -> Array:
+	if cual == &"":
 		return [&"punto", COLORES[&"rojo"]]
-	var s := String(o.reticula).split(":")
+	var s := String(cual).split(":")
 	return [StringName(s[0]) if RETICULAS.has(StringName(s[0])) else &"punto", COLORES.get(StringName(s[1]) if s.size() > 1 else &"rojo", COLORES[&"rojo"])]

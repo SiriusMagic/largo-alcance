@@ -85,7 +85,7 @@ func retratar() -> void:
 
 ## Qué foto le toca: doblado, o con la mira puesta si es un rifle que la tiene.
 static func clave(o: Objeto) -> StringName:
-	return StringName(String(o.id) + ("_plegado" if o.plegado or o.mira != &"" else ""))
+	return StringName(String(o.id) + ("_plegado" if o.plegado or (o.mira != &"" and o.dato("ranura") == &"principal") else ""))
 
 
 func region(o: Objeto) -> Rect2:
@@ -152,6 +152,8 @@ static func armar(id: StringName, plegado: bool, en: Node3D) -> Vector3:
 		filo.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 		en.add_child(filo)
 		return Vector3(8, -8, 0)
+	if id in Miras.NUEVAS:
+		return Miras.maqueta(id, en)
 	var de_tienda: Variant = Armeria.maqueta(id, m)
 	if de_tienda != null:
 		m.en(en)

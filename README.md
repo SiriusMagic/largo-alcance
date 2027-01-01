@@ -38,6 +38,13 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.38.0
+
+- **Miras por clase de arma** (`juego/miras.gd`), en la ranura Mira de ARMERÍA. Pistolas: hierro y punto rojo. Subfusiles, escopetas y carabina de palanca: además, holográfica. Fusiles de asalto, carabina corta y ametralladoras: además, 1-4×24 y 4-8×32. Los rifles de precisión conservan las cuatro suyas y suman la 4-8, el punto rojo y las de hierro. Volver a la de fábrica es gratis, y las armas que traían punto rojo lo conservan. Sin niveles ni desbloqueos.
+- **Cada una** tiene modelo, peso, precio y tiempo para llegar al ojo: cuanto más aumento, más precisa y más lenta. Un fusil con mira de aumento se usa por su ocular, solo con el botón del aumento; su tiro sigue siendo directo y de cerca.
+- **El punto no se corre** (`juego/colimado.gdshader`): el punto rojo y la holográfica se dibujan en su vidrio por dirección, a donde va el tiro, aunque se mueva la cabeza o el arma con la cámara corporal. Fuera del vidrio se corta.
+- **El bípode se abre solo** (`juego/cobijo.gd`, `juego/bipode.gd`): acostado en cualquier mapa, y de pie o agachado frente a una ventana, un muro bajo o una roca a la altura del arma. Antes solo se buscaba en las repisas de las ruinas y con un rifle de precisión. Las ametralladoras traen el suyo; los rifles de precisión necesitan la pieza. Las patas tocan la superficie en primera y en tercera persona, y se recogen al correr, saltar, moverse o girar. Apoyada, el arma salta menos y se abre la mitad. Busca con pocos rayos: unos 24 por segundo quieto y 4 apoyado.
+
 ## Lo que llegó en la 0.35.0
 
 - **Vivacs** (`juego/vivac.gd`): seis en el territorio, en rincones llanos a más de 170 m de cualquier puesto o ronda. Ahí esperas al amanecer, al mediodía, al atardecer, a la noche o a otro tiempo; te curas con tu escuadra en una hora; guardas, y caminas a otro vivac con la pantalla en negro. Solo se puede sin nadie a 130 m ni nadie alerta a 320.
@@ -260,6 +267,8 @@ Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando
 | `juego/en_mano.gd` | El arma y las manos en primera persona |
 | `juego/mando.gd`, `juego/opacidad.gdshader` | Dónde va cada botón, su tamaño y su opacidad |
 | `juego/minimapa.gd`, `juego/granada.gd`, `juego/carga.gd` | El mapa chico, la granada y la pantalla de carga |
+| `juego/miras.gd`, `juego/colimado.gdshader` | Qué mira admite cada arma, dónde se monta, cuánto tarda en llegar al ojo, y el punto que se queda sobre el blanco |
+| `juego/cobijo.gd`, `juego/bipode.gd` | La sombra de las ruinas, el cañón tapado, y dónde y cuándo se abre el bípode; las patas |
 | `juego/reticula.gd` | El dibujo de cada mira |
 | `juego/vidrio.gdshader` | El aire caliente que tiembla dentro de la mira |
 | `juego/vista_mira.gd`, `juego/vista_mira.gdshader`, `juego/lente.gdshader` | Lo que se ve alrededor de la mira, la sombra y el lente sucio |

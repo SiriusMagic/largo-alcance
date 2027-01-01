@@ -774,7 +774,7 @@ static func hacer_rifle(con: Dictionary, bipode := false, fino := false) -> Node
 	var nodo := Soldado.rifle(con, bipode, fino)
 	var m := Molde.new()
 	var negro: Material = Colores.metal()
-	if con.get(&"rejilla", false) and mira != &"":
+	if con.get(&"rejilla", false) and Armeria.AUMENTOS.has(mira):
 		m.poner(Molde.tubo([[-0.035, 0.0305, 0.0305, 0, 0.088], [0.0, 0.0305, 0.0305, 0, 0.088]], 2.0, 16), negro)
 		for k in 5:
 			m.poner(Molde.bloque(Vector3(0.056, 0.004, 0.003), 5.0), Colores.liso(Color("6e7276"), 0.6), Transform3D(Basis(), Vector3(0, -0.036, 0.088 + (k - 2) * 0.011)))

@@ -293,11 +293,12 @@ static func rifle(con: Dictionary, abierto := false, fino := false) -> Node3D:
 	van[&"canon"] = Transform3D(Basis.from_scale(Vector3(grueso, estira, grueso)), Vector3(0, -0.25 + 0.25 * estira, 0))
 	var suprime: bool = con.get(&"boca", &"supresor" if forma.sil else &"") != &""
 	van[&"supresor" if suprime else &"freno"] = Transform3D(Basis.from_scale(Vector3(grueso, 1, grueso) if not suprime else Vector3.ONE), Vector3(0, boca, 0))
-	if mira != &"":
-		if mira == &"mira_4":
+	if mira != &"" and Armeria.AUMENTOS.has(mira):
+		if mira in [&"mira_4", &"mira_8"]:
 			mira = &"mira_110"            # el mismo tubo corto
 		van[mira if mira in [&"mira_525", &"mira_636", &"mira_110"] else &"mira_525"] = Transform3D()
-	if con.get(&"montura", &"montura_34") != &"":
+	# Las anillas solo estorbarían delante de un punto rojo o de las miras de hierro
+	if con.get(&"montura", &"montura_34") != &"" and not (con.get(&"mira", &"mira_525") in [Miras.PUNTO, Miras.HIERRO]):
 		van[&"montura"] = Transform3D()
 	if con.get(&"bipode", &"bipode") != &"":
 		van[&"bipode_abierto" if abierto else &"bipode"] = Transform3D()

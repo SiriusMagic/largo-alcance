@@ -338,10 +338,24 @@ func de_mira(arma: StringName) -> bool:
 	return o != null and Armeria.ARMAS[o.id].ranura == &"principal"
 
 
-## La ranura de `puesto`: la que tienes en las manos si es de mira, y si no, la primera que lo sea.
-func la_de_mira() -> StringName:
+## Si el arma de esa ranura lleva una mira de aumento, sea de la clase que sea.
+func con_aumento(arma: StringName) -> bool:
+	var o := cargado(arma)
+	return o != null and o.de_aumento()
+
+
+## La ranura donde va el rifle de precisión: la de las manos si lo es. Nada si no llevas.
+func la_de_precision() -> StringName:
 	for cual: StringName in [en_uso, &"rifle", &"larga"]:
 		if de_mira(cual):
+			return cual
+	return &""
+
+
+## La ranura de `puesto`: la que tienes en las manos si es de mira o lleva una de aumento, y si no, la primera que lo sea.
+func la_de_mira() -> StringName:
+	for cual: StringName in [en_uso, &"rifle", &"larga"]:
+		if de_mira(cual) or (cual == en_uso and con_aumento(cual)):
 			return cual
 	return &"rifle"
 

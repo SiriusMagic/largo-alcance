@@ -70,7 +70,8 @@ var largo := 0
 var canon := 100.0                ## solo armas: limpieza del cañón, 0 a 100
 var cerrojo := 100.0              ## solo armas: lubricación
 var supresor := 0.0               ## solo armas: desgaste del silenciador
-## Solo rifles con mira: lo que tienen montado, cada cosa comprada aparte. Vacío = no la tiene
+## Lo que tiene montado, cada cosa comprada aparte. La mira vale para cualquier arma de fuego: vacía es la de fábrica, o ninguna en un
+## rifle de precisión (ver Miras). Lo demás, solo en los rifles de precisión
 var mira := &""
 var montura := &""
 var bipode := &""
@@ -136,6 +137,11 @@ func completar() -> Objeto:
 		if Armeria.FORMAS[id].sil:
 			boca = &"supresor"
 	return self
+
+
+## Si se apunta por un ocular con aumentos.
+func de_aumento() -> bool:
+	return Miras.de_aumento(mira)
 
 
 ## Lo montado, para sumar pesos y precios.

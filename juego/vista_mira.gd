@@ -170,7 +170,7 @@ func ensuciar(delta: float) -> void:
 func _meta() -> float:
 	if juego.vida.aguantando:
 		return CERCA
-	return APOYADO if juego.cobijo.apoyado or juego.jugador.postura == Jugador.Postura.ACOSTADO and juego.inventario.puesto.bipode != &"" else NORMAL
+	return APOYADO if juego.cobijo.apoyado else NORMAL
 
 
 ## A cuántos metros del ojo va el ocular para que el vidrio mida `radio` en la pantalla.
@@ -194,7 +194,7 @@ func _donde_va_el_vidrio(campo: float) -> void:
 	hueco = Vector3(c.x, c.y, size.y * radio * 0.5)
 	if nodo == null:
 		return
-	var p := nodo.transform * OCULAR
+	var p := nodo.transform * juego.jugador.en_mano.ocular()
 	if p.z > -0.02:
 		return
 	var por_metro := size.y * 0.5 / (tan(deg_to_rad(campo) * 0.5) * -p.z)

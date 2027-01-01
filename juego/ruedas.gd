@@ -96,7 +96,7 @@ static func _herramientas(j: Principal) -> Array[Dictionary]:
 				var hay := inv.lleva(inv.nocturnas)
 				lista.append({"id": id, "texto": "NOCTURNA", "dato": ("en la mochila" if inv.nocturnas.objetos.is_empty() else "puesta" if j.nocturna and not j.termica() else "%d %%" % roundi(v.pila_gafas)) if hay else "", "icono": "gafas_nocturnas", "viva": hay})
 			&"termica":
-				lista.append({"id": id, "texto": "TÉRMICA", "dato": "por la mira" if not termica.is_empty() else "", "icono": "calor", "viva": not termica.is_empty() and j.inventario.de_mira(j.inventario.la_de_mira())})
+				lista.append({"id": id, "texto": "TÉRMICA", "dato": "por la mira" if not termica.is_empty() else "", "icono": "calor", "viva": not termica.is_empty() and j.inventario.la_de_precision() != &""})
 			&"brujula":
 				lista.append({"id": id, "texto": "BRÚJULA", "dato": "rumbo", "icono": "brujula", "viva": inv.cuantos(&"brujula") > 0})
 			&"linterna":
@@ -124,6 +124,8 @@ static func herramienta(j: Principal, id: StringName) -> void:
 					if j.inventario.clip.es_para(o.dato("ranura")) and o.dato("termica", false):
 						j.inventario.cambiar_pieza(o, j.inventario.clip)
 						break
+			if not j.de_mira():
+				j.empunar(j.inventario.la_de_precision())       # la térmica va en el rifle de precisión
 			if j.jugador.vista != Jugador.Vista.MIRA:
 				j._cambiar_vista(Jugador.Vista.MIRA)
 			if j.jugador.vista == Jugador.Vista.MIRA:

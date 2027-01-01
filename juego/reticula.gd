@@ -20,6 +20,7 @@ static func dibujar(en: CanvasItem, c: Vector2, r: float, mira: StringName, zoom
 			con_escala(en, c, r, r / RADIO_MIL, tinta, luz)
 			return filas
 		&"mira_636": return _escalera(en, c, r, u, fino, tinta, filas)
+		&"mira_14": return _aro_abierto(en, c, r, u, fino, tinta, luz if zoom <= 2.0 else tinta, filas)
 	return _rama(en, c, r, u, fino, tinta, filas)
 
 
@@ -95,6 +96,19 @@ static func _herradura(en: CanvasItem, c: Vector2, r: float, u: float, fino: flo
 	var libre := PackedFloat32Array()
 	for y in filas:
 		libre.append(maxf(12.0, sqrt(maxf(0.0, aro * aro - (y - 14.0) * (y - 14.0))) + 4.0) if y > aro * 0.70 and y < aro + 20.0 else 12.0)
+	return libre
+
+
+## 1-4: un aro partido en tres que se enciende con 1 y 2 aumentos, para encontrarlo rápido de cerca. Arriba queda abierto.
+static func _aro_abierto(en: CanvasItem, c: Vector2, r: float, u: float, fino: float, tinta: Color, luz: Color, filas: PackedFloat32Array) -> PackedFloat32Array:
+	var aro := maxf(15.0, u * 0.34)
+	for k: float in [0.0, PI * 0.5, PI]:
+		en.draw_arc(c, aro, k - 0.52, k + 0.52, 20, luz, clampf(aro * 0.10, 2.4, 6.0), true)
+	_lados(en, c, aro * 1.25, r * 0.97, tinta, fino)
+	_postes(en, c, r, maxf(u * 1.1, r * 0.55), maxf(3.4, r * 0.018), tinta)
+	var libre := PackedFloat32Array()
+	for y in filas:
+		libre.append(aro + 6.0)
 	return libre
 
 
@@ -205,5 +219,20 @@ static func puntas_de(caidas: PackedFloat32Array, torreta: float) -> Array:
 static func muestra(en: CanvasItem, c: Vector2, r: float, mira: StringName) -> void:
 	en.draw_circle(c, r + 3.0, Color("15181a"), true, -1.0, true)
 	en.draw_circle(c, r, Color("a9a68f"), true, -1.0, true)
+	if not Miras.de_aumento(mira):
+		var roja := Color("ff5a3c")
+		if mira == Miras.HIERRO:
+			# El guion dentro de la muesca del alza
+			var negro := Color(0.06, 0.06, 0.06)
+			en.draw_rect(Rect2(c + Vector2(-0.07, 0.0) * r, Vector2(0.14, 0.9) * r), negro)
+			for lado: float in [-1.0, 1.0]:
+				en.draw_rect(Rect2(c + Vector2(lado * 0.42 - 0.20, 0.0) * r, Vector2(0.40, 0.62) * r), negro)
+			return
+		if mira == Miras.HOLO:
+			en.draw_arc(c, r * 0.52, 0, TAU, 32, roja, 1.8, true)
+			for v: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				en.draw_line(c + v * r * 0.44, c + v * r * 0.70, roja, 1.8, true)
+		en.draw_circle(c, 2.6, roja, true, -1.0, true)
+		return
 	var pasos := Armeria.aumentos(mira)
 	dibujar(en, c, r, mira, pasos[-1] * 0.55, Color(0.04, 0.04, 0.04, 0.95), Color("ff5a3c"), PackedFloat32Array([r * 0.30, r * 0.48, r * 0.66]))

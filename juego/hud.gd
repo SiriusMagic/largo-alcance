@@ -299,6 +299,12 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 		if k[1] != &"zoom_texto":
 			_botones[k[1]] = Rect2(caja.position.x + b + 5 * u, y, caja.size.x - 2 * b - 10 * u, fila)
 		_botones[k[2]] = Rect2(caja.end.x - b, y, b, fila)
+	if not juego.de_mira():
+		# Un fusil con mira: solo el aumento. Las torretas son de los rifles de precisión
+		var junto: Rect2 = _botones[&"bajar"]
+		for id: StringName in [&"bajar", &"rueda_elevacion", &"subir", &"izquierda", &"rueda_deriva", &"derecha"]:
+			_botones.erase(id)
+		caja = Rect2(caja.position, Vector2(caja.size.x, junto.position.y - 6 * u - caja.position.y))
 	if con_escala():
 		# Aumento fijo: en vez de − y +, la ayuda para leer la escala
 		var alto_b := (_botones[&"mas"] as Rect2)
@@ -312,7 +318,7 @@ func _ubicar_mira(w: float, h: float, m: Vector2) -> void:
 	# La distancia va fuera del vidrio, debajo de este cuadro: adentro tapaba las marcas de abajo. Con deriva puesta, comparten la fila
 	var mide := Vector2(caja.size.x, 44 * u)
 	var en := _hueco_libre(mide, [Vector2(caja.position.x, caja.end.y + 6 * u) / size, (caja.position - Vector2(0, mide.y + 6 * u)) / size, Vector2(0.612, 0.50), Vector2(0.625, 0.44), Vector2(0.27, 0.60), Vector2(0.30, 0.50), Vector2(0.24, 0.80)])
-	if lado_de_deriva() != "":
+	if lado_de_deriva() != "" and juego.de_mira():
 		var cede := 122 * u
 		_botones[&"deriva_cero"] = Rect2(en.end.x - cede, en.position.y, cede, en.size.y)
 		en.size.x -= cede + 6 * u
@@ -617,7 +623,7 @@ const RUEDA := Vector2(122, 352)      ## radio de adentro y de afuera
 const EQUIPO: Array[StringName] = [&"ver_chaleco", &"ver_cargadores", &"ver_granadas"]
 
 func con_gafas() -> bool:
-	if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty():
+	if juego.con_clip():
 		return true
 	if inventario.nocturnas.objetos.is_empty():
 		return inventario.guardado_para(inventario.nocturnas) != null and not jugador.con_lente()
@@ -1104,17 +1110,7 @@ func _dibujar_valle() -> void:
 	elif not (jugador.en_primera() and jugador.apuntando):
 		if not jugador.con_corporal():
 			_cruz_pequena(size * 0.5, abertura)
-	elif juego.datos_arma().has("punto"):
-		var suya := Apariencia.de_reticula(inventario.cargado(arma))
-		# Con la cámara corporal el punto va en la mira, y la mira va con el arma
-		var en := size * 0.5
-		if jugador.con_corporal():
-			en = juego.corporal.a_donde_apunta(camara, jugador.rumbo_del_arma())
-		if suya[0] == &"punto":
-			draw_circle(en, 5, Color(suya[1], 0.35), true, -1.0, true)
-			draw_circle(en, 2.6, suya[1], true, -1.0, true)
-		else:
-			Apariencia.reticula(self, en, 17, suya[0], suya[1])
+	# El punto rojo y la holográfica se dibujan en su propio vidrio: ver Miras
 	_marca_de_impacto()
 	_arcos()
 	_barra_superior()
@@ -2070,7 +2066,7 @@ func _boton_gafas() -> void:
 	_panel(caja, juego.nocturna)
 	var y := caja.get_center().y
 	Iconos.binoculares(self, Vector2(caja.position.x + 34, y), 14, Colores.VERDE if juego.nocturna else LETRA)
-	_texto_en(("CALOR" if jugador.vista == Jugador.Vista.MIRA and not inventario.clip.objetos.is_empty() and inventario.clip.objetos[0].dato("termica") else "NVG") if jugador.con_lente() else ("DE MANO" if not inventario.nocturnas.objetos.is_empty() and inventario.nocturnas.objetos[0].dato("de_mano") else "NOCTURNA"), Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
+	_texto_en(("CALOR" if juego.con_clip() and inventario.clip.objetos[0].dato("termica") else "NVG") if jugador.con_lente() else ("DE MANO" if not inventario.nocturnas.objetos.is_empty() and inventario.nocturnas.objetos[0].dato("de_mano") else "NOCTURNA"), Vector2(caja.position.x + (56 if jugador.con_lente() else 52), y), 26 if jugador.con_lente() else 18, LETRA)
 	Iconos.pila(self, Vector2(caja.end.x - (32 if jugador.con_lente() else 20), y), 16 if jugador.con_lente() else 11, LED if vida.pila_gafas <= 15.0 else LETRA, vida.pila_gafas / 100.0)
 
 
@@ -2734,7 +2730,7 @@ func _dibujar_mira() -> void:
 		_linea_libre()
 		_marca_del_observador()
 	_dibujar_valle()
-	if not _botones.has(&"bajar") or hoja != &"":
+	if not (_botones.has(&"bajar") or _botones.has(&"menos")) or hoja != &"":
 		return
 	_torretas()
 	if _pasivos.has(&"distancia"):
@@ -2773,6 +2769,8 @@ func _torretas() -> void:
 	var lado := lado_de_deriva()
 	for k: Array in [[&"menos", &"mas", "%d×%s" % [int(jugador.zoom()), " digital" if digital else ""], "", 34], [&"bajar", &"subir", decimal(torreta), "elevación", 30], [&"izquierda", &"derecha", decimal(absf(deriva)) + (" " + lado if lado != "" else ""), "deriva", 30]]:
 		if not _botones.has(k[0]):
+			if k[0] != &"menos":
+				continue
 			_panel(_botones[&"como_medir"], not Ajustes.sabe_medir)
 			_texto_max("4× · CÓMO MEDIR", _centro(&"como_medir"), 27, LETRA, (_botones[&"como_medir"] as Rect2).size.x - 20)
 			continue
@@ -2796,6 +2794,8 @@ func _torretas() -> void:
 		_boton_de_torreta(f[0])
 		_texto(f[1], _centro(f[0]), 44, LETRA)
 	for f: Array in [[&"bajar", Vector2.DOWN], [&"subir", Vector2.UP], [&"izquierda", Vector2.LEFT], [&"derecha", Vector2.RIGHT]]:
+		if not _botones.has(f[0]):
+			continue
 		_boton_de_torreta(f[0])
 		var va: Vector2 = f[1]
 		var de := Vector2(-va.y, va.x)
@@ -2906,9 +2906,12 @@ func _reticula(c: Vector2, r: float) -> void:
 		var d := (i + 1) * 100.0
 		ancho.append(Blanco.ANCHO_REAL / d / Balistica.MIL)
 		caida.append(caidas[i] - torreta)
-	_regla(c, r, Vector2.RIGHT, ancho)
-	_regla(c, r, Vector2.LEFT, ancho)
-	var filas := _regla(c, r, Vector2.DOWN, caida)
+	var filas := PackedFloat32Array()
+	# Las reglas en metros son de los rifles de precisión: un fusil llega a 380 m y su tiro es directo
+	if juego.de_mira():
+		_regla(c, r, Vector2.RIGHT, ancho)
+		_regla(c, r, Vector2.LEFT, ancho)
+		filas = _regla(c, r, Vector2.DOWN, caida)
 	var libre := Reticula.dibujar(self, c, r, inventario.puesto.mira, jugador.zoom(), tinta, suya[1], filas)
 	for i in filas.size():
 		_texto_en(str(_metros_escritos[i]), c + Vector2(libre[i] + 7.0, filas[i]), 20, tinta)

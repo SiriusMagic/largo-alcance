@@ -54,6 +54,7 @@ var delata := 1.0                 ## una bengala encima o el reflejo del panel: 
 var pegado := 0.0              ## acostado en pasto o barro: cuánto menos lejos te ven, de 0 a 0,65
 var tope_oculto := INF        ## metros a los que como mucho te descubren mientras estás tapado en el suelo
 var alza := 0.0               ## cuánto suben los ojos con el bípode apoyado en una repisa
+var apoyo := Vector3.INF       ## dónde tocan las patas del bípode, en el mundo; INF si va recogido
 var _tronera: Ruina.Tronera   ## el boquete tras el que estás, y cuánto te esconde de los de afuera
 var _bono := 0.0
 var luz := 1.0                 ## cuánta te da encima: 0 a oscuras, 1 a pleno día. A oscuras fallan más
@@ -459,7 +460,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 		position.y = piso_y + 0.1
 		velocity.y = 0.0
 	var encara := (de_apoyo() and apuntando) or encarado > 0.0
-	_figura.alzada = encara
+	_figura.alzada = encara or apoyo != Vector3.INF      # sobre el bípode, el arma está arriba aunque no apuntes
 	_figura.apunte = cabeceo
 	if encara:
 		_figura.rotation.y = lerp_angle(_figura.rotation.y, guinada, 1.0 - exp(-16.0 * delta))
@@ -484,6 +485,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_figura.usando = move_toward(_figura.usando, 1.0 if _afuera != &"" else 0.0, delta * 4.0)
 	var echado_en_el_agua := nada and nado.bajo_el_agua()
 	_figura.animar(plana.length() * (0.45 if nada else 1.0), delta, Postura.ACOSTADO if echado_en_el_agua else (Postura.DE_PIE if nada else postura), _ladeo, mirada)
+	_figura.apoyar(apoyo if _figura.visible and not _figura.sin_cabeza else Vector3.INF, delta)
 	_ojos = lerpf(_ojos, nado.alto_de_los_ojos() - position.y if nada else OJOS[postura] + alza, 1.0 - exp(-(9.0 if nada else 14.0) * delta))
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
