@@ -112,6 +112,7 @@ func toma_peso() -> void:
 			o.montura = &"montura_34"
 			o.bipode = &"bipode"
 		(inv.get(ranura) as Contenedor).objetos.append(o)
+	juego.vestir()
 	juego._abrir_mochila(null)
 	for k in 10:
 		await process_frame
