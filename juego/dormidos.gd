@@ -28,6 +28,7 @@ class Ficha:
 	var debe := 0.0
 	var guardia: Guardia                    ## si ya despertó alguna vez
 	var despierto := false
+	var caido := false                      ## ya estaba abatido cuando seguiste desde lo guardado
 	var visto := -99.0                      ## la última vez que lo tuviste a la vista
 	var oyo := Vector3.INF                  ## lo que oyó dormido: se entera al despertar
 
@@ -159,7 +160,7 @@ func despiertos() -> int:
 func _despertar_a_quien_toque(yo: Vector3, con_lente: bool) -> void:
 	var piden: Array = []
 	for f in fichas:
-		if not f.despierto:
+		if not f.despierto and vivo(f):
 			var u := _urge(f, yo, con_lente)
 			if u < INF:
 				piden.append([u, f])
@@ -271,7 +272,7 @@ func dormir(f: Ficha) -> void:
 ## Un ruido despierta a los que lo oyen, los más cercanos primero. Los que no caben se enteran cuando les toque.
 func oyeron(lugar: Vector3, radio: float) -> void:
 	for f in fichas:
-		if not f.despierto and f.p.distance_to(lugar) < radio:
+		if not f.despierto and not f.caido and f.p.distance_to(lugar) < radio:
 			f.oyo = lugar
 
 
@@ -281,7 +282,25 @@ func quedan(sitio: StringName) -> int:
 
 
 static func vivo(f: Ficha) -> bool:
-	return f.guardia == null or f.guardia.en_pie
+	return not f.caido and (f.guardia == null or f.guardia.en_pie)
+
+
+## Pasaron horas: los que estaban despiertos y lejos vuelven a su ronda, y todos andan por otra parte de ella.
+func pasa_el_tiempo(minutos: int) -> void:
+	var yo := patrullas.principal.jugador.global_position
+	for f in fichas:
+		if f.despierto and f.guardia.en_pie:
+			var g := f.guardia
+			if g.estado != Guardia.Estado.PATRULLA and g.a_bordo == null:
+				g._pasar(Guardia.Estado.PATRULLA)
+			g.sospecha = 0.0
+			g.te_ve = false
+			if _puede_dormir(f) and g.position.distance_to(yo) > 60.0:
+				dormir(f)
+		if not f.despierto:
+			f.oyo = Vector3.INF
+			_andar(f, fposmod(f.semilla * 37.0 + minutos * 13.0, 900.0))
+			f.debe = 0.0
 
 
 ## Dónde están los que marcaste y ahora duermen: el mapa los sigue enseñando.
@@ -308,7 +327,7 @@ func _dibujar() -> void:
 		multi.instance_count = fichas.size()
 	var n := 0
 	for f in fichas:
-		if not f.despierto and _a_la_vista(f.p):
+		if not f.despierto and not f.caido and _a_la_vista(f.p):
 			multi.set_instance_transform(n, Transform3D(Basis(Vector3.UP, f.rumbo), f.p))
 			n += 1
 	multi.visible_instance_count = n

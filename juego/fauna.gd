@@ -465,7 +465,7 @@ func _ladrar(yo: Vector3, ruido: float) -> void:
 		perro.reloj = _azar.randf_range(4.0, 9.0)
 	if d < 45.0 and perro.ladra <= 0.0 and (d < 9.0 or ruido > d * 0.55):
 		perro.ladra = 3.2
-		juego.sonar(&"ladrido", -5.0 - d / 5.0, _azar.randf_range(0.92, 1.05))
+		juego.sonar_en(&"ladrido", perro.donde + Vector3(0, 0.6, 0), -5.0 - d / 5.0, _azar.randf_range(0.92, 1.05))
 		for g in juego.patrullas.guardias:
 			if g.en_pie and g.global_position.distance_to(perro.donde) < 85.0:
 				g.oir_tiro(yo, 14.0, 52.0)

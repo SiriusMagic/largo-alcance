@@ -28,6 +28,10 @@ const SITIOS: Array = [
 ## Donde baja el helicóptero. La primera es la de llegada.
 const CLAROS: Array[Vector2] = [Vector2(-420, 1010), Vector2(940, 860), Vector2(-1080, -260), Vector2(180, -1060), Vector2(1080, -620)]
 const REFUGIO := Vector2(-20, 800)         ## una casa sola, sin nadie
+## Rincones llanos entre cerros, que ningún puesto cercano ve: [id, nombre, sitio, giro]. Ahí se puede esperar, curarse, guardar y viajar.
+const VIVACS: Array = [
+	[&"quebrada", "La quebrada", Vector2(-538, 597), 0.6], [&"hondonada", "La hondonada", Vector2(-259, 217), 2.1], [&"cornisa", "La cornisa", Vector2(-30, -869), 4.0],
+	[&"penas", "Las peñas", Vector2(-836, -1087), 1.2], [&"hoya", "La hoya del este", Vector2(869, 468), 5.1], [&"canada", "La cañada", Vector2(938, -789), 3.0]]
 ## Por dónde van los caminos: pares de puntos. Los une la herramienta buscando la cuesta más suave.
 const UNEN: Array = [[&"claro0", &"reten"], [&"reten", &"aldea"], [&"aldea", &"deposito"], [&"deposito", &"claro1"], [&"refugio", &"reten"], [&"reten", &"huertos"], [&"huertos", &"antena"], [&"aldea", &"fuerte"],
 	[&"antena", &"fuerte"], [&"fuerte", &"campamento"], [&"aldea", &"molino"], [&"molino", &"caserio"], [&"deposito", &"cantera"], [&"cantera", &"caserio"], [&"molino", &"claro3"], [&"refugio", &"deposito"]]
@@ -143,6 +147,8 @@ func construir(m: Mundo) -> void:
 	for p in POZOS:
 		m._pozo(p)
 	_charcas()
+	for v: Array in VIVACS:
+		m._sombra((v[2] as Vector2).x, (v[2] as Vector2).y, 1.9, 1.3)
 	for g in datos().guaridas:
 		m.guaridas.append(g)
 	m._poner_pastos()
@@ -230,7 +236,14 @@ func crece_pasto(x: float, z: float, ruido: float, suerte: float) -> bool:
 	var lejos := absf(x - cauce(z))
 	if lejos < 5.0 or al_camino(x, z) < 3.2:
 		return false
-	return ruido * 1.3 + 0.42 * smoothstep(190.0, 25.0, lejos) + 0.12 > suerte * 0.60 and mundo.altura(x, z) < 120.0 and not mundo._hay_casa(x, z, -2.2)
+	return ruido * 1.3 + 0.42 * smoothstep(190.0, 25.0, lejos) + 0.12 > suerte * 0.60 and mundo.altura(x, z) < 120.0 and not mundo._hay_casa(x, z, -2.2) and not _en_un_vivac(x, z)
+
+
+static func _en_un_vivac(x: float, z: float) -> bool:
+	for v: Array in VIVACS:
+		if (v[2] as Vector2).distance_squared_to(Vector2(x, z)) < 7.0:
+			return true
+	return false
 
 
 # --- Cada cuadro ----------------------------------------------------------------------------------------

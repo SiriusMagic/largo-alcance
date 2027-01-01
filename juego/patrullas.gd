@@ -856,4 +856,5 @@ func _al_disparar(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 		principal.deslumbrar(0.35 * (1.0 - d / 150.0))
 	# La bala llega antes que el estampido
 	get_tree().create_timer(d / 700.0, false).timeout.connect(func() -> void: principal.recibir_tiro(g, dano, hacia))
-	get_tree().create_timer(d / Principal.SONIDO, false).timeout.connect(func() -> void: principal.sonar(&"disparo", -10.0 - d / 22.0, 1.35))
+	var boca := g.ojos()
+	get_tree().create_timer(d / Principal.SONIDO, false).timeout.connect(func() -> void: principal.sonar_en(&"disparo", boca, -10.0 - d / 22.0, 1.35))

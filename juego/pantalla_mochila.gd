@@ -1954,7 +1954,7 @@ func _dibujar_territorio() -> void:
 	var x := marco.end.x + 46
 	var y := 150.0
 	_texto_en("Territorio abierto", Vector2(x, y), 36, LETRA)
-	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Puesto y cuántos quedan"], [NARANJA, "A donde vas"], [VERDE, "Puesto limpio"], [Color("8fd0a0"), "Claro para irse"], [Color("e8b27a"), "Muros en ruinas"], [AMBAR, Operaciones.nombrar("Talibán marcado")], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
+	for fila: Array in [[Color.WHITE, "Tú"], [LED, "Puesto y cuántos quedan"], [NARANJA, "A donde vas"], [VERDE, "Puesto limpio"], [Color("8fd0a0"), "Claro para irse"], [Color("7fd6a4"), "Vivac"], [Color("e8b27a"), "Muros en ruinas"], [AMBAR, Operaciones.nombrar("Talibán marcado")], [DORADO, "Mochila en el suelo"], [Color("7fb6d6"), "Agua"]]:
 		y += 50
 		draw_circle(Vector2(x + 12, y), 10, fila[0])
 		_texto_en(fila[1], Vector2(x + 38, y), 27, APAGADO)
@@ -1984,6 +1984,10 @@ static func pintar_territorio(en: CanvasItem, dibujo: Texture2D, marco: Rect2) -
 		en.draw_circle(Territorio.en_el_mapa(marco, w), 5, Color("7fb6d6"))
 	for r: Array in Abierto.RUINAS:
 		en.draw_rect(Rect2(Territorio.en_el_mapa(marco, r[0]) - Vector2(4, 4), Vector2(8, 8)), Color("e8b27a"))
+	for v: Array in Abierto.VIVACS:
+		var p := Territorio.en_el_mapa(marco, v[2])
+		en.draw_circle(p, 11, Color(0.03, 0.06, 0.05, 0.85))
+		en.draw_polyline(PackedVector2Array([p + Vector2(-7, 5), p + Vector2(0, -7), p + Vector2(7, 5), p + Vector2(-7, 5)]), Color("7fd6a4"), 2, true)
 	for c in Abierto.CLAROS:
 		en.draw_arc(Territorio.en_el_mapa(marco, c), 9, 0, TAU, 20, Color("8fd0a0"), 3, true)
 	en.draw_rect(marco, Color(0, 0, 0, 0.5), false, 2)

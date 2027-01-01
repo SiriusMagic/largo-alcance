@@ -18,13 +18,34 @@ var camuflaje := 0.0                      ## de 0 a 1: cuánto te ayuda lo que h
 var escondido := &""                      ## con qué te tapaste
 var tapandose := 0.0                      ## de 0 a 1, mientras mantienes el botón
 var hay_con_que := &""                    ## lo que tienes al lado para taparte
+## Echado en el suelo: lo que suma cada cosa, hasta el tope. Se añade a la ropa, a la postura y a la sombra.
+const ECHADO := 0.15
+const CUBIERTO := 0.30                    ## entre el pasto, o con barro encima
+const QUIETO := 0.18
+const CON_LLUVIA := 0.08
+const TOPE_SUELO := 0.65
+const EN_AQUIETARSE := 3.0                ## segundos sin moverte para que cuente entero
+const EMBARRA := 4.0                      ## segundos en el lodo para quedar cubierto
+const DURA_EL_BARRO := 360.0
+var suelo := 0.0                          ## de 0 a 0,65
+var en_el := &""                          ## sobre qué estás echado: pasto, barro o nada
+var barro := 0.0                          ## segundos que te queda el barro pegado
+var _quieto := 0.0
+var _lodo := 0.0
+var _ruido_pasto := FastNoiseLite.new()
 var _meta := 1.0
 var _reloj := 0.0
 var _fogonazo := 0.0
 var _aviso := false
 
 
+func _init() -> void:
+	_ruido_pasto.seed = Mundo.SEMILLA         # el mismo que siembra el pasto
+	_ruido_pasto.frequency = 0.018
+
+
 func disparaste() -> void:
+	_quieto = 0.0
 	_fogonazo = 0.5 if not juego.cobijo.tapa_fogonazo else 0.06
 	destaparse("Disparaste: ya saben dónde estás")
 
@@ -36,11 +57,13 @@ func avanzar(delta: float) -> void:
 		_reloj = CADA
 		_meta = medir()
 		hay_con_que = _con_que()
+		en_el = _sobre_que()
 	luz = move_toward(luz, maxf(_meta, _fogonazo * 1.6), delta * 4.0)
 	juego.jugador.luz = clampf(luz, 0.0, 1.0)
 	_esconderse(delta)
+	_echarse(delta)
 	var j := juego.jugador
-	var se_ve: float = Guardia.VISTA[j.postura] / Guardia.VISTA[0] * j.se_nota * j.delata * (0.5 if j.entre_matas else 1.0) * (1.0 - juego.cobijo.bono)
+	var se_ve: float = Guardia.VISTA[j.postura] / Guardia.VISTA[0] * j.se_nota * j.delata * (0.5 if j.entre_matas else 1.0) * (1.0 - juego.cobijo.bono) * (1.0 - suelo)
 	if escondido != &"":
 		se_ve = minf(se_ve, 0.05 + 0.10 * luz)
 	if juego.nado.bajo_el_agua():
@@ -65,6 +88,8 @@ func medir() -> float:
 		hay = maxf(hay, clampf(b.fuerza(), 0.0, 1.0) * (0.95 if con_bengala else 0.22))
 	if juego.linterna_puesta:
 		hay = maxf(hay, 0.62)
+	if juego.con_la_tableta():
+		hay = maxf(hay, Tableta.ALUMBRA)
 	if juego._fogata != null:
 		hay = maxf(hay, 0.85 * (1.0 - smoothstep(3.0, 16.0, juego._fogata.global_position.distance_to(ojo))))
 	var carro := juego.patrullas.camioneta
@@ -96,6 +121,65 @@ func delata() -> float:
 	if not juego.campana.es_noche():
 		return 1.0
 	return 1.0 + 0.6 * smoothstep(0.20, 0.90, maxf(_meta, _fogonazo))
+
+
+# --- Echado en el pasto o en el barro ----------------------------------------------------
+
+## Cuánto ayuda estar echado. El pedido da los números: 0,15 por estar en el suelo, 0,30 cubierto, 0,18 quieto y 0,08 si llueve.
+static func bono_del_suelo(cubierto: bool, quieto: float, llueve: bool) -> float:
+	return clampf(ECHADO + (CUBIERTO if cubierto else 0.0) + QUIETO * quieto + (CON_LLUVIA if llueve else 0.0), 0.0, TOPE_SUELO)
+
+
+## Hay pasto si crece en la mitad de los puntos que tocas con el cuerpo.
+func _hay_pasto(p: Vector3) -> bool:
+	var n := 0
+	for k in 9:
+		var q := Vector2(p.x, p.z) + Vector2.from_angle(k * 2.4) * (0.30 + 0.09 * k)
+		n += int(juego.mundo.crece_pasto(q.x, q.y, _ruido_pasto.get_noise_2d(q.x, q.y), fmod(k * 0.377, 1.0)))
+	return n >= 5
+
+
+func _sobre_que() -> StringName:
+	var j := juego.jugador
+	if j.postura != Jugador.Postura.ACOSTADO or j.a_bordo != null or not j.is_on_floor() or juego.nado.en_agua() or juego.en_base:
+		return &""
+	var p := j.global_position
+	if juego.bajo_techo() > 0.0 or absf(p.y - juego.mundo.altura(p.x, p.z)) > 0.35 or juego.cobijo.tronera != null:
+		return &""
+	if j.entre_matas or _hay_pasto(p):
+		return &"pasto"
+	if juego.mundo.nevado:
+		return &""
+	# Lodo: con lluvia, en cualquier parte; seco, solo junto al agua
+	var mojado := juego.clima.agua() > 0.0 or juego.mundo.fuentes.any(func(f: Vector3) -> bool: return Vector2(f.x - p.x, f.z - p.z).length() < f.y + 3.0)
+	return &"barro" if mojado else &""
+
+
+func _echarse(delta: float) -> void:
+	var j := juego.jugador
+	barro = 0.0 if juego.nado.en_agua() else maxf(0.0, barro - delta)
+	if j.postura != Jugador.Postura.ACOSTADO or en_el == &"" and barro <= 0.0:
+		_quieto = 0.0
+		_lodo = maxf(0.0, _lodo - delta)
+		suelo = move_toward(suelo, 0.0, delta * 1.5)
+		j.pegado = suelo
+		return
+	_quieto = minf(EN_AQUIETARSE, _quieto + delta) if Vector2(j.velocity.x, j.velocity.z).length() < 0.35 and juego.recargando <= 0.0 else 0.0
+	if en_el == &"barro":
+		_lodo += delta
+		if _lodo >= EMBARRA:
+			if barro <= 0.0:
+				juego.hud.avisar("Quedaste cubierto de barro: te esconde también fuera del lodo, hasta que entres al agua", Colores.VERDE, 4.0)
+			barro = DURA_EL_BARRO
+	suelo = move_toward(suelo, bono_del_suelo(en_el != &"" or barro > 0.0, _quieto / EN_AQUIETARSE, juego.clima.agua() > 0.0), delta * 0.8)
+	j.pegado = suelo
+
+
+## Lo que dice el letrero del camuflaje. Vacío si no estás echado.
+func letrero_del_suelo() -> String:
+	if suelo < 0.1:
+		return ""
+	return "%s +%d %%" % ["EN EL PASTO" if en_el == &"pasto" else ("EN EL BARRO" if en_el == &"barro" else "CON BARRO ENCIMA"), roundi(suelo * 100.0)]
 
 
 # --- Taparse en el suelo ------------------------------------------------------------------

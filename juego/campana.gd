@@ -28,6 +28,7 @@ var inventario := Inventario.new()
 var vida := Supervivencia.new()
 var vestuario := Vestuario.new()
 var kits: Array = []                ## {nombre, piezas}
+var territorio := {}                ## el mundo abierto entre una salida y otra: {limpios, tanda}
 var historial: Array = []           ## [minutos, texto, monto]
 var favoritos: Array = []           ## ids del catálogo y de contactos
 var vitrina: Array = []             ## la segunda estrella: lo que aparece en personalización
@@ -499,7 +500,7 @@ var insignias: Array = []         ## las que ganaste: solo se lucen, no dan nada
 var vio_dron := false              ## ya miró una vez por su cámara: no hace falta avisarle
 var temor := false                ## dejaste ir al último: en la próxima misión patrullan nerviosos
 var estreno := 22                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron", "territorio"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:

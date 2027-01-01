@@ -51,6 +51,7 @@ var nado: Nado                ## el agua honda; la pone Principal
 var en_duda := false          ## disparaste desde el agua y todavía no saben que fuiste tú
 var entre_matas := false      ## agachado o acostado entre arbustos o pasto alto
 var delata := 1.0                 ## una bengala encima o el reflejo del panel: te ven desde más lejos
+var pegado := 0.0              ## acostado en pasto o barro: cuánto menos lejos te ven, de 0 a 0,65
 var tope_oculto := INF        ## metros a los que como mucho te descubren mientras estás tapado en el suelo
 var alza := 0.0               ## cuánto suben los ojos con el bípode apoyado en una repisa
 var _tronera: Ruina.Tronera   ## el boquete tras el que estás, y cuánto te esconde de los de afuera
@@ -68,6 +69,7 @@ signal aterrizo                ## al terminar un salto
 
 var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; con el corto, menos
 var a_bordo: Camioneta        ## la camioneta que manejas
+var en_la_tableta := false     ## las dos manos sostienen la tableta
 var manos_ocupadas := false   ## con el visor de mano
 var corporal: Corporal         ## la cámara corporal, si está puesta; la pone Principal
 var otra_camara: Camera3D      ## mientras miras por la cámara del dron
@@ -486,7 +488,7 @@ func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	_andar = lerpf(_andar, clampf(plana.length() / PASO, 0.0, 1.8) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * delta))
 	_paso_fase += plana.length() * delta * 1.45
 	# Con la mira puesta, el arma se ve igual que al apuntar con cualquier otra: la dibuja VistaMira
-	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos") and not echado_en_el_agua
+	en_mano.visible = (desde_dentro or vista == Vista.MIRA) and (not manos_ocupadas or arma == &"manos") and not echado_en_el_agua and not en_la_tableta
 	# El cuerpo queda un paso atrás de los ojos: al mirar abajo se ven el pecho y las botas
 	_figura.position = Vector3(0, nado.alto_de_los_ojos() - 0.42 - position.y, 0) if echado_en_el_agua else Vector3.ZERO
 	if nada and desde_dentro:

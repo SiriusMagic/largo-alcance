@@ -10,7 +10,16 @@ static var pendiente := {}               ## lo que hay que poner cuando cargue l
 
 
 static func se_puede(j: Principal) -> bool:
-	return not j.en_base and j.encargo is Protector and not j.en_escena() and j.vida.salud > 0.0 and (j.encargo as Protector).fase != Protector.Fase.FIN and not (j.encargo as Protector)._perdido
+	if j.en_base or j.en_escena() or j.vida.salud <= 0.0 or j.hud.hoja == &"abatido":
+		return false
+	if j.encargo is Territorio:
+		return not is_instance_valid(j.recogida)
+	return j.encargo is Protector and (j.encargo as Protector).fase != Protector.Fase.FIN and not (j.encargo as Protector)._perdido
+
+
+## Las misiones que se pueden dejar a la mitad.
+static func sirve_en(operacion: StringName) -> bool:
+	return Operaciones.clase(operacion) in [&"protector", &"territorio"]
 
 
 static func hay() -> bool:
@@ -39,7 +48,7 @@ static func guardar(j: Principal) -> bool:
 	var p := j.jugador
 	var d := {"version": VERSION, "campana": j.campana.a_texto(), "foto": j.foto, "operacion": j.campana.operacion,
 		"donde": p.position, "mira": [p.guinada, p.cabeceo], "cuentas": [j.disparos, j.impactos, j.reportados, j.caidos(), j.descubierto, j.clima.tiempo],
-		"encargo": (j.encargo as Protector).a_datos(), "escuadra": j.escuadra.a_datos() if is_instance_valid(j.escuadra) else {}}
+		"encargo": j.encargo.a_datos(), "escuadra": j.escuadra.a_datos() if is_instance_valid(j.escuadra) else {}}
 	var nuevo := ARCHIVO + ".nuevo"
 	var f := FileAccess.open(nuevo, FileAccess.WRITE)
 	if f == null:
@@ -54,6 +63,8 @@ static func guardar(j: Principal) -> bool:
 ## En pocas palabras, para la pregunta de la base: [fase, cómo va].
 static func resumen(d: Dictionary) -> Array[String]:
 	var e: Dictionary = d.encargo
+	if Operaciones.clase(Operaciones.de_ahora(d.operacion)) == &"territorio":
+		return ["Territorio abierto • %d de %d puestos limpios" % [(e.limpios as Array).size(), Abierto.SITIOS.size()], "Sigues desde %s%s" % [Vivac._minuscula(Vivac.datos(e.vivac)[1]), "" if (e.contrato as Dictionary).is_empty() else ", con un contrato"]]
 	var fase: String = ["Llegada", "De día", "Evacuación", "Apagón", "Silencio", "Final"][e.fase]
 	return ["%s • faltan %d de 800" % [fase, 800 - (e.salieron as int)], "%d de %d civiles a salvo • %d contigo" % [e.salvados + e.adentro.count(true), Hospital.CIVILES, (d.escuadra.get("gente", []) as Array).size()]]
 
@@ -80,7 +91,7 @@ static func seguir(j: Principal) -> bool:
 static func poner(j: Principal) -> void:
 	var d := pendiente
 	pendiente = {}
-	if d.is_empty() or not j.encargo is Protector:
+	if d.is_empty() or not sirve_en(Operaciones.de_ahora(d.operacion)) or j.encargo == null:
 		return
 	j.jugador.position = d.donde + Vector3(0, 0.15, 0)
 	j.jugador.velocity = Vector3.ZERO
@@ -92,7 +103,9 @@ static func poner(j: Principal) -> void:
 	j.caidos_antes = d.cuentas[3]
 	j.descubierto = d.cuentas[4]
 	j.clima.tiempo = d.cuentas[5]
-	(j.encargo as Protector).de_datos(d.encargo)
+	j.encargo.de_datos(d.encargo)
 	if is_instance_valid(j.escuadra):
 		j.escuadra.de_datos(d.escuadra)
+	if j.encargo is Territorio:
+		(j.encargo as Territorio).vivac.poner_en(d.encargo.vivac)
 	j.poner_hora(j.campana.hora())

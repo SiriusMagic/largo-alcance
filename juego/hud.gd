@@ -541,6 +541,8 @@ func _ubicar_valle(todo := false) -> void:
 	if juego != null and juego.recolector_cerca():
 		_poner(&"sacar_agua", Rect2(w * 0.5 - 130, h * 0.775 - 176, 260, 64))
 		_poner(&"guardar_recolector", Rect2(w * 0.5 + 144, h * 0.775 - 176, 190, 64))
+	if juego != null and juego.en_un_vivac():
+		_poner(&"vivac", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.encargo is Identificar and (juego.encargo as Identificar).puede_ver_la_foto():
 		_poner(&"ver_foto", Rect2(w * 0.5 + 420, h * 0.775 - 52, 230, 70) if juego.viendo_la_foto() else Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if filo_cerca:
@@ -708,7 +710,7 @@ func _ubicar_hoja() -> void:
 
 
 func _input(evento: InputEvent) -> void:
-	if juego != null and juego.por_el_dron():
+	if juego != null and (juego.por_el_dron() or juego.con_la_tableta()):
 		return                               # la pantalla es de la cámara del dron
 	if evento is InputEventScreenTouch:
 		if evento.pressed:
@@ -1581,6 +1583,8 @@ func _luz_y_camuflaje(franja: Rect2, e: float) -> void:
 		pass
 	elif dice == "" or (juego.cobijo.apoyado and x.escondido == &"" and x.tapandose <= 0.0):
 		dice = juego.cobijo.texto()
+	if x.escondido == &"" and x.tapandose <= 0.0 and x._quieto > 1.5 and x.letrero_del_suelo() != "":
+		dice = x.letrero_del_suelo()
 	if dice == "":
 		return
 	var otra := Rect2(franja.position.x, franja.end.y + 5, maxf(franja.size.x, _ancho(dice, int(18 * e)) + 20), 30 * e)
@@ -1735,6 +1739,9 @@ func _abajo() -> void:
 		var con_saco := juego.puede_dormir()
 		_panel(_botones[&"acostarse_cama"], con_saco)
 		_texto("DORMIR 1 HORA" if con_saco else "SIN SACO DE DORMIR", _centro(&"acostarse_cama"), 27 if con_saco else 23, LETRA if con_saco else APAGADO)
+	if _botones.has(&"vivac"):
+		_panel(_botones[&"vivac"], true)
+		_texto("USAR EL VIVAC", _centro(&"vivac"), 27, LETRA)
 	if _botones.has(&"recoger_cama"):
 		_panel(_botones[&"recoger_cama"])
 		_texto("RECOGER", _centro(&"recoger_cama"), 25, LETRA)

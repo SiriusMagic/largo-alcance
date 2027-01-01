@@ -64,6 +64,7 @@ var _llueve := 0.0               ## cuánto se oyen
 var _lluvia_fuera: AudioStreamPlayer
 var _lluvia_dentro: AudioStreamPlayer
 var patrullas := Patrullas.new()
+var acustica := Acustica.new()       ## el eco de los cerros, el cuarto y lo que suena detrás de un muro
 var exposicion := Exposicion.new()   ## cuánta luz te da y si estás escondido
 var cobijo := Cobijo.new()           ## lo que te da una ruina: sombra, repisa para el bípode y muros que tapan el cañón
 var rotura := Rotura.new()       ## huecos, grietas y escombros de las paredes
@@ -232,6 +233,8 @@ func _ready() -> void:
 	add_child(patrullas)
 	rotura.juego = self
 	exposicion.juego = self
+	acustica.juego = self
+	acustica.preparar()
 	cobijo.juego = self
 	add_child(rotura)
 	volante.juego = self
@@ -360,7 +363,7 @@ func _ready() -> void:
 	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Pantalla.add_child(panel_ajustes)
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
-	if not Punto.pendiente.is_empty() and encargo is Protector:
+	if not Punto.pendiente.is_empty() and encargo != null and Punto.sirve_en(campana.operacion):
 		Punto.poner(self)
 	elif encargo != null and encargo.solo():
 		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
@@ -406,6 +409,15 @@ func puede_marchar() -> bool:
 	if not en_encargo() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
 		return false
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
+
+
+## La tableta del territorio, delante de los ojos.
+func con_la_tableta() -> bool:
+	return encargo is Territorio and (encargo as Territorio).tableta != null and (encargo as Territorio).tableta.abierta
+
+
+func en_un_vivac() -> bool:
+	return encargo is Territorio and not en_escena() and (encargo as Territorio).vivac.aqui() != &""
 
 
 ## Con la cabeza metida en la foto de la repisa.
@@ -1125,7 +1137,7 @@ func volver_a_base(a_salvo: bool) -> void:
 func reintentar() -> void:
 	if hud.hoja != &"abatido":
 		Punto.borrar()                   # EMPEZAR DE NUEVO, desde la pausa
-	elif campana.operacion == &"protector" and Punto.seguir(self):
+	elif Punto.sirve_en(campana.operacion) and Punto.seguir(self):
 		return
 	if foto != "":
 		var salvado: Array = inventario.fuerte.objetos + inventario.llavero.objetos
@@ -1157,6 +1169,8 @@ func _notification(que: int) -> void:
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if por_el_dron():
 			dron.mirar(false)
+		elif con_la_tableta():
+			(encargo as Territorio).tableta.cerrar()
 		elif panel_ajustes.visible:
 			panel_ajustes.atras()
 		elif en_base and hud.hoja == &"":
@@ -1367,7 +1381,34 @@ func sonar(cual: StringName, volumen := 0.0, tono := 1.0) -> void:
 	var voz: AudioStreamPlayer = _voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]]
 	voz.volume_db = volumen
 	voz.pitch_scale = tono
+	if voz.bus == Acustica.TAPADO:
+		voz.bus = _bus(cual)
 	voz.play()
+
+
+## Algo que suena en un sitio: si hay un muro o un cerro en medio, llega apagado. `volumen` ya trae lo que se pierde por la distancia.
+func sonar_en(cual: StringName, p: Vector3, volumen := 0.0, tono := 1.0) -> void:
+	var tapa := acustica.tapado(p)
+	sonar(cual, volumen - (Acustica.PIERDE if tapa else 0.0), tono)
+	if tapa:
+		_voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]].bus = Acustica.TAPADO
+
+
+var _voz_eco: AudioStreamPlayer
+
+## El tiro que vuelve del cerro: tiene su propia voz, para no cortar la de tu arma.
+func sonar_eco(cual: StringName, volumen: float, tono: float) -> void:
+	if _voz_eco == null:
+		_voz_eco = AudioStreamPlayer.new()
+		_voz_eco.max_polyphony = 4
+		_voz_eco.bus = Acustica.ECO
+		add_child(_voz_eco)
+	var suya: AudioStream = (_voces[cual if _voces.has(cual) else EN_SU_LUGAR[cual]] as AudioStreamPlayer).stream
+	if _voz_eco.stream != suya:
+		_voz_eco.stream = suya
+	_voz_eco.volume_db = volumen
+	_voz_eco.pitch_scale = tono
+	_voz_eco.play()
 
 
 func _physics_process(delta: float) -> void:
@@ -1384,7 +1425,7 @@ func _physics_process(delta: float) -> void:
 	sigilo.avanzar(delta)
 	if dron != null:
 		dron.avanzar(delta)
-	if en_escena() or sigilo.activo() or viendo_la_foto() or por_el_dron():
+	if en_escena() or sigilo.activo() or viendo_la_foto() or por_el_dron() or con_la_tableta() or (encargo is Territorio and (encargo as Territorio).vivac.pasando()):
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
 		hud.carrera = false
@@ -1443,6 +1484,7 @@ func _physics_process(delta: float) -> void:
 	jugador.entre_matas = jugador.postura != Jugador.Postura.DE_PIE and mundo.hay_maleza(jugador.global_position)
 	cobijo.avanzar(delta)
 	exposicion.avanzar(delta)
+	acustica.avanzar(delta)
 	jugador.delata = exposicion.delata()
 	jugador.tope_oculto = exposicion.tope()
 	jugador.delata *= _hojarasca() * _brillo_del_lente() * _brillo_de_vainas()
@@ -2260,7 +2302,7 @@ func explotar(que: Node3D) -> void:
 ## `con_fuego`: arde combustible y queda el humo negro. Una granada levanta más tierra que llama.
 func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 	var d := p.distance_to(jugador.global_position)
-	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar(&"explosion", 0.0 - d / 90.0))
+	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar_en(&"explosion", p + Vector3(0, 1.5, 0), 0.0 - d / 90.0))
 	for i in (9 if con_fuego else 3):
 		_bola(p + Vector3(randf_range(-1.4, 1.4), randf_range(0, 1.8), randf_range(-1.4, 1.4)), randf_range(0.9, 1.7), Color(1.0, randf_range(0.45, 0.75), 0.18, 0.95), randf_range(0.5, 0.9), 2.4)
 	for i in (8 if con_fuego else 7):
@@ -2693,6 +2735,10 @@ func _al_tocar(id: StringName) -> void:
 			hud.medir_abierto = false
 		&"cuerpo_cerrar":
 			hud.cuerpo_abierto = false
+		&"vivac":
+			(encargo as Territorio).tableta.abrir(&"vivac")
+		&"minimapa" when encargo is Territorio:
+			(encargo as Territorio).tableta.abrir(&"mapa")
 		&"minimapa":
 			_abrir_mochila(null)
 			pantalla_mochila._tocar(&"pestana_mapa")
@@ -3173,7 +3219,7 @@ func lanzar_granada() -> void:
 func aturdir(p: Vector3, ciega: bool) -> void:
 	var yo := jugador.global_position
 	var d := p.distance_to(jugador.ojos())
-	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar(&"explosion", -7.0 - d / 60.0, 1.7 if ciega else 1.25))
+	get_tree().create_timer(d / SONIDO, false).timeout.connect(func() -> void: sonar_en(&"explosion", p + Vector3(0, 1.0, 0), -7.0 - d / 60.0, 1.7 if ciega else 1.25))
 	_bola(p, 0.9 if ciega else 1.3, Color(1, 1, 1, 0.95) if ciega else Color(0.80, 0.78, 0.72, 0.8), 0.16 if ciega else 0.5, 0.4)
 	for i in 5:
 		_bola(p + Vector3(randf_range(-0.8, 0.8), randf_range(0, 0.8), randf_range(-0.8, 0.8)), randf_range(0.5, 0.9), Color(0.75, 0.75, 0.74, 0.5), randf_range(0.8, 1.6), randf_range(0.6, 1.6))
@@ -3288,7 +3334,7 @@ func _abrir_mochila(bulto: Inventario.Bulto) -> void:
 ## El menú detiene el juego mientras está abierto.
 func _abrir(cual: StringName) -> void:
 	hud.hoja = cual
-	hud._hay_punto = cual == &"abatido" and campana.operacion == &"protector" and Punto.hay()
+	hud._hay_punto = cual == &"abatido" and Punto.sirve_en(campana.operacion) and Punto.hay()
 	hud.soltar_todo()
 	get_tree().paused = cual != &""
 	sonar(&"clic", -10.0)
@@ -3499,6 +3545,7 @@ func disparar(con_toque := true) -> void:
 		_ciclo *= LENTO_CON_VAINA
 	recarga = _ciclo
 	# Sin supresor se oye más fuerte. El .338 siempre sonó con él puesto
+	acustica.tiro(datos.sonido, (-5.0 if con_supresor else 3.0) if datos.sonido == &"disparo_338" else (-12.0 if con_supresor else 0.0), 1.0)
 	sonar(datos.sonido, (3.0 if con_supresor else 5.0) if datos.sonido == &"disparo_338" else (-5.0 if con_supresor else 0.0), randf_range(0.97, 1.03))
 	if de_cerrojo:
 		get_tree().create_timer(0.75).timeout.connect(func() -> void:
@@ -3775,6 +3822,7 @@ func disparar_apoyo(con_toque: bool) -> void:
 	exposicion.disparaste()
 	recarga = _ciclo
 	jugador.encarado = 1.6
+	acustica.tiro(datos.sonido, -2.0, 1.0)
 	sonar(datos.sonido, -2.0, randf_range(0.96, 1.04))
 	if datos.has("despues"):
 		get_tree().create_timer(0.35).timeout.connect(func() -> void: sonar(datos.despues, -6.0))

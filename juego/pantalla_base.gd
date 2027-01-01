@@ -213,7 +213,7 @@ func _draw() -> void:
 			&"terreno": _terreno_de_mision()
 			&"informe": _informe()
 			&"faltas": _pantalla_faltas(_marco_modal(Vector2(1180, minf(size.y - 60, 400.0 + 74.0 * mini(8, _paquete.filas.size()))), "%s: lo que falta" % _paquete.nombre))
-			&"medias": _pantalla_medias(_marco_modal(Vector2(980, 420), "Protector quedó a la mitad"))
+			&"medias": _pantalla_medias(_marco_modal(Vector2(980, 420), "%s quedó a la mitad" % Operaciones.LISTA[Operaciones.de_ahora(_medias.get("operacion", &"protector"))].nombre))
 			&"cambio": _pantalla_cambio(_marco_modal(Vector2(1180, 640), "Tu escuadra está completa"))
 	if not tarea.is_empty() and cargando == null:
 		var donde := size * 0.5
@@ -2226,10 +2226,11 @@ func _tocar(id: StringName) -> void:
 				modal = &""
 				avisar("No se pudo abrir lo guardado", LED)
 		&"medias_dejar":
+			var cual_era: StringName = _medias.get("operacion", &"protector")
 			Punto.borrar()
 			_medias = {}
 			modal = &""
-			_c.anotar("Protector: abandonada", 0)
+			_c.anotar("%s: abandonada" % Operaciones.LISTA[Operaciones.de_ahora(cual_era)].nombre, 0)
 			_c.guardar()
 		&"sonido":
 			Ajustes.inicio_mudo = not Ajustes.inicio_mudo

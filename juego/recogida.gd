@@ -278,7 +278,7 @@ func _recibir_tiros(delta: float) -> void:
 		return
 	aguanta -= 2.2 * tiran.size()
 	var cerca := tiran[0].global_position.distance_to(juego.jugador.global_position)
-	juego.sonar(&"disparo", -9.0 - cerca / 22.0, 1.35)
+	juego.sonar_en(&"disparo", tiran[0].ojos(), -9.0 - cerca / 22.0, 1.35)
 	if not _le_tiran:
 		_le_tiran = true
 		juego.hud.avisar("Le tiran al helicóptero: cubre el aterrizaje", Hud.LED, 4.0)

@@ -30,6 +30,7 @@ var tiempo := 0.0
 var grados := 18
 var viene := Cielo.DESPEJADO          ## el que sigue: se decide dos minutos antes
 var avisado := false
+var cola: Array[Cielo] = []           ## lo que viene después, ya echado a suertes: así el pronóstico siempre se cumple
 var mezcla := 1.0                    ## de 0 a 1 mientras entra el tiempo nuevo
 var antes := Cielo.LLUVIA
 var lluvia: Lluvia:
@@ -58,13 +59,36 @@ func avanzar(delta: float) -> bool:
 	if fijo:
 		return false
 	if falta <= AVISA and not avisado:
-		var lista: Array = (SIGUE[mapa] as Array).filter(func(c: Cielo) -> bool: return c != cielo)
-		viene = lista[_azar.randi() % lista.size()]
+		viene = pronostico(1)[0]
 		avisado = true
 	if falta > 0.0:
 		return false
+	cola.pop_front()
 	poner(viene)
 	return true
+
+
+## Los próximos tiempos, en orden. Cada uno dura DURA.
+func pronostico(cuantos: int) -> Array[Cielo]:
+	while cola.size() < cuantos:
+		var antes_de: Cielo = cielo if cola.is_empty() else cola.back()
+		var lista: Array = (SIGUE[mapa] as Array).filter(func(c: Cielo) -> bool: return c != antes_de)
+		cola.append(lista[_azar.randi() % lista.size()])
+	return cola.slice(0, cuantos)
+
+
+## Pasa el tiempo de golpe, como al dormir en un vivac.
+func saltar(segundos: float) -> void:
+	tiempo += segundos
+	if fijo:
+		return
+	while segundos >= falta:
+		segundos -= falta
+		pronostico(1)
+		poner(cola.pop_front())
+	falta -= segundos
+	mezcla = 1.0
+	antes = cielo
 
 
 func _dato(k: int) -> float:
@@ -109,6 +133,12 @@ func agua() -> float:
 func viento() -> Vector3:
 	var rapidez := _dato(0) * sopla * (1.0 + 0.09 * sin(tiempo * 0.21) + 0.05 * sin(tiempo * 0.67 + 1.0))
 	return Vector3(sin(RUMBO), 0, -cos(RUMBO)) * rapidez
+
+
+## Qué cambia para ti con ese tiempo: [cuánto te ven, de 0 a 1, qué más hace].
+static func efecto(c: Cielo) -> Array:
+	return [DATOS[c][2], {Cielo.DESPEJADO: "sin ventaja", Cielo.NUBLADO: "poca sombra", Cielo.LLUVIA: "tapa tus pasos", Cielo.TORMENTA: "tapa tus pasos, enfría", Cielo.NIEBLA: "también ves menos",
+		Cielo.ARENA: "cúbrete la cara", Cielo.NEVADA: "borra tus huellas", Cielo.VENTISCA: "abrígate"}[c]]
 
 
 func minutos() -> int:

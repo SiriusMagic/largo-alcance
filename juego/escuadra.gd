@@ -516,7 +516,7 @@ func _fuego_enemigo() -> void:
 			continue
 		var d := g.global_position.distance_to(c.global_position)
 		g.tirar_a(c)
-		juego.sonar(&"tiro_762", clampf(-10.0 - g.global_position.distance_to(juego.jugador.global_position) / 14.0, -30.0, -10.0), randf_range(0.93, 1.05))
+		juego.sonar_en(&"tiro_762", g.ojos(), clampf(-10.0 - g.global_position.distance_to(juego.jugador.global_position) / 14.0, -30.0, -10.0), randf_range(0.93, 1.05))
 		juego._bola(g.ojos() + g.ojos().direction_to(c.ojos()) * 0.9, 0.09, Color(1.0, 0.82, 0.45, 0.9), 0.07, 0.0)
 		_le_tira(g, c, g.TINO.reduce(func(p: float, t: Array) -> float: return minf(p, t[1]) if d >= (t[0] as float) else p, 0.68) * 0.80 * (Dificultad.de("punteria") as float))
 		return

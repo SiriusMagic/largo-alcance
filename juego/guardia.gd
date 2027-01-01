@@ -313,6 +313,8 @@ func _limite(tapa: float) -> float:
 	limite *= Dificultad.de("vista") * jugador.delata * jugador.tras_el_muro(global_position) * vista * (1.5 if estado == Estado.ALERTA else 1.0) * (1.8 if oleada else 1.0)
 	if jugador.nado != null:
 		limite *= 1.0 - jugador.nado.bono()
+	# Echado en el pasto o con barro encima. Si ya te vio y pelea contigo, sirve menos
+	limite *= 1.0 - jugador.pegado * (0.35 if estado == Estado.ALERTA else 1.0)
 	# Tapado en el suelo y sin que te haya visto taparte: hay que pasarte casi por encima
 	return minf(limite, jugador.tope_oculto) if _sin_verte > 1.2 or estado != Estado.ALERTA else limite
 

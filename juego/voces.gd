@@ -171,6 +171,7 @@ func decir(rol: StringName, texto: String, urgente := false, donde: Node3D = nul
 			_cerca.global_position = juego.jugador.camara_activa().global_position
 		_cerca.stream = suena[0]
 		_cerca.pitch_scale = tono
+		_cerca.bus = Acustica.VOZ_TAPADA if donde != null and juego.acustica.tapado(_cerca.global_position) else &"Voz"
 		_cerca.play()
 	return true
 
@@ -211,6 +212,7 @@ func grito(g: Guardia) -> void:
 	_queja.global_position = g.global_position + Vector3(0, 1.5, 0)
 	_queja.stream = load(Frases.archivo(cual))
 	_queja.pitch_scale = 0.68 + 0.05 * (absi(g.get_instance_id()) % 4)
+	_queja.bus = Acustica.VOZ_TAPADA if juego.acustica.tapado(_queja.global_position) else &"Voz"
 	_queja.play()
 
 

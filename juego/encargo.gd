@@ -98,6 +98,20 @@ func parte_del_pago() -> float:
 	return 1.0
 
 
+## Lo que se cobra, si no es la cuenta de siempre. -1: la de siempre.
+func cobra() -> int:
+	return -1
+
+
+## Lo que hay que recordar para seguir otro día, y cómo se vuelve a poner.
+func a_datos() -> Dictionary:
+	return {}
+
+
+func de_datos(_d: Dictionary) -> void:
+	pass
+
+
 ## Minutos de más que pasan por cada segundo.
 func apura() -> float:
 	return 0.0

@@ -34,7 +34,7 @@ const LISTA := {
 	&"orilla": {"nombre": "La casa de la orilla", "mapa": &"selva", "tipo": "Infiltración por el agua", "guardias": true, "pago": 18000, "por_uno": false, "noche": true, "gente": "10 hombres armados y un cocinero", "hora": 90, "cielo": Clima.Cielo.DESPEJADO,
 		"texto": "Amazonas, 1:30 de la mañana, solo. Llegas nadando a la casa de Dámaso Quillabrava, el del sombrero y el puro. Búscalo detrás del vidrio con la mira térmica y dale de un tiro con silenciador. Si te sumerges antes de 1,5 s, buscan en la orilla y no dan la alarma. Tu bote espera río abajo. Si te descubren, paga el 60 %. Si le das al cocinero, la misión falla."},
 	&"territorio": {"nombre": "Territorio abierto", "tipo": "Mundo abierto", "guardias": true, "pago": 5000, "por_uno": true, "por": "puesto", "gente": "125 talibanes en 10 puestos",
-		"texto": "Dos kilómetros y medio de lado, sin cortes. Diez puestos y las patrullas de los caminos: ve a pie o repara una camioneta, y empieza por donde quieras. Cobras por cada puesto que limpias. Con uno ya puedes irte, desde cualquiera de los cinco claros."},
+		"texto": "Dos kilómetros y medio de lado, sin cortes. Diez puestos y las patrullas de los caminos: ve a pie o repara una camioneta, y empieza por donde quieras. Cobras por cada puesto que limpias. Con uno ya puedes irte, desde cualquiera de los cinco claros. Los que limpias siguen limpios en la próxima salida; con los diez, vuelven. Toca el minimapa para abrir la tableta: contratos, destinos y seis vivacs."},
 	&"protector": {"nombre": "Protector", "tipo": "Defender un hospital", "guardias": true, "pago": 160000, "por_uno": false, "gente": "800 hombres, 20 a la vez",
 		"texto": "Aguanta un día en un hospital de tres pisos y de noche saca a los 12 civiles del segundo. Van todos los tuyos, y puedes guardar a la mitad."},
 }
@@ -267,6 +267,8 @@ static func cumplida(cual: StringName, juego: Principal) -> bool:
 static func pago_urgente(cual: StringName, juego: Principal) -> int:
 	if cumplida(cual, juego):
 		return roundi(pago(cual, juego) * 0.75)
+	if juego.encargo != null and juego.encargo.cobra() >= 0:
+		return roundi(pago(cual, juego) * 0.35)
 	var a := avance(cual, juego)
 	return roundi(LISTA[cual].pago * 0.35 * a[0] / maxi(1, a[1]) * Dificultad.de("paga"))
 
@@ -278,6 +280,8 @@ static func pago(cual: StringName, juego: Principal) -> int:
 
 static func _pago(cual: StringName, juego: Principal) -> int:
 	var datos: Dictionary = LISTA[cual]
+	if juego.encargo != null and juego.encargo.cobra() >= 0:
+		return juego.encargo.cobra()
 	if datos.por_uno:
 		return datos.pago * mini(avance(cual, juego)[0], 10)
 	if not cumplida(cual, juego):

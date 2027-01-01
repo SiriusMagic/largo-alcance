@@ -8,7 +8,14 @@ const HUYEN := 0.15                       ## cuando queda esta parte de un puest
 const PATRULLAS: Array = [[&"reten", &"aldea", 4], [&"aldea", &"deposito", 4], [&"fuerte", &"campamento", 4], [&"molino", &"caserio", 4]]
 
 var dormidos: Dormidos
+var vivac: Vivac
+var tableta: Tableta
 var limpios: Array[StringName] = []
+var antes: Array[StringName] = []         ## los que ya estaban limpios al salir: no se cobran otra vez
+var ofrecen: Array[Dictionary] = []       ## los cuatro contratos de esta salida
+var contrato := {}                        ## el que llevas
+var cumplidos: Array[StringName] = []     ## sus id
+var perdidos: Array[StringName] = []
 var elegido := &""                        ## el puesto que elegiste; vacío, el más cercano
 var _cuantos := {}                        ## puesto -> los que había
 var _reloj_ := 0.0
@@ -24,6 +31,16 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	antes.assign(juego.campana.territorio.get("limpios", []))
+	limpios = antes.duplicate()
+	ofrecen = Contratos.de_la_tanda(juego.campana.territorio.get("tanda", 0), antes)
+	vivac = Vivac.new()
+	vivac.juego = juego
+	add_child(vivac)
+	tableta = Tableta.new()
+	tableta.juego = juego
+	tableta.territorio = self
+	add_child(tableta)
 	_elegir_destino()
 
 
@@ -43,6 +60,8 @@ func desplegar(p: Patrullas) -> void:
 		var c: Vector2 = s[2]
 		var r: float = s[3]
 		var cuantos: int = s[4]
+		if s[0] in antes:
+			continue
 		_cuantos[s[0]] = cuantos
 		for k in cuantos:
 			var ruta := PackedVector2Array()
@@ -75,6 +94,7 @@ func desplegar(p: Patrullas) -> void:
 			f.p.y = juego.mundo.altura(f.p.x, f.p.z)
 			n += 1
 	salieron = n
+	total = n
 
 
 ## El camino que une dos puestos, tal como se dibuja.
@@ -102,7 +122,22 @@ func avance() -> Array:
 
 ## Con un puesto limpio ya puedes irte cobrando.
 func basta() -> bool:
-	return not limpios.is_empty()
+	return limpios.size() > antes.size() or not cumplidos.is_empty()
+
+
+func cobra() -> int:
+	var suma := (Operaciones.LISTA[&"territorio"].pago as int) * (limpios.size() - antes.size())
+	for c in ofrecen:
+		if c.id in cumplidos:
+			suma += Contratos.paga(c)
+	return suma
+
+
+## Los puestos limpios siguen limpios la próxima vez. Con los diez, el territorio vuelve a llenarse.
+func al_volver(cumplio: bool) -> void:
+	if not cumplio:
+		return
+	juego.campana.territorio = {"limpios": [] if limpios.size() == Abierto.SITIOS.size() else limpios.duplicate(), "tanda": (juego.campana.territorio.get("tanda", 0) as int) + 1}
 
 
 func guia() -> String:
@@ -164,6 +199,8 @@ func _elegir_destino() -> void:
 
 
 func avanzar(delta: float) -> void:
+	vivac.avanzar(delta)
+	tableta.avanzar(delta)
 	_reloj_ -= delta
 	if _reloj_ > 0.0 or dormidos == null:
 		return
@@ -175,6 +212,7 @@ func avanzar(delta: float) -> void:
 		if n > floori((_cuantos[s] as int) * HUYEN):
 			continue
 		_limpiar(s, n)
+	_mirar_contrato()
 	_elegir_destino()
 
 
@@ -189,9 +227,120 @@ func _limpiar(s: StringName, quedaban: int) -> void:
 			f.guardia.huir(juego.jugador.global_position, 240.0)
 	juego.hud.avisar("%s: limpio%s. Van %d de %d" % [_nombre(s), ". El que quedaba huye" if quedaban == 1 else (". Los %d que quedaban huyen" % quedaban if quedaban > 1 else ""), limpios.size(), Abierto.SITIOS.size()], Colores.VERDE, 5.0)
 	juego.sonar(&"clic_radio", -6.0)
-	if limpios.size() == 1:
+	_al_limpiar(s)
+	Punto.guardar.call_deferred(juego)
+	if limpios.size() == antes.size() + 1:
 		juego.get_tree().create_timer(6.0, false).timeout.connect(func() -> void:
 			if is_instance_valid(juego) and is_inside_tree():
 				juego.hud.avisar("Ya puedes irte cuando quieras: hay cinco claros donde baja el helicóptero", Hud.LETRA, 5.0))
 	if s == &"antena":
 		juego.charlie_bravo("Con esa antena te oímos en todo el territorio")
+
+
+# --- Los contratos --------------------------------------------------------------------------------------
+
+## Toma ese, o lo deja si ya lo llevas.
+func tomar(c: Dictionary) -> bool:
+	if c.id in cumplidos or c.id in perdidos or c.sitio in limpios:
+		return false
+	if contrato.get("id", &"") == c.id:
+		contrato = {}
+		return true
+	contrato = c
+	elegir(c.sitio)
+	return true
+
+
+## Cómo está: libre, tomado, hecho o perdido.
+func como_va(c: Dictionary) -> StringName:
+	if c.id in cumplidos:
+		return &"hecho"
+	if c.id in perdidos or c.sitio in limpios:
+		return &"perdido"
+	return &"tomado" if contrato.get("id", &"") == c.id else &"libre"
+
+
+func _los_de(s: StringName) -> Array[Dormidos.Ficha]:
+	return dormidos.fichas.filter(func(f: Dormidos.Ficha) -> bool: return f.sitio == s)
+
+
+func senalados(s: StringName) -> int:
+	return _los_de(s).filter(func(f: Dormidos.Ficha) -> bool: return f.guardia != null and f.guardia.marcado).size()
+
+
+func _te_descubrieron(s: StringName) -> bool:
+	return _los_de(s).any(func(f: Dormidos.Ficha) -> bool: return f.despierto and f.guardia.en_pie and f.guardia.estado == Guardia.Estado.ALERTA and f.guardia.te_ve)
+
+
+func _mirar_contrato() -> void:
+	if contrato.is_empty():
+		return
+	match contrato.tipo:
+		&"callado", &"ojos":
+			if _te_descubrieron(contrato.sitio):
+				_cerrar(false, "te descubrieron")
+			elif contrato.tipo == &"ojos" and senalados(contrato.sitio) >= Contratos.A_MARCAR:
+				_cerrar(true)
+		&"jefe":
+			for f in _los_de(contrato.sitio):
+				if f.rol == &"lider" and not Dormidos.vivo(f):
+					var d := f.guardia.global_position.distance_to(juego.jugador.global_position) if is_instance_valid(f.guardia) else 0.0
+					_cerrar(d >= Contratos.LEJOS, "estabas a %d m" % roundi(d))
+					return
+
+
+func _al_limpiar(s: StringName) -> void:
+	if contrato.is_empty() or contrato.sitio != s:
+		return
+	match contrato.tipo:
+		&"callado": _cerrar(true)
+		&"noche": _cerrar(juego.campana.es_noche(), "era de día")
+		&"tiempo": _cerrar(juego.clima.cielo in Contratos.MAL_TIEMPO, "hacía buen tiempo")
+		_: _cerrar(false, "el puesto quedó vacío")
+
+
+func _cerrar(bien: bool, por := "") -> void:
+	var c := contrato
+	contrato = {}
+	(cumplidos if bien else perdidos).append(c.id)
+	juego.get_tree().create_timer(2.5, false).timeout.connect(func() -> void:
+		if is_instance_valid(juego):
+			juego.hud.avisar("Contrato cumplido: +%s" % Hud.dolares(Contratos.paga(c)) if bien else "Contrato perdido: %s" % por, Colores.VERDE if bien else Hud.AMBAR, 5.0))
+
+
+# --- Guardar y seguir -----------------------------------------------------------------------------------
+
+func a_datos() -> Dictionary:
+	var caidos := PackedInt32Array()
+	var huyeron := PackedInt32Array()
+	for i in dormidos.fichas.size():
+		var f := dormidos.fichas[i]
+		if not Dormidos.vivo(f):
+			caidos.append(i)
+		elif f.sitio == &"huyo":
+			huyeron.append(i)
+	return {"limpios": limpios.duplicate(), "antes": antes.duplicate(), "elegido": elegido, "contrato": contrato.duplicate(), "cumplidos": cumplidos.duplicate(), "perdidos": perdidos.duplicate(),
+		"caidos": caidos, "huyeron": huyeron, "vivac": Vivac.mas_cercano(juego.jugador.global_position)[0], "cielo": juego.clima.cielo, "cola": juego.clima.cola.duplicate(), "falta": juego.clima.falta, "grados": juego.clima.grados}
+
+
+## Sales del vivac más cercano a donde estabas, y nadie te busca.
+func de_datos(d: Dictionary) -> void:
+	limpios.assign(d.limpios)
+	elegido = d.elegido
+	contrato = d.contrato
+	cumplidos.assign(d.cumplidos)
+	perdidos.assign(d.perdidos)
+	for i: int in d.caidos:
+		if i < dormidos.fichas.size():
+			dormidos.fichas[i].caido = true
+	for i: int in d.huyeron:
+		if i < dormidos.fichas.size():
+			dormidos.fichas[i].sitio = &"huyo"
+	juego.clima.poner(d.cielo)
+	juego.clima.mezcla = 1.0
+	juego.clima.antes = d.cielo
+	juego.clima.cola.assign(d.cola)
+	juego.clima.falta = d.falta
+	juego.clima.grados = d.grados
+	juego.poner_lluvia(juego.clima.lluvia)
+	_elegir_destino()
