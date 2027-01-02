@@ -219,6 +219,9 @@ static func sirve_la_ladera(altura: Callable, p: Vector3, hacia: float) -> bool:
 func despegar() -> void:
 	if not puede_despegar or volando():
 		return
+	juego.sacos.dejar()
+	if not juego.sacos.obra.is_empty():
+		juego.sacos.parar()
 	rumbo = juego.jugador.guinada
 	v = Basis(Vector3.UP, rumbo) * Vector3(0, 3.4, -9.0)
 	reserva = false

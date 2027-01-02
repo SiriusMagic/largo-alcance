@@ -83,6 +83,8 @@ func _draw() -> void:
 		for i in juego.escuadra.gente.size():
 			var c: Companero = juego.escuadra.gente[i]
 			_punto(en.call(Vector2(c.global_position.x, c.global_position.z)), Hud.color_de(i + 1), str(i + 2), hud)
+	if juego.suelta.hay():
+		_mochila(en.call(Vector2(juego.inventario.fuera.lugar.x, juego.inventario.fuera.lugar.z)))
 	# Tú
 	draw_colored_polygon(PackedVector2Array([medio + frente * 13, medio - frente * 9 + lado * 9, medio - frente * 4, medio - frente * 9 - lado * 9]), Color(0, 0, 0, 0.8))
 	draw_colored_polygon(PackedVector2Array([medio + frente * 10, medio - frente * 6.5 + lado * 6.5, medio - frente * 3, medio - frente * 6.5 - lado * 6.5]), Color.WHITE)
@@ -103,6 +105,20 @@ func _caminos(yo: Vector2, en: Callable) -> void:
 				tramo.clear()
 		if tramo.size() > 1:
 			draw_polyline(tramo, Color("e0d2ab"), 4, true)
+
+
+## La tuya, donde la dejaste, con los metros que faltan.
+func _mochila(p: Vector2) -> void:
+	var dentro := Rect2(Vector2.ZERO, size).grow(-15)
+	p = p.clamp(dentro.position, dentro.end)
+	draw_circle(p, 12.5, Color(0, 0, 0, 0.8))
+	draw_arc(p, 12.5, 0, TAU, 24, Lienzo.DORADO, 2.0, true)
+	Iconos.mochila(self, p, 7.5, Lienzo.DORADO)
+	var d := juego.suelta.lejos()
+	if d > 8.0:
+		var texto := "%s m" % Lienzo.miles(ceili(d))
+		var ancho := get_theme_default_font().get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		_letra(texto, Vector2(clampf(p.x, ancho * 0.5 + 4, size.x - ancho * 0.5 - 4), p.y + (22 if p.y < size.y * 0.7 else -22)), 16, Lienzo.DORADO)
 
 
 ## Lo que está lejos queda pegado al borde, en su dirección.

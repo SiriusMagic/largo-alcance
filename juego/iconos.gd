@@ -751,6 +751,74 @@ static func reloj_pulsera(en: CanvasItem, c: Vector2, t: float, color: Color) ->
 	en.draw_line(c, c + Vector2(0.24, 0.10) * t, color, t * 0.10, true)
 
 
+## Una fila de sacos terreros.
+static func _fila(d: CanvasItem, c: Vector2, t: float, color: Color, n: int, ancho := 0.62, alto := 0.34) -> void:
+	for i in n:
+		var p := c + Vector2((i - (n - 1) * 0.5) * (ancho + 0.07), 0) * t
+		for lado: float in [-1.0, 1.0]:
+			d.draw_circle(p + Vector2(lado * (ancho - alto) * 0.5, 0) * t, alto * 0.5 * t, color, true, -1.0, true)
+		d.draw_rect(Rect2(p - Vector2((ancho - alto) * 0.5, alto * 0.5) * t, Vector2(ancho - alto, alto) * t), color)
+
+
+static func saco(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_fila(d, c + Vector2(0, t * 0.2), t, color, 1, 1.7, 0.95)
+	d.draw_line(c + Vector2(-0.55, 0.2) * t, c + Vector2(0.55, 0.2) * t, _TINTA, t * 0.07, true)
+
+
+static func sacos(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_fila(d, c + Vector2(0, 0.42) * t, t, color, 3)
+	_fila(d, c + Vector2(0, 0.02) * t, t, color, 2)
+	_fila(d, c + Vector2(0, -0.38) * t, t, color, 1)
+
+
+static func parapeto(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_fila(d, c + Vector2(0, 0.55) * t, t, color, 3)
+	_fila(d, c + Vector2(0, 0.15) * t, t, color, 2)
+	_fila(d, c + Vector2(0, -0.25) * t, t, color, 3)
+
+
+static func tronera(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_fila(d, c + Vector2(0, 0.60) * t, t, color, 3)
+	for lado: float in [-0.69, 0.69]:
+		_fila(d, c + Vector2(lado, 0.20) * t, t, color, 1)
+		_fila(d, c + Vector2(lado, -0.20) * t, t, color, 1)
+	_fila(d, c + Vector2(0, -0.60) * t, t, color, 3)
+
+
+static func cama_de_sacos(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_fila(d, c + Vector2(0, 0.55) * t, t, color, 3)
+	_echado(d, c + Vector2(0, 0.10) * t, t * 0.9, color)
+
+
+static func plataforma(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_rect(Rect2(c + Vector2(0.88, -0.28) * t, Vector2(0.22, 1.10) * t), color)
+	for k in 3:
+		_fila(d, c + Vector2(-0.08, 0.66 - k * 0.32) * t, t * 0.82, color, 2)
+	_echado(d, c + Vector2(-0.16, -0.45) * t, t * 0.8, color)
+
+
+## Alguien acostado, de lado, con su rifle hacia la derecha.
+static func _echado(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	d.draw_line(c + Vector2(-0.95, 0.12) * t, c + Vector2(0.20, 0.0) * t, color, t * 0.26, true)
+	d.draw_circle(c + Vector2(0.42, -0.14) * t, t * 0.19, color, true, -1.0, true)
+	d.draw_line(c + Vector2(0.20, 0.10) * t, c + Vector2(1.45, -0.02) * t, color, t * 0.09, true)
+
+
+static func mochila_baja(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_con_flecha(d, c, t, color, 1.0)
+
+
+static func mochila_sube(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	_con_flecha(d, c, t, color, -1.0)
+
+
+static func _con_flecha(d: CanvasItem, c: Vector2, t: float, color: Color, va: float) -> void:
+	mochila(d, c - Vector2(t * 0.30, 0), t * 0.85, color)
+	var p := c + Vector2(t * 0.95, 0)
+	d.draw_line(p - Vector2(0, va * t * 0.55), p + Vector2(0, va * t * 0.2), color, t * 0.18, true)
+	d.draw_colored_polygon(PackedVector2Array([p + Vector2(-t * 0.34, va * t * 0.15), p + Vector2(t * 0.34, va * t * 0.15), p + Vector2(0, va * t * 0.65)]), color)
+
+
 static func estrella_llena(en: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	estrella(en, c, t, color, true)
 
