@@ -637,10 +637,12 @@ func _dibujar_sacos() -> void:
 	if s.en_mano != &"" and not s.plan.is_empty():
 		var n: int = s.plan.lugares.size()
 		var bien: bool = s.plan.bien
-		_cartel("%s   %d de %d" % [Sacos.TIPOS[s.en_mano].nombre if s.en_mano == &"saco" else "%s · %d %s" % [Sacos.TIPOS[s.en_mano].nombre, Sacos.filas_en_total(s.en_mano, s.plan.filas), "fila" if s.plan.filas == 1 and s.en_mano != &"tronera" else "filas"], n, s.llevas()], c, 25, LETRA)
+		_cartel("%s · pide %d, llevas %d" % [Sacos.TIPOS[s.en_mano].nombre if s.en_mano == &"saco" else "%s · %d %s" % [Sacos.TIPOS[s.en_mano].nombre, Sacos.filas_en_total(s.en_mano, s.plan.filas), "fila" if s.plan.filas == 1 and s.en_mano != &"tronera" else "filas"], n, s.llevas()], c, 25, LETRA)
 		var dice: String = s.plan.por if not bien else s.plan.nota
 		if dice != "":
 			_cartel(dice, c - Vector2(0, 42), 23, LED if not bien else AMBAR)
+		elif s.plan.abajo:
+			_cartel("Queda a tus pies: mira abajo para verla", c - Vector2(0, 42), 22, HUESO)
 		for d: Array in [[&"sacos_dejar", "DEJAR", 25], [&"sacos_menos", "−", 40], [&"sacos_mas", "+", 40], [&"sacos_uno", "DE A 1", 24]]:
 			if _botones.has(d[0]):
 				_panel(_botones[d[0]])

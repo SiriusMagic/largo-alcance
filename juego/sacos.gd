@@ -437,6 +437,9 @@ func _planear() -> void:
 		_mal("Ya hay %d sacos puestos y el tope es %d: quita algunos" % [puestos(), TOPE])
 	if plan.bien and plan.nota == "" and llevas() < n:
 		plan.nota = "Te faltan %d: quedará a medias" % (n - llevas())
+	# Arrimado al muro, la figura queda a tus pies y no se ve de frente
+	var mio := (plan.base as Transform3D).affine_inverse() * j.global_position
+	plan.abajo = planta(en_mano).grow(0.2).has_point(Vector2(mio.x, mio.z)) and j.cabeceo > -0.5
 	_dibujar_plan()
 
 
@@ -454,7 +457,7 @@ func _dibujar_plan() -> void:
 		m.set_instance_transform(i, lugares[i])
 	_figura.global_transform = plan.base
 	_figura.visible = true
-	_tinte.albedo_color = Color(0.35, 1.0, 0.45, 0.50) if plan.bien and plan.nota == "" else (Color(1.0, 0.80, 0.25, 0.50) if plan.bien else Color(1.0, 0.22, 0.16, 0.50))
+	_tinte.albedo_color = Color(0.35, 1.0, 0.45, 0.38) if plan.bien and plan.nota == "" else (Color(1.0, 0.80, 0.25, 0.38) if plan.bien else Color(1.0, 0.22, 0.16, 0.42))
 
 
 func _rayo(de: Vector3, a: Vector3) -> Dictionary:
@@ -568,16 +571,27 @@ func _muro() -> Dictionary:
 	var lado := dir.cross(Vector3.UP)
 	var cara: Vector3 = toca.position
 	cara.y = p.y
-	# Si justo delante no hay por dónde, se busca la ventana a los lados
+	# Justo delante si se ve bien; si no, el sitio más despejado de los lados: el centro de la ventana y no su orilla
+	var mejor := {}
+	var vale := 0.0
 	for corre: float in [0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75]:
 		var ini := cara + lado * corre - dir * 0.8
 		var b := _borde(ini, dir)
 		if b == INF:
 			continue
 		var ojo := ini + Vector3(0, b + SUBE_MAS, 0)
-		if [-0.20, 0.20].all(func(s: float) -> bool: return _rayo(ojo + lado * s, ojo + lado * s + dir * 1.9).is_empty()):
-			return {"cara": cara + lado * corre, "dir": dir, "borde": b}
-	return {"cara": cara, "dir": dir, "borde": INF}
+		var libre := func(s: float) -> bool: return _rayo(ojo + lado * s, ojo + lado * s + dir * 1.9).is_empty()
+		if not libre.call(-0.20) or not libre.call(0.20):
+			continue
+		var tanto := 1.0 - absf(corre)
+		for s: float in [-0.48, -0.34, 0.34, 0.48]:
+			tanto += 0.5 * float(libre.call(s))
+		if tanto > vale:
+			vale = tanto
+			mejor = {"cara": cara + lado * corre, "dir": dir, "borde": b}
+		if tanto >= 2.99:
+			break
+	return mejor if not mejor.is_empty() else {"cara": cara, "dir": dir, "borde": INF}
 
 
 ## El alto del primer hueco sobre algo que tapa, desde los pies de `ini`. INF si no hay.
@@ -1093,10 +1107,14 @@ func alto_en(x: float, z: float, piso: float) -> float:
 func _apartar() -> void:
 	if piezas.is_empty():
 		return
-	var todos: Array = juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.a_bordo == null and g.visible)
+	var todos: Array[Caminante] = []
+	for g in juego.patrullas.guardias:
+		if g.en_pie and g.a_bordo == null and g.visible:
+			todos.append(g)
 	if is_instance_valid(juego.escuadra):
-		todos.append_array(juego.escuadra.gente)
-	for c: Caminante in todos:
+		for c in juego.escuadra.gente:
+			todos.append(c)
+	for c in todos:
 		var q := afuera(c.global_position, 0.12)
 		if q != c.global_position:
 			c.global_position = c.global_position.move_toward(q, 0.22)

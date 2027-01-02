@@ -197,7 +197,7 @@ func _poner_en_el_suelo(figura: MeshInstance3D, rumbo: float) -> void:
 	b.nodo.position = b.lugar
 	b.nodo.rotation.y = rumbo
 	var alto := 0.50
-	var hondo := 0.20
+	var hondo := 0.12
 	var echada := Node3D.new()
 	b.nodo.add_child(echada)
 	if figura != null:
@@ -205,21 +205,26 @@ func _poner_en_el_suelo(figura: MeshInstance3D, rumbo: float) -> void:
 		figura.position = -Vector3(caja.get_center().x, caja.position.y, caja.get_center().z)
 		echada.add_child(figura)
 		alto = caja.size.y
-		hondo = caja.size.z
+		# Dónde termina el bulto a la altura de la tapa, sin contar los tirantes
+		hondo = 0.0
+		for k in figura.mesh.get_surface_count():
+			for v: Vector3 in figura.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				if absf(v.x - caja.get_center().x) < 0.10 and v.y > caja.position.y + alto * 0.45 and v.y < caja.position.y + alto * 0.75:
+					hondo = maxf(hondo, v.z - caja.get_center().z)
 	else:
 		Maquetas.armar(b.pieza.id, false, echada)
 		echada.scale = Vector3.ONE * 0.24
 		echada.position.y = 0.28
 	# Apoyada en su base y algo ladeada, como queda al soltarla
-	echada.rotation = Vector3(-0.20, 0.0, 0.07)
-	echada.position.y += 0.02
+	echada.rotation = Vector3(-0.12, 0.0, 0.06)
+	echada.position.y -= 0.05
 	if b.panel != null:
 		var tapa := Node3D.new()
-		b.nodo.add_child(tapa)
+		(echada if figura != null else b.nodo).add_child(tapa)
 		Maquetas.armar(b.panel.id, false, tapa)
 		tapa.scale = Vector3.ONE * 0.15
-		tapa.position = Vector3(0, alto * 0.62, hondo * 0.5 + 0.07)
-		tapa.rotation = Vector3(-0.35, 0, 0)
+		tapa.position = Vector3(0, alto * 0.60, hondo + 0.025)
+		tapa.rotation = Vector3(-0.08, 0, 0)
 
 
 ## Después de seguir una partida guardada.
