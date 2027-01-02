@@ -14,6 +14,9 @@ const EN_EL_TERRITORIO: Array = [
 	[&"moto", &"claro0", &"reten", 0.04, 0], [&"cuatro", &"refugio", &"reten", 0.06, 1], [&"cuatro", &"reten", &"aldea", 0.09, 2], [&"moto", &"aldea", &"deposito", 0.13, 3],
 	[&"moto", &"huertos", &"antena", 0.10, 1], [&"cuatro", &"deposito", &"cantera", 0.10, 3], [&"moto", &"molino", &"caserio", 0.10, 2], [&"cuatro", &"cantera", &"caserio", 0.90, 0]]
 
+## Y los helicópteros, en claros: [sitio, giro]. Uno te lo presta la base, cerca de donde bajas; el otro está al este
+const HELICOPTEROS: Array = [[Vector2(-456, 1046), 0.3], [Vector2(905, 835), 1.9]]
+
 var juego: Principal
 var carros: Array[Camioneta] = []
 var al_lado: Camioneta             ## la que tienes al alcance, si se puede arreglar o manejar
@@ -33,22 +36,25 @@ func de_mecanico() -> bool:
 ## Lo que se tarda: normal; la mitad con un mecánico, y algo menos si lo eres y además te ayuda otro. La moto es más sencilla.
 func tarda(c: Camioneta = null) -> float:
 	var ayuda := is_instance_valid(juego.escuadra) and juego.escuadra.activo(&"mecanico") != null and juego.escuadra.activo(&"mecanico").global_position.distance_to(juego.jugador.global_position) < LEJOS_AYUDA
-	return Camioneta.TARDA_REPARAR * (0.5 if de_mecanico() or ayuda else 1.0) * (0.6 if c != null and c.clase == &"moto" else 1.0)
+	return Camioneta.TARDA_REPARAR * (0.5 if de_mecanico() or ayuda else 1.0) * ({&"moto": 0.6, &"helicoptero": 1.6}.get(c.clase, 1.0) if c != null else 1.0)
 
 
 ## Lo que dice el botón, o nada.
 func ofrece() -> String:
 	if lleva != null:
-		return "BAJAR"
+		return "BAJAR" if not lleva is Aeronave else ("ATERRIZA PARA SALIR" if lleva.en_el_aire() else "SALIR")
 	if al_lado == null or juego.usando():
 		return ""
 	if al_lado.motor > 0.0:
-		return {&"moto": "SUBIR A LA MOTO", &"cuatro": "CONDUCIR EL 4X4"}.get(al_lado.clase, "CONDUCIR")
+		return {&"moto": "SUBIR A LA MOTO", &"cuatro": "CONDUCIR EL 4X4", &"helicoptero": "PILOTAR EL HELICÓPTERO"}.get(al_lado.clase, "CONDUCIR")
 	return "REPARAR • %d s" % roundi(tarda(al_lado))
 
 
 func tocar() -> void:
 	if lleva != null:
+		if lleva.en_el_aire():
+			juego.hud.avisar("Aterriza primero: mantén BAJAR", Hud.AMBAR, 2.0)
+			return
 		if absf(lleva.rapidez) > 7.0:
 			juego.hud.avisar("Frena antes de bajarte", Hud.AMBAR, 1.5)
 			return
@@ -96,7 +102,7 @@ func subir(c: Camioneta) -> void:
 	j.subir_a(c)
 	_sentar_escuadra(0.0)
 	juego.sonar(&"clic", -4.0, 0.7)
-	juego.hud.avisar("La palanca acelera, frena y gira" + (". Tu escuadra te sigue" if c.clase == &"moto" and is_instance_valid(juego.escuadra) and not juego.escuadra.gente.is_empty() else ""), Hud.LETRA, 3.5)
+	juego.hud.avisar("Mantén SUBIR para despegar. La palanca lo lleva y lo gira" if c is Aeronave else "La palanca acelera, frena y gira" + (". Tu escuadra te sigue" if c.clase == &"moto" and is_instance_valid(juego.escuadra) and not juego.escuadra.gente.is_empty() else ""), Hud.LETRA, 3.5)
 
 
 func bajar() -> void:
@@ -197,10 +203,14 @@ func todos() -> Array[Camioneta]:
 		lista.append(juego.patrullas.camioneta)
 	if is_instance_valid(juego.patrullas.motorizadas):
 		lista.append_array(juego.patrullas.motorizadas.carros())
+	if is_instance_valid(juego.patrullas.rondin) and juego.patrullas.rondin.vivo():
+		lista.append(juego.patrullas.rondin.nave)
 	return lista
 
 
 func _conducir(palanca: Vector2, delta: float, yo: Vector3) -> void:
+	if lleva is Aeronave:
+		(lleva as Aeronave).sube = (1.0 if juego.hud.tocando(&"heli_sube") else 0.0) - (1.0 if juego.hud.tocando(&"heli_baja") else 0.0)
 	var iba := lleva.rapidez
 	var giro := lleva.manejar(palanca, delta, 1.25 if de_mecanico() else 1.0)
 	juego.jugador.acompanar(giro, lleva.global_rotation.y, absf(lleva.rapidez), delta)
@@ -208,13 +218,17 @@ func _conducir(palanca: Vector2, delta: float, yo: Vector3) -> void:
 	if lleva.bulto != null:
 		lleva.bulto.lugar = lleva.to_global(Vector3(0, 0.4, 0))
 	_sentar_escuadra(delta)
+	if lleva is Aeronave and (lleva as Aeronave).destruida:
+		_salir_de_los_restos()
+		return
 	if lleva.choque > 0.0:
 		var fuerte := lleva.choque
 		lleva.choque = 0.0
 		if _chocar(fuerte):
 			return
-	_atropellar(iba)
-	if lleva.motor <= 0.0:
+	if not lleva.en_el_aire():
+		_atropellar(iba)
+	if lleva.motor <= 0.0 and not lleva.en_el_aire():
 		juego.hud.avisar("Motor roto: bájate y repáralo", Hud.LED, 4.0)
 		bajar()
 		return
@@ -247,6 +261,20 @@ func _chocar(iba: float) -> bool:
 		_mudo = 4.0
 		juego.hud.avisar("El golpe dañó el motor: queda %d %%" % roundi(c.motor * 100.0), Hud.AMBAR, 3.0)
 	return lleva == null
+
+
+## Se estrelló: sales despedido y muy mal. Lo que queda ya no sirve.
+func _salir_de_los_restos() -> void:
+	var c := lleva
+	bajar()
+	carros.erase(c)
+	juego.hud.avisar("El helicóptero se estrelló", Hud.LED, 5.0)
+	juego.hud.recibir_golpe(-c.global_basis.z)
+	var cae := false
+	for z: StringName in juego.vida.zonas:
+		cae = juego.vida.herir(20.0 if z != &"cabeza" else 6.0, z) or cae
+	if cae:
+		juego._caer()
 
 
 ## Los que tienes delante del parachoques: los enemigos caen; a la gente se le frena encima, nunca se la atropella.
@@ -284,7 +312,7 @@ func _atropellar(iba: float) -> void:
 func la_paro() -> bool:
 	if lleva == null or randf() > (lleva.ficha().chapa as float):
 		return false
-	lleva.danar(0.07)
+	lleva.danar(0.07 if not lleva is Aeronave else 0.035)
 	juego.sonar(&"acero", -7.0, randf_range(0.6, 0.8))
 	return true
 
@@ -309,7 +337,7 @@ func _oyen(yo: Vector3) -> void:
 
 ## Una que anda, parada ahí o en el sitio libre más cercano.
 func dejar(clase: StringName, p: Vector2, rumbo: float, tono: int) -> Camioneta:
-	var c := Camioneta.new()
+	var c: Camioneta = Aeronave.new() if clase == &"helicoptero" else Camioneta.new()
 	c.juego = juego
 	c.clase = clase
 	c.tono = tono
@@ -355,6 +383,8 @@ func repartir() -> void:
 			var i := clampi(roundi((d[3] as float) * camino.size()), 1, camino.size() - 2)
 			var va := (camino[i + 1] - camino[i - 1]).normalized()
 			dejar(d[0], camino[i] + Vector2(-va.y, va.x) * 3.4, atan2(-va.x, -va.y), d[4])
+		for h: Array in HELICOPTEROS:
+			dejar(&"helicoptero", h[0], h[1], 0)
 		return
 	var aqui := Vector2(juego.jugador.position.x, juego.jugador.position.z)
 	if juego.campana.operacion == &"practica" or not juego.en_encargo():

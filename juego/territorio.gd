@@ -98,6 +98,9 @@ func desplegar(p: Patrullas) -> void:
 	total = n
 	_de_entrada = dormidos.fichas.size()
 	p.motorizadas.en_el_territorio()
+	p.rondin = Rondin.new()
+	p.rondin.juego = juego
+	p.add_child(p.rondin)
 	for s in Vigia.EN_EL_TERRITORIO:
 		p.vigilar(s, Abierto.donde(s), (Abierto.sitio(s)[3] as float) + 65.0)
 
@@ -347,7 +350,7 @@ func a_datos() -> Dictionary:
 			huyeron.append(i)
 	return {"limpios": limpios.duplicate(), "antes": antes.duplicate(), "elegido": elegido, "contrato": contrato.duplicate(), "cumplidos": cumplidos.duplicate(), "perdidos": perdidos.duplicate(),
 		"caidos": caidos, "huyeron": huyeron, "vivac": Vivac.mas_cercano(juego.jugador.global_position)[0], "cielo": juego.clima.cielo, "cola": juego.clima.cola.duplicate(), "falta": juego.clima.falta, "grados": juego.clima.grados,
-		"carros": juego.volante.a_datos(), "rondas": juego.patrullas.motorizadas.a_datos(), "drones": juego.patrullas.vigias.map(func(v: Vigia) -> bool: return v.vivo())}
+		"carros": juego.volante.a_datos(), "rondas": juego.patrullas.motorizadas.a_datos(), "drones": juego.patrullas.vigias.map(func(v: Vigia) -> bool: return v.vivo()), "helicoptero": juego.patrullas.rondin.vivo()}
 
 
 ## Sales del vivac más cercano a donde estabas, y nadie te busca.
@@ -365,6 +368,8 @@ func de_datos(d: Dictionary) -> void:
 			dormidos.fichas[i].sitio = &"huyo"
 	juego.volante.de_datos(d.get("carros", []))      # lo guardado antes de la 0.41.0 no los tiene
 	juego.patrullas.motorizadas.de_datos(d.get("rondas", []))
+	if not d.get("helicoptero", true):
+		juego.patrullas.rondin.quitar()
 	var drones: Array = d.get("drones", [])
 	for i in mini(drones.size(), juego.patrullas.vigias.size()):
 		if not drones[i]:

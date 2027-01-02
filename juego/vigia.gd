@@ -206,10 +206,15 @@ func _volar(delta: float, yo: Vector3, d: float) -> void:
 
 ## Cuánto alcanza a distinguirte ahora mismo.
 func alcance() -> float:
+	return Vigia.distingue(juego, VE)
+
+
+## Lo mismo para cualquiera que mire desde arriba: `lejos_`, a cuánto distingue a alguien de pie en un día claro.
+static func distingue(juego: Principal, lejos_: float) -> float:
 	var j := juego.jugador
 	if juego.nado.bajo_el_agua() or juego.bajo_techo() > 0.5:
 		return 0.0
-	var lejos: float = VE * [1.0, 0.80, 0.62][j.postura] * j.se_nota * clampf(juego.clima.vista(), 0.3, 1.0) * (0.45 if j.entre_matas else 1.0) * (1.0 - j.pegado) * (Dificultad.de("vista") as float)
+	var lejos: float = lejos_ * [1.0, 0.80, 0.62][j.postura] * j.se_nota * clampf(juego.clima.vista(), 0.3, 1.0) * (0.45 if j.entre_matas else 1.0) * (1.0 - j.pegado) * (Dificultad.de("vista") as float)
 	if juego.campana.es_noche() or juego.de_noche():
 		lejos *= DE_NOCHE
 	if Vector2(j.velocity.x, j.velocity.z).length() > Jugador.CORRE_DESDE:

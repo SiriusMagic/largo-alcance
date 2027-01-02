@@ -22,6 +22,7 @@ var jefe: Guardia                ## el objetivo de la salida de noche
 var dormidos: Dormidos           ## los que están lejos, en el territorio abierto
 var motorizadas: Motorizadas     ## las patrullas en moto y en 4x4
 var vigias: Array[Vigia] = []    ## sus drones
+var rondin: Rondin               ## y su helicóptero
 
 
 func desplegar(juego: Principal) -> void:
@@ -372,6 +373,8 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 			dormidos.oyeron(quien.global_position, 140.0)
 		if motorizadas != null:
 			motorizadas.acudan(quien.ultimo)
+		if rondin != null:
+			rondin.llamar(quien.ultimo)
 		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
@@ -431,6 +434,9 @@ func retirar() -> void:
 	if is_instance_valid(motorizadas):
 		motorizadas.queue_free()
 		motorizadas = null
+	if is_instance_valid(rondin):
+		rondin.queue_free()
+		rondin = null
 	for v in vigias:
 		v.queue_free()
 	vigias.clear()
@@ -481,6 +487,8 @@ func avanzar(delta: float) -> void:
 		motorizadas.avanzar(delta)
 	for v in vigias:
 		v.avanzar(delta)
+	if rondin != null:
+		rondin.avanzar(delta)
 	_otra_bengala = maxf(0.0, _otra_bengala - delta)
 	_desde_que_vieron += delta
 	_avanzar_oleada(delta)

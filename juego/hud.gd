@@ -540,6 +540,9 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if vehiculo != "":
 		_poner(&"vehiculo", Rect2(w - _margen.x - 330, h * 0.745 - 36, 260, 72) if conduce >= 0.0 else Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
+	if en_helicoptero:
+		_poner(&"heli_sube", Rect2(w - _margen.x - 250, h * 0.33, 180, 112))
+		_poner(&"heli_baja", Rect2(w - _margen.x - 250, h * 0.33 + 128, 180, 112))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.cama_cerca():
@@ -584,7 +587,9 @@ func _ubicar_valle(todo := false) -> void:
 
 
 ## Lo que queda a la vista mientras manejas
-const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo"]
+const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo", &"heli_sube", &"heli_baja"]
+var en_helicoptero := false
+var altura_de_vuelo := 0.0
 var vehiculo := ""                 ## lo que se puede hacer con la camioneta de al lado: REPARAR, CONDUCIR o BAJAR
 var conduce := -1.0                ## a cuántos km/h vas, o -1
 
@@ -1745,6 +1750,12 @@ func _abajo() -> void:
 	if _botones.has(&"vehiculo"):
 		_panel(_botones[&"vehiculo"], true)
 		_texto_max(vehiculo, _centro(&"vehiculo"), 27, LETRA, (_botones[&"vehiculo"] as Rect2).size.x - 18)
+	for par: Array in [[&"heli_sube", "▲ SUBIR"], [&"heli_baja", "▼ BAJAR"]]:
+		if _botones.has(par[0]):
+			_panel(_botones[par[0]], tocando(par[0]))
+			_texto(par[1], _centro(par[0]), 30, LETRA)
+	if en_helicoptero:
+		_texto("%d m DE ALTO" % roundi(altura_de_vuelo), Vector2(size.x - _margen.x - 200, size.y * 0.745 - 112), 28, LETRA, true)
 	if conduce >= 0.0:
 		_texto("%d km/h" % roundi(conduce), Vector2(size.x - _margen.x - 200, size.y * 0.745 - 70), 46, LETRA, true)
 	if _botones.has(&"arrastrar"):

@@ -28,7 +28,9 @@ const FICHAS := {
 		"asientos": [[Vector3(-0.34, 0.87, 0.17), &"volante", 0.0], [Vector3(0.34, 0.87, 0.17), &"asiento", 0.0], [Vector3(-0.34, 0.93, 1.05), &"atras", 0.10], [Vector3(0.34, 0.93, 1.05), &"atras", -0.10]]},
 	&"moto": {"nombre": "moto", "maneja": 24.0, "acelera": 7.6, "frena": 10.5, "gira": Vector2(1.75, 0.72), "cuesta": 1.35, "nieve": 0.58, "vado": 0.45, "largo": 0.69, "ancho": 0.10, "rueda": 0.32, "mide": Vector2(0.34, 1.05),
 		"formas": [[Vector3(0.34, 0.66, 1.9), Vector3(0, 0.62, 0)]], "motor": [Vector3(0, 0.48, -0.05), 0.42], "humo": Vector3(0, 0.7, 0), "chapa": 0.12, "oye": 230.0, "voz": "moto", "tono": 1.0, "camara": Vector2(1.75, 4.1), "ronda": 13.0,
-		"asientos": [[Vector3(0, 0.885, 0.17), &"moto", 0.0], [Vector3(0, 0.895, 0.56), &"detras", 0.0]]}}
+		"asientos": [[Vector3(0, 0.885, 0.17), &"moto", 0.0], [Vector3(0, 0.895, 0.56), &"detras", 0.0]]},
+	&"helicoptero": {"nombre": "helicóptero", "maneja": 42.0, "acelera": 8.5, "frena": 8.0, "gira": Vector2(1.15, 0.62), "cuesta": 0.0, "nieve": 1.0, "vado": 0.3, "largo": 2.1, "ancho": 1.45, "rueda": 0.40, "mide": Vector2(1.55, 5.4),
+		"formas": [[Vector3(2.3, 2.2, 8.2), Vector3(0, 1.75, -0.8)], [Vector3(1.5, 0.8, 4.2), Vector3(0, 3.1, 0.4)], [Vector3(0.6, 0.9, 7.6), Vector3(0, 2.6, 7.2)]], "motor": [Vector3(0, 2.95, 0.6), 1.9], "humo": Vector3(0, 3.4, 1.6), "chapa": 0.55, "oye": 460.0, "voz": "camioneta", "tono": 1.0, "camara": Vector2(4.2, 17.0), "ronda": 24.0, "asientos": []}}
 const LOS_TOMBA := 9.0                    ## metros por segundo: desde aquí, un choque en moto te tira
 
 signal llego                              ## la de la finca salió del mapa
@@ -78,7 +80,7 @@ func ficha() -> Dictionary:
 
 ## «la camioneta», «el 4x4», «la moto».
 func como_se_llama(con := "la") -> String:
-	return "%s %s" % [{"la": "el", "una": "un", "La": "El", "Una": "Un", "esta": "este"}[con] if clase == &"cuatro" else con, ficha().nombre]
+	return "%s %s" % [{"la": "el", "una": "un", "La": "El", "Una": "Un", "esta": "este"}[con] if clase in [&"cuatro", &"helicoptero"] else con, ficha().nombre]
 
 
 func _ready() -> void:
@@ -221,6 +223,11 @@ func como_va(i: int) -> StringName:
 
 func cuantos_caben() -> int:
 	return maxi(1, (ficha().asientos as Array).size()) if clase != &"camioneta" else 4
+
+
+## Solo el helicóptero vuela (Aeronave).
+func en_el_aire() -> bool:
+	return false
 
 
 ## Descubierta: se ve a quien va encima.

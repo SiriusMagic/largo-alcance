@@ -3,6 +3,7 @@ extends Node3D
 ## El helicóptero que te deja de noche. Mira hacia -Z y su origen está en las ruedas.
 
 const COLOR := Color("2b3128")
+var de_ellos := false                     ## pintado de arena, sin la luz roja
 var _rotor := Node3D.new()
 var _cola := Node3D.new()
 var _polvo := CPUParticles3D.new()
@@ -13,7 +14,7 @@ var _voz := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	var m := Molde.new()
-	var chapa := Colores.liso(COLOR, 0.75, 0.15)
+	var chapa := Colores.liso(COLOR if not de_ellos else Color("7d6c4c"), 0.75, 0.15)
 	var oscuro := Colores.liso(Color("171a19"), 0.8)
 	var vidrio := Colores.liso(Color("0d1418"), 0.12, 0.3)
 	# De la cola a la nariz: el tubo se acuesta para que su eje quede en -Z

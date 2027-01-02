@@ -583,7 +583,7 @@ func _a_pie_del_todo(g: Grupo) -> void:
 
 ## Cuánto detalle lleva cada una, según lo grande que se ve. Lo llama Patrullas con los demás.
 func detallar(camara: Camera3D, por_metro: float) -> void:
-	for c: Camioneta in carros() + juego.volante.carros:
+	for c: Camioneta in juego.volante.todos():
 		var p := c.global_position + Vector3(0, 0.8, 0)
 		var d := camara.global_position.distance_to(p)
 		c.detallar(1.6 * por_metro / maxf(d, 0.5), d < 9.0 or camara.is_position_in_frustum(p) or camara.is_position_in_frustum(p + Vector3(0, 1.4, 0)) or camara.is_position_in_frustum(p - c.global_basis.z * 2.0) or camara.is_position_in_frustum(p + c.global_basis.z * 2.0))

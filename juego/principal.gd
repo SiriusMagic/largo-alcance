@@ -1509,6 +1509,9 @@ func _physics_process(delta: float) -> void:
 	volante.avanzar(palanca, delta)
 	hud.vehiculo = volante.ofrece()
 	hud.conduce = -1.0 if volante.lleva == null else absf(volante.lleva.rapidez) * 3.6
+	hud.en_helicoptero = volante.lleva is Aeronave
+	if hud.en_helicoptero:
+		hud.altura_de_vuelo = (volante.lleva as Aeronave).alto()
 	if arrastre.activo():
 		jugador.aguante *= Arrastre.LENTO
 	jugador.mover(palanca, delta, hud.carrera)
