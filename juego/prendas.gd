@@ -80,19 +80,20 @@ static func chaleco(m: Molde, tipo: StringName, tela: Material, bolsa: Material)
 
 # --- Cabeza ------------------------------------------------------------------------
 
-static func auriculares(m: Molde, cual: StringName) -> void:
+static func auriculares(m: Molde, cual: StringName, suelto := true) -> void:
 	var negro := Colores.metal()
 	var datos: Array = {&"auricular_basico": [Color("7d2a22"), 0.90, false], &"auricular_pro": [Color("6b5f45"), 1.06, true], &"orejeras": [Color("b08a24"), 1.14, false]}.get(cual, [Color("4e4d39"), 1.0, true])
 	var tela := Colores.liso(datos[0], 0.7)
 	for lado: float in [-1.0, 1.0]:
 		var t := Transform3D(Basis(Vector3.BACK, -lado * PI * 0.5).scaled(Vector3.ONE * (datos[1] as float)), Vector3(lado * 0.078, 0.072, 0.008))
 		m.poner(Molde.tubo([[0.0, 0.034, 0.042], [0.012, 0.040, 0.050], [0.038, 0.036, 0.046], [0.044, 0.026, 0.034]], 2.6), tela, t)
-		_b(m, Vector3(0.012, 0.075, 0.016), negro, Vector3(lado * 0.118, 0.115, 0.018))
+		if suelto:
+			_b(m, Vector3(0.012, 0.075, 0.016), negro, Vector3(lado * 0.118, 0.115, 0.018))
 		if cual == &"auricular_pro":
 			_b(m, Vector3(0.010, 0.022, 0.030), negro, Vector3(lado * 0.126, 0.070, -0.012))
 			m.poner(Molde.bola(0.006, 0.006, 0.006), Colores.liso(Color("6fe08a"), 0.3), Transform3D(Basis(), Vector3(lado * 0.128, 0.092, -0.020)))
-	if cual == &"orejeras":
-		# Diadema sobre la cabeza
+	if cual == &"orejeras" and suelto:
+		# La diadema del objeto suelto. La puesta la ajusta Diadema a lo que se lleve en la cabeza
 		for k in 10:
 			var a := PI * (k + 0.5) / 10.0
 			_b(m, Vector3(0.012, 0.042, 0.022), negro, Vector3(cos(a) * 0.118, 0.110 + sin(a) * 0.140, 0.010), Basis(Vector3.BACK, a))

@@ -240,6 +240,35 @@ func kilos() -> float:
 	return total
 
 
+## De qué se compone ese peso: suma exactamente lo mismo que kilos(). Las armas van con su mira, sus piezas y el cargador puesto, sin balas.
+func desglose() -> Dictionary:
+	var va := {&"armas": 0.0, &"balas": 0.0, &"proteccion": 0.0, &"equipo": KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)}
+	for c in sitios():
+		for o in c.objetos:
+			_repartir(o, va)
+	return va
+
+
+func _repartir(o: Objeto, va: Dictionary) -> void:
+	var suyo := o.kilos()
+	if o.dentro != null:
+		suyo -= o.dentro.kilos()
+		for otro in o.dentro.objetos:
+			_repartir(otro, va)
+	if o.es_arma():
+		var balas := 0.0
+		for t in o.tiros:
+			balas += Objeto.peso_bala(t)
+		va[&"balas"] += balas
+		va[&"armas"] += suyo - balas
+	elif o.es_cargador() or o.tipo_de_caja() != &"":
+		va[&"balas"] += suyo
+	elif o.dato("ranura") in [&"chaleco", &"placa"] or o.dato("protege") != null:
+		va[&"proteccion"] += suyo
+	else:
+		va[&"equipo"] += suyo
+
+
 ## 1 es el límite. Más de 1 es sobrecarga.
 func carga() -> float:
 	return kilos() / limite()

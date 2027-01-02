@@ -117,3 +117,27 @@ func toma_arena() -> void:
 		for acabado: StringName in [&"fabrica", &"pintura"]:
 			van.append([{&"larga": &"ametralladora", &"mira": &"mira_636", &"montura": &"montura_34", &"arma": acabado}, 0, det, false, &"larga", Vector3(-2.2, 1.5, 0.3), Vector3(-0.12, 1.15, 0.40)])
 	await _hoja_de("381-arena", van, 2)
+
+
+## De la 0.38.2: las orejeras con cada cosa que se puede llevar en la cabeza, de frente, de lado y de atrás.
+func toma_diadema() -> void:
+	_estudio()
+	_cam.fov = 14.0
+	var cara := Vector3(0, 1.76, -0.06)
+	var van: Array = []
+	for que: Dictionary in [{&"cabeza": &"casco", &"gafas": &"arriba"}, {&"cabeza": &"casco_pesado"}, {&"cabeza": &""}, {&"cabeza": &"gorra"}, {&"cabeza": &"boonie"}, {&"cabeza": &"", &"bajo_casco": &"pasamontanas"}, {&"cabeza": &"", &"bajo_casco": &"gorra_visera"}, {&"cabeza": &"coleta"}, {&"cabeza": &"rizos"}]:
+		for de: Vector3 in [Vector3(0.0, 1.80, -2.1), Vector3(1.3, 1.95, -1.4), Vector3(1.2, 1.90, 1.6)]:
+			van.append([{&"oidos": &"orejeras"}.merged(que), 0, false, false, &"", de, cara])
+	await _hoja_de("382-diadema", van)
+	var fino: Array = []
+	for cabeza: StringName in [&"casco", &"", &"gorra", &"boonie"]:
+		for de: Vector3 in [Vector3(0.0, 1.80, -2.1), Vector3(1.3, 1.95, -1.4), Vector3(1.2, 1.90, 1.6)]:
+			fino.append([{&"oidos": &"orejeras", &"cabeza": cabeza}, 0, true, false, &"", de, cara])
+	await _hoja_de("382-base", fino)
+	var mas: Array = []
+	for que: Dictionary in [{&"cabeza": &"casco", &"bajo_casco": &"pasamontanas"}, {&"cabeza": &"casco", &"cara": &"mascara_gas"}, {&"cabeza": &"", &"cara": &"mascara_visor"}]:
+		for de: Vector3 in [Vector3(0.0, 1.80, -2.1), Vector3(1.3, 1.95, -1.4), Vector3(1.2, 1.90, 1.6)]:
+			mas.append([{&"oidos": &"orejeras"}.merged(que), 0, false, false, &"", de, cara])
+	for cual: StringName in [&"auricular", &"auricular_basico", &"auricular_pro"]:
+		mas.append([{&"oidos": cual, &"cabeza": &""}, 0, false, false, &"", Vector3(1.3, 1.95, -1.4), cara])
+	await _hoja_de("382-mas", mas)

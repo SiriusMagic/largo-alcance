@@ -93,6 +93,32 @@ func toma_mochila_campo() -> void:
 	await guardar("20-mochila")
 
 
+## De la 0.38.2: el equipo de Misión imposible sin balas y con la mochila vacía, y el desglose del peso.
+func toma_peso() -> void:
+	await _llega(&"despejar")
+	var inv := juego.inventario
+	for c in inv.sitios():
+		c.objetos.clear()
+	for ranura: StringName in Imposible.PUESTO:
+		if ranura != &"filo":
+			(inv.get(ranura) as Contenedor).objetos.append(Objeto.nuevo(Imposible.PUESTO[ranura]))
+	inv.ajustar_chaleco()
+	for ranura: StringName in [&"arnes", &"colgada"]:
+		var o := Objeto.nuevo(Imposible.ARMAS[ranura][0])
+		o.montado = Imposible.ARMAS[ranura][1]
+		o.tiros.clear()
+		if ranura == &"arnes":
+			o.mira = &"mira_525"
+			o.montura = &"montura_34"
+			o.bipode = &"bipode"
+		(inv.get(ranura) as Contenedor).objetos.append(o)
+	juego.vestir()
+	juego._abrir_mochila(null)
+	for k in 10:
+		await process_frame
+	await guardar("38-peso")
+
+
 func _parar(donde: Vector3, hacia: Vector3) -> void:
 	var j := juego.jugador
 	j.global_position = donde

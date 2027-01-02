@@ -168,9 +168,9 @@ func _accesorios() -> void:
 	if traje.get(&"lentes", false):
 		_aros(m)
 	_gafas(m)
-	if traje.get(&"oidos", &"") == &"orejeras":
-		Prendas.auriculares(m, &"orejeras")
 	m.en(_tocado)
+	if traje.get(&"oidos", &"") == &"orejeras":
+		_diadema()
 	var de_antes := _cuerpo
 	_cuerpo = _encima
 	var t := Molde.new()
@@ -287,6 +287,29 @@ func _gafas(m: Molde) -> void:
 	for x: float in [-0.029, 0.029]:
 		m.poner(Molde.tubo([[-0.026, 0.015, 0.015], [-0.020, 0.0195, 0.0195], [0.026, 0.0185, 0.0185], [0.032, 0.023, 0.023], [0.058, 0.023, 0.023]], 2.0, 14), negro, base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.066, 0.0)))
 		m.poner(Molde.tubo([[0.058, 0.0175, 0.0175], [0.059, 0.0165, 0.0165]], 2.0, 14), Colores.liso(Color("2f6b45"), 0.15, 0.4), base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(x, -0.066, 0.0)))
+
+
+## La de las orejeras, tendida sobre lo que lleve en la cabeza. Con el sombrero de ala pasa por la nuca: por arriba cortaría el ala.
+func _diadema() -> void:
+	var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA)
+	var cabeza: StringName = traje.get(&"cabeza", &"")
+	var mallas: Array = []
+	for que: StringName in [&"cabeza", &"pelo", &"casco", &"gorra"]:
+		if soldado.piezas.has(que):
+			mallas.append([soldado.piezas[que].mesh, Transform3D(), 0.008 if que == &"gorra" else 0.0])
+	for malla: MeshInstance3D in _tocado.find_children("*", "MeshInstance3D", true, false):
+		mallas.append([malla.mesh, a * malla.transform, 0.0])
+	var con_ala := cabeza == &"boonie"
+	var copas := Node3D.new()
+	copas.position.y = -Diadema.BAJA / 1.10 if con_ala else 0.0
+	_tocado.add_child(copas)
+	var c := Molde.new()
+	Prendas.auriculares(c, &"orejeras", false)
+	c.en(copas)
+	var clave := [detallado, cabeza, traje.get(&"bajo_casco", &""), traje.get(&"cara", &""), traje.get(&"accesorio", &""), traje.get(&"lentes", false)]
+	var m := Molde.new()
+	m.poner(Diadema.cinta(clave, mallas, con_ala), Colores.metal(), a.affine_inverse())
+	m.en(_tocado)
 
 
 func _aros(m: Molde) -> void:
