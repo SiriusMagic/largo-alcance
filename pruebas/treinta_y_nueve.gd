@@ -328,7 +328,7 @@ func sacos_tiro() -> void:
 		await t.esperar(0.3)
 		var b: Transform3D = pieza.global_transform
 		var dentro := b.affine_inverse() * j.global_position
-		t.revisar(j.is_on_floor() and (absf(dentro.y) < 0.1 or dentro.y > pieza.alto() - 0.05), "no quedas metido: a %.2f del suelo" % dentro.y)
+		t.revisar(j.is_on_floor() and (absf(dentro.y) < 0.1 or dentro.y > pieza.alto() - 0.05 or dentro.z > Sacos.HONDO * 4.0), "no quedas metido: a %.2f del suelo" % dentro.y)
 		# Por los escalones, andando
 		await _pone(b * (Sacos.marco_de_escalera(pieza.escalera) * Vector3(0, 0.05, Sacos.huellas(pieza.filas) * Sacos.HONDO + 0.7)), b.origin, Jugador.Postura.DE_PIE, 0.3)
 		var hacia := (b.basis * Sacos.marco_de_escalera(pieza.escalera).basis) * Vector3.FORWARD
