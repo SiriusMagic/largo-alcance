@@ -24,7 +24,7 @@ func toma_luz() -> void:
 	# Un sitio desde donde se vea el puesto
 	var al := Abierto.donde(&"reten")
 	var blanco := Vector3(al.x, juego.mundo.altura(al.x, al.y) + 1.0, al.y)
-	for k in 90:
+	for k in range(14, 104):
 		var q := al + Vector2.from_angle(k * 0.7) * (190.0 + 12.0 * (k % 9))
 		var de := Vector3(q.x, juego.mundo.altura(q.x, q.y) + 1.6, q.y)
 		var eco := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, blanco, 1))
@@ -59,6 +59,10 @@ func toma_luz() -> void:
 		await process_frame
 		if m.falta < 0.0:
 			break
-	for i in 2:
+	for i in 5:
 		await process_frame
 	await guardar("42-misil-5-explota")
+	for i in 20:
+		juego.jugador.mirar_a(meta + Vector3(0, 9, 0))
+		await process_frame
+	await guardar("42-misil-6-humo")

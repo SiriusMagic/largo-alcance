@@ -225,6 +225,14 @@ func _cae() -> void:
 			if not f.despierto and Dormidos.vivo(f) and f.p.distance_to(p) < RADIO:
 				d.despertar(f)
 	juego.estallar(p + Vector3(0, 0.3, 0), RADIO, true)
+	# Más grande que una granada: una bola ancha y una columna que se ve de lejos
+	for i in 8:
+		juego._bola(p + Vector3(randf_range(-4, 4), randf_range(0.5, 4.5), randf_range(-4, 4)), randf_range(4.0, 7.0), Color(1.0, randf_range(0.45, 0.72), 0.18, 0.95), randf_range(0.7, 1.3), 3.0)
+	for i in 14:
+		juego._bola(p + Vector3(randf_range(-3, 3), randf_range(1, 9), randf_range(-3, 3)), randf_range(4.5, 8.0), Color(0.20, 0.18, 0.16, 0.85), randf_range(8.0, 14.0), randf_range(12.0, 46.0))
+	for i in 10:
+		var a := i * TAU / 10.0
+		juego._bola(p + Vector3(cos(a) * 5.0, 0.8, sin(a) * 5.0), randf_range(3.6, 5.4), Color(0.58, 0.49, 0.37, 0.7), randf_range(2.0, 3.5), 1.5)
 	# A ti y a los tuyos también
 	var yo := p.distance_to(juego.jugador.global_position)
 	if yo < RADIO + 6.0 and yo >= 9.0:
