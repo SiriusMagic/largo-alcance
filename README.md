@@ -38,6 +38,18 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.41.0
+
+Motos, 4x4 y drones, de ellos y tuyos.
+
+- **Patrullas sobre ruedas** (`juego/motorizadas.gd`): en el territorio abierto, cinco (11 hombres, que no cuentan para los puestos): tres motos y dos 4x4 que recorren los caminos a unos 45 km/h. En el valle de día, dos de los de siempre van en moto; en la nieve, tres van en 4x4. Se oyen a 230 m. Si te ven frenan, se bajan y pelean; con un tiro, el helicóptero o una alarma van hasta dos patrullas, si su camino pasa cerca. Cuando se calman, vuelven a subir. Dos balas comunes al motor, o una perforante, lo rompen. Si cae el de la moto, la moto va al suelo.
+- **Tú** (`juego/volante.gd`, `juego/camioneta.gd`): ocho vehículos esperan en el territorio, una moto cerca de donde bajas en el valle y en la nieve, y uno de cada en el campo de tiro. También sirven los que les quites. Moto: 86 km/h, menos cuesta arriba, y solo cabes tú; tu escuadra llega unos segundos después. 4x4: 68 km/h y van tres contigo, a la vista. Las fichas están en `Camioneta.FICHAS`. Chocar en moto a más de 32 km/h te tira; chocar fuerte daña el motor; arriba de 22 km/h derribas a un enemigo, y a la gente se le frena encima. No cruzan agua honda. Sin combustible que cuidar. El ruido te delata a unos 200 m, y de noche los faros también.
+- **Su dron** (`juego/vigia.gd`): uno sobre la antena, el fuerte y el depósito, y otro sobre la aldea del valle de día. Vuela a 34 m. El zumbido se oye a 150 m. Distingue a alguien de pie a 95 m, echado a 59 y entre matas a 27; bajo techo, nada. Tarda unos 3 s en avisar por radio a los que están a 180 m, y te sigue. Cae de un tiro. Con tormenta, arena o mucho viento no sale.
+- **Tu dron pequeño** (`juego/dron_chico.gd`): $1.450 y 0,9 kg en equipo táctico; todos reciben uno. Mantén DRON para elegir entre el avión y el pequeño. Palanca para moverlo, SUBIR y BAJAR, y el otro pulgar mira. Dos minutos de batería, hasta 450 m. Usa la misma pantalla: óptico, gris y térmico, zoom y señalar. A menos de 50 m de ellos le tiran y lo puedes perder.
+- **Ninguno lleva armas.**
+- **Partida**: el punto guardado del territorio conserva dónde quedó cada vehículo, su motor, quiénes siguen en cada patrulla y qué drones derribaste. Lo guardado antes abre igual.
+- **Polvo y vaho** (`juego/bruma.gdshader`): las partículas que aún no salían se dibujaban como un círculo negro.
+
 ## Lo que llegó en la 0.38.2
 
 - **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.
