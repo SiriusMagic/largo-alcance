@@ -1466,7 +1466,7 @@ func _otras_alertas() -> Array[String]:
 	var inv := juego.inventario
 	var v := juego.vida
 	var a: Array[String] = []
-	var kilos := inv.kilos()
+	var kilos := Salto.kilos_en_tierra(_c)      # el paracaídas se suelta al tocar suelo
 	if inv.puesto.dato("ranura") == &"principal" and inv.puesto.mira == &"":
 		a.append("Tu rifle no tiene mira: ponla en ARMERÍA")
 	if kilos > inv.limite():
@@ -1553,11 +1553,13 @@ func _salida() -> void:
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
-	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
+	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(Salto.kilos_en_tierra(_c)), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
 			["Hora", "Bajas a las %02d:%02d" % [minuto / 60, minuto % 60]], ["Clima", "%s, %d °C" % [NOMBRE_CIELO[Operaciones.cielo(_c.operacion, _c)], Operaciones.grados(_c.operacion, _c)]], ["Escuadra", "Vas solo" if _c.grupo().is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.grupo().size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if minuto < 330 or minuto >= 1170 else {&"selva": &"monte", &"nieve": &"nieve"}.get(Operaciones.mapa(_c.operacion), &"arido"))], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, 400)
 		y += 50
+	if Salto.hay_donde(_c.operacion):
+		_como_llegas(Rect2(x, y - 6, 548, marco.end.y - 142 - y))
 	x = marco.position.x + 620
 	y = marco.position.y + 122
 	var ancho := marco.end.x - 36 - x
@@ -1629,6 +1631,39 @@ func _salida() -> void:
 	boton(&"cerrar_modal", Rect2(marco.position.x + 36, marco.end.y - 118, 230, 86), "VOLVER", false, 28)
 	boton(&"ir_personaje", Rect2(marco.position.x + 282, marco.end.y - 118, 300, 86), "EQUIPAMIENTO", false, 28)
 	_boton_desplegar(Rect2(marco.end.x - 36 - 420, marco.end.y - 118, 420, 86), &"confirmar", "DESPLEGAR" if nada else "SALIR IGUAL")
+
+
+## Cómo llegas al territorio: tres botones. Lo que no tienes lleva su precio y se compra con el mismo toque.
+func _como_llegas(caja: Rect2) -> void:
+	_texto_en("Cómo llegas", caja.position + Vector2(0, 14), 26, AMBAR)
+	var va := Salto.entrada(_c)
+	var alto := minf((caja.size.y - 36) / 3.0 - 8, 62.0)
+	for i in Salto.ENTRADAS.size():
+		var id: StringName = Salto.ENTRADAS[i][0]
+		var b := Rect2(caja.position + Vector2(0, 36 + i * (alto + 8)), Vector2(caja.size.x, alto))
+		boton(StringName("entrar_" + id), b, "", va == id)
+		_texto_en(Salto.ENTRADAS[i][1], Vector2(b.position.x + 22, b.get_center().y), 26, NARANJA if va == id else LETRA)
+		var dice := "como siempre"
+		if id != &"helicoptero":
+			var pieza := Salto.pide(id)
+			dice = "%s kg en el aire" % decimal(Objeto.CATALOGO[pieza].kilos)
+			if Salto.puesto(_c.inventario) != pieza:
+				dice = "lo tienes" if Salto.tengo(_c, pieza) != null else dolares(_c.precio(pieza))
+		_texto_der(dice, Vector2(b.end.x - 20, b.get_center().y), 23, APAGADO)
+
+
+func _elegir_entrada(cual: StringName) -> void:
+	var antes := _c.presupuesto
+	var no := Salto.elegir(_c, cual)
+	if no != "":
+		avisar(no, LED)
+		return
+	juego.sonar(&"clic", -12.0)
+	vestir()
+	_c.guardar()
+	_plan = {}
+	if _c.presupuesto < antes:
+		avisar("Comprado por %s: lo llevas puesto" % dolares(antes - _c.presupuesto), VERDE)
 
 
 func _equipar_faltas() -> void:
@@ -2237,6 +2272,7 @@ func _tocar(id: StringName) -> void:
 			Ajustes.aplicar_sonido()
 			Ajustes.guardar()
 			avisar("Sonido de inicio apagado" if Ajustes.inicio_mudo else "Sonido de inicio encendido")
+		&"entrar_helicoptero", &"entrar_paracaidas", &"entrar_ardilla": _elegir_entrada(cual)
 		&"ajustes": juego.panel_ajustes.abrir()
 		&"ir_elegir": ir(&"personaje", &"elegir")
 		&"fogata": juego.campamento.posar(true, not juego.campamento.sentado)
@@ -2293,7 +2329,7 @@ func _tocar(id: StringName) -> void:
 			_c.guardar()
 		&"siguiente":
 			# Sin nada que avisar, sale de una vez
-			if _alertas().is_empty():
+			if _alertas().is_empty() and not Salto.hay_donde(_c.operacion):
 				juego.desplegar()
 			else:
 				modal = &"salida"

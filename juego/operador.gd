@@ -390,6 +390,9 @@ static func _en_torno(p: Vector3, b: Basis) -> Transform3D:
 func _seguir() -> void:
 	if soldado == null or _g.size() < 14:
 		return
+	if vuelo != &"":
+		_en_el_aire()
+		return
 	var r := soldado.reposo
 	var de_pie := maxf(0.0, 1.0 - _agachado - _acostado)
 	var tumbado := _acostado
@@ -611,3 +614,135 @@ static func _marco(d: Vector3, n: Vector3) -> Basis:
 static func _lleva(o0: Vector3, d0: Vector3, n0: Vector3, o: Vector3, d: Vector3, n: Vector3) -> Transform3D:
 	var b := _marco(d, n) * _marco(d0, n0).inverse()
 	return Transform3D(b, o - b * o0)
+
+
+# --- En el aire (0.40.0) ----------------------------------------------------------------
+
+## Cómo va el cuerpo: &"puerta", &"caida", &"ardilla" o &"vela". Vacío, en el suelo. Quien lo inclina es `Salto`, con el nodo entero.
+var vuelo := &""
+var freno := 0.0                  ## de 0 a 1, cuánto baja las manos con los mandos de la vela
+var _pose_aire := PackedFloat32Array()
+var _panel_estaba := false
+var _alas: MeshInstance3D         ## las telas del traje ardilla
+var _paquete: Node3D              ## el paracaídas plegado, en la espalda
+var _por_delante: Node3D          ## la mochila, que en el salto va delante
+## muslo hacia adelante, muslo hacia afuera, rodilla, muñeca (x, y, z), codo (x, y, z), cabeza hacia atrás
+const POSES_DE_AIRE := {
+	&"puerta": [0.55, 0.06, -0.85, 0.30, 1.22, -0.34, 0.8, -0.8, 0.2, 0.0],
+	&"caida": [-0.10, 0.34, -0.95, 0.56, 1.70, -0.10, 1.0, 0.1, 0.35, 0.95],
+	&"ardilla": [-0.04, 0.33, -0.06, 0.62, 1.11, 0.02, 0.2, 0.6, 1.0, 0.95],
+	&"vela": [0.34, 0.05, -0.55, 0.27, 1.90, -0.06, 1.0, -0.5, 0.25, 0.10],
+}
+
+
+## Empieza a volar o cambia de postura. `con_mochila`: la que lleva pasa al frente.
+func volar(como: StringName, con_traje := false) -> void:
+	if vuelo == &"" and como != &"":
+		_pose_aire = PackedFloat32Array(POSES_DE_AIRE[como])
+		_panel_estaba = is_instance_valid(_panel) and _panel.visible
+		mostrar_panel(false)          # va en la tapa de la mochila, que ahora está delante
+		_paquete = Node3D.new()
+		var m := Molde.new()
+		var tela := Colores.tela(Color("4b4a38"))
+		m.poner(Molde.bloque(Vector3(0.34, 0.50, 0.17), 6.0), tela, Transform3D(Basis(), Vector3(0, 1.26, 0.235)))
+		m.poner(Molde.bloque(Vector3(0.30, 0.13, 0.05), 5.0), Colores.tela(Color("35352a")), Transform3D(Basis(), Vector3(0, 1.42, 0.325)))
+		for lado: float in LADOS:
+			for par: Array in [[Vector3(0.13, 1.48, 0.15), Vector3(0.14, 1.50, -0.10)], [Vector3(0.14, 1.50, -0.10), Vector3(0.15, 1.12, -0.20)], [Vector3(0.16, 1.02, 0.14), Vector3(0.17, 0.90, -0.12)]]:
+				var correa := Molde.barra((par[0] as Vector3) * Vector3(lado, 1, 1), (par[1] as Vector3) * Vector3(lado, 1, 1), 0.018, 0.018, 6)
+				m.poner(correa[0], Colores.tela(Color("2a2b26")), correa[1])
+		m.en(_paquete)
+		add_child(_paquete)
+		if traje.get(&"mochila", &"mochila_media") != &"":
+			_por_delante = Node3D.new()
+			var b := Molde.new()
+			b.poner(Molde.bloque(Vector3(0.34, 0.42, 0.20), 6.0), Colores.tela(Color("5f5a42")), Transform3D(Basis(), Vector3(0, 0.98, -0.30)))
+			b.poner(Molde.bloque(Vector3(0.28, 0.17, 0.07), 5.0), Colores.tela(Color("514d39")), Transform3D(Basis(), Vector3(0, 0.90, -0.42)))
+			b.en(_por_delante)
+			add_child(_por_delante)
+		if con_traje:
+			_alas = MeshInstance3D.new()
+			_alas.mesh = Vela.alas(Vector3(0.20, 1.47, 0.03), Vector3(0.62, 1.11, 0.02), Vector3(0.30, 0.50, 0.02), Vector3(0, 0.90, 0.02), Vector3(0.345, 0.14, 0.03))
+			_alas.material_override = Vela.tela_material()
+			_alas.visible = false
+			add_child(_alas)
+	elif como == &"" and vuelo != &"":
+		for n: Node3D in [_paquete, _por_delante, _alas]:
+			if n != null:
+				n.queue_free()
+		_paquete = null
+		_por_delante = null
+		_alas = null
+		transform = Transform3D.IDENTITY
+		mostrar_panel(_panel_estaba)
+		if soldado.piezas.has(&"mochila"):
+			(soldado.piezas[&"mochila"] as Node3D).visible = true
+	vuelo = como
+
+
+func _en_el_aire() -> void:
+	var r := soldado.reposo
+	var quiere := PackedFloat32Array(POSES_DE_AIRE[vuelo])
+	if vuelo == &"vela":
+		quiere[4] = lerpf(1.90, 1.16, freno)
+		quiere[5] = lerpf(-0.06, -0.20, freno)
+	if sin_cabeza:
+		# Desde los ojos, las manos van un poco más adelante para que se vean
+		match vuelo:
+			&"caida":
+				quiere[3] = 0.34
+				quiere[4] = 2.02
+				quiere[5] = -0.24
+			&"vela":
+				quiere[3] = 0.25
+				quiere[4] = lerpf(1.76, 1.20, freno)
+				quiere[5] = lerpf(-0.40, -0.34, freno)
+	for i in quiere.size():
+		_pose_aire[i] = lerpf(_pose_aire[i], quiere[i], 0.14)
+	var q := _pose_aire
+	var tiembla := 0.018 if vuelo in [&"caida", &"ardilla"] else 0.004
+	var c := Transform3D.IDENTITY
+	_g[Soldado.CUERPO] = c
+	for i in 2:
+		var lado: float = LADOS[i]
+		var k := 8 + i * 3
+		_g[k] = c * _en_torno(r[k].origin, Basis.from_euler(Vector3(q[0] + tiembla * sin(_reposo * 19.0 + i * 2.0), 0, lado * q[1])))
+		if i < _musleras.size():
+			_musleras[i].transform = _g[k]
+		_g[k + 1] = _g[k] * _en_torno(r[k + 1].origin, Basis(Vector3.RIGHT, q[2]))
+		_g[k + 2] = _g[k + 1] * _en_torno(r[k + 2].origin, Basis(Vector3.RIGHT, -0.85 if vuelo in [&"caida", &"ardilla"] else -0.35))
+		var t := tiembla * sin(_reposo * 23.0 + i * 1.7)
+		_brazo(i, c, r, c * Vector3(lado * q[3], q[4] + t, q[5] + t), Vector3(lado * q[6], q[7], q[8]))
+	_g[Soldado.CABEZA] = c * _en_torno(r[Soldado.CABEZA].origin, Basis(Vector3.RIGHT, q[9]) * Basis.from_scale(traje.get(&"rostro", Vector3.ONE)))
+	_tocado.transform = _g[Soldado.CABEZA] * Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA)
+	_encima.transform = c * Transform3D(Basis(), Vector3(0, CADERA, 0))
+	# Las armas largas van amarradas a los lados del paracaídas, con el cañón hacia abajo
+	var abajo := Basis(Vector3.RIGHT, 0.04) * Basis(Vector3.BACK, PI)
+	_rifle_modelo.visible = not sin_cabeza and not solo_apoyo and traje.get(&"rifle", &"rifle") != &""
+	_rifle_modelo.transform = Transform3D(abajo, Vector3(-0.235, 1.02, 0.20))
+	if _colgada != null:
+		_colgada.visible = not sin_cabeza
+		_colgada.transform = Transform3D(abajo, Vector3(0.235, 1.02, 0.20))
+	for cual: StringName in _de_apoyo:
+		(_de_apoyo[cual] as Node3D).visible = false
+	if soldado.piezas.has(&"pistola_funda"):
+		(soldado.piezas[&"pistola_funda"] as Node3D).visible = true
+	soldado.poner(_g)
+	for p: Array in _pegados:
+		(p[0] as Node3D).transform = _g[p[1]]
+	for cual: StringName in [&"cabeza", &"boonie", &"casco", &"gorra", &"pelo", &"gafas", &"auricular", &"bufanda"]:
+		if soldado.piezas.has(cual):
+			(soldado.piezas[cual] as Node3D).visible = not sin_cabeza
+	for cual: StringName in [&"manos", &"guantes", &"reloj"]:
+		if soldado.piezas.has(cual):
+			(soldado.piezas[cual] as Node3D).visible = true      # desde los ojos, aquí las manos sí se ven
+	if soldado.piezas.has(&"mochila"):
+		(soldado.piezas[&"mochila"] as Node3D).visible = false
+	_tocado.visible = not sin_cabeza
+	_paquete.visible = vuelo != &"vela" or not sin_cabeza
+	if _por_delante != null:
+		_por_delante.visible = not sin_cabeza
+	if _esfera != null:
+		_esfera.visible = true
+	if _alas != null:
+		_alas.visible = vuelo == &"ardilla"
+		_alas.scale = Vector3(lerpf(_alas.scale.x, 1.0, 0.12), 1, 1) if _alas.visible else Vector3(0.45, 1, 1)

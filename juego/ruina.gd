@@ -41,6 +41,8 @@ class Tronera:
 	var sale: Vector2                       ## hacia afuera, en planta (x, z)
 	var repisa := 0.0                       ## alto de la repisa sobre el piso
 	var techada := true
+	var abre := ABRE                        ## ancho útil
+	var fondo := HONDO_REPISA               ## cuánto entra la repisa
 	var alza := Cobijo.ALZA                 ## cuánto quedan los ojos por encima de la repisa: más, si lo de abajo está muy abajo
 
 	## Metros hacia adentro (negativos afuera) y corrido de lado.

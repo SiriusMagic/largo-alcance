@@ -22,6 +22,7 @@ const BORDE := Vector2(0.05, 0.60)
 const OJOS_SOBRE := Vector2(ALZA, 0.42)   ## entre esto y esto quedan al apoyarse
 const AL_FRENTE: Array[float] = [0.80, 0.92, 0.62, 0.46]               ## metros por delante donde se busca el borde
 const EN_EL_SUELO: Array[float] = [0.85, 0.60]
+const DESDE_LOS_SACOS: Array[float] = [0.50, 0.60, 0.70, 0.82, 0.94]   ## acostado sobre una plataforma de sacos
 const PAREJO := 0.82                      ## la normal del suelo: hasta unos 35 grados de cuesta
 const REDONDO := 0.70                     ## y la del borde: el lomo de una roca cae hacia ti
 const DESPEJADO := 1.5                    ## por encima del borde, hacia adelante, tiene que haber aire
@@ -57,12 +58,15 @@ func avanzar(delta: float) -> void:
 	var hondo := 0.0
 	if j.a_bordo == null:
 		var p := j.global_position
+		var hay: Array[Ruina.Tronera] = []
 		for r: Ruina in juego.mundo.ruinas_en(p.x, p.z):
-			for t in r.troneras:
-				var d := t.donde(p)
-				if absf(p.y - t.centro.y) < 1.1 and absf(d.y) < Ruina.ABRE * 0.9 and d.x > -0.2 and d.x < HASTA:
-					tronera = t
-					hondo = d.x
+			hay.append_array(r.troneras)
+		hay.append_array(juego.sacos.troneras)
+		for t in hay:
+			var d := t.donde(p)
+			if absf(p.y - t.centro.y) < 1.1 and absf(d.y) < t.abre * 0.9 and d.x > -0.2 and d.x < HASTA:
+				tronera = t
+				hondo = d.x
 	if tronera != null:
 		# Si la punta del cañón pasa la cara de afuera, se ve: arrimado del todo a la repisa se pierde la sombra
 		var punta := hondo - (LARGO.get(j.arma, 0.0) as float)
@@ -90,7 +94,7 @@ func _apoyar(hondo: float, delta: float) -> void:
 	var antes := apoyado
 	var era := sobre
 	apoyado = false
-	var puede := not juego.en_escena() and j.a_bordo == null and not j.saltando and not juego.hud.carrera and not j.en_el_agua() and j.is_on_floor() \
+	var puede := not juego.en_escena() and j.a_bordo == null and j.volando == null and not j.saltando and not juego.hud.carrera and not j.en_el_agua() and j.is_on_floor() \
 		and not juego.sigilo.activo() and not juego.arrastre.activo() and not juego.por_el_dron() and not j.manos_ocupadas
 	var quieto := Vector2(j.velocity.x, j.velocity.z).length() < (MUEVE.y if antes else MUEVE.x)
 	if puede and tronera != null and (juego.de_mira() or lleva_bipode()):
@@ -122,7 +126,7 @@ func _en_la_tronera(hondo: float, antes: bool, quieto: bool) -> void:
 	var va := Basis(Vector3.UP, j.guinada) * Vector3.FORWARD
 	var de_frente := Vector2(va.x, va.z).dot(tronera.sale) > 0.64
 	var suya := Jugador.Postura.AGACHADO if tronera.repisa > 0.7 else Jugador.Postura.ACOSTADO
-	var cerca := hondo > 0.1 and hondo < Ruina.HONDO_REPISA + ALCANZA
+	var cerca := hondo > 0.1 and hondo < tronera.fondo + ALCANZA
 	if not (de_frente and cerca):
 		return
 	if j.postura == suya:
@@ -132,7 +136,7 @@ func _en_la_tronera(hondo: float, antes: bool, quieto: bool) -> void:
 			apoyado = true
 			sobre = Sobre.TRONERA
 			# Las patas caen en la repisa, por delante de ti y sin pasarse del borde de afuera
-			var adelante := clampf(0.80, hondo - Ruina.HONDO_REPISA, hondo + MURO)
+			var adelante := clampf(0.80, hondo - tronera.fondo, hondo + MURO)
 			punto = Vector3(j.global_position.x + va.x * adelante, tronera.centro.y + tronera.repisa, j.global_position.z + va.z * adelante)
 	elif not antes:
 		_decir(&"postura", "Repisa %s: %s y el bípode se apoya solo" % ["alta" if tronera.repisa > 0.7 else "baja", "agáchate" if tronera.repisa > 0.7 else "acuéstate"], Hud.LETRA)
@@ -146,7 +150,7 @@ func _donde_sea(delta: float, ya: bool, era: Sobre) -> void:
 		ya = false
 		_reloj_apoyo = 0.0
 	if _reloj_apoyo > 0.0:
-		apoyado = ya and (era == Sobre.SUELO) == (j.postura == Jugador.Postura.ACOSTADO)
+		apoyado = ya and ((era == Sobre.SUELO) == (j.postura == Jugador.Postura.ACOSTADO) or (j.postura == Jugador.Postura.ACOSTADO and juego.sacos.encima(j.global_position) != null))
 		sobre = era
 		return
 	_reloj_apoyo = REPASA_CADA if ya else MIRA_CADA
@@ -155,6 +159,9 @@ func _donde_sea(delta: float, ya: bool, era: Sobre) -> void:
 	var ojos := j.global_position + Vector3(0, Jugador.OJOS[j.postura], 0)      # sin contar lo que ya se alzó
 	if not echado and tronera != null:
 		return                       # en una ruina manda su repisa
+	if echado and juego.sacos.encima(j.global_position) != null:
+		_sobre_los_sacos(ojos, va, ya)
+		return
 	for lejos in (EN_EL_SUELO if echado else AL_FRENTE):
 		var de := ojos + va * lejos
 		var toca := _rayo(de + Vector3(0, 0.06, 0), de - Vector3(0, 0.80 if echado else BORDE.y, 0))
@@ -173,6 +180,29 @@ func _donde_sea(delta: float, ya: bool, era: Sobre) -> void:
 			_reloj_apoyo = REPASA_CADA
 		j.alza = 0.0 if echado and baja > OJOS_SOBRE.x else clampf(baja, OJOS_SOBRE.x, OJOS_SOBRE.y) - baja
 		return
+
+
+## Acostado en una plataforma o una cama de sacos: lo más alto que haya justo delante, que es el borde del muro o el último saco.
+func _sobre_los_sacos(ojos: Vector3, va: Vector3, ya: bool) -> void:
+	var j := juego.jugador
+	var mejor := Vector3.INF
+	for lejos in DESDE_LOS_SACOS:
+		var de := ojos + va * lejos
+		var toca := _rayo(de + Vector3(0, 0.06, 0), de - Vector3(0, 0.62, 0))
+		if toca.is_empty() or (toca.normal as Vector3).y < REDONDO or ojos.y - (toca.position as Vector3).y < BORDE.x:
+			continue
+		if mejor == Vector3.INF or (toca.position as Vector3).y > mejor.y + 0.02:
+			mejor = toca.position
+	if mejor == Vector3.INF:
+		return
+	apoyado = true
+	sobre = Sobre.BORDE if mejor.y > j.global_position.y + 0.05 else Sobre.SUELO
+	punto = mejor
+	if not ya:
+		_anclado = j.global_position
+		_reloj_apoyo = REPASA_CADA
+	var baja := ojos.y - mejor.y
+	j.alza = maxf(0.0, OJOS_SOBRE.x - baja)
 
 
 func _rayo(de: Vector3, hasta: Vector3) -> Dictionary:

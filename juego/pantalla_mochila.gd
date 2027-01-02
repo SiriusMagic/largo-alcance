@@ -390,7 +390,7 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 				if inv.mochila.ancho * inv.mochila.alto > 0:
 					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"mochila"] + arriba + 21), _celdas_en_palabras(inv.mochila), 20, APAGADO])
 					_boton_de_lista(&"orden_mochila", Rect2(caja.end.x - 128, _puntos[&"mochila"] + arriba + 2, 128, 34))
-				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"]], inv.mochila)
+				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"], [inv.salto, 1.5, "Paracaídas", &"paracaidas"]], inv.mochila)
 			&"fuerte":
 				var x := caja.position.x + celda * 2 + 20
 				var k := 0
@@ -895,7 +895,7 @@ func _tomar_todo() -> void:
 
 func _limpiar_bultos() -> void:
 	for b: Inventario.Bulto in juego.inventario.bultos.duplicate():
-		if b.dentro.objetos.is_empty() and b.dentro.buscado:
+		if b.dentro.objetos.is_empty() and b.dentro.buscado and b.pieza == null:
 			if b == ventana_bulto:
 				ventana = null
 				ventana_bulto = null
@@ -976,6 +976,16 @@ func hacer(accion: StringName) -> void:
 		&"al_costado":
 			poner_placa(o, inv.costado_izq if inv.costado_izq.objetos.is_empty() else inv.costado_der)
 		&"soltar":
+			if c == inv.espaldar and not juego.en_base and inv.fuera == null:
+				# Tu mochila se deja con todo dentro
+				if juego.suelta.soltar():
+					vestir()
+					elegido = null
+					ventana = inv.fuera.dentro
+					ventana_bulto = inv.fuera
+					buscando = true
+				avisar(juego.hud.aviso, juego.hud.aviso_color)
+				return
 			if c in [inv.torso, inv.espaldar] and not inv.quitar_pieza(c, null, Vector2i.ZERO, true):
 				avisar(_estorban(), LED)
 				return

@@ -38,7 +38,7 @@ func _exit_tree() -> void:
 func por_que_no() -> String:
 	if juego.en_escena() or juego.vida.abatido():
 		return "Ahora no"
-	if juego.jugador.a_bordo != null:
+	if juego.jugador.a_bordo != null or juego.jugador.volando != null:
 		return "Conduciendo no puedes usar la tableta"
 	if juego.arrastre.activo() or juego.sigilo.activo():
 		return "Tienes las manos ocupadas"

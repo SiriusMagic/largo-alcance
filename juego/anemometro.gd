@@ -40,7 +40,7 @@ func por_que_no() -> String:
 		return "No llevas anemómetro: está en la tienda, en equipo táctico"
 	if juego.en_escena() or juego.vida.abatido():
 		return "Ahora no"
-	if juego.jugador.a_bordo != null:
+	if juego.jugador.a_bordo != null or juego.jugador.volando != null:
 		return "Conduciendo no puedes usar el anemómetro"
 	if juego.arrastre.activo() or juego.sigilo.activo():
 		return "Tienes las manos ocupadas"

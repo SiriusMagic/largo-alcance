@@ -29,6 +29,12 @@ func _quieto(delta: float, rumbo: float) -> void:
 
 ## El alto de lo que pisa ahí: el terreno, o el piso del hospital en el que anda.
 func _suelo(x: float, z: float) -> float:
+	var piso := _piso(x, z)
+	# Una sola fila de sacos se pisa; lo más alto se rodea
+	return piso if mundo.sacos == null or mundo.sacos.vacio() else maxf(piso, mundo.sacos.alto_en(x, z, piso))
+
+
+func _piso(x: float, z: float) -> float:
 	if mundo.hospital != null and mundo.hospital.en_zona(Vector3(x, 0, z)):
 		return mundo.hospital.suelo(x, z, position.y)
 	var piso := mundo.piso_de_ruina(x, z, position.y) if mundo.tablas.is_empty() else mundo.piso_de_tablas(x, z, position.y)
@@ -38,6 +44,8 @@ func _suelo(x: float, z: float) -> float:
 
 ## Camina hacia el punto y rodea lo que encuentre. Verdadero al llegar a `cerca` metros.
 func _ir(p: Vector3, rapidez: float, delta: float, cerca := 1.5) -> bool:
+	if mundo.sacos != null and not mundo.sacos.vacio():
+		p = mundo.sacos.afuera(p)
 	if mundo.hospital != null and mundo.hospital.pasos != null and mundo.hospital.en_zona(position):
 		var de_paso := _por_la_malla(p, rapidez, delta, cerca)
 		if de_paso != 2:
@@ -90,6 +98,10 @@ func _por_la_malla(p: Vector3, rapidez: float, delta: float, cerca: float) -> in
 		return 2 if sale else 1             # está en lo más cerca que se puede
 	var va := _camino[0]
 	var falta := Vector2(va.x - position.x, va.z - position.z)
+	if mundo.sacos != null and mundo.sacos.corta(position, position + Vector3(falta.x, 0, falta.y).limit_length(1.2)):
+		_camino.clear()                      # unos sacos en medio: los rodea tanteando y luego pide otro camino
+		_a_donde = Vector3.INF
+		return 2
 	var paso := rapidez * delta
 	if falta.length() <= maxf(paso, 0.12):
 		position.x = va.x
@@ -110,6 +122,8 @@ func _libre(hacia: Vector3, lejos: float) -> bool:
 	var desde := global_position + Vector3(0, 0.95, 0)
 	var hasta := global_position + hacia * lejos
 	hasta.y = maxf(_suelo(hasta.x, hasta.z), global_position.y - lejos) + 1.05
+	if mundo.sacos != null and mundo.sacos.corta(global_position, hasta):
+		return false
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1)).is_empty()
 
 
