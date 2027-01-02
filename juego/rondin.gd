@@ -67,11 +67,7 @@ func quitar() -> void:
 	hace = Hace.FUERA
 	juego.patrullas.guardias.erase(artillero)
 	artillero.queue_free()
-	nave.visible = false
-	nave._cuerpo.collision_layer = 0
-	nave.heli._voz.stop()
-	nave.destruida = true
-	nave.set_process(false)
+	nave.perder()
 
 
 # --- Cada cuadro ----------------------------------------------------------------------------------------
@@ -90,7 +86,7 @@ func avanzar(delta: float) -> void:
 			return
 		Hace.RONDA:
 			var p := Abierto.donde(VUELTA[_i])
-			_ir(Vector3(p.x, 0, p.y), ALTO, 24.0, delta)
+			nave.llevar_a(Vector3(p.x, 0, p.y), ALTO, 24.0, delta)
 			if Vector2(nave.global_position.x - p.x, nave.global_position.z - p.y).length() < 60.0:
 				_i = (_i + 1) % VUELTA.size()
 			_mirar(delta, d)
@@ -99,7 +95,7 @@ func avanzar(delta: float) -> void:
 		Hace.RODEA:
 			_queda -= delta
 			_giro += delta * 0.19
-			_ir(_ultimo + Vector3(cos(_giro), 0, sin(_giro)) * LEJOS, 42.0, 17.0, delta, yo)
+			nave.llevar_a(_ultimo + Vector3(cos(_giro), 0, sin(_giro)) * LEJOS, 42.0, 17.0, delta, yo)
 			_mirar(delta, d)
 			_tirar(delta, d)
 			if te_mira:
@@ -111,7 +107,7 @@ func avanzar(delta: float) -> void:
 				ve = 0.0
 				juego.hud.avisar("El helicóptero de ellos se aleja", Hud.LETRA, 3.0)
 		Hace.TRAE:
-			_ir(_claro, 30.0 if nave.global_position.distance_to(_claro) > 90.0 else 0.0, 30.0 if nave.global_position.distance_to(_claro) > 160.0 else 9.0, delta)
+			nave.llevar_a(_claro, 30.0 if nave.global_position.distance_to(_claro) > 90.0 else 0.0, 30.0 if nave.global_position.distance_to(_claro) > 160.0 else 9.0, delta)
 			if not nave.vuela:
 				hace = Hace.DEJA
 				_queda = 0.8
@@ -131,34 +127,6 @@ func avanzar(delta: float) -> void:
 		juego.hud.avisar("Se oye un helicóptero, y no es de los tuyos", Hud.AMBAR, 5.0)
 	if d < SE_OYE * 1.1:
 		_dicho = _t
-
-
-## Hacia ese punto, a tantos metros del suelo. `mira`: hacia dónde pone la nariz; si no, hacia donde va.
-func _ir(p: Vector3, alto: float, rapido: float, delta: float, mira := Vector3.INF) -> void:
-	nave.rotor = 1.0
-	if not nave.vuela:
-		return
-	var aqui := nave.global_position
-	var falta := Vector3(p.x - aqui.x, 0, p.z - aqui.z)
-	var quiere := falta.normalized() * minf(rapido, falta.length() * 0.55)
-	var plano := Vector3(nave.vel.x, 0, nave.vel.z).move_toward(quiere, 6.0 * delta)
-	var y := nave.piso() + alto
-	if alto > 1.0:
-		for s: float in [1.5, 3.5]:
-			y = maxf(y, nave.piso(aqui + plano * s) + minf(alto, 26.0))
-	var v := clampf((y - aqui.y) * 0.7, -5.0, 9.0)
-	if alto < 1.0:
-		v = -minf(4.0, 1.4 + nave.alto() * 0.25) if falta.length() < 7.0 else maxf(v, -nave.alto() + 16.0) * 0.3
-	var hacia := falta if mira == Vector3.INF else mira - aqui
-	var gira := 0.0
-	if Vector2(hacia.x, hacia.z).length() > 3.0:
-		var rumbo := atan2(-hacia.x, -hacia.z)
-		if mira != Vector3.INF:
-			rumbo += PI * 0.5                  # te pone la puerta derecha
-		gira = clampf(angle_difference(nave._rumbo, rumbo) * 1.4, -0.9, 0.9)
-	nave._rumbo = wrapf(nave._rumbo + gira * delta, -PI, PI)
-	nave.mover_a(Vector3(plano.x, lerpf(nave.vel.y, v, 1.0 - exp(-2.0 * delta)), plano.z), gira, delta)
-	nave.choque = 0.0
 
 
 func _llevar(delta: float, yo: Vector3) -> void:
@@ -236,7 +204,7 @@ func llamar(donde: Vector3) -> bool:
 		return false
 	if juego.patrullas.dormidos != null and juego.patrullas.dormidos.despiertos() > juego.patrullas.dormidos.tope() - 6:
 		return false
-	_claro = _donde_posarse(donde)
+	_claro = Aeronave.claro(juego, donde, nave.global_position, DEJA_A)
 	if _claro == Vector3.INF:
 		return false
 	_trajo = _t
@@ -245,31 +213,6 @@ func llamar(donde: Vector3) -> bool:
 	hace = Hace.TRAE
 	juego.hud.avisar("Piden refuerzos: viene un helicóptero con %d" % TRAE_, Hud.LED, 5.0)
 	return true
-
-
-## Un sitio llano y sin nada, a unos metros de ahí y del lado desde donde viene.
-func _donde_posarse(donde: Vector3) -> Vector3:
-	var espacio := get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	var bola := SphereShape3D.new()
-	bola.radius = 6.5
-	q.shape = bola
-	q.collision_mask = 1
-	var de := nave.global_position - donde
-	var base := atan2(de.z, de.x)
-	for k in 26:
-		var a := base + (0.24 * ceilf(k / 2.0)) * (1.0 if k % 2 == 0 else -1.0)
-		var p := donde + Vector3(cos(a), 0, sin(a)) * (DEJA_A + 12.0 * (k % 3))
-		if absf(p.x) > Abierto.BORDE - 20.0 or absf(p.z) > Abierto.BORDE - 20.0:
-			continue
-		var y := juego.mundo.altura(p.x, p.z)
-		var llano := true
-		for lado: Vector3 in [Vector3(6, 0, 0), Vector3(-6, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6)]:
-			llano = llano and absf(juego.mundo.altura(p.x + lado.x, p.z + lado.z) - y) < 1.5
-		q.transform = Transform3D(Basis(), Vector3(p.x, y + 8.6, p.z))
-		if llano and espacio.intersect_shape(q, 1).is_empty():
-			return Vector3(p.x, y, p.z)
-	return Vector3.INF
 
 
 func _bajar_uno() -> void:
@@ -295,15 +238,8 @@ func _le_dieron() -> void:
 
 
 func _caer(delta: float) -> void:
-	if nave.destruida:
-		return
-	_giro = minf(_giro + delta * 1.3, 3.4)
-	nave._rumbo = wrapf(nave._rumbo + _giro * delta, -PI, PI)
-	nave.vel.y = maxf(nave.vel.y - 6.5 * delta, -26.0)
-	nave.mover_a(Vector3(nave.vel.x * (1.0 - 0.2 * delta), nave.vel.y, nave.vel.z * (1.0 - 0.2 * delta)), _giro, delta)
-	if not nave.vuela and not nave.destruida:
-		nave.reventar()                                 # cayó desde muy bajo: igual se acaba
-	elif is_instance_valid(artillero) and artillero.en_pie:
+	nave.caer_solo(delta)
+	if not nave.destruida and is_instance_valid(artillero) and artillero.en_pie:
 		artillero.viajar(nave.global_transform * Vector3(1.05, 0.92, -0.62), nave.global_rotation.y, true, delta)
 
 

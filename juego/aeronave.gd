@@ -27,6 +27,7 @@ var _rumbo := 0.0
 var _alabea := 0.0
 var _cabecea := 0.0
 var _avisado := false
+var _suelta_giro := 0.0
 
 
 func _otro_modelo() -> void:
@@ -108,6 +109,85 @@ func manejar(palanca: Vector2, delta: float, _freno: float) -> float:
 	return gira
 
 
+## Lo lleva otro hacia ese punto, a tantos metros del suelo; con 0, se posa ahí. `mira`: a quién le pone la puerta derecha; si no, la nariz
+## va por delante.
+func llevar_a(p: Vector3, a_lo_alto: float, rapido: float, delta: float, mira := Vector3.INF) -> void:
+	rotor = 1.0
+	if not vuela:
+		return
+	var aqui := global_position
+	var falta := Vector3(p.x - aqui.x, 0, p.z - aqui.z)
+	var quiere := falta.normalized() * minf(rapido, falta.length() * 0.55)
+	var plano := Vector3(vel.x, 0, vel.z).move_toward(quiere, 6.0 * delta)
+	var y := piso() + a_lo_alto
+	if a_lo_alto > 1.0:
+		for s: float in [1.5, 3.5]:
+			y = maxf(y, piso(aqui + plano * s) + minf(a_lo_alto, 26.0))
+	var v := clampf((y - aqui.y) * 0.7, -5.0, 9.0)
+	if a_lo_alto < 1.0:
+		v = -minf(4.0, 1.4 + alto() * 0.25) if falta.length() < 7.0 else maxf(v, -alto() + 16.0) * 0.3
+	var hacia := falta if mira == Vector3.INF else mira - aqui
+	var gira := 0.0
+	if Vector2(hacia.x, hacia.z).length() > 3.0:
+		var a := atan2(-hacia.x, -hacia.z) + (PI * 0.5 if mira != Vector3.INF else 0.0)
+		gira = clampf(angle_difference(_rumbo, a) * 1.4, -0.9, 0.9)
+	_rumbo = wrapf(_rumbo + gira * delta, -PI, PI)
+	mover_a(Vector3(plano.x, lerpf(vel.y, v, 1.0 - exp(-2.0 * delta)), plano.z), gira, delta)
+	choque = 0.0
+
+
+## Un sitio llano y sin nada encima, a esos metros de un punto y del lado desde donde viene.
+static func claro(juego_: Principal, donde: Vector3, viene: Vector3, lejos: float) -> Vector3:
+	var espacio := juego_.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bola := SphereShape3D.new()
+	bola.radius = 6.5
+	q.shape = bola
+	q.collision_mask = 1
+	var base := atan2(viene.z - donde.z, viene.x - donde.x)
+	var borde: float = juego_.mundo.limite - 24.0
+	for k in 52:
+		var a := base + (0.24 * ceilf((k % 26) / 2.0)) * (1.0 if k % 2 == 0 else -1.0)
+		var p := donde + Vector3(cos(a), 0, sin(a)) * (lejos + 12.0 * (k % 3) + (30.0 if k >= 26 else 0.0))
+		if absf(p.x) > borde or absf(p.z) > borde:
+			continue
+		var y := juego_.mundo.altura(p.x, p.z)
+		if juego_.mundo.nivel_del_agua(p.x, p.z) > y:
+			continue
+		var llano := true
+		for lado: Vector3 in [Vector3(6, 0, 0), Vector3(-6, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6)]:
+			llano = llano and absf(juego_.mundo.altura(p.x + lado.x, p.z + lado.z) - y) < 1.5
+		q.transform = Transform3D(Basis(), Vector3(p.x, y + 8.6, p.z))
+		if llano and espacio.intersect_shape(q, 1).is_empty():
+			return Vector3(p.x, y, p.z)
+	return Vector3.INF
+
+
+## Sin nadie a los mandos: cae dando vueltas.
+func caer_solo(delta: float) -> void:
+	if destruida:
+		return
+	_suelta_giro = minf(_suelta_giro + delta * 1.3, 3.4)
+	_rumbo = wrapf(_rumbo + _suelta_giro * delta, -PI, PI)
+	mover_a(Vector3(vel.x * (1.0 - 0.2 * delta), maxf(vel.y - 6.5 * delta, -26.0), vel.z * (1.0 - 0.2 * delta)), _suelta_giro, delta)
+	if not vuela and not destruida:
+		reventar()                                      # cayó desde muy bajo: igual se acaba
+
+
+## Ya no está, de una partida guardada.
+func perder() -> void:
+	destruida = true
+	motor = 0.0
+	vuela = false
+	visible = false
+	marcha = Marcha.PARADA
+	_cuerpo.collision_layer = 0
+	_humo.emitting = false
+	_mancha.visible = false
+	heli._voz.stop()
+	set_process(false)
+
+
 ## Un paso con esa velocidad: choca, se posa o sigue.
 func mover_a(nueva: Vector3, gira: float, delta: float) -> void:
 	vel = nueva
@@ -180,19 +260,10 @@ func _posarse(p: Vector3) -> void:
 func reventar() -> void:
 	if destruida:
 		return
-	destruida = true
-	motor = 0.0
-	vuela = false
+	perder()
 	rapidez = 0.0
-	visible = false
-	_cuerpo.collision_layer = 0
-	marcha = Marcha.PARADA
-	_humo.emitting = false
-	heli._voz.stop()
-	_mancha.visible = false
 	juego.estallar(global_position + Vector3(0, 1.0, 0), 9.0, true)
 	cayo_en.emit(global_position)
-	set_process(false)
 
 
 func libre() -> bool:

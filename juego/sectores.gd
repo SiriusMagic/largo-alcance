@@ -123,13 +123,22 @@ func avanzar(delta: float, yo: Vector3, mira: Vector3) -> void:
 	_poner()
 
 
+## Volando alto: nada de lo de abajo se ve de cerca, así que solo entra el sector donde vas a tocar suelo.
+func avanzar_en_lo_alto(delta: float, yo: Vector3, mira: Vector3) -> void:
+	_alto = true
+	avanzar(delta, yo, mira)
+	_alto = false
+
+
+var _alto := false
+
 func _decidir(yo: Vector3, mira: Vector3) -> void:
 	_pide.clear()
 	if todo_puesto:
 		for i in Abierto.LADO:
 			for j in Abierto.LADO:
 				_pide[Vector2i(i, j)] = 0.0
-	for c in _alrededor(yo, CERCA):
+	for c in _alrededor(yo, CERCA) if not _alto else ([] as Array[Vector2i]):
 		_pide[c] = _hasta(c, yo) + 60.0
 	if mira != Vector3.INF:
 		for c in _alrededor(mira, 70.0):

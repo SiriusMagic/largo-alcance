@@ -50,6 +50,29 @@ Motos, 4x4 y drones, de ellos y tuyos.
 - **Partida**: el punto guardado del territorio conserva dónde quedó cada vehículo, su motor, quiénes siguen en cada patrulla y qué drones derribaste. Lo guardado antes abre igual.
 - **Polvo y vaho** (`juego/bruma.gdshader`): las partículas que aún no salían se dibujaban como un círculo negro.
 
+## Lo que llegó en la 0.40.0
+
+Paracaídas y traje ardilla (`juego/salto.gd`, `juego/vela.gd`).
+
+- **Cómo llegas a Territorio abierto**: en el resumen de salida se elige HELICÓPTERO, PARACAÍDAS o TRAJE ARDILLA. Lo que no tienes se compra con el mismo toque: $2 400 y 9,5 kg el paracaídas, $4 600 y 11,8 kg el traje, que ya lo trae. También están en la tienda y tienen su ranura en la mochila. En las demás misiones se entra como siempre.
+- **La pasada**: el helicóptero cruza a 800 m de alto hacia tu destino y saltas cuando quieras. La palanca te corre en la caída, a unos 190 km/h; ABRIR cuesta unos 60 m. El altímetro marca en rojo los últimos 250 m.
+- **El traje** planea 2,5 m por cada metro que baja, a unos 140 km/h. Picar acelera, levantar la nariz frena y alarga, y se gira inclinándose. Con más carga planea menos. Un círculo naranja marca dónde vas a caer.
+- **La vela** avanza 11 m/s y baja 4,6. El viento la corre un poco. FRENAR, o la palanca atrás, a unos 6 m del suelo, casi detiene la bajada; el freno dura 3 s, y si lo gastas antes caes más fuerte.
+- **Lo que duele** (`Salto.SUAVE`, `MATA`): hasta 3,7 m/s, nada; de ahí para arriba, una torcedura cada vez peor. Si no abres, la reserva sale sola muy abajo: casi no gira y el golpe lastima. De lleno contra el suelo no se sobrevive.
+- **En tierra** el equipo se suelta: queda la vela tendida, deja de pesar y vuelve contigo a la base. DOBLAR VELA (4 s) la pone otra vez en la espalda, y con ella sale DESPEGAR en las laderas empinadas.
+- **Tu escuadra** baja detrás de ti con sus velas y toca suelo a tu lado, fuera de casas y rocas. Si despegas de una ladera, también llega.
+- **Te ven bajar**: la vela multiplica por 2,3 la distancia a la que te notan de día y por 1,3 de noche. En el aire las armas van amarradas y no se dispara.
+- **Por arriba de 330 m** (`Sectores.avanzar_en_lo_alto`) solo se carga el sector donde vas a caer.
+
+## Lo que llegó en la 0.39.0
+
+- **Tu mochila se deja en el suelo** (`juego/mochila_suelta.gd`): mantén MOCHILA y corre el dedo a AL SUELO, aunque esté llena y sin detener el juego. Queda la misma mochila que llevabas, a tu lado, con todo dentro. Quita su peso y su bulto (agachado o acostado sin ella te ven un 10 % menos lejos), pero no te baja el límite. Lo que tiene no se usa de lejos: ahí mismo se abre o se cuelga, en 1,6 s. Sale en el minimapa y en la pantalla con sus metros, y avisa a los 60 y a los 250 m y cuando baja el helicóptero.
+- **No se pierde**: a menos de 12 m te la cuelgas al subir. Más lejos, el primer SUBIR avisa y el segundo te lleva; la trae la escuadra o la tripulación. El vivac y las misiones a la mitad la guardan donde quedó.
+- **Sacos terreros** (`juego/sacos.gd`): vacíos pesan 0,07 kg y cuestan $3, en atados de 20. Las partidas de antes y las nuevas estrenan 80. En la misma rueda se elige qué armar y se ve la figura: verde cabe, amarillo faltan sacos o queda mal de altura, rojo no se puede, con el motivo. Con − y + se cambian las filas.
+- **Plataforma de tiro**: se pega al muro o a la ventana de delante y sube sola hasta que, acostado, los ojos quedan de 12 a 40 cm por encima del borde. De 1 a 7 filas de 23 cm (1,61 m), con escalones atrás o a un lado. Encima no se resbala, el bípode se apoya en el muro y el aviso de cañón tapado funciona igual. También hay cama de una fila, donde se tiende el saco de dormir, parapeto a la altura de tu postura, parapeto con tronera y sacos sueltos.
+- **Cuesta**: 0,6 s por saco a solas, menos con compañeros a 9 m (25 % más rápido cada uno), cansa las piernas y se oye a unos 24 m. Moverse, apuntar o disparar lo deja a medias y se puede seguir. Quitar un saco lo devuelve vacío.
+- Paran balas y miradas. Los enemigos y tus compañeros los rodean; una fila sola la pisan. Hasta 120 sacos puestos en el mapa, dibujados con copias.
+
 ## Lo que llegó en la 0.38.2
 
 - **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.
@@ -284,6 +307,8 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/corporal.gd`, `juego/corporal.gdshader` | La cámara corporal: el margen del arma, la respiración, el ladeo y la curva |
+| `juego/mochila_suelta.gd` | Tu mochila en el suelo: dejarla, ponérsela, los avisos y qué pasa si te vas sin ella |
+| `juego/sacos.gd` | Los sacos terreros: las formas, dónde caben, ponerlos y quitarlos, subirse, y por dónde los rodean |
 | `juego/anemometro.gd` | El anemómetro de mano: modelo, hélice, pantalla y lo que mide |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |

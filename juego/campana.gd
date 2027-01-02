@@ -63,6 +63,7 @@ const NUEVO_13: Array = [[&"clip_termico", 1], [&"clip_verde", 1], [&"clip_blanc
 
 const NUEVO_17: Array = [[&"bengala", 3]]
 const NUEVO_41: Array = [[&"dron_chico", 1]]
+const NUEVO_39: Array = [[&"saco_terrero", 40], [&"saco_terrero", 40]]
 
 func _init() -> void:
 	deposito.amontona = true
@@ -71,7 +72,7 @@ func _init() -> void:
 	supresor = 8.0
 	for d: Array in [[&"cargador", 1], [&"cargador", 1], [&"caja_balas", 40], [&"caja_trazadora", 20], [&"caja_perforante", 20], [&"placa_ceramica", 1], [&"placa_ligera", 1],
 			[&"kit_limpieza", 2], [&"agua", 2], [&"racion", 2], [&"barrita", 4], [&"venda", 3], [&"torniquete", 1], [&"botiquin", 1], [&"pila", 3], [&"gorra", 1], [&"boonie", 1], [&"abrigo", 1], [&"manta", 1],
-			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13 + NUEVO_17 + NUEVO_41:
+			[&"carabina", 1], [&"cargador_carabina", 1], [&"cargador_carabina", 1], [&"caja_carabina", 40], [&"caja_pistola", 24], [&"colchoneta", 1], [&"desinfectante", 1], [&"botella", 2], [&"botella", 2], [&"botella_vacia", 2], [&"purificador", 1], [&"snack", 4], [&"lata", 2], [&"granada", 2]] + NUEVO_13 + NUEVO_17 + NUEVO_39 + NUEVO_41:
 		deposito.guardar(Objeto.nuevo(d[0], d[1]))
 	deposito.ordenar()
 
@@ -498,13 +499,15 @@ var elegidos := {}                ## rueda -> lo que hace su toque corto
 var dificultad := 1               ## 0 fácil, 1 media, 2 difícil, 3 Ranger: ver Dificultad
 var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
 var insignias: Array = []         ## las que ganaste: solo se lucen, no dan nada
+var entrada := &"helicoptero"     ## cómo llegas a Territorio abierto: helicoptero, paracaidas o ardilla
 var vio_dron := false              ## ya miró una vez por su cámara: no hace falta avisarle
 var temor := false                ## dejaste ir al último: en la próxima misión patrullan nerviosos
 var estreno := 41                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron", "territorio"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron", "territorio", "entrada"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
-func a_texto() -> String:
+## `con_la_del_suelo`: la mochila que dejaste en la misión va con la partida, para que nunca falte.
+func a_texto(con_la_del_suelo := true) -> String:
 	var d := {"version": 1, "ropa": vestuario.puesto, "mias": vestuario.mias, "rapido": inventario.rapido, "deposito": deposito.objetos.map(_a_datos)}
 	for n in SUELTOS:
 		d[n] = get(n)
@@ -512,6 +515,8 @@ func a_texto() -> String:
 	for n in CUERPO:
 		d.cuerpo[n] = vida.get(n)
 	d["equipo"] = inventario.sitios().map(func(c: Contenedor) -> Array: return c.objetos.map(_a_datos))
+	if con_la_del_suelo and inventario.fuera != null:
+		d["fuera"] = inventario.mochila_a_datos()
 	return var_to_str(d)
 
 
@@ -544,6 +549,8 @@ static func de_texto(texto: String) -> Campana:
 	if not d.has("mias"):                    # antes el acabado era uno solo, el del rifle puesto
 		c.inventario.puesto.acabado = c.vestuario.puesto[&"arma"]
 	c.movidas = c.inventario.reacomodar(c.deposito)      # lo que ya no quepa va al depósito, nunca se pierde
+	if c.inventario.mochila_de_datos(d.get("fuera", {})) != null:
+		c.inventario.recuperar_mochila(c.deposito)
 	# Lo que ya estaba roto en una partida vieja desaparece, sin perder lo que llevaba dentro
 	for o: Objeto in c.deposito.objetos.duplicate():
 		if o.dato("aguanta") != null and o.estado <= 0.0:
@@ -561,6 +568,9 @@ static func de_texto(texto: String) -> Campana:
 		for par: Array in [[&"bufanda", &"sin_bufanda", &"bufanda_verde"], [&"accesorio", &"sin_accesorio", &"gafas_claras"]]:
 			if c.vestuario.puesto[par[0]] == par[1]:
 				c.vestuario.puesto[par[0]] = par[2]
+	if int(d.get("estreno", 0)) < 39:         # la 0.39.0: dos atados de sacos terreros para estrenarlos
+		for n: Array in NUEVO_39:
+			c.deposito.guardar(Objeto.nuevo(n[0], n[1]))
 	if (d.get("estreno", 0) as int) < 41:      # la 0.41.0: el dron pequeño, a la mochila si cabe
 		for n: Array in NUEVO_41:
 			var o := Objeto.nuevo(n[0], n[1])

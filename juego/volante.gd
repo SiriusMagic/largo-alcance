@@ -19,9 +19,14 @@ const HELICOPTEROS: Array = [[Vector2(-456, 1046), 0.3], [Vector2(905, 835), 1.9
 
 var juego: Principal
 var carros: Array[Camioneta] = []
+var flota: Array[Camioneta] = []       ## los que puso `dejar`, también los que ya se perdieron: así se guardan en orden
+var posan: Aeronave                    ## del que saltaste: lo aterriza uno de los tuyos, o cae solo
 var al_lado: Camioneta             ## la que tienes al alcance, si se puede arreglar o manejar
 var lleva: Camioneta               ## la que estás manejando
 var reparando: Camioneta
+var _sin_ellos := false                ## saltaste y ellos siguen en el helicóptero
+var _baja_en := Vector3.INF
+var _quedo := Vector3.ZERO
 var llegan := 0.0                  ## segundos hasta que tu escuadra te alcance, después de ir en moto
 var atropellados := 0
 var _reloj := 0.0
@@ -155,9 +160,52 @@ func _que_baje_la_escuadra() -> void:
 		x._sombra.visible = true
 
 
+# --- Saltar del helicóptero -----------------------------------------------------------------------------
+
+const DESDE := 110.0                    ## metros de alto para que dé tiempo a abrir
+
+## Con el paracaídas o el traje puesto y altura de sobra.
+func puede_saltar() -> bool:
+	return lleva is Aeronave and lleva.en_el_aire() and (lleva as Aeronave).alto() >= DESDE and Salto.puesto(juego.inventario) != &"" and not juego.inventario.salto_abierto
+
+
+func saltar() -> void:
+	if not puede_saltar():
+		return
+	var h := lleva as Aeronave
+	var iba := h.vel
+	lleva = null
+	h.tomar(false)
+	h.vuela = true
+	h.vel = iba
+	h.sube = 0.0
+	posan = h
+	_sin_ellos = is_instance_valid(juego.escuadra) and juego.escuadra.gente.any(func(x: Companero) -> bool: return x.en_forma())
+	_baja_en = Aeronave.claro(juego, h.global_position, h.global_position + iba, 40.0) if _sin_ellos and h.motor > 0.0 else Vector3.INF
+	juego.jugador.bajar_en(h.to_global(Vector3(-3.4, 0.6, -0.4)))
+	juego.salto.desde_tu_helicoptero(h._rumbo, iba)
+	juego.hud.avisar("Uno de los tuyos lo aterriza" if _baja_en != Vector3.INF else "Nadie lo lleva: se va a caer", Hud.LETRA if _baja_en != Vector3.INF else Hud.AMBAR, 4.0)
+
+
+func _llevar_el_otro(delta: float) -> void:
+	if _baja_en != Vector3.INF and posan.motor > 0.0:
+		var d := Vector2(posan.global_position.x - _baja_en.x, posan.global_position.z - _baja_en.z).length()
+		posan.llevar_a(_baja_en, 30.0 if d > 30.0 else 0.0, 22.0, delta)
+	else:
+		posan.caer_solo(delta)
+	if posan.vuela and not posan.destruida:
+		return
+	_quedo = posan.global_position
+	if posan.destruida:
+		carros.erase(posan)
+		if _sin_ellos:                          # salieron antes de que cayera
+			juego.hud.avisar("El helicóptero se perdió; los tuyos saltaron a tiempo", Hud.AMBAR, 4.0)
+	posan = null
+
+
 ## Mientras vienes de la moto, todavía no están.
 func sin_escuadra() -> bool:
-	return lleva != null or llegan > 0.0
+	return lleva != null or llegan > 0.0 or _sin_ellos
 
 
 # --- Cada cuadro ----------------------------------------------------------------------------------------
@@ -165,7 +213,12 @@ func sin_escuadra() -> bool:
 func avanzar(palanca: Vector2, delta: float) -> void:
 	var yo := juego.jugador.global_position
 	_mudo = maxf(0.0, _mudo - delta)
-	if llegan > 0.0 and lleva == null:
+	if posan != null:
+		_llevar_el_otro(delta)
+	elif _sin_ellos and juego.jugador.volando == null and lleva == null:
+		_sin_ellos = false                      # los dos en tierra: vienen hacia ti
+		llegan = clampf(yo.distance_to(_quedo) / 30.0, LOS_SIGUE.x, LOS_SIGUE.y)
+	if llegan > 0.0 and lleva == null and juego.jugador.volando == null:
 		llegan -= delta
 		if llegan <= 0.0 and is_instance_valid(juego.escuadra):
 			_que_baje_la_escuadra()
@@ -347,6 +400,7 @@ func dejar(clase: StringName, p: Vector2, rumbo: float, tono: int) -> Camioneta:
 	c.rotation.y = rumbo
 	juego.add_child(c)
 	carros.append(c)
+	flota.append(c)
 	return c
 
 
@@ -402,15 +456,19 @@ func repartir() -> void:
 # --- Guardar y seguir -----------------------------------------------------------------------------------
 
 func a_datos() -> Array:
-	return carros.map(func(c: Camioneta) -> Dictionary:
-		return {"clase": c.clase, "donde": [c.global_position.x, c.global_position.z, c.rotation.y], "motor": c.motor, "tirada": c.tirada, "conocido": c.conocido, "tumbada": c.tumbada})
+	return flota.map(func(c: Camioneta) -> Dictionary:
+		return {"perdido": c is Aeronave and (c as Aeronave).destruida, "clase": c.clase, "donde": [c.global_position.x, c.global_position.z, c.rotation.y], "motor": c.motor, "tirada": c.tirada, "conocido": c.conocido, "tumbada": c.tumbada})
 
 
 func de_datos(lista: Array) -> void:
-	for k in mini(lista.size(), carros.size()):
+	for k in mini(lista.size(), flota.size()):
 		var d: Dictionary = lista[k]
-		var c := carros[k]
+		var c := flota[k]
 		if d.clase != c.clase:
+			continue
+		if d.get("perdido", false):
+			carros.erase(c)
+			(c as Aeronave).perder()
 			continue
 		c.conocido = d.conocido
 		if c.tirada and not d.tirada:

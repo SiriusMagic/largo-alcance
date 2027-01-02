@@ -224,3 +224,62 @@ func helicoptero_enemigo() -> void:
 	await _abrir()
 	r = juego.patrullas.rondin
 	t.revisar(r.nave.recibir_bala(r.nave.to_global(Vector3(0.4, 2.2, -3.9)), 0.5), "una bala al piloto también lo baja")
+
+
+## Saltas con el paracaídas; uno de los tuyos lo aterriza y luego te alcanzan. Solo, se cae. Lo perdido sigue perdido al volver a la partida.
+func helicoptero_salta() -> void:
+	await _abrir()
+	var v := juego.volante
+	juego.jugador.se_nota = 0.0
+	juego.patrullas.rondin.quitar()
+	var h := _heli()
+	await _subir_a(h)
+	_dedo(&"heli_sube", true)
+	for i in 2400:
+		await t.cuadros(1)
+		if h.alto() > 150.0:
+			break
+	t.revisar(h.alto() > 149.0 and not juego.hud._botones.has(&"heli_salta"), "a %d m, sin paracaídas no sale SALTAR" % roundi(h.alto()))
+	juego.inventario.salto.poner(Objeto.nuevo(&"paracaidas"), Vector2i.ZERO)
+	await t.cuadros(4)
+	t.revisar(juego.hud._botones.has(&"heli_salta"), "con paracaídas, sí")
+	_dedo(&"heli_sube", false)
+	juego._al_tocar(&"heli_salta")
+	t.revisar(juego.salto.volando() and v.lleva == null and juego.jugador.a_bordo == null and h.vuela and v.sin_escuadra(), "saltas y el helicóptero sigue con ellos")
+	await t.esperar(1.0)
+	juego._al_tocar(&"abrir_vela")
+	var tarda := 0.0
+	while (juego.salto.volando() or v.sin_escuadra()) and tarda < 90.0:
+		await t.cuadros(1)
+		_sin_morir()
+		tarda += 1.0 / 60.0
+	t.revisar(not juego.salto.volando() and not h.destruida and not h.vuela and h.libre(), "tú tocas suelo y ellos lo dejan en tierra, entero, a %d m" % roundi(h.global_position.distance_to(juego.jugador.global_position)))
+	t.revisar(not v.sin_escuadra() and juego.escuadra.gente.all(func(x: Companero) -> bool: return x.visible and x.global_position.distance_to(juego.jugador.global_position) < 40.0), "y te alcanzan, a los %.0f s de saltar" % tarda)
+	# Solo: nadie lo lleva
+	for x in juego.escuadra.gente:
+		x.queue_free()
+	juego.escuadra.gente.clear()
+	juego.inventario.salto_abierto = false
+	await t.esperar(6.0)
+	await _subir_a(h)
+	_dedo(&"heli_sube", true)
+	for i in 2400:
+		await t.cuadros(1)
+		if h.alto() > 130.0:
+			break
+	_dedo(&"heli_sube", false)
+	juego._al_tocar(&"heli_salta")
+	await t.esperar(1.0)
+	juego._al_tocar(&"abrir_vela")
+	tarda = 0.0
+	while v.posan != null and tarda < 40.0:
+		await t.cuadros(1)
+		_sin_morir()
+		tarda += 1.0 / 60.0
+	t.revisar(h.destruida and not v.carros.has(h), "si vas solo, se cae y se pierde")
+	var d := (juego.encargo as Territorio).a_datos()
+	await _abrir()
+	(juego.encargo as Territorio).de_datos(str_to_var(var_to_str(d)))
+	await t.cuadros(5)
+	var quedan := juego.volante.carros.filter(func(c: Camioneta) -> bool: return c is Aeronave)
+	t.revisar(quedan.size() == 1 and juego.volante.flota.size() == juego.volante.carros.size() + 1, "al seguir la partida, ese ya no está y el otro sí")

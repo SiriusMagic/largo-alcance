@@ -65,7 +65,7 @@ static func mas_cercano(p: Vector3) -> Array:
 ## En cuál estás parado. Vacío si en ninguno.
 func aqui() -> StringName:
 	var m := mas_cercano(juego.jugador.global_position)
-	return m[0] if m[1] < CERCA and juego.jugador.a_bordo == null else &""
+	return m[0] if m[1] < CERCA and juego.jugador.a_bordo == null and juego.jugador.volando == null else &""
 
 
 func pasando() -> bool:
@@ -151,9 +151,11 @@ func viajar(a: StringName) -> bool:
 	var de: Vector2 = datos(aqui())[2]
 	var metros := de.distance_to(datos(a)[2])
 	return _empezar("Caminas hasta %s" % _minuscula(datos(a)[1]), func() -> void:
+		if juego.suelta.hay() and juego.suelta.lejos() < MochilaSuelta.PARA_VIAJAR:
+			juego.suelta.ya()                 # no te vas andando sin ella
 		pasa(roundi(metros / PASO / 60.0))
 		poner_en(a)
-		_contar("%s, a las %s" % [datos(a)[1], juego.campana.texto_hora()]))
+		_contar("%s, a las %s%s" % [datos(a)[1], juego.campana.texto_hora(), ". Tu mochila quedó %s" % juego.suelta.donde() if juego.suelta.hay() else ""]))
 
 
 static func _minuscula(t: String) -> String:

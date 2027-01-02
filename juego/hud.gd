@@ -543,6 +543,8 @@ func _ubicar_valle(todo := false) -> void:
 	if en_helicoptero:
 		_poner(&"heli_sube", Rect2(w - _margen.x - 250, h * 0.33, 180, 112))
 		_poner(&"heli_baja", Rect2(w - _margen.x - 250, h * 0.33 + 128, 180, 112))
+		if juego.volante.puede_saltar():
+			_poner(&"heli_salta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.cama_cerca():
@@ -560,12 +562,21 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"llenar", Rect2(w * 0.64 - 90, h * 0.775 - 34, 180, 68))
 	if juego != null and (juego.cerrojo_sucio() or juego.limpiando_cerrojo >= 0.0):
 		_poner(&"limpiar_cerrojo", Rect2(w * 0.36 - 125, h * 0.775 - 34, 250, 68))
+	if jugador.volando != null:
+		_poner(&"lanzarse" if juego.salto.fase == Salto.Fase.PUERTA else &"abrir_vela", Mando.caja(&"fuego", size, _margen))
+	elif juego != null and juego.salto != null:
+		if juego.salto.cerca_de_la_vela():
+			_poner(&"recoger_vela", Rect2(w * 0.5 + 144, h * 0.775 - 104, 210, 64))
+		if juego.salto.puede_despegar:
+			_poner(&"despegar", Rect2(w * 0.5 - 130 - 224, h * 0.775 - 104, 210, 64))
 	if puede_marchar or marcha:
 		_poner(&"marcha", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if salida == &"abordar":
 		_botones[salida] = Rect2(w * 0.5 - 170, h * 0.775 - 112, 340, 72)
 	elif salida == &"bote":
 		_botones[salida] = Rect2(w * 0.5 - 170, h * 0.775 - 160, 340, 72)
+	if juego != null:
+		_ubicar_sacos(w, h)
 	if juego != null and juego.nado.se_puede_sumergir():
 		# En el agua ese sitio es para bajar o salir a respirar
 		for id: StringName in [&"registrar", &"arrastrar", &"puerta", &"vehiculo", &"llenar"]:
@@ -586,8 +597,97 @@ func _ubicar_valle(todo := false) -> void:
 			_poner(StringName("elegir_" + lista[i]), Rect2(de.position.x - 8 if Mando.es_nueva() else de.end.x - 232, de.position.y - 6 - (i + 1) * 70, 194 if Mando.es_nueva() else 232, 64))
 
 
+## Tu mochila al lado y los sacos terreros: lo que se puede hacer con ellos, en el primer sitio libre de abajo.
+func _ubicar_sacos(w: float, h: float) -> void:
+	var s := juego.sacos
+	if s.en_mano != &"":
+		for id in ABAJO:
+			_botones.erase(id)
+		var y := h * 0.775 - 32
+		var x := maxf(w * 0.5 - (165 if s.en_mano == &"saco" else 306), _lugar(&"carrera").end.x + 10)
+		for d: Array in [[&"sacos_dejar", 120], [&"sacos_menos", 64], [&"sacos_mas", 64], [&"sacos_uno", 114], [&"sacos_poner", 210]]:
+			if s.en_mano == &"saco" and d[0] in [&"sacos_menos", &"sacos_mas", &"sacos_uno"]:
+				continue
+			_poner(d[0], Rect2(x, y, d[1], 64))
+			x += d[1] + 10
+		return
+	if not s.obra.is_empty():
+		for id in ABAJO:
+			_botones.erase(id)
+		_poner(&"sacos_parar", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
+		return
+	if juego.suelta.al_lado() and inventario.espaldar.objetos.is_empty() and not con_mira():
+		_poner_libre(&"ponersela", w * 0.5 + 144, 230)
+	var p := s.cerca
+	if p == null or con_mira() or ordenes:
+		return
+	if s.encima(jugador.global_position) == p:
+		_poner_libre(&"sacos_bajar", w * 0.5 - 130, 260)
+	elif not p.completa():
+		_poner_libre(&"sacos_seguir", w * 0.5 - 130, 260)
+	elif p.se_acuesta():
+		_poner_libre(&"sacos_subir", w * 0.5 - 130, 260)
+	if s.encima(jugador.global_position) != p or p.filas == 1:
+		_poner_libre(&"sacos_quitar", w * 0.5 - 130 - 204, 190)
+
+
+const ABAJO: Array[StringName] = [&"despegar", &"recoger_vela", &"soltar_cuerpo", &"arrastrar", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama", &"sacar_agua", &"guardar_recolector", &"vivac", &"ver_foto", &"filo", &"llenar", &"limpiar_cerrojo", &"marcha", &"ponersela"]
+
+
+func _poner_libre(id: StringName, x: float, ancho: float) -> void:
+	for sube: float in [32.0, 104.0, 176.0, 248.0]:
+		var caja := Rect2(x, size.y * 0.775 - sube, ancho, 64)
+		if not _botones.values().any(func(otra: Rect2) -> bool: return otra.intersects(caja)):
+			_poner(id, caja)
+			return
+
+
+## Lo que se está armando: los botones, cuántos sacos pide y por qué no se puede.
+func _dibujar_sacos() -> void:
+	var s := juego.sacos
+	var c := Vector2(size.x * 0.5, size.y * 0.775 - 62)
+	if s.en_mano != &"" and not s.plan.is_empty():
+		var n: int = s.plan.lugares.size()
+		var bien: bool = s.plan.bien
+		_cartel("%s · pide %d, llevas %d" % [Sacos.TIPOS[s.en_mano].nombre if s.en_mano == &"saco" else "%s · %d %s" % [Sacos.TIPOS[s.en_mano].nombre, Sacos.filas_en_total(s.en_mano, s.plan.filas), "fila" if s.plan.filas == 1 and s.en_mano != &"tronera" else "filas"], n, s.llevas()], c, 25, LETRA)
+		var dice: String = s.plan.por if not bien else s.plan.nota
+		if dice != "":
+			_cartel(dice, c - Vector2(0, 42), 23, LED if not bien else AMBAR)
+		elif s.plan.abajo:
+			_cartel("Queda a tus pies: mira abajo para verla", c - Vector2(0, 42), 22, HUESO)
+		for d: Array in [[&"sacos_dejar", "DEJAR", 25], [&"sacos_menos", "−", 40], [&"sacos_mas", "+", 40], [&"sacos_uno", "DE A 1", 24]]:
+			if _botones.has(d[0]):
+				_panel(_botones[d[0]])
+				_texto(d[1], _centro(d[0]), d[2], LETRA)
+		if _botones.has(&"sacos_poner"):
+			_panel(_botones[&"sacos_poner"], bien)
+			Iconos.sacos(self, _centro(&"sacos_poner") - Vector2(70, 0), 21, LETRA if bien else APAGADO)
+			_texto("PONER", _centro(&"sacos_poner") + Vector2(22, 0), 29, LETRA if bien else APAGADO)
+	elif _botones.has(&"sacos_parar"):
+		_panel(_botones[&"sacos_parar"], true)
+		_texto("PARAR", _centro(&"sacos_parar"), 29, LETRA)
+		var p: Sacos.Pieza = s.obra.get("pieza")
+		if p != null:
+			var barra := Rect2(c.x - 130, c.y + 12, 260, 8)
+			draw_rect(barra, Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(barra.position, Vector2(260.0 * p.puestos / p.lugares.size(), 8)), AMBAR)
+			var ayudan := s.ayudan()
+			_cartel("%d de %d sacos%s" % [p.puestos, p.lugares.size(), "  ·  ayudan %d" % ayudan if ayudan > 0 else ""], c - Vector2(0, 14), 25, LETRA)
+	if s.cerca != null:
+		for d: Array in [[&"sacos_subir", "ACOSTARTE ENCIMA", true], [&"sacos_bajar", "BAJAR", true], [&"sacos_seguir", "SEGUIR: FALTAN %d" % (s.cerca.lugares.size() - s.cerca.puestos), true], [&"sacos_quitar", "QUITAR SACO", false]]:
+			if _botones.has(d[0]):
+				_panel(_botones[d[0]], d[2])
+				_texto_max(d[1], _centro(d[0]), 25, LETRA, (_botones[d[0]] as Rect2).size.x - 18)
+	if _botones.has(&"ponersela"):
+		_panel(_botones[&"ponersela"], true)
+		Iconos.mochila(self, _centro(&"ponersela") - Vector2(86, 0), 17, LETRA)
+		_texto("PONÉRTELA", _centro(&"ponersela") + Vector2(20, 0), 25, LETRA)
+
+
 ## Lo que queda a la vista mientras manejas
-const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo", &"heli_sube", &"heli_baja"]
+const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo", &"heli_sube", &"heli_baja", &"heli_salta"]
+## Y lo que queda mientras vuelas
+const EN_EL_AIRE: Array[StringName] = [&"lanzarse", &"abrir_vela", &"menu", &"menu_2", &"minimapa", &"mirar", &"persona"]
 var en_helicoptero := false
 var altura_de_vuelo := 0.0
 var vehiculo := ""                 ## lo que se puede hacer con la camioneta de al lado: REPARAR, CONDUCIR o BAJAR
@@ -600,7 +700,7 @@ var _tapado := Rect2()             ## el panel abierto: lo que queda debajo no s
 
 
 func _poner(id: StringName, caja: Rect2) -> void:
-	if conduce >= 0.0 and not id in AL_VOLANTE:
+	if conduce >= 0.0 and not id in AL_VOLANTE or jugador.volando != null and not id in EN_EL_AIRE:
 		return
 	if not _tapado.has_area() or not _tapado.grow(4).intersects(caja):
 		_botones[id] = caja
@@ -794,7 +894,7 @@ func _elegir_op() -> void:
 			if o.viva:
 				boton.emit(StringName("rueda_%s:%s" % [cual, id]))
 			else:
-				avisar("%s: no llevas" % (o.texto as String).capitalize(), AMBAR, 1.8)
+				avisar(o.get("por", "%s: no llevas" % (o.texto as String).capitalize()), AMBAR, 2.2)
 
 func _bajar_dedo(dedo: int, donde: Vector2) -> void:
 	if hoja == &"editor":
@@ -1096,15 +1196,16 @@ func _dibujar_valle() -> void:
 		if b.mueble != &"":
 			continue
 		var metros := b.lugar.distance_to(jugador.global_position)
-		if metros > 70.0 or metros < 2.6 or camara.is_position_behind(b.lugar) or _en_el_vidrio(camara, b.lugar + Vector3(0, 0.75, 0)):
+		var mia := b == inventario.fuera     # la tuya se ve desde donde sea
+		if (metros > 70.0 and not mia) or metros < 2.6 or camara.is_position_behind(b.lugar) or _en_el_vidrio(camara, b.lugar + Vector3(0, 0.75, 0)):
 			continue
 		var p := juego.corporal.curvar(camara.unproject_position(b.lugar + Vector3(0, 0.75, 0)))
 		if not Rect2(Vector2.ZERO, size).grow(40).has_point(p) or _tapa_un_boton(p + Vector2(0, 40)):
 			continue
 		draw_circle(p, 23, Color(0.09, 0.11, 0.13, 0.78))
-		draw_arc(p, 23, 0, TAU, 32, Color(HUESO, 0.6), 2, true)
-		Iconos.mochila(self, p, 13, HUESO)
-		_texto("%d m" % ceili(metros), p + Vector2(0, 38), 21, LETRA, true)
+		draw_arc(p, 23, 0, TAU, 32, Color(DORADO if mia else HUESO, 0.9 if mia else 0.6), 2, true)
+		Iconos.mochila(self, p, 13, DORADO if mia else HUESO)
+		_texto("%s m" % miles(ceili(metros)), p + Vector2(0, 38), 21, LETRA, true)
 	_avisos_guardias()
 	_dibujar_golpe()
 	if ceguera > 0.0:
@@ -1112,12 +1213,15 @@ func _dibujar_valle() -> void:
 	# Con el arma en la cara se apunta por sus miras
 	if conduce >= 0.0 or con_mira():
 		pass
+	elif jugador.volando != null:
+		juego.salto.dibujar(self)
 	elif not (jugador.en_primera() and jugador.apuntando):
 		if not jugador.con_corporal():
 			_cruz_pequena(size * 0.5, abertura)
 	# El punto rojo y la holográfica se dibujan en su propio vidrio: ver Miras
 	_marca_de_impacto()
-	_arcos()
+	if jugador.volando == null:
+		_arcos()
 	_barra_superior()
 	_palanca()
 	_mandos()
@@ -1266,7 +1370,7 @@ func _barra_superior() -> void:
 		linea = "Placas %d de %d%s" % [derribados, blancos.size(), " • " + guia if guia != "" else ""]
 	if linea != "" and not ordenes and not con_mira():
 		var ancho := minf(_ancho(linea, 25) + 40, 800.0)
-		var y := size.y * 0.276
+		var y := size.y * (0.276 if jugador.volando == null else 0.85)      # volando, arriba va la vela
 		draw_style_box(_caja_estilo(Color(0.06, 0.08, 0.09, 0.55), 8), Rect2(size.x * 0.5 - ancho * 0.5, y - 21, ancho, 42))
 		_texto_max(linea, Vector2(size.x * 0.5, y), 25, LETRA, ancho - 30.0)
 
@@ -1715,6 +1819,7 @@ func _abajo() -> void:
 		_panel(_botones[&"guardar_recolector"])
 		_texto("GUARDAR", _centro(&"guardar_recolector"), 25, LETRA)
 	_agua()
+	_dibujar_sacos()
 	if _botones.has(&"filo"):
 		_panel(_botones[&"filo"], true)
 		_foto(inventario.filo.objetos[0].id, Rect2(_centro(&"filo") - Vector2(82, 34), Vector2(164, 42)))
@@ -1725,15 +1830,31 @@ func _abajo() -> void:
 		draw_rect(Rect2(barra.position, Vector2(260 * derribando, 8)), AMBAR)
 	if _botones.has(&"limpiar_cerrojo"):
 		_boton_de_limpiar(&"limpiar_cerrojo", "LIMPIAR CERROJO", juego.limpiando_cerrojo / Principal.TARDA_CERROJO)
+	_redondo(&"lanzarse", "SALTAR", Iconos.paracaidas, true, 0.42)
+	if _botones.has(&"abrir_vela"):
+		var en_la_vela: bool = juego.salto.fase in [Salto.Fase.ABRE, Salto.Fase.VELA]
+		_redondo(&"abrir_vela", "FRENAR" if en_la_vela else "ABRIR", Iconos.paracaidas, not en_la_vela, 0.42)
+		if en_la_vela and juego.salto.freno > 0.02:
+			var caja: Rect2 = _botones[&"abrir_vela"]
+			draw_arc(caja.get_center(), caja.size.x * 0.5 + 9, -PI * 0.5, -PI * 0.5 + TAU * juego.salto._fuerza_freno, 48, AMBAR, 6, true)
+	if _botones.has(&"despegar"):
+		_panel(_botones[&"despegar"], true)
+		_texto("DESPEGAR", _centro(&"despegar"), 27, LETRA)
+	if _botones.has(&"recoger_vela"):
+		_panel(_botones[&"recoger_vela"], juego.salto.recogiendo() >= 0.0)
+		_texto("CANCELAR" if juego.salto.recogiendo() >= 0.0 else "DOBLAR VELA", _centro(&"recoger_vela"), 25, LETRA)
+		if juego.salto.recogiendo() >= 0.0:
+			var caja: Rect2 = _botones[&"recoger_vela"]
+			draw_rect(Rect2(caja.position + Vector2(0, caja.size.y + 5), Vector2(caja.size.x * juego.salto.recogiendo(), 6)), AMBAR)
 	if _botones.has(&"marcha"):
 		_panel(_botones[&"marcha"], marcha)
 		_texto("TIEMPO NORMAL" if marcha else "MARCHA ×4", _centro(&"marcha"), 27, NARANJA if marcha else LETRA)
 	if _botones.has(&"abordar"):
 		draw_style_box(_caja_estilo(Color("3f6a34"), 10), _botones[salida])
-		_texto("SUBIR", _centro(salida), 34, LETRA)
+		_texto("SUBIR SIN MOCHILA" if juego.suelta.confirmando() else "SUBIR", _centro(salida), 30 if juego.suelta.confirmando() else 34, LETRA)
 	if _botones.has(&"bote"):
 		draw_style_box(_caja_estilo(Color("3f6a34"), 10), _botones[&"bote"])
-		_texto("SUBIR AL BOTE", _centro(&"bote"), 32, LETRA)
+		_texto("SUBIR SIN MOCHILA" if juego.suelta.confirmando() else "SUBIR AL BOTE", _centro(&"bote"), 30, LETRA)
 	if _botones.has(&"puerta"):
 		_panel(_botones[&"puerta"], true)
 		_texto("%s PUERTA" % puerta, _centro(&"puerta"), 27, LETRA)
@@ -1754,6 +1875,9 @@ func _abajo() -> void:
 		if _botones.has(par[0]):
 			_panel(_botones[par[0]], tocando(par[0]))
 			_texto(par[1], _centro(par[0]), 30, LETRA)
+	if _botones.has(&"heli_salta"):
+		_panel(_botones[&"heli_salta"], true)
+		_texto("SALTAR", _centro(&"heli_salta"), 29, LETRA)
 	if en_helicoptero:
 		_texto("%d m DE ALTO" % roundi(altura_de_vuelo), Vector2(size.x - _margen.x - 200, size.y * 0.745 - 112), 28, LETRA, true)
 	if conduce >= 0.0:
@@ -1768,7 +1892,9 @@ func _abajo() -> void:
 	if _botones.has(&"registrar"):
 		_panel(_botones[&"registrar"], true)
 		var que := "REGISTRAR"
-		if bulto_cerca.cuerpo != &"":
+		if bulto_cerca == inventario.fuera:
+			que = "ABRIR TU MOCHILA"
+		elif bulto_cerca.cuerpo != &"":
 			que = "REVISAR" if bulto_cerca.por_revisar() else "ABRIR"
 		elif bulto_cerca.mueble != &"":
 			que = (bulto_cerca.dentro.nombre as String).to_upper()
@@ -2301,6 +2427,12 @@ func _cuadro_mochila() -> void:
 	draw_style_box(_caja_estilo(Color(0.07, 0.09, 0.10, 0.74 if tocando(&"mochila") else 0.54), 6), caja)
 	draw_rect(caja, Color(LED if carga > 1.0 else HUESO, 0.70), false, 2.5)
 	Iconos.mochila(self, Vector2(caja.get_center().x, caja.position.y + 46 * e), 31 * e, LETRA)
+	_puntos_de_rueda(caja)
+	if juego.suelta.hay():
+		var aqui := juego.suelta.al_lado()
+		_texto_max("EN EL SUELO", Vector2(caja.get_center().x, caja.position.y + 95 * e), int(18 * e), DORADO, caja.size.x - 10)
+		_texto_max("AQUÍ" if aqui else "a %s m" % miles(ceili(juego.suelta.lejos())), Vector2(caja.get_center().x, caja.position.y + 118 * e), int(21 * e), Color("a9d08e") if aqui else AMBAR, caja.size.x - 10)
+		return
 	_negrita("MOCHILA", Vector2(caja.get_center().x, caja.position.y + 95 * e), int(19 * e), LETRA)
 	_texto_max("%s / %s kg" % [decimal(inventario.kilos()), decimal(inventario.limite()).trim_suffix(",0")], Vector2(caja.get_center().x, caja.position.y + 118 * e), int(21 * e), LED if carga > 1.0 else (AMBAR if carga > 0.85 else Color("a9d08e")), caja.size.x - 10)
 

@@ -6,6 +6,7 @@ const SEMILLA := 77
 const LIBRE := 11.0  ## metros sin rocas ni árboles a cada lado de las líneas de tiro del Mirador
 
 var hospital: Hospital                   ## el de Protector, si toca
+var sacos: Sacos                         ## los sacos terreros que pones; nada hasta que empieza la salida
 var datos: TerrenoDatos = preload("res://mundo/alturas.res")
 var _lineas: Array[PackedVector2Array] = []
 var _cuerpo := StaticBody3D.new()

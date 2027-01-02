@@ -39,6 +39,8 @@ class Grupo:
 	var bajan := 0
 	var calma := 0.0
 	var avisado := 0.0
+	var repasa := 0.0
+	var cerca: Array[Guardia] = []        ## los de a pie que tiene al lado
 	var quien := -1                       ## el número con que se guarda
 
 	func vivos() -> Array[Guardia]:
@@ -321,16 +323,25 @@ func _conducir(g: Grupo, delta: float, yo: Vector3) -> void:
 	giro = maxf(giro, absf((p - aqui).angle_to(otro - p)) * 0.7)
 	tope *= clampf(1.25 - giro * 0.95, 0.30, 1.0) * clampf(1.1 - absf(c.global_basis.z.y) * 1.1, 0.5, 1.0)
 	# Te tiene delante, a ti o a uno de los suyos: frena
-	for q: Vector3 in [yo] + patrullas.guardias.filter(func(h: Guardia) -> bool: return h.en_pie and h.a_bordo == null and h.global_position.distance_squared_to(c.global_position) < 400.0).map(func(h: Guardia) -> Vector3: return h.global_position):
-		var l := c.to_local(q)
-		if l.z < 0.0 and l.z > -5.0 - c.rapidez * 0.9 and absf(l.x) < 1.4 and absf(l.y) < 3.0:
+	if _estorba(c, yo):
+		tope = 0.0
+	g.repasa -= delta
+	if g.repasa <= 0.0:                     # quiénes andan cerca, dos veces por segundo
+		g.repasa = 0.5
+		g.cerca.assign(patrullas.guardias.filter(func(h: Guardia) -> bool: return h.en_pie and h.a_bordo == null and h.global_position.distance_squared_to(c.global_position) < 900.0))
+	for h in g.cerca:
+		if is_instance_valid(h) and h.en_pie and h.a_bordo == null and _estorba(c, h.global_position):
 			tope = 0.0
-			break
 	if g.hace == Hace.ACUDE and c.global_position.distance_to(g.lugar) < SE_BAJAN_A * 0.6:
 		_parar(g, g.lugar, g.te_vio)
 		return
 	c.marcha = Camioneta.Marcha.ANDA
 	c.rodar(p, tope, delta)
+
+
+static func _estorba(c: Camioneta, q: Vector3) -> bool:
+	var l := c.to_local(q)
+	return l.z < 0.0 and l.z > -5.0 - c.rapidez * 0.9 and absf(l.x) < 1.4 and absf(l.y) < 3.0
 
 
 ## El punto al que va; si hay una parada ahí, por el otro lado.

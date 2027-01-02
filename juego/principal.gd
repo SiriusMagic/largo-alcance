@@ -27,6 +27,8 @@ static var foto := ""             ## cómo estaba todo al salir, para REINTENTAR
 var clima := Clima.new()
 var sigilo := Sigilo.new(self)     ## neutralizar por la espalda
 var anemometro := Anemometro.new() ## el de mano: solo informa
+var suelta := MochilaSuelta.new()    ## tu mochila, cuando la dejas en el suelo
+var sacos := Sacos.new()             ## los sacos terreros: camas, parapetos y plataformas
 var arrastre := Arrastre.new(self) ## llevar a rastras a un caído
 var vista_mira := VistaMira.new()    ## el lente, el tubo y el mundo alrededor al apuntar
 var corporal := Corporal.new()        ## la cámara corporal
@@ -77,6 +79,7 @@ var encargo: Encargo            ## los encargos con su propia historia: Cacería
 var caidos_antes := 0            ## los de antes de guardar la misión a la mitad
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
+var salto: Salto                 ## paracaídas y traje ardilla
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
 var dron: Dron                        ## el de reconocimiento, en las misiones que lo tienen
 var chico: DronChico                  ## y el de tu mochila
@@ -160,6 +163,7 @@ func _ready() -> void:
 		mundo.datos = Nieve.datos()
 		mundo.nevado = true
 	inventario = campana.inventario
+	inventario.recuperar_mochila(campana.deposito)
 	inventario.bultos.clear()
 	inventario.ropa = campana.vestuario
 	vida = campana.vida
@@ -231,6 +235,10 @@ func _ready() -> void:
 	add_child(vainas)
 	anemometro.juego = self
 	add_child(anemometro)
+	suelta.juego = self
+	sacos.juego = self
+	mundo.sacos = sacos
+	add_child(sacos)
 	hud.jugador = jugador
 	hud.patrullas = patrullas
 	hud.con_guardias = con_guardias
@@ -325,7 +333,7 @@ func _ready() -> void:
 	voces.juego = self
 	add_child(voces)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "vela_abre", "vela_cae", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -372,10 +380,17 @@ func _ready() -> void:
 	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Pantalla.add_child(panel_ajustes)
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
+	inventario.salto_abierto = false
+	if en_encargo():
+		salto = Salto.new()
+		salto.juego = self
+		add_child(salto)
 	if not Punto.pendiente.is_empty() and encargo != null and Punto.sirve_en(campana.operacion):
 		Punto.poner(self)
 	elif encargo != null and encargo.solo():
 		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
+	elif en_encargo() and Salto.entrada(campana) != &"helicoptero":
+		salto.desde_el_helicoptero()
 	elif en_encargo():
 		insercion = Insercion.new()
 		insercion.juego = self
@@ -415,7 +430,7 @@ func falta_al_objetivo() -> float:
 
 ## Se puede adelantar el tiempo si vas de pie, lejos del punto de tiro y nadie sospecha ni anda cerca.
 func puede_marchar() -> bool:
-	if not en_encargo() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
+	if not en_encargo() or jugador.con_lente() or insercion_activa() or jugador.volando != null or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
 		return false
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
 
@@ -459,7 +474,7 @@ func en_escena() -> bool:
 
 ## Qué toca para salir: nada, llamarlo o subir.
 func paso_de_salida() -> StringName:
-	if not en_encargo() or en_escena():
+	if not en_encargo() or en_escena() or jugador.volando != null:
 		return &""
 	if is_instance_valid(recogida) and recogida.fase != Recogida.Fase.SE_VA:
 		return &"abordar" if recogida.se_puede_subir() else &""
@@ -1126,6 +1141,7 @@ func desplegar() -> void:
 ## `a_salvo`: subió al helicóptero, o era práctica. Si no, abandona y no cobra.
 func volver_a_base(a_salvo: bool) -> void:
 	Punto.borrar()
+	inventario.recuperar_mochila(campana.deposito)        # si quedó en el suelo, te la trajeron
 	var datos: Dictionary = Operaciones.LISTA[campana.operacion]
 	var a := Operaciones.avance(campana.operacion, self)
 	var cumplio := a_salvo and Operaciones.cumplida(campana.operacion, self)
@@ -1477,7 +1493,7 @@ func _physics_process(delta: float) -> void:
 		_nevar(delta)
 	var carga := inventario.carga()
 	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
-	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length() if jugador.a_bordo == null else 0.0, jugador.postura, carga, jugador.subida() if jugador.a_bordo == null else 0.0, ambiente(), delta)
+	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length() if jugador.a_bordo == null and jugador.volando == null else 0.0, jugador.postura, carga, jugador.subida() if jugador.a_bordo == null else 0.0, ambiente(), delta)
 	jugador.aguante = vida.velocidad(carga)
 	_pasar_el_aturdimiento(delta)
 	# El río frena, moja y suena
@@ -1517,6 +1533,8 @@ func _physics_process(delta: float) -> void:
 	jugador.mover(palanca, delta, hud.carrera)
 	arrastre.avanzar(delta)
 	anemometro.avanzar(delta)
+	suelta.avanzar(delta)
+	sacos.avanzar(delta)
 	mundo.cesped.seguir(jugador.global_position)
 	if mundo.abierto != null:
 		mundo.abierto.avanzar(self, delta)
@@ -1531,12 +1549,16 @@ func _physics_process(delta: float) -> void:
 	jugador.tope_oculto = exposicion.tope()
 	jugador.delata *= _hojarasca() * _brillo_del_lente() * _brillo_de_vainas()
 	jugador.delata *= pow(clima.vista(), 1.5 if campana.personaje == &"meteorologo" else 1.0) * (1.3 if energia.destello > 0.6 else 1.0)
+	if inventario.espaldar.objetos.is_empty() and jugador.postura != Jugador.Postura.DE_PIE:
+		jugador.delata *= MochilaSuelta.MENOS_BULTO
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
+	if jugador.volando != null:
+		jugador.delata *= salto.delata()
 	if linterna_puesta:
 		jugador.delata *= 1.3 if campana.es_noche() else 1.05
 	patrullas.avanzar(delta)
-	if is_instance_valid(escuadra) and not en_escena() and not volante.sin_escuadra():
+	if is_instance_valid(escuadra) and not en_escena() and not volante.sin_escuadra() and jugador.volando == null:
 		escuadra.avanzar(delta)
 	_gafas(delta)
 	_laser(delta)
@@ -1598,7 +1620,7 @@ func _physics_process(delta: float) -> void:
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
 	hud.salida = paso_de_salida()
-	if en_escena() or jugador.vista == Jugador.Vista.TELEMETRO:
+	if en_escena() or jugador.volando != null or jugador.vista == Jugador.Vista.TELEMETRO:
 		hud.canal = false
 		hud.ordenes = false
 		hud.energia_abierta = false
@@ -1786,10 +1808,10 @@ func _dejar_panel(como: Energia.Modo) -> void:
 
 
 ## Algo que toma dos segundos quieto, sin detener el juego.
-func pasar_cosas(texto: String, hacer: Callable) -> void:
+func pasar_cosas(texto: String, hacer: Callable, tarda := Escuadra.TARDA_EL_PASE) -> void:
 	if not _pase.is_empty():
 		return
-	_pase = {"falta": Escuadra.TARDA_EL_PASE, "texto": texto, "hacer": hacer}
+	_pase = {"falta": tarda, "tarda": tarda, "texto": texto, "hacer": hacer}
 	sonar(&"recarga_corta", -14.0, 0.65)
 
 
@@ -1978,6 +2000,11 @@ func tender(o: Objeto) -> bool:
 	var hacia := Basis(Vector3.UP, jugador.guinada)
 	var pie := jugador.global_position + hacia * Vector3(0, 0, -0.75)
 	var punta := pie + hacia * Vector3(0, 0, -Tendido.LARGO)
+	var de_sacos := sacos.cama_para_tender(jugador.global_position, jugador.guinada)
+	if de_sacos != Transform3D.IDENTITY:
+		hacia = de_sacos.basis
+		pie = de_sacos.origin
+		punta = pie - hacia.z * Tendido.LARGO
 	var piso := func(p: Vector3) -> float: return _piso_en(p)
 	pie.y = piso.call(pie)
 	punta.y = piso.call(punta)
@@ -2129,7 +2156,7 @@ func _puede_correr(carga: float) -> bool:
 
 ## Lo que rodea al operador, para la temperatura y el ruido.
 func ambiente() -> Dictionary:
-	return {"fuego": mundo.fuegos.any(func(f: Vector3) -> bool: return f.distance_to(jugador.global_position) < 5.0), "techo": bajo_techo(), "manta": en_la_manta(), "suelo": 1.0 if mundo.nevado and jugador.postura == Jugador.Postura.ACOSTADO else (0.35 if mundo.nevado and jugador.postura == Jugador.Postura.AGACHADO else 0.0), "arena": 0.0 if Inventario.en_ranura(inventario.cara) == &"shemagh" else clima.arena(), "lluvia": clima.agua() if cobertura(jugador.global_position) > 0.0 else 0.0, "viento": clima.viento().length(), "grados": float(clima.grados), "cota": float(hud.cota())}
+	return {"fuego": mundo.fuegos.any(func(f: Vector3) -> bool: return f.distance_to(jugador.global_position) < 5.0), "techo": bajo_techo(), "manta": en_la_manta(), "suelo": 0.0 if sacos.encima(jugador.global_position) != null else 1.0 if mundo.nevado and jugador.postura == Jugador.Postura.ACOSTADO else (0.35 if mundo.nevado and jugador.postura == Jugador.Postura.AGACHADO else 0.0), "arena": 0.0 if Inventario.en_ranura(inventario.cara) == &"shemagh" else clima.arena(), "lluvia": clima.agua() if cobertura(jugador.global_position) > 0.0 else 0.0, "viento": clima.viento().length(), "grados": float(clima.grados), "cota": float(hud.cota())}
 
 
 ## Usa una cosa. Verdadero si se gastó; los avisos dicen qué pasó.
@@ -2249,6 +2276,7 @@ func _dejar_tirada(p: Vector2, giro: float, semilla: int) -> void:
 	c.rotation.y = giro
 	add_child(c)
 	volante.carros.append(c)
+	volante.flota.append(c)
 	var b := Inventario.Bulto.new()
 	c.bulto = b
 	b.lugar = c.to_global(Vector3(0, 0.4, 0))
@@ -2366,6 +2394,16 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < radio and (con_fuego or g.hay_linea(p)):
 			g.caer()
 			_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
+	# A los vehículos les rompe el motor, y a los que van encima los alcanza
+	for c in volante.todos():
+		var cerca := c.global_position.distance_to(p)
+		if cerca < radio + 1.5:
+			c.danar(1.6 * (1.0 - cerca / (radio + 3.0)))
+			if cerca < radio:
+				for g: Guardia in patrullas.guardias:
+					if g.en_pie and g.a_bordo == c:
+						g.caer()
+						_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
 	# Las paredes se vienen abajo después de repartir el golpe: hasta entonces cubrían
 	Muralla.estallar(p, radio * 0.62, 420.0 if con_fuego else 330.0)
 	patrullas.se_oyo_un_tiro(p, false, 1.1)
@@ -2599,7 +2637,7 @@ func _tirar_cargador() -> void:
 
 
 static func es_cargador_caido(b: Inventario.Bulto) -> bool:
-	return b != null and b.cuerpo == &"" and b.mueble == &"" and b.dentro.objetos.size() == 1 and b.dentro.objetos[0].es_cargador()
+	return b != null and b.pieza == null and b.cuerpo == &"" and b.mueble == &"" and b.dentro.objetos.size() == 1 and b.dentro.objetos[0].es_cargador()
 
 
 ## De un toque, sin abrir la mochila.
@@ -2650,13 +2688,20 @@ func _se_ve(b: Blanco) -> bool:
 	return not visto.is_empty() and visto.collider.has_meta(&"blanco")
 
 
-const BAJAN_LA_MIRA: Array[StringName] = [&"mochila", &"minimapa", &"menu", &"menu_2", &"ver_chaleco", &"ver_cargadores", &"ver_granadas", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama",
+const BAJAN_LA_MIRA: Array[StringName] = [&"mochila", &"ponersela", &"minimapa", &"menu", &"menu_2", &"ver_chaleco", &"ver_cargadores", &"ver_granadas", &"registrar", &"puerta", &"vehiculo", &"acostarse_cama", &"recoger_cama",
 	&"sacar_agua", &"guardar_recolector", &"carrera", &"persona", &"mirar", &"granada", &"bengala", &"llenar", &"marcha", &"filo", &"arrastrar", &"trato", &"atender", &"abordar", &"bote", &"placas"]
 
 func _al_tocar(id: StringName) -> void:
 	if sigilo.activo() and not id in CON_ALGUIEN:
 		return
 	if not nado.puede(id):
+		return
+	match id:
+		&"lanzarse": salto.lanzarse()
+		&"abrir_vela": salto.abrir()
+		&"despegar": salto.despegar()
+		&"recoger_vela": salto.recoger()
+	if id in [&"lanzarse", &"abrir_vela", &"despegar", &"recoger_vela"] or (jugador.volando != null and not id in Hud.EN_EL_AIRE and hud.hoja == &""):
 		return
 	if anemometro.abierto and id in Anemometro.GUARDAN:
 		anemometro.guardar()
@@ -2680,6 +2725,9 @@ func _al_tocar(id: StringName) -> void:
 		escuadra.ordenar(id)
 		jugador.en_mano.senalar(id)
 		return
+	if String(id).begins_with("sacos_"):
+		sacos.tocar(StringName(String(id).trim_prefix("sacos_")))
+		return
 	# Con el rifle en la cara todos los botones siguen ahí. Lo que pide las manos o los ojos primero baja la mira, como con la carabina
 	if id in BAJAN_LA_MIRA and jugador.vista == Jugador.Vista.MIRA:
 		_cambiar_vista(Jugador.Vista.VALLE)
@@ -2698,13 +2746,17 @@ func _al_tocar(id: StringName) -> void:
 			return
 	match id:
 		&"mochila":
-			_abrir_mochila(null)
+			_abrir_mochila(inventario.fuera if suelta.al_lado() else null)
+		&"ponersela":
+			suelta.ponersela()
 		&"registrar":
 			_registrar()
 		&"puerta":
 			usar_puerta()
 		&"vehiculo":
 			volante.tocar()
+		&"heli_salta":
+			volante.saltar()
 		&"acostarse_cama":
 			descansar_en_cama()
 		&"recoger_cama":
@@ -2931,9 +2983,11 @@ func _al_tocar(id: StringName) -> void:
 		&"atender":
 			atender_herido()
 		&"abordar":
-			recogida.subir()
+			if recogida.se_puede_subir() and suelta.puede_irse():
+				recogida.subir()
 		&"bote":
-			encargo.salir()
+			if suelta.puede_irse():
+				encargo.salir()
 		&"dron":
 			if dron_de_turno() != null:
 				dron_de_turno().alternar()
@@ -3374,6 +3428,7 @@ var en_vivo := false               ## la mochila abierta sin detener el juego
 
 func _abrir_mochila(bulto: Inventario.Bulto) -> void:
 	hud.soltar_todo()
+	sacos.dejar()
 	# Revisar a alguien no detiene el juego: te pueden ver
 	en_vivo = bulto != null and (bulto.cuerpo != &"" or bulto.mueble != &"")
 	get_tree().paused = not en_vivo

@@ -30,7 +30,7 @@ func cuadros(n: int) -> void:
 func correr() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores", "ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos", "escala", "escala_ayuda", "corporal", "agua", "ventana", "ribera", "vidrio_casa", "orilla", "orilla_mal", "bote", "dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos", "territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo", "vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica", "aire", "campo", "medir_lejos", "tiro_largo", "pasos", "cuestas", "cansancio", "kilos", "anemometro", "miras_de_cada", "miras_taller", "punto_fijo", "fusil_con_lente", "bipode_suelo", "bipode_bordes", "bipode_mapas", "sin_flotar", "diadema", "peso", "patrullas_ruedas", "patrullas_bajan", "manejar_ruedas", "ruedas_guarda", "ruedas_mapas", "vigia", "dron_chico", "helicoptero_vuela", "helicoptero_cae", "helicoptero_enemigo"]
+		partes = ["partida", "telemetro", "municion", "tactil", "inicio", "mochila", "guardias", "base", "tienda", "apoyo", "noche", "completa", "camioneta", "escuadra", "nocturna", "abortar", "heridas", "casas", "selva", "misiones", "equipar", "trece", "senas", "catorce", "quince", "paisaje", "animales", "mover", "deposito", "salida", "francotirar", "marcar", "equipo", "gestos", "cama", "roca", "panel", "sentir", "lluvia", "pausa", "bajada", "soldado", "ruedas", "inteligente", "blindaje", "gente", "nevada", "caceria", "paredes", "caminar", "sin_bloqueos", "desde_la_mochila", "punteria", "escondite", "arranque", "modelos", "agarre", "junto", "mira", "vida", "cargar_armas", "placas", "faltas", "personajes", "voces", "aumentos", "reticulas", "vidrio", "pisos", "cubrirse", "medico", "cajas", "dia", "noche_nueva", "silencio", "derribo", "arrastrar", "a_medias", "imposible", "compatibles", "operadores", "ruinas", "ruinas_nieve", "ruinas_selva", "sombra", "repisa", "escombros", "mapa_mundo", "mapa_dedos", "escala", "escala_ayuda", "corporal", "agua", "ventana", "ribera", "vidrio_casa", "orilla", "orilla_mal", "bote", "dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos", "territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo", "vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica", "aire", "campo", "medir_lejos", "tiro_largo", "pasos", "cuestas", "cansancio", "kilos", "anemometro", "miras_de_cada", "miras_taller", "punto_fijo", "fusil_con_lente", "bipode_suelo", "bipode_bordes", "bipode_mapas", "sin_flotar", "diadema", "peso", "mochila_suelo", "mochila_te_vas", "sacos_plan", "sacos_armar", "sacos_tiro", "sacos_tronera", "sacos_pasar", "sacos_guarda", "sacos_cama", "sacos_casas", "salto_numeros", "salto_vela", "salto_ardilla", "salto_tarde", "salto_tierra", "salto_ladera", "salto_compra", "salto_escuadra", "salto_visto", "patrullas_ruedas", "patrullas_bajan", "manejar_ruedas", "ruedas_guarda", "ruedas_mapas", "vigia", "dron_chico", "helicoptero_vuela", "helicoptero_cae", "helicoptero_enemigo", "helicoptero_salta"]
 	if "partida" in partes:
 		print("Balística")
 		balistica()
@@ -83,11 +83,12 @@ func correr() -> void:
 			"dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos": await TreintaYTres.new(self).call(parte)
 			"aire", "campo", "medir_lejos", "tiro_largo": await TreintaYSeis.new(self).call(parte)
 			"pasos", "cuestas", "cansancio", "kilos", "anemometro": await TreintaYSiete.new(self).call(parte)
+			"mochila_suelo", "mochila_te_vas", "sacos_plan", "sacos_armar", "sacos_tiro", "sacos_tronera", "sacos_pasar", "sacos_guarda", "sacos_cama", "sacos_casas": await TreintaYNueve.new(self).call(parte)
 			"vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica": await TreintaYCinco.new(self).call(parte)
 			"territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo": await TreintaYCuatro.new(self).call(parte)
 			"miras_de_cada", "miras_taller", "punto_fijo", "fusil_con_lente", "bipode_suelo", "bipode_bordes", "bipode_mapas", "sin_flotar", "diadema", "peso": await TreintaYOcho.new(self).call(parte)
 			"patrullas_ruedas", "patrullas_bajan", "manejar_ruedas", "ruedas_guarda", "ruedas_mapas", "vigia", "dron_chico": await CuarentaYUno.new(self).call(parte)
-			"helicoptero_vuela", "helicoptero_cae", "helicoptero_enemigo": await CuarentaYDos.new(self).call(parte)
+			"helicoptero_vuela", "helicoptero_cae", "helicoptero_enemigo", "helicoptero_salta": await CuarentaYDos.new(self).call(parte)
 			"misiones": await misiones()
 			"equipar": await equipar()
 			"trece": await trece()
@@ -2601,7 +2602,9 @@ func equipar() -> void:
 	var habia := _cuenta(Principal.campana)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "con la mochila llena no te la quitas: «%s»" % p._aviso)
+	var fuera := inv.fuera
+	revisar(inv.espaldar.objetos.is_empty() and fuera != null and p.ventana == fuera.dentro and not fuera.dentro.todo().is_empty(), "con la mochila llena se deja en el suelo con todo, y se ve lo que tiene: «%s»" % p._aviso)
+	revisar(juego.suelta.ya() and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "y al ponértela vuelve igual")
 	p.elegido = inv.torso.objetos[0]
 	p.hacer(&"guardar")
 	revisar(not inv.torso.objetos.is_empty() and ("Libera o mueve" in p._aviso or Inventario.NO_CABE in p._aviso) and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
@@ -2617,7 +2620,7 @@ func equipar() -> void:
 		inv.mochila.quitar(o)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(inv.espaldar.objetos.is_empty() and inv.mochila.ancho == 0 and inv.limite() == Inventario.LIMITE, "vacía se suelta y sus celdas desaparecen")
+	revisar(inv.espaldar.objetos.is_empty() and inv.mochila.ancho == 0 and inv.fuera != null, "vacía se suelta y sus celdas desaparecen")
 	p._ubicar()
 	revisar(not p._casillas.any(func(k: Array) -> bool: return k[0] == inv.mochila), "la lista solo muestra la silueta")
 	# Cargadores: sin chaleco van a los bolsillos, y de la mochila se recarga más lento

@@ -73,6 +73,7 @@ signal aterrizo                ## al terminar un salto
 
 var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; con el corto, menos
 var a_bordo: Camioneta        ## la camioneta que manejas
+var volando: Salto              ## en el aire, con el paracaídas o el traje ardilla: él te mueve
 var en_la_tableta := false     ## las dos manos sostienen la tableta
 var manos_ocupadas := false   ## con el visor de mano
 var corporal: Corporal         ## la cámara corporal, si está puesta; la pone Principal
@@ -94,7 +95,7 @@ func _ready() -> void:
 	forma.position.y = 0.88
 	add_child(forma)
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | Sacos.CAPA_RAMPA      # y las rampas de los escalones de sacos, que solo existen para ti
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 1.0
 	add_child(_figura)
@@ -129,7 +130,7 @@ func en_primera() -> bool:
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.
 func saltar() -> bool:
-	if saltando or not is_on_floor() or en_el_agua():
+	if volando != null or saltando or not is_on_floor() or en_el_agua():
 		return false
 	if postura == Postura.ACOSTADO:
 		postura = Postura.AGACHADO
@@ -334,7 +335,7 @@ func girar(giro: Vector2, delta := 1.0 / 60.0) -> void:
 func _apuntar_mas(lado: float, alto: float) -> void:
 	var antes := cabeceo
 	guinada = wrapf(guinada + lado, -PI, PI)
-	cabeceo = clampf(cabeceo + alto, -1.2, 1.0)
+	cabeceo = clampf(cabeceo + alto, -1.2, 1.0 if volando == null else 1.3)      # volando también se mira la vela
 	if con_corporal():
 		corporal.arrastrar(Vector2(lado, cabeceo - antes))
 
@@ -422,6 +423,9 @@ func _viajar(delta: float) -> void:
 func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if a_bordo != null:
 		_viajar(delta)
+		return
+	if volando != null:
+		volando.mover(palanca, delta)
 		return
 	if corporal != null:
 		corporal.avanzar(delta)

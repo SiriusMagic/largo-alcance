@@ -30,6 +30,8 @@ var espaldar := Contenedor.new("Mochila puesta", 3, 4)
 var panel := Contenedor.new("Panel solar", 2, 2)
 var capa := Contenedor.new("Capa", 3, 2)
 var malla := Contenedor.new("Malla de la mira", 1, 1)
+var salto := Contenedor.new("Paracaídas", 3, 3)        ## el paracaídas o el traje ardilla, que lo trae
+var salto_abierto := false                             ## quedó tendido en el suelo: sigue siendo tuyo, pero no lo cargas
 ## Los cascos donde se pueden montar las gafas nocturnas.
 const CON_MONTURA: Array[StringName] = [&"casco", &"casco_ligero"]
 var fuerte := Contenedor.new("Caja fuerte", 2, 2)      ## lo de aquí no se pierde nunca
@@ -48,6 +50,7 @@ var puesto: Objeto:
 		return o if o != null else _de_mentira()
 var bultos: Array[Bulto] = []        ## cosas en el suelo
 var rapido := &"agua"                ## lo que está en el acceso rápido
+var fuera: Bulto                     ## tu mochila, si la dejaste en el suelo
 
 
 static func _de_mentira() -> Objeto:
@@ -72,6 +75,8 @@ class Bulto extends RefCounted:
 	var cuerpo := &""                ## de un enemigo: su rol
 	var quien: Node3D                ## y él mismo, por si lo llevan a otro sitio
 	var mueble := &""                ## de una casa: qué es
+	var pieza: Objeto                ## solo tu mochila: ella misma
+	var panel: Objeto                ## y el panel solar que iba en su tapa
 
 	func por_revisar() -> bool:
 		return (cuerpo != &"" or mueble != &"") and not dentro.buscado and dentro.vistos == 0
@@ -94,6 +99,7 @@ func _init() -> void:
 	arnes.tambien = [&"larga"]
 	colgada.tambien = [&"principal"]
 	capa.ranura = &"capa"
+	salto.ranura = &"salto"
 	malla.ranura = &"malla"
 	clip.ranura = &"clip"
 	laser.ranura = &"laser"
@@ -118,7 +124,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return _ranuras_de_antes() + ([clip, laser, costado_izq, costado_der] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
+	return _ranuras_de_antes() + ([clip, laser, costado_izq, costado_der, salto] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
 
 
 func _ranuras_de_antes() -> Array[Contenedor]:
@@ -135,6 +141,7 @@ func sitios() -> Array[Contenedor]:
 	lista.append(laser)
 	lista.append(costado_izq)
 	lista.append(costado_der)
+	lista.append(salto)
 	return lista
 
 
@@ -233,7 +240,7 @@ func todo() -> Array[Objeto]:
 func kilos() -> float:
 	var total := KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)
 	for c in sitios():
-		total += c.kilos()
+		total += 0.0 if c == salto and salto_abierto else c.kilos()
 	return total
 
 
@@ -241,6 +248,8 @@ func kilos() -> float:
 func desglose() -> Dictionary:
 	var va := {&"armas": 0.0, &"balas": 0.0, &"proteccion": 0.0, &"equipo": KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)}
 	for c in sitios():
+		if c == salto and salto_abierto:
+			continue
 		for o in c.objetos:
 			_repartir(o, va)
 	return va
@@ -275,12 +284,19 @@ var de_mas := 0.0                ## kilos de más mientras dura el inyector
 
 ## Cuánto aguantas sin sobrecarga: depende de la mochila.
 func limite() -> float:
-	return (LIMITE if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("limite") as float) + de_mas
+	return (LIMITE if _la_mochila() == null else _la_mochila().dato("limite") as float) + de_mas
+
+
+## La que llevas puesta o la que dejaste en el suelo: bajarla quita peso, no fuerza.
+func _la_mochila() -> Objeto:
+	if not espaldar.objetos.is_empty():
+		return espaldar.objetos[0]
+	return fuera.pieza if fuera != null else null
 
 
 ## Lo más que se le puede echar a esa mochila al armar un paquete. De `limite` para arriba ya no corres.
 func aguanta() -> float:
-	return (AGUANTA if espaldar.objetos.is_empty() else espaldar.objetos[0].dato("aguanta_kg", AGUANTA) as float) + de_mas
+	return (AGUANTA if _la_mochila() == null else _la_mochila().dato("aguanta_kg", AGUANTA) as float) + de_mas
 
 
 ## El primer cargador portátil que lleves, o nada.
@@ -1035,4 +1051,96 @@ func dejar_mochila(lugar: Vector3, con_radio := true) -> Bulto:
 	for o in b.dentro.todo():
 		o.hallado = true
 	bultos.append(b)
+	return b
+
+
+# --- Tu mochila en el suelo ------------------------------------------------------
+
+## La deja ahí con todo dentro, cada cosa en su celda. Nada si no llevas. `con_panel`: el panel va en su tapa.
+func soltar_mochila(lugar: Vector3, con_panel := false) -> Bulto:
+	if espaldar.objetos.is_empty() or fuera != null:
+		return null
+	var b := Bulto.new()
+	b.lugar = lugar
+	b.pieza = espaldar.objetos[0]
+	_abrir_en_el_suelo(b)
+	b.dentro.objetos.assign(mochila.objetos)
+	mochila.objetos.clear()
+	espaldar.quitar(b.pieza)
+	if con_panel and not panel.objetos.is_empty():
+		b.panel = panel.objetos[0]
+		panel.quitar(b.panel)
+	ajustar_chaleco()
+	bultos.append(b)
+	fuera = b
+	return b
+
+
+## Sus celdas son las de la mochila puesta, y como ella guarda estuches y otras mochilas.
+func _abrir_en_el_suelo(b: Bulto) -> void:
+	var bolsas: Vector2i = b.pieza.dato("bolsas")
+	b.dentro = b.pieza.dentro
+	b.dentro.nombre = b.pieza.nombre()
+	b.dentro.ancho = bolsas.x
+	b.dentro.alto = bolsas.y
+	b.dentro.bloques = Armeria.BOLSAS.get(b.pieza.id, [])
+	b.dentro.interior = false
+
+
+## Te la cuelgas con lo que tenga dentro. Falso si ya llevas otra.
+func ponerse_mochila() -> bool:
+	if fuera == null or not espaldar.objetos.is_empty():
+		return false
+	var b := fuera
+	_cerrar_la_del_suelo()
+	var iba: Array[Objeto] = b.dentro.objetos.duplicate()
+	b.dentro.objetos.clear()
+	b.pieza.girado = false
+	espaldar.poner(b.pieza, Vector2i.ZERO)
+	ajustar_chaleco()
+	mochila.objetos.append_array(iba)
+	if b.panel != null:
+		if panel.objetos.is_empty():
+			panel.poner(b.panel, Vector2i.ZERO)
+		elif not guardar(b.panel):
+			soltar(b.panel, b.lugar)
+	return true
+
+
+func _cerrar_la_del_suelo() -> void:
+	bultos.erase(fuera)
+	fuera.dentro.interior = true
+	fuera = null
+
+
+## Al volver a la base sin ella: te la trajeron. Si ya llevas otra, va al depósito con todo dentro.
+func recuperar_mochila(deposito: Contenedor) -> bool:
+	if fuera == null:
+		return false
+	if espaldar.objetos.is_empty():
+		return ponerse_mochila()
+	var b := fuera
+	_cerrar_la_del_suelo()
+	for o: Objeto in [b.pieza, b.panel]:
+		while o != null and not deposito.guardar(o):
+			deposito.alto += 5
+	return true
+
+
+## Para guardar la partida a la mitad: dónde quedó y qué tiene.
+func mochila_a_datos() -> Dictionary:
+	return {} if fuera == null else {"lugar": fuera.lugar, "pieza": Campana._a_datos(fuera.pieza), "panel": Campana._a_datos(fuera.panel) if fuera.panel != null else {}}
+
+
+func mochila_de_datos(d: Dictionary) -> Bulto:
+	if d.is_empty() or fuera != null:
+		return null
+	var b := Bulto.new()
+	b.lugar = d.lugar
+	b.pieza = Campana._de_datos(d.pieza)
+	_abrir_en_el_suelo(b)
+	if not (d.panel as Dictionary).is_empty():
+		b.panel = Campana._de_datos(d.panel)
+	bultos.append(b)
+	fuera = b
 	return b

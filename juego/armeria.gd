@@ -198,6 +198,8 @@ const EQUIPO := {
 	&"ghillie_arido": {"nombre": "Traje de hojarasca árido", "categoria": &"chaleco", "kilos": 2.20, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"arido", "hace_ver": "Quieto te ven mucho menos en el valle. Tapa el panel", "precio": 680},
 	&"ghillie_selva": {"nombre": "Traje de hojarasca de selva", "categoria": &"chaleco", "kilos": 2.20, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"selva", "hace_ver": "Quieto te ven mucho menos en la selva. Tapa el panel", "precio": 680},
 	&"ghillie_nieve": {"nombre": "Traje blanco de nieve", "categoria": &"chaleco", "kilos": 1.40, "w": 3, "h": 2, "ranura": &"capa", "bioma": &"nieve", "hace_ver": "Quieto te ven mucho menos en la nieve. Tapa el panel", "precio": 620},
+	&"paracaidas": {"nombre": "Paracaídas táctico", "categoria": &"tactico", "kilos": 9.5, "w": 3, "h": 3, "max": 1, "ranura": &"salto", "hace_ver": "Para saltar del helicóptero en Territorio abierto o despegar de una ladera empinada. Al tocar suelo lo sueltas y deja de pesar", "precio": 2400},
+	&"traje_ardilla": {"nombre": "Traje ardilla con paracaídas", "categoria": &"tactico", "kilos": 11.8, "w": 3, "h": 3, "max": 1, "ranura": &"salto", "ardilla": true, "hace_ver": "Planeas hasta dos metros y medio por cada metro que bajas, y al final abres el paracaídas, que ya viene con él", "precio": 4600},
 	&"malla_mira": {"nombre": "Malla antirreflejo", "categoria": &"tactico", "kilos": 0.05, "w": 1, "h": 1, "ranura": &"malla", "hace_ver": "El sol no brilla en el lente: te ven menos al usar la mira", "precio": 95},
 	&"shemagh": {"nombre": "Pañuelo shemagh", "categoria": &"chaleco", "kilos": 0.16, "w": 1, "h": 1, "ranura": &"cara", "hace_ver": "Para la arena y el polvo, y abriga de noche", "precio": 40},
 	&"granada": {"nombre": "Granada", "categoria": &"municion", "kilos": 0.40, "w": 1, "h": 1, "max": 3, "hace_ver": "Estalla a los 4 segundos: 6 m a la redonda", "precio": 85},
@@ -222,6 +224,7 @@ const EQUIPO := {
 	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +45 %", "precio": 70},
 	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +55 %", "precio": 260},
 	&"recolector": {"nombre": "Recolector de lluvia", "categoria": &"tactico", "kilos": 0.90, "w": 2, "h": 1, "max": 1, "hace": "Se arma en el suelo y junta agua limpia cuando llueve o nieva: una botella cada 22 s, hasta 3 litros", "precio": 140},
+	&"saco_terrero": {"nombre": "Sacos terreros vacíos", "categoria": &"tactico", "kilos": 0.07, "w": 2, "h": 1, "max": 40, "lote": 20, "hace_ver": "Se llenan en el sitio y se apilan: cama, parapeto, tronera o plataforma de tiro. Mantén MOCHILA", "precio": 3},
 	&"manta_termica": {"nombre": "Manta térmica de suelo", "categoria": &"tactico", "kilos": 0.60, "w": 2, "h": 1, "max": 1, "reposo": 85, "hace": "Se extiende en el suelo: acostado encima no pierdes calor, y ahí tiras, recargas y duermes", "precio": 180},
 	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Sin él no puedes dormir. Tendido en el suelo, 1 hora da +35 %", "precio": 340},
 }
@@ -622,6 +625,20 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				m.poner(n.mesh, n.material_override if n.material_override != null else n.get_active_material(0), Transform3D(Basis(), (n.get_parent() as Node3D).position if n.get_parent() != aparte else Vector3.ZERO))
 			aparte.free()
 			return Vector3(38, -32, 0)
+		&"paracaidas", &"traje_ardilla":
+			var con_alas := id == &"traje_ardilla"
+			if con_alas:
+				# El traje doblado detrás, con un ala que asoma a cada lado
+				for lado: float in [-1.0, 1.0]:
+					m.poner(Molde.bloque(Vector3(0.95, 1.35, 0.10), 5.0), Colores.tela(Vela.TELA_TRAJE, 1.4), Transform3D(Basis(Vector3.BACK, -0.42 * lado), Vector3(0.78 * lado, -0.10, -0.34)))
+					m.poner(Molde.bloque(Vector3(0.34, 1.30, 0.11), 5.0), Colores.tela(Vela.PANO_TRAJE, 1.4), Transform3D(Basis(Vector3.BACK, -0.42 * lado), Vector3(0.98 * lado, -0.18, -0.335)))
+			m.poner(Molde.bloque(Vector3(1.25, 1.90, 0.62), 7.0), Colores.tela(Color("4b4a38"), 1.4))
+			m.poner(Molde.bloque(Vector3(1.10, 0.52, 0.16), 6.0), Colores.tela(Color("35352a"), 1.4), Transform3D(Basis(), Vector3(0, 0.56, 0.34)))
+			m.poner(Molde.bloque(Vector3(1.02, 0.70, 0.12), 6.0), Colores.tela(Color("3f3f31"), 1.4), Transform3D(Basis(), Vector3(0, -0.36, 0.33)))
+			for x: float in [-0.42, 0.42]:
+				m.poner(Molde.bloque(Vector3(0.15, 2.02, 0.05), 5.0), Colores.tela(Color("23241f"), 1.4), Transform3D(Basis(), Vector3(x, 0, 0.40)))
+			m.poner(Molde.bloque(Vector3(0.16, 0.24, 0.09), 5.0), rojo, Transform3D(Basis(), Vector3(0.68, 0.10, 0.16)))
+			return Vector3(10, -28, 0)
 		&"anemometro":
 			Anemometro.cuerpo_en(m, 11.0, Transform3D.IDENTITY)
 			Anemometro.helice_en(m, 11.0, Transform3D(Basis(Vector3.BACK, 0.35), Anemometro.CENTRO * 11.0))

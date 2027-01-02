@@ -110,7 +110,7 @@ func avanzar(delta: float) -> void:
 	if not mirando:
 		bateria = minf(DURA, bateria + delta * VUELVE)
 		return
-	if juego.en_escena() or juego.vida.abatido() or juego.jugador.a_bordo != null:
+	if juego.en_escena() or juego.vida.abatido() or juego.jugador.a_bordo != null or juego.jugador.volando != null:
 		mirar(false)
 		return
 	bateria = maxf(0.0, bateria - delta)
