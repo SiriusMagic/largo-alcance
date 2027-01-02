@@ -5,9 +5,9 @@ extends RefCounted
 ## Cada opción: {id, texto, dato, icono | foto, viva}. Las apagadas se ven, pero no se pueden elegir.
 
 ## Botón -> rueda que abre al mantenerlo
-const DE := {&"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas"}
-const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"]}
-const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada"}
+const DE := {&"telemetro": &"herramientas", &"telemetro_caja": &"herramientas", &"placas": &"placas", &"recargar_valle": &"recarga", &"municion": &"recarga", &"recargar": &"recarga", &"cambiar": &"armas", &"jeringa": &"jeringa", &"granada": &"granadas", &"dron": &"drones"}
+const TITULO := {&"herramientas": ["HERRA-", "MIENTAS"], &"placas": ["PLACAS"], &"recarga": ["RECARGA"], &"armas": ["ARMAS"], &"jeringa": ["INYEC-", "TORES"], &"granadas": ["GRANADAS"], &"drones": ["DRONES"]}
+const ICONO := {&"herramientas": "binoculares", &"placas": "placa", &"recarga": "recargar", &"armas": "rifle", &"jeringa": "jeringa", &"granadas": "granada", &"drones": "cuadro"}
 const INYECTORES: Array[StringName] = [&"inyector_fuerza", &"inyector_aliento", &"inyector_pulso", &"inyector_coagulante"]
 const HERRAMIENTAS: Array[StringName] = [&"telemetro", &"nocturna", &"termica", &"brujula", &"linterna", &"laser", &"energia", &"anemometro"]
 
@@ -20,7 +20,14 @@ static func opciones(j: Principal, cual: StringName) -> Array[Dictionary]:
 		&"armas": return _armas(j)
 		&"jeringa": return _jeringa(j)
 		&"granadas": return _granadas(j)
+		&"drones": return _drones(j)
 	return []
+
+
+## El avión que da vueltas sobre el objetivo y el pequeño que lanzas tú.
+static func _drones(j: Principal) -> Array[Dictionary]:
+	return [{"id": &"avion", "texto": "AVIÓN", "dato": "%d s" % ceili(j.dron.bateria) if j.dron != null else "aquí no", "icono": "dron", "viva": j.dron != null},
+		{"id": &"chico", "texto": "PEQUEÑO", "dato": ("%d s" % ceili(j.chico.bateria) if j.chico.lo_llevas() else "no lo llevas") if j.chico != null else "aquí no", "icono": "cuadro", "viva": j.chico != null and j.chico.lo_llevas()}]
 
 
 static func _granadas(j: Principal) -> Array[Dictionary]:
@@ -48,7 +55,7 @@ static func cuantas_granadas(j: Principal) -> int:
 
 ## Lo que hace el toque corto: lo último elegido, si todavía se puede.
 static func elegida(j: Principal, cual: StringName) -> StringName:
-	return j.campana.elegidos.get(cual, {&"herramientas": &"telemetro", &"recarga": &"auto", &"jeringa": &"inyector_fuerza", &"granadas": &"granada"}.get(cual, &""))
+	return j.campana.elegidos.get(cual, {&"herramientas": &"telemetro", &"recarga": &"auto", &"jeringa": &"inyector_fuerza", &"granadas": &"granada", &"drones": &"avion"}.get(cual, &""))
 
 
 static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
@@ -75,6 +82,10 @@ static func elegir(j: Principal, cual: StringName, id: StringName) -> void:
 		&"jeringa":
 			j.campana.elegidos[cual] = id
 			inyectar(j, id)
+		&"drones":
+			j.campana.elegidos[cual] = id
+			if j.dron_de_turno() != null:
+				j.dron_de_turno().alternar()
 		&"granadas":
 			j.campana.elegidos[cual] = id
 			j.hud.avisar("%s lista: toca para lanzarla" % (Granada.CUALES[id][1] as String).capitalize(), Hud.LETRA, 2.0)

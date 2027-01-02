@@ -65,6 +65,15 @@ static func dron(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	d.draw_circle(c + Vector2(0, -t * 0.80), t * 0.17, color, true, -1.0, true)
 
 
+## El pequeño, visto desde arriba: cuerpo y cuatro hélices.
+static func cuadro(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	for k in 4:
+		var p := c + Vector2(-1 if k % 2 == 0 else 1, -1 if k < 2 else 1) * t * 0.62
+		d.draw_line(c, p, color, t * 0.17, true)
+		d.draw_arc(p, t * 0.36, 0, TAU, 20, color, t * 0.11, true)
+	d.draw_rect(Rect2(c - Vector2(0.24, 0.38) * t, Vector2(0.48, 0.76) * t), color)
+
+
 static func gota(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 	var p := PackedVector2Array([c + Vector2(0, -t)])
 	for i in 13:

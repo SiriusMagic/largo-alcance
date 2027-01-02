@@ -96,3 +96,58 @@ func toma_mapa() -> void:
 	await esperar(1.0)
 	await guardar("41-mapa")
 
+
+
+func toma_vigia() -> void:
+	await _alla(-420, 1005, Vector2(-260, 520))
+	_sin_escuadra()
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	var v := juego.patrullas.vigias[2]
+	var p := Vector2(v.global_position.x + 20, v.global_position.z + 14)
+	juego.jugador.global_position = Vector3(p.x, juego.mundo.altura(p.x, p.y) + 0.2, p.y)
+	for i in 14:
+		juego.vida.salud = 100.0
+		juego.jugador.mirar_a(v.global_position)
+		await process_frame
+	await guardar("41-vigia-1")
+	juego._cambiar_vista(Jugador.Vista.MIRA)
+	for i in 14:
+		juego.vida.salud = 100.0
+		juego.jugador.mirar_a(v.global_position)
+		await process_frame
+	await guardar("41-vigia-2-mira")
+	juego._cambiar_vista(Jugador.Vista.VALLE)
+	v.dar()
+	for i in 14:
+		juego.jugador.mirar_a(v.global_position)
+		await process_frame
+	await guardar("41-vigia-3-cae")
+
+
+func toma_chico() -> void:
+	await _alla(80, 330, Vector2(150, 50))
+	_sin_escuadra()
+	juego.jugador.se_nota = 0.0
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	juego.inventario.guardar(Objeto.nuevo(&"dron_chico"))
+	juego.hud.abrir_rueda(&"drones")
+	for i in 6:
+		await process_frame
+	await guardar("41-chico-1-rueda")
+	juego.hud.cerrar_rueda()
+	Ruedas.elegir(juego, &"drones", &"chico")
+	await process_frame
+	var d := juego.chico
+	d.lugar = Vector3(150, juego.mundo.altura(150, 120) + 34.0, 120)
+	d.mira_a = Vector2(0.15, -0.5)
+	for i in 30:
+		juego.jugador.se_nota = 0.0
+		d.lugar = Vector3(150, juego.mundo.altura(150, 130) + 46.0, 130)
+		await process_frame
+	await guardar("41-chico-2")
+	d.cambiar_optica()
+	d.cambiar_optica()
+	for i in 15:
+		d.lugar = Vector3(150, juego.mundo.altura(150, 130) + 46.0, 130)
+		await process_frame
+	await guardar("41-chico-3-termico")

@@ -79,6 +79,7 @@ var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
 var dron: Dron                        ## el de reconocimiento, en las misiones que lo tienen
+var chico: DronChico                  ## y el de tu mochila
 var nado := Nado.new(self)       ## el agua honda
 var volante := Volante.new()     ## reparar y manejar las camionetas
 var _por_clip := false           ## la encendió desde la mira: se apaga al salir de ella
@@ -255,6 +256,10 @@ func _ready() -> void:
 		dron = Dron.new()
 		add_child(dron)
 		dron.colocar(self, $Pantalla)
+	if not en_base and DronChico.sirve(campana.operacion):
+		chico = DronChico.new()
+		add_child(chico)
+		chico.colocar(self, $Pantalla)
 	if en_encargo() and not campana.grupo().is_empty() and (encargo == null or not encargo.solo()):      # ahí van solo tú y, si acaso, tu observador
 		escuadra = Escuadra.new()
 		escuadra.juego = self
@@ -432,7 +437,20 @@ func viendo_la_foto() -> bool:
 ## Mientras manda una cámara de escena: la llegada o la salida en helicóptero.
 ## Miras por la cámara del dron: abajo todo sigue, y tú quieto.
 func por_el_dron() -> bool:
-	return dron != null and dron.mirando
+	return (dron != null and dron.mirando) or (chico != null and chico.mirando)
+
+
+## Por cuál estás mirando.
+func el_dron() -> Dron:
+	return chico if chico != null and chico.mirando else dron
+
+
+## El que sale con el toque corto: el que elegiste o, si no se puede, el otro.
+func dron_de_turno() -> Dron:
+	var hay_chico := chico != null and chico.lo_llevas()
+	if dron == null:
+		return chico if hay_chico else null
+	return chico if hay_chico and Ruedas.elegida(self, &"drones") == &"chico" else dron
 
 
 func en_escena() -> bool:
@@ -819,11 +837,11 @@ func _marcar_calor(si: bool) -> void:
 		for n: GeometryInstance3D in (f[0] as Node).find_children("*", "MeshInstance3D", true, false):
 			if n.has_meta(&"frio") or n.material_override is ShaderMaterial or (n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
 				continue
-			n.material_overlay = _calor[f[1]] if not por_el_dron() else dron.con_que_calor(f[1], f[0])
+			n.material_overlay = _calor[f[1]] if not por_el_dron() else el_dron().con_que_calor(f[1], f[0])
 			_tibios.append(n)
 	if patrullas.dormidos != null:            # los que duermen lejos también dan calor
 		var n := patrullas.dormidos._dibujo
-		n.material_overlay = _calor[0] if not por_el_dron() else dron.con_que_calor(0, n)
+		n.material_overlay = _calor[0] if not por_el_dron() else el_dron().con_que_calor(0, n)
 		_tibios.append(n)
 
 
@@ -934,7 +952,7 @@ func _gafas(delta: float) -> void:
 	jugador.manos_ocupadas = con_visor_en_mano() or anemometro.sube > 0.0
 	gafas.visible = nocturna and not en_escena() and not por_el_dron()
 	$Pantalla/Copia.visible = gafas.visible
-	var con_calor := termica() if not por_el_dron() else dron.optica == Dron.Optica.TERMICO
+	var con_calor := termica() if not por_el_dron() else el_dron().optica == Dron.Optica.TERMICO
 	if con_calor:
 		_reloj_calor -= delta
 		if _reloj_calor <= 0.0:
@@ -1180,7 +1198,7 @@ func _notification(que: int) -> void:
 		Punto.guardar(self)
 	elif que == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if por_el_dron():
-			dron.mirar(false)
+			el_dron().mirar(false)
 		elif con_la_tableta():
 			(encargo as Territorio).tableta.cerrar()
 		elif panel_ajustes.visible:
@@ -1272,8 +1290,8 @@ func poner_hora(hora: float) -> void:
 	for e: Environment in [($Ambiente as WorldEnvironment).environment, limpio]:
 		if e != null:
 			nado.enturbiar(e)
-			if dron != null:
-				dron.aclarar(e)
+			if el_dron() != null:
+				el_dron().aclarar(e)
 	mundo.reflejar((mezcla.call(6) as Color).lerp(mezcla.call(8), 0.5))
 
 
@@ -1439,6 +1457,8 @@ func _physics_process(delta: float) -> void:
 	sigilo.avanzar(delta)
 	if dron != null:
 		dron.avanzar(delta)
+	if chico != null:
+		chico.avanzar(delta)
 	if en_escena() or sigilo.activo() or viendo_la_foto() or por_el_dron() or con_la_tableta() or (encargo is Territorio and (encargo as Territorio).vivac.pasando()):
 		hud.giro = Vector2.ZERO
 		hud.palanca = Vector2.ZERO
@@ -2912,8 +2932,8 @@ func _al_tocar(id: StringName) -> void:
 		&"bote":
 			encargo.salir()
 		&"dron":
-			if dron != null:
-				dron.alternar()
+			if dron_de_turno() != null:
+				dron_de_turno().alternar()
 		&"sumergirse":
 			nado.alternar()
 		&"agacharse":
@@ -3934,6 +3954,9 @@ func disparar_apoyo(con_toque: bool) -> void:
 		placas_caidas += 1
 		sonar(&"acero", -4.0)
 		return
+	if suelo[0].collider.has_meta(&"vigia"):
+		_derribar(suelo[0].collider.get_meta(&"vigia"), suelo[0].position, roundi((suelo[0].position as Vector3).distance_to(boca)))
+		return
 	if suelo[0].collider.has_meta(&"explosivo"):
 		explotar(suelo[0].collider)
 		return
@@ -3973,6 +3996,15 @@ func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int
 		hud.avisar("Motor roto a %s m: %s no sigue" % [Hud.miles(metros), c.como_se_llama()], Colores.VERDE, 5.0)
 	elif andaba:
 		hud.avisar("Le diste al motor: falta otro tiro" if al_motor else ("Le diste a %s: el motor está %s" % [c.como_se_llama(), "abajo, al medio" if c.clase == &"moto" else "adelante"]), Hud.AMBAR, 4.0)
+
+
+func _derribar(v: Vigia, punto: Vector3, metros: int) -> void:
+	impactos += 1
+	_chispas(punto, metros)
+	v.dar()
+	hud.dio(Hud.Dio.CAYO)
+	hud.avisar("Dron derribado a %s m" % Hud.miles(metros), Colores.VERDE, 4.0)
+	get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"acero", -8.0 - metros / 200.0, 1.5))
 
 
 func _golpear_guardia(g: Guardia, fuerza: float, zona: StringName, metros: int, perfora: bool) -> void:
@@ -4093,6 +4125,9 @@ func _al_chocar(bala: Bala, punto: Vector3, normal: Vector3, contra: Object, pre
 		if patrullas.en_pie() == 0:
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: hud.avisar("Valle despejado: no quedan talibanes", Colores.VERDE, 5.0))
 		return
+	if contra.has_meta(&"vigia"):
+		_derribar(contra.get_meta(&"vigia"), punto, metros)
+		return
 	if contra.has_meta(&"explosivo"):
 		hud.avisar("Le diste al gas a %s m" % Hud.miles(metros), Colores.VERDE, 4.0)
 		explotar(contra)
@@ -4168,7 +4203,7 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 		return
 	dano *= tiro.parte
 	if por_el_dron():
-		dron.mirar(false)
+		el_dron().mirar(false)
 		hud.avisar("Te dieron: soltaste la cámara del dron", Hud.LED, 3.0)
 	sonar(&"golpe", -3.0)
 	hud.recibir_golpe(de)

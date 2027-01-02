@@ -269,7 +269,7 @@ func avanzar(juego: Principal, delta: float) -> void:
 ## Dónde toca el suelo lo que miras con un lente o con el dron. INF si no usas ninguno.
 static func punto_mirado(juego: Principal) -> Vector3:
 	if juego.por_el_dron():
-		return juego.dron.punto()
+		return juego.el_dron().punto()
 	if not juego.jugador.con_lente():
 		return Vector3.INF
 	var p := juego.jugador.ojos()

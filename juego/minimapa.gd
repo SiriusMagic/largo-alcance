@@ -74,6 +74,12 @@ func _draw() -> void:
 	if juego.patrullas.dormidos != null:
 		for p in juego.patrullas.dormidos.marcados():
 			_punto(en.call(Vector2(p.x, p.z)), Lienzo.AMBAR, "", hud)
+	for v in juego.patrullas.vigias:
+		if v.en_el_aire() and v.global_position.distance_to(juego.jugador.global_position) < Vigia.SE_OYE:
+			var p: Vector2 = en.call(Vector2(v.global_position.x, v.global_position.z))
+			if Rect2(Vector2.ZERO, size).grow(-10).has_point(p):
+				draw_circle(p, 12.0, Color(0.03, 0.06, 0.05, 0.85))
+				Iconos.cuadro(self, p, 8.0, Lienzo.LED if v.hace == Vigia.Hace.SIGUE else Lienzo.AMBAR)
 	for c in juego.volante.todos():
 		if c.conocido and not c.contigo and not c.tirada:
 			var p: Vector2 = en.call(Vector2(c.global_position.x, c.global_position.z))

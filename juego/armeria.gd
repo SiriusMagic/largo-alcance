@@ -157,6 +157,7 @@ const EQUIPO := {
 	&"telemetro_500": {"nombre": "Telémetro 500 m", "categoria": &"tactico", "kilos": 0.24, "w": 1, "h": 1, "ranura": &"telemetro", "alcance": 500.0, "gasta": 0.4, "zoom": 2, "hace_ver": "Mide hasta 500 m con 8 aumentos", "precio": 340},
 	&"telemetro_2000": {"nombre": "Telémetro 2000 m", "categoria": &"tactico", "kilos": 0.55, "w": 2, "h": 1, "ranura": &"telemetro", "alcance": 2000.0, "gasta": 0.8, "zoom": 3, "hace_ver": "Mide hasta 2000 m con 16 aumentos", "precio": 2400},
 	&"anemometro": {"nombre": "Anemómetro de mano", "categoria": &"tactico", "kilos": 0.25, "w": 1, "h": 2, "max": 1, "hace_ver": "Mide el viento donde estás, de frente, y la temperatura. Solo informa: el viento todavía no mueve la bala", "precio": 260},
+	&"dron_chico": {"nombre": "Dron pequeño con cámara", "categoria": &"tactico", "kilos": 0.90, "w": 2, "h": 2, "max": 1, "hace_ver": "Lo lanzas tú y vuela bajo y cerca: 2 minutos, hasta 450 m. Solo mira. Si pasas a menos de 50 m de ellos, lo derriban", "precio": 1450},
 	&"telemetro_3000": {"nombre": "Telémetro 3000 m", "categoria": &"tactico", "kilos": 0.80, "w": 2, "h": 2, "ranura": &"telemetro", "alcance": 3000.0, "gasta": 1.0, "zoom": 3, "hace_ver": "Militar: mide hasta 3000 m con 16 aumentos", "precio": 5200},
 	&"gafas_verdes": {"nombre": "Gafas nocturnas, fósforo verde", "categoria": &"tactico", "kilos": 0.59, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.42, 1.0, 0.46), "ganancia": 3.4, "dura": 2700.0, "hace_ver": "Ves de noche en verde. Van en un casco", "precio": 2900},
 	&"gafas_blancas": {"nombre": "Gafas nocturnas, fósforo blanco", "categoria": &"tactico", "kilos": 0.52, "w": 2, "h": 1, "ranura": &"nocturnas", "fosforo": Color(0.80, 0.94, 1.0), "ganancia": 4.2, "dura": 3600.0, "hace_ver": "Más nítidas y la batería dura más. Van en un casco", "precio": 3895},
@@ -614,6 +615,13 @@ static func maqueta(id: StringName, m: Molde) -> Variant:
 				m.poner(Molde.tubo([[0.0, 0.20 if y > 0 else 0.13, 0.20 if y > 0 else 0.13], [0.12, 0.18 if y > 0 else 0.12, 0.18 if y > 0 else 0.12]], 2.0, 18), Colores.liso(Color("27405a"), 0.15, 0.3), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, y, 0.70)))
 			m.poner(Molde.bloque(Vector3(0.20, 0.06, 0.34), 5.0), rojo, Transform3D(Basis(), Vector3(0, 0.55, -0.1)))
 			return Vector3(16, -36, 0)
+		&"dron_chico":
+			var aparte := Node3D.new()
+			Vigia.modelo(aparte, 5.0, Color("6a6f68"))
+			for n: MeshInstance3D in aparte.find_children("*", "MeshInstance3D", true, false):
+				m.poner(n.mesh, n.material_override if n.material_override != null else n.get_active_material(0), Transform3D(Basis(), (n.get_parent() as Node3D).position if n.get_parent() != aparte else Vector3.ZERO))
+			aparte.free()
+			return Vector3(38, -32, 0)
 		&"anemometro":
 			Anemometro.cuerpo_en(m, 11.0, Transform3D.IDENTITY)
 			Anemometro.helice_en(m, 11.0, Transform3D(Basis(Vector3.BACK, 0.35), Anemometro.CENTRO * 11.0))

@@ -80,6 +80,19 @@ func colocar(de: Principal, pantalla: Node) -> void:
 	_volar(0.0)
 
 
+## Lo que cambia con el dron pequeño (DronChico).
+func dura() -> float:
+	return DURA
+
+
+func zooms() -> Array[float]:
+	return ZOOMS
+
+
+func titulo() -> String:
+	return "UAV RECON · ENLACE"
+
+
 # --- El vuelo ------------------------------------------------------------------------------------------
 
 func avanzar(delta: float) -> void:
@@ -129,7 +142,7 @@ func punto() -> Vector3:
 
 
 func aumento() -> float:
-	return ZOOMS[paso]
+	return zooms()[paso]
 
 
 func _apuntar_la_camara() -> void:
@@ -195,7 +208,7 @@ func mirar(si: bool) -> void:
 	progreso = 0.0
 	en_mira = null
 	_enlace = 0.0
-	_aviso = bateria < DURA * 0.2
+	_aviso = bateria < dura() * 0.2
 	_copia.visible = si
 	_panel.visible = si
 	_hud.visible = si
@@ -225,7 +238,7 @@ func cambiar_optica() -> void:
 
 
 func cambiar_zoom() -> void:
-	paso = (paso + 1) % ZOOMS.size()
+	paso = (paso + 1) % zooms().size()
 	juego.mundo.desde_el_aire(true, aumento())
 	juego.sonar(&"clic", -12.0, 1.0 + 0.1 * paso)
 

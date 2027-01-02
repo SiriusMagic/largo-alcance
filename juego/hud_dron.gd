@@ -15,6 +15,10 @@ var _optica := Rect2()
 var _zoom := Rect2()
 var _dedos := {}                          ## cada dedo: el botón que tocó, o vacío si mueve la cámara
 var _bajo := &""
+var _sube := Rect2()                      ## solo con el dron pequeño: subir, bajar y la palanca
+var _baja := Rect2()
+var _palo := Vector2.ZERO                 ## dónde se apoyó el pulgar
+var _pulgar := -1
 var _chapa := StyleBoxFlat.new()
 var _fuente: Font
 
@@ -30,6 +34,18 @@ func _ready() -> void:
 func soltar() -> void:
 	_dedos.clear()
 	_bajo = &""
+	_soltar_palo()
+
+
+func _chico() -> DronChico:
+	return dron as DronChico
+
+
+func _soltar_palo() -> void:
+	_pulgar = -1
+	if _chico() != null:
+		_chico().palanca = Vector2.ZERO
+		_chico().sube = 0.0
 
 
 func _ubicar() -> void:
@@ -39,6 +55,8 @@ func _ubicar() -> void:
 	var y := size.y - m.y - 34 * u - 66 * u
 	_zoom = Rect2(size.x - m.x - 24 * u - 150 * u, y, 150 * u, 66 * u)
 	_optica = Rect2(_zoom.position.x - 172 * u, y, 156 * u, 66 * u)
+	_sube = Rect2(size.x - m.x - 24 * u - 150 * u, size.y * 0.5 - 20 * u, 150 * u, 96 * u)
+	_baja = Rect2(_sube.position.x, _sube.end.y + 18 * u, 150 * u, 96 * u)
 
 
 func _margen() -> Vector2:
@@ -48,7 +66,7 @@ func _margen() -> Vector2:
 
 func _boton_en(p: Vector2) -> StringName:
 	_ubicar()
-	for b: Array in [[&"salir", _salir], [&"optica", _optica], [&"zoom", _zoom]]:
+	for b: Array in [[&"salir", _salir], [&"optica", _optica], [&"zoom", _zoom]] + ([[&"subir", _sube], [&"bajar", _baja]] if _chico() != null else []):
 		if (b[1] as Rect2).grow(14).has_point(p):
 			return b[0]
 	return &""
@@ -62,15 +80,29 @@ func _input(evento: InputEvent) -> void:
 			var id := _boton_en(evento.position)
 			_dedos[evento.index] = id
 			_bajo = id
+			if _chico() != null:
+				if id in [&"subir", &"bajar"]:
+					_chico().sube = 1.0 if id == &"subir" else -1.0
+				elif id == &"" and _pulgar < 0 and evento.position.x < size.x * 0.40 and evento.position.y > size.y * 0.35:
+					_pulgar = evento.index
+					_palo = evento.position
 		elif _dedos.has(evento.index):
 			var id: StringName = _dedos[evento.index]
 			_dedos.erase(evento.index)
 			_bajo = &""
+			if _chico() != null:
+				if id in [&"subir", &"bajar"]:
+					_chico().sube = 0.0
+				if evento.index == _pulgar:
+					_pulgar = -1
+					_chico().palanca = Vector2.ZERO
 			if id != &"" and _boton_en(evento.position) == id:
 				tocar(id)
 		get_viewport().set_input_as_handled()
 	elif evento is InputEventScreenDrag:
-		if _dedos.get(evento.index, &"nada") == &"":
+		if evento.index == _pulgar:
+			_chico().palanca = ((evento.position - _palo) / (120.0 * size.y / 1080.0)).limit_length(1.0)
+		elif _dedos.get(evento.index, &"nada") == &"":
 			dron.mover(evento.relative, size.y)
 		get_viewport().set_input_as_handled()
 
@@ -120,12 +152,12 @@ func _draw() -> void:
 	var e := Vector2(m.x + 40 * u, _salir.get_center().y)
 	for k in 3:
 		draw_arc(e + Vector2(14 * u, 10 * u), (5 + 8 * k) * u, -PI * 0.78, -PI * 0.22, 14, CLARO, 2.5 * u, true)
-	_texto("UAV RECON · ENLACE", e + Vector2(40 * u, 0), 27 * u, CLARO, HORIZONTAL_ALIGNMENT_LEFT)
+	_texto(dron.titulo(), e + Vector2(40 * u, 0), 27 * u, CLARO, HORIZONTAL_ALIGNMENT_LEFT)
 	_caja(_salir, true, _bajo == &"salir")
 	_texto("SALIR", _salir.get_center() - Vector2(14 * u, 0), 28 * u, CLARO)
 	var f := _salir.get_center() + Vector2(48 * u, 0)
 	draw_polyline(PackedVector2Array([f + Vector2(-5, -10) * u, f + Vector2(5, 0) * u, f + Vector2(-5, 10) * u]), CLARO, 2.5 * u, true)
-	var parte := dron.bateria / Dron.DURA
+	var parte := dron.bateria / dron.dura()
 	var tinta := POCO if parte < 0.2 else CLARO
 	_texto("%d s" % ceili(dron.bateria), Vector2(_salir.position.x - 24 * u, _salir.get_center().y), 28 * u, tinta, HORIZONTAL_ALIGNMENT_RIGHT)
 	var pila := Rect2(_salir.position.x - 206 * u, _salir.get_center().y - 12 * u, 92 * u, 24 * u)
@@ -144,6 +176,8 @@ func _draw() -> void:
 	for b: Array in [[&"optica", _optica, "ÓPTICA"], [&"zoom", _zoom, "ZOOM"]]:
 		_caja(b[1], true, _bajo == b[0])
 		_texto(b[2], (b[1] as Rect2).get_center(), 28 * u, CLARO)
+	if _chico() != null:
+		_mandos(u)
 	_peligro(u)
 
 
@@ -203,6 +237,21 @@ func _etiquetas(u: float) -> void:
 		if Rect2(Vector2.ZERO, size).grow(-40 * u).has_point(p):
 			draw_colored_polygon(PackedVector2Array([p, p + Vector2(-9, -16) * u, p + Vector2(9, -16) * u]), Color("8fd0ee"))
 			_texto("TÚ", p - Vector2(0, 32 * u), 24 * u, Color("8fd0ee"))
+
+
+## La palanca, subir y bajar, y lo cerca que están de derribarlo.
+func _mandos(u: float) -> void:
+	for b: Array in [[&"subir", _sube, "SUBIR"], [&"bajar", _baja, "BAJAR"]]:
+		_caja(b[1], true, _bajo == b[0])
+		_texto(b[2], (b[1] as Rect2).get_center(), 28 * u, CLARO)
+	var c := _palo if _pulgar >= 0 else Vector2(size.x * 0.17, size.y * 0.66)
+	draw_circle(c, 118 * u, Color(0.05, 0.07, 0.09, 0.22), true, -1.0, true)
+	draw_arc(c, 118 * u, 0, TAU, 64, Color(LINEA, 0.6), 2.5 * u, true)
+	draw_circle(c + _chico().palanca * 78 * u, 44 * u, Color(CLARO, 0.30), true, -1.0, true)
+	if _chico().peligro > 0.05:
+		_texto("LE ESTÁN TIRANDO", Vector2(size.x * 0.5, 200 * u), 30 * u, POCO)
+		draw_rect(Rect2(size.x * 0.5 - 140 * u, 222 * u, 280 * u * _chico().peligro, 8 * u), POCO)
+		draw_rect(Rect2(size.x * 0.5 - 140 * u, 222 * u, 280 * u, 8 * u), Color(POCO, 0.5), false, 1.5 * u)
 
 
 ## Mientras miras por el dron, abajo siguen buscándote.

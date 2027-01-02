@@ -21,6 +21,7 @@ var _reloj_cuerpos := 0.0
 var jefe: Guardia                ## el objetivo de la salida de noche
 var dormidos: Dormidos           ## los que están lejos, en el territorio abierto
 var motorizadas: Motorizadas     ## las patrullas en moto y en 4x4
+var vigias: Array[Vigia] = []    ## sus drones
 
 
 func desplegar(juego: Principal) -> void:
@@ -83,6 +84,7 @@ func desplegar(juego: Principal) -> void:
 	if not con_jefe:
 		# De día, los dos del camino van en moto
 		motorizadas.en_el_camino(&"moto", 300.0, 640.0, 0.4, 2, guardias.slice(3, 5))
+		vigilar(&"aldea", aldea, 120.0)
 	_esconder(con_jefe, 31 + rutas.size())
 	if juego.campana.operacion != &"" and Operaciones.LISTA[juego.campana.operacion].guardias:
 		camioneta = Camioneta.new()
@@ -410,6 +412,17 @@ static func _tramo_del_camino(desde: float, hasta: float, corrido: float) -> Pac
 	return tramo
 
 
+## Un dron suyo sobre ese sitio.
+func vigilar(sitio: StringName, centro: Vector2, radio: float) -> void:
+	var v := Vigia.new()
+	v.juego = principal
+	v.sitio = sitio
+	v.centro = centro
+	v.radio = radio
+	add_child(v)
+	vigias.append(v)
+
+
 func retirar() -> void:
 	jefe = null
 	if is_instance_valid(dormidos):
@@ -418,6 +431,9 @@ func retirar() -> void:
 	if is_instance_valid(motorizadas):
 		motorizadas.queue_free()
 		motorizadas = null
+	for v in vigias:
+		v.queue_free()
+	vigias.clear()
 	if is_instance_valid(camioneta):
 		camioneta.queue_free()
 	for g in guardias:
@@ -463,6 +479,8 @@ func avanzar(delta: float) -> void:
 			g.debe = 0.0
 	if motorizadas != null:
 		motorizadas.avanzar(delta)
+	for v in vigias:
+		v.avanzar(delta)
 	_otra_bengala = maxf(0.0, _otra_bengala - delta)
 	_desde_que_vieron += delta
 	_avanzar_oleada(delta)

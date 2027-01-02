@@ -489,7 +489,7 @@ func _ubicar_valle(todo := false) -> void:
 			&"granada": va = Ruedas.cuantas_granadas(juego) > 0 or Mando.es_nueva()
 			&"bengala": va = inventario.cuantos(&"bengala") > 0
 			&"gafas": va = con_gafas()
-			&"dron": va = juego != null and juego.dron != null
+			&"dron": va = juego != null and juego.dron_de_turno() != null
 			&"selector": va = inventario.cargado(arma) != null and (tiene_selector() or (not apoyo and Armeria.de_cerrojo(inventario.cargado(arma).id))) and not ordenes
 			&"laser": va = not inventario.laser.objetos.is_empty()
 			&"curar": va = curar or herido_cerca
@@ -539,7 +539,7 @@ func _ubicar_valle(todo := false) -> void:
 	elif puerta != &"":
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if vehiculo != "":
-		_poner(&"vehiculo", Rect2(w - _margen.x - 330, h * 0.70 - 36, 260, 72) if conduce >= 0.0 else Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
+		_poner(&"vehiculo", Rect2(w - _margen.x - 330, h * 0.745 - 36, 260, 72) if conduce >= 0.0 else Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.cama_cerca():
@@ -1208,9 +1208,10 @@ func _mandos() -> void:
 	if _botones.has(&"dron"):
 		var caja: Rect2 = _botones[&"dron"]
 		_panel(caja, false)
-		Iconos.dron(self, Vector2(caja.position.x + 38, caja.get_center().y), 17, LETRA)
+		var cual: Dron = juego.dron_de_turno()
+		Callable(Iconos, "cuadro" if cual is DronChico else "dron").call(self, Vector2(caja.position.x + 38, caja.get_center().y), 17.0, LETRA)
 		_texto("DRON", caja.get_center() + Vector2(4, 0), 25, LETRA)
-		var queda: float = juego.dron.bateria if juego.dron != null else Dron.DURA      # en el editor de botones no hay dron
+		var queda: float = cual.bateria if cual != null else Dron.DURA      # en el editor de botones no hay dron
 		_texto("%d s" % ceili(queda), Vector2(caja.end.x - 32, caja.get_center().y), 20, AMBAR if queda < Dron.DURA * 0.2 else APAGADO)
 	if _botones.has(&"trato"):
 		_panel(_botones[&"trato"], true)
@@ -1745,7 +1746,7 @@ func _abajo() -> void:
 		_panel(_botones[&"vehiculo"], true)
 		_texto_max(vehiculo, _centro(&"vehiculo"), 27, LETRA, (_botones[&"vehiculo"] as Rect2).size.x - 18)
 	if conduce >= 0.0:
-		_texto("%d km/h" % roundi(conduce), Vector2(size.x - _margen.x - 200, size.y * 0.70 - 74), 46, LETRA, true)
+		_texto("%d km/h" % roundi(conduce), Vector2(size.x - _margen.x - 200, size.y * 0.745 - 70), 46, LETRA, true)
 	if _botones.has(&"arrastrar"):
 		_panel(_botones[&"arrastrar"])
 		_texto("ARRASTRAR", _centro(&"arrastrar"), 25, LETRA)

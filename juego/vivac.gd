@@ -223,6 +223,8 @@ func pasa(minutos: int) -> void:
 		juego.patrullas.bengala.queue_free()
 	if juego.dron != null:
 		juego.dron.bateria = Dron.DURA
+	if juego.chico != null:
+		juego.chico.bateria = DronChico.BATERIA
 
 
 func curar() -> void:

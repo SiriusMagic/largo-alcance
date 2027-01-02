@@ -56,7 +56,7 @@ func abrir(hoja := &"mapa") -> void:
 		juego.hud.avisar(no, Hud.AMBAR, 2.5)
 		return
 	if juego.por_el_dron():
-		juego.dron.mirar(false)
+		juego.el_dron().mirar(false)
 	if juego.jugador.con_lente():
 		juego._cambiar_vista(Jugador.Vista.VALLE)
 	juego.apuntar(false)

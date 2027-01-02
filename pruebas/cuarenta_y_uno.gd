@@ -300,3 +300,159 @@ func ruedas_mapas() -> void:
 			break
 	await _abrir(&"infiltrar")
 	t.revisar(juego.patrullas.motorizadas.grupos.is_empty(), "en la de noche no pasa ninguna")
+
+
+## Su dron: se oye antes, avisa si te tiene a la vista, no te encuentra tapado y se lo puede derribar.
+func vigia() -> void:
+	await _abrir()
+	var p := juego.patrullas
+	t.revisar(p.vigias.size() == 3, "%d drones suyos en el territorio" % p.vigias.size())
+	var v := p.vigias[2]
+	if is_instance_valid(juego.escuadra):
+		juego.escuadra.process_mode = Node.PROCESS_MODE_DISABLED
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	await t.cuadros(30)
+	t.revisar(v.en_el_aire() and absf(v.global_position.y - juego.mundo.altura(v.global_position.x, v.global_position.z) - Vigia.ALTO) < 14.0, "vuela a %d m" % roundi(v.global_position.y - juego.mundo.altura(v.global_position.x, v.global_position.z)))
+	# A 45 m, de pie y a campo abierto
+	var aqui := _plano(v.global_position) + Vector2(30, 0)
+	_ir(aqui)
+	juego.jugador.postura = Jugador.Postura.DE_PIE
+	v._voz.volume_db = -60.0
+	var tardo := 0.0
+	for i in 900:
+		await t.cuadros(1)
+		_sin_morir()
+		if v.hace == Vigia.Hace.SIGUE:
+			break
+		tardo += 1.0 / 60.0
+	t.revisar(v.hace == Vigia.Hace.SIGUE and tardo > 1.5, "a campo abierto te descubre en %.1f s" % tardo)
+	t.revisar(v._voz.playing and v._voz.volume_db > -45.0, "y se lo oye (%.0f dB)" % v._voz.volume_db)
+	await t.cuadros(200)
+	t.revisar(v.global_position.distance_to(juego.jugador.global_position) < 70.0, "te sigue a %d m" % roundi(v.global_position.distance_to(juego.jugador.global_position)))
+	# Tapado
+	juego.jugador.postura = Jugador.Postura.ACOSTADO
+	var de_pie := v.alcance()
+	juego.jugador.entre_matas = true
+	t.revisar(v.alcance() < de_pie * 0.5, "echado te ve hasta %d m, y entre matas hasta %d" % [roundi(de_pie), roundi(v.alcance())])
+	# Bajo techo
+	var casa: Casa = juego.mundo.casas[0]
+	juego.jugador.global_position = casa.global_position + Vector3(0, 0.4, 0)
+	juego.jugador.postura = Jugador.Postura.DE_PIE
+	await t.cuadros(20)
+	t.revisar(v.alcance() == 0.0, "bajo techo no te ve")
+	_ir(aqui)
+	# Una bala lo baja
+	var antes := juego.impactos
+	juego._derribar(v, v.global_position, 60)
+	for i in 400:
+		await t.cuadros(1)
+		_sin_morir()
+		if v.hace == Vigia.Hace.EN_TIERRA:
+			break
+	t.revisar(v.hace == Vigia.Hace.EN_TIERRA and juego.impactos == antes + 1 and not v.vivo(), "de un tiro cae y queda en el suelo")
+	# El tiro de verdad: el rayo de la bala le pega
+	var w := p.vigias[0]
+	_ir(_plano(w.global_position) + Vector2(25, 0))
+	await t.cuadros(30)
+	var ojo := juego.jugador.ojos()
+	var da := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, ojo + (w.global_position - ojo) * 1.1, 1 | Guardia.CAPA))
+	t.revisar(not da.is_empty() and da.collider.has_meta(&"vigia"), "la bala lo encuentra en el aire")
+	juego.clima.poner(Clima.Cielo.TORMENTA)
+	juego.clima.mezcla = 1.0
+	await t.cuadros(10)
+	t.revisar(w.hace == Vigia.Hace.GUARDADO and not w._cuerpo.visible, "con tormenta no vuela")
+	var d := (juego.encargo as Territorio).a_datos()
+	t.revisar(d.drones == [true, true, false], "se guarda cuáles quedan: %s" % [d.drones])
+	await _abrir()
+	(juego.encargo as Territorio).de_datos(str_to_var(var_to_str(d)))
+	await t.cuadros(5)
+	t.revisar(not juego.patrullas.vigias[2].vivo() and juego.patrullas.vigias[0].vivo(), "y al seguir, el que derribaste no vuelve")
+
+
+## Tu dron pequeño: se lanza, se maneja, señala, lo pueden derribar y vuelve.
+func dron_chico() -> void:
+	await _abrir()
+	var d := juego.chico
+	juego.clima.poner(Clima.Cielo.DESPEJADO)
+	juego.clima.mezcla = 1.0
+	t.revisar(d != null and not d.mirando, "el territorio lo admite")
+	while juego.inventario.cuantos(&"dron_chico") > 0:
+		for o in juego.inventario.todo():
+			if o.id == &"dron_chico":
+				juego.inventario.contenedor_de(o).quitar(o)
+				break
+	t.revisar(d.por_que_no().begins_with("No llevas") and juego.dron_de_turno() == juego.dron, "sin llevarlo, el botón es el del avión")
+	t.revisar(juego.inventario.guardar(Objeto.nuevo(&"dron_chico")), "cabe en lo que llevas")
+	t.revisar(Ruedas.opciones(juego, &"drones").all(func(o: Dictionary) -> bool: return o.viva), "la rueda ofrece los dos")
+	await t.esperar(0.5)
+	Ruedas.elegir(juego, &"drones", &"chico")
+	await t.cuadros(3)
+	t.revisar(d.mirando and juego.por_el_dron() and juego.el_dron() == d and juego.dron_de_turno() == d and d._panel.visible, "se lanza desde donde estás: %s" % d.por_que_no())
+	await t.esperar(2.5)
+	var alto := d.lugar.y - juego.mundo.altura(d.lugar.x, d.lugar.z)
+	t.revisar(alto > 6.0 and alto < 20.0, "sube solo hasta %.0f m" % alto)
+	# Con los dedos: pulgar en la palanca y el botón de subir
+	var de := d.lugar
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.pressed = true
+	e.position = Vector2(d._hud.size.x * 0.2, d._hud.size.y * 0.7)
+	d._hud._input(e)
+	var a := InputEventScreenDrag.new()
+	a.index = 0
+	a.position = e.position + Vector2(0, -200)
+	a.relative = Vector2(0, -200)
+	d._hud._input(a)
+	d._hud._ubicar()
+	var s := InputEventScreenTouch.new()
+	s.index = 1
+	s.pressed = true
+	s.position = d._hud._sube.get_center()
+	d._hud._input(s)
+	await t.esperar(3.0)
+	t.revisar(_plano(d.lugar).distance_to(_plano(de)) > 24.0 and d.lugar.y > de.y + 5.0, "avanza %d m en 3 s y sube %d" % [roundi(_plano(d.lugar).distance_to(_plano(de))), roundi(d.lugar.y - de.y)])
+	s.pressed = false
+	d._hud._input(s)
+	e.pressed = false
+	e.position = a.position
+	d._hud._input(e)
+	t.revisar(d.palanca == Vector2.ZERO and d.sube == 0.0, "al soltar, frena")
+	d.lugar = Vector3(juego.jugador.global_position.x + 900.0, 200.0, juego.jugador.global_position.z)
+	await t.cuadros(3)
+	t.revisar(_plano(d.lugar).distance_to(_plano(juego.jugador.global_position)) <= DronChico.ALCANCE + 1.0, "no pasa de %d m" % roundi(DronChico.ALCANCE))
+	var tuyo := juego.jugador.global_position
+	# Alguien debajo: lo señala y, si se acerca más, le tiran
+	var g := juego.patrullas._nuevo(PackedVector2Array([Vector2.ZERO, Vector2(1, 1)]), 55)
+	g.refuerzo = true
+	juego.patrullas.add_child(g)
+	g.sujeto = true
+	var ahi := _plano(tuyo) + Vector2(60, -60)
+	g.global_position = Vector3(ahi.x, juego.mundo.altura(ahi.x, ahi.y), ahi.y)
+	d.lugar = g.global_position + Vector3(0, 45, 25)
+	d.va = Vector3.ZERO
+	for i in 130:
+		var hacia := (g.global_position + Vector3(0, 1.2, 0) - d.camara.global_position).normalized()
+		d.mira_a = Vector2(atan2(-hacia.x, -hacia.z), asin(hacia.y))
+		await t.cuadros(1)
+	t.revisar(g.marcado, "sostenerlo en el centro lo deja señalado")
+	g.sujeto = false
+	d.lugar = g.global_position + Vector3(0, 14, 10)
+	var aguanta := 0.0
+	for i in 3600:
+		await t.cuadros(1)
+		_sin_morir()
+		aguanta += 1.0 / 60.0
+		if d.mirando:
+			d.lugar = g.global_position + Vector3(0, 14, 10)
+			d.va = Vector3.ZERO
+		else:
+			break
+	t.revisar(not d.mirando and juego.inventario.cuantos(&"dron_chico") == 0 and aguanta > 3.0, "a 17 m de uno lo derriban en %.0f s, y lo pierdes" % aguanta)
+	t.revisar(juego.hud.visible and juego.jugador.otra_camara == null, "y la pantalla vuelve a ser la tuya")
+	# Las partidas de antes lo reciben una vez
+	var c := Campana.new()
+	var texto := c.a_texto().replace("\"estreno\": 41", "\"estreno\": 22")
+	var vieja := Campana.de_texto(texto)
+	var n := vieja.inventario.cuantos(&"dron_chico")
+	t.revisar(n == 1 and Campana.de_texto(vieja.a_texto()).inventario.cuantos(&"dron_chico") == 1, "una partida de antes lo recibe en la mochila, una sola vez")
+	t.revisar(Campana.PRECIO.has(&"dron_chico"), "se vende por $%d" % Campana.PRECIO.get(&"dron_chico", 0))
