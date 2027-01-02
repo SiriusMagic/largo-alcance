@@ -2600,7 +2600,9 @@ func equipar() -> void:
 	var habia := _cuenta(Principal.campana)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(not inv.espaldar.objetos.is_empty() and "Libera o mueve" in p._aviso and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "con la mochila llena no te la quitas: «%s»" % p._aviso)
+	var fuera := inv.fuera
+	revisar(inv.espaldar.objetos.is_empty() and fuera != null and p.ventana == fuera.dentro and not fuera.dentro.todo().is_empty(), "con la mochila llena se deja en el suelo con todo, y se ve lo que tiene: «%s»" % p._aviso)
+	revisar(juego.suelta.ya() and _cuenta(Principal.campana) == habia and inv.mochila.alto == 8, "y al ponértela vuelve igual")
 	p.elegido = inv.torso.objetos[0]
 	p.hacer(&"guardar")
 	revisar(not inv.torso.objetos.is_empty() and ("Libera o mueve" in p._aviso or Inventario.NO_CABE in p._aviso) and inv.propios().all(ver_todo) and _cuenta(Principal.campana) == habia, "ni el chaleco: «%s»" % p._aviso)
@@ -2616,7 +2618,7 @@ func equipar() -> void:
 		inv.mochila.quitar(o)
 	p.elegido = inv.espaldar.objetos[0]
 	p.hacer(&"soltar")
-	revisar(inv.espaldar.objetos.is_empty() and inv.mochila.ancho == 0 and inv.limite() == Inventario.LIMITE, "vacía se suelta y sus celdas desaparecen")
+	revisar(inv.espaldar.objetos.is_empty() and inv.mochila.ancho == 0 and inv.fuera != null, "vacía se suelta y sus celdas desaparecen")
 	p._ubicar()
 	revisar(not p._casillas.any(func(k: Array) -> bool: return k[0] == inv.mochila), "la lista solo muestra la silueta")
 	# Cargadores: sin chaleco van a los bolsillos, y de la mochila se recarga más lento
