@@ -38,6 +38,13 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.38.3
+
+Lo que va en la cabeza y la cara se mide sobre la cabeza nueva (`juego/funda.gd`); antes tenía la forma de la anterior.
+
+- **Pasamontañas**: pegado a la piel, con su abertura de sien a sien, debajo de los tres cascos, la gorra y el sombrero. Va en los huesos de la cabeza y el cuello, así que se dobla con ellos, y el pelo ya no sale por fuera.
+- **Máscaras de gas**: la goma tapa ojos, nariz, boca y mentón en las tres. Los visores, los filtros y la válvula van atornillados a la goma, y las correas dan la vuelta a la nuca. Caben sobre el pasamontañas y debajo de los cascos. Con máscara, el auricular va sin su micrófono, que atravesaba el filtro. La foto de la tienda y de la mochila es la misma pieza.
+
 ## Lo que llegó en la 0.38.2
 
 - **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.
@@ -316,6 +323,7 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
 | `juego/mira_ligera.gd` | La mira, las anillas y el riel del rifle de precisión que se ven en la partida |
 | `juego/diadema.gd` | La diadema de las orejeras, medida sobre lo que se lleva en la cabeza |
+| `juego/funda.gd` | El pasamontañas y las máscaras de gas, medidos sobre la cabeza del soldado |
 | `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
 | `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos lejanos |
 | `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |

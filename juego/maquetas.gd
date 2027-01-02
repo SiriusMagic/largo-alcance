@@ -384,7 +384,7 @@ static func _de_operador(id: StringName, en: Node3D) -> void:
 			solo[&"cabeza"] = id
 			o._sombrero(m)
 		&"mascara_gas", &"mascara_gas_doble", &"mascara_visor":
-			Prendas.mascara(m, id)
+			Funda.mascara(m, id, Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + Operador.EN_LA_CABEZA).affine_inverse(), 0.0, false, true)
 		&"orejeras":
 			Prendas.auriculares(m, id)
 		&"auricular", &"auricular_basico", &"auricular_pro":

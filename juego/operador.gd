@@ -134,6 +134,8 @@ func _lo_que_lleva() -> Array[StringName]:
 		&"", &"coleta", &"rizos", &"gorro":
 			if traje.get(&"bajo_casco", &"") in [&"", &"nada_bajo"]:
 				va.append(&"pelo")
+	if _encapuchado():
+		va.erase(&"pelo")
 	if traje.get(&"oidos", &"") != &"" and traje[&"oidos"] != &"orejeras":
 		va.append(&"auricular")
 	if not cara in Prendas.MASCARAS:
@@ -158,15 +160,21 @@ func _lo_que_lleva() -> Array[StringName]:
 func _accesorios() -> void:
 	var m := Molde.new()
 	var cabeza: StringName = traje.get(&"cabeza", &"")
-	if not cabeza in [&"", &"boonie", &"gorra", &"casco", &"casco_ligero", &"casco_pesado"]:
+	if not cabeza in ([&"", &"boonie", &"gorra", &"casco", &"casco_ligero", &"casco_pesado"] as Array[StringName]) + (PEINADOS if _encapuchado() else []):
 		_sombrero(m)
-	Prendas.bajo_casco(m, traje.get(&"bajo_casco", &""), _camo(), cabeza != &"")
+	if _encapuchado():
+		_pasamontanas()
+	else:
+		Prendas.bajo_casco(m, traje.get(&"bajo_casco", &""), _camo(), cabeza != &"")
 	if traje.get(&"cara", &"") in Prendas.MASCARAS:
-		Prendas.mascara(m, traje[&"cara"])
+		Funda.mascara(m, traje[&"cara"], Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA).affine_inverse(), Funda.TELA if _encapuchado() else 0.0, not cabeza in ([&""] as Array[StringName]) + PEINADOS)
+		for pieza: Array in [[&"auricular", 1.60, 9.0], [&"casco", 0.0, 1.750]]:
+			if soldado.piezas.has(pieza[0]):
+				soldado.piezas[pieza[0]].mesh = Funda.sin_lo_de_la_cara(soldado.piezas[pieza[0]].mesh, pieza[1], pieza[2])
 	else:
 		Prendas.accesorio(m, traje.get(&"accesorio", &""))
-	if traje.get(&"lentes", false):
-		_aros(m)
+		if traje.get(&"lentes", false):
+			_aros(m)
 	_gafas(m)
 	m.en(_tocado)
 	if traje.get(&"oidos", &"") == &"orejeras":
@@ -210,6 +218,26 @@ func _accesorios() -> void:
 	_hojarasca()
 	_cuello = cuello
 	_cuerpo = de_antes
+
+
+const PEINADOS: Array[StringName] = [&"coleta", &"rizos"]
+
+func _encapuchado() -> bool:
+	return String(traje.get(&"bajo_casco", &"")).begins_with("pasamontanas")
+
+
+## El pasamontañas va en los huesos de la cabeza y el cuello, pegado a la piel y debajo de lo demás.
+func _pasamontanas() -> void:
+	var suya: MeshInstance3D = soldado.piezas[&"cabeza"]
+	var malla := MeshInstance3D.new()
+	malla.name = &"pasamontanas"
+	malla.mesh = Funda.pasamontanas()
+	malla.skin = suya.skin
+	malla.material_override = Colores.tela({&"pasamontanas": Color("26282a"), &"pasamontanas_a": Color("a08c66")}.get(traje[&"bajo_casco"], Color("cfd4d6")), 5.0)
+	malla.cast_shadow = suya.cast_shadow
+	soldado.hueso.add_child(malla)
+	malla.skeleton = NodePath("..")
+	soldado.piezas[&"pasamontanas"] = malla
 
 
 ## Los gorros y peinados de los contactos, a la medida de la cabeza nueva: van en metros del cuerpo de pie.
@@ -294,7 +322,7 @@ func _diadema() -> void:
 	var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + EN_LA_CABEZA)
 	var cabeza: StringName = traje.get(&"cabeza", &"")
 	var mallas: Array = []
-	for que: StringName in [&"cabeza", &"pelo", &"casco", &"gorra"]:
+	for que: StringName in [&"cabeza", &"pelo", &"casco", &"gorra", &"pasamontanas"]:
 		if soldado.piezas.has(que):
 			mallas.append([soldado.piezas[que].mesh, Transform3D(), 0.008 if que == &"gorra" else 0.0])
 	for malla: MeshInstance3D in _tocado.find_children("*", "MeshInstance3D", true, false):
