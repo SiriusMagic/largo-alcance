@@ -140,7 +140,7 @@ func manejar_ruedas() -> void:
 	var v := juego.volante
 	var j := juego.jugador
 	j.se_nota = 0.0
-	t.revisar(v.carros.filter(func(c: Camioneta) -> bool: return c.suelta and c.motor == 1.0).size() == Volante.EN_EL_TERRITORIO.size(), "%d vehículos que andan esperan por el mapa, además de las camionetas tiradas" % Volante.EN_EL_TERRITORIO.size())
+	t.revisar(v.carros.filter(func(c: Camioneta) -> bool: return c.suelta and c.motor == 1.0 and not c is Aeronave).size() == Volante.EN_EL_TERRITORIO.size(), "%d vehículos que andan esperan por el mapa, además de las camionetas tiradas" % Volante.EN_EL_TERRITORIO.size())
 	var de_cerca := v.carros.filter(func(c: Camioneta) -> bool: return c.suelta)
 	de_cerca.sort_custom(func(a: Camioneta, b: Camioneta) -> bool: return a.global_position.distance_to(j.global_position) < b.global_position.distance_to(j.global_position))
 	t.revisar(de_cerca[0].clase == &"moto" and de_cerca[0].global_position.distance_to(j.global_position) < 90.0, "la primera moto está a %d m de donde bajas" % roundi(de_cerca[0].global_position.distance_to(j.global_position)))
