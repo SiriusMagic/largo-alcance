@@ -69,6 +69,7 @@ var _faros := Node3D.new()
 var _polvo := CPUParticles3D.new()
 var _humo := CPUParticles3D.new()
 var _voz := AudioStreamPlayer.new()
+var _mancha := MeshInstance3D.new()       ## su sombra en el suelo
 
 
 func ficha() -> Dictionary:
@@ -101,7 +102,7 @@ func _ready() -> void:
 		_ruedas[0].rotation.z += 0.35
 		rotation.z = 0.05
 		_faros.visible = false
-		for nodo: Node in [_polvo, _humo, _voz]:
+		for nodo: Node in [_polvo, _humo, _voz, _mancha]:
 			nodo.free()
 		set_process(false)
 		return
@@ -136,6 +137,12 @@ func _nubes_y_voz() -> void:
 	_voz.bus = &"Ambiente"
 	add_child(_voz)
 	_faros.visible = false
+	_mancha.mesh = Mundo.malla_sombra()
+	_mancha.material_override = Mundo.material_sombra()
+	_mancha.position.y = 0.05
+	_mancha.scale = Vector3((ficha().mide as Vector2).x * 2.0 + 0.9, 1.0, (ficha().mide as Vector2).y * 2.0 + 0.8)
+	_mancha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_mancha)
 
 
 # --- Cuando la llevas tú ---------------------------------------------------------------
@@ -152,6 +159,7 @@ func arreglar() -> void:
 		_polvo = CPUParticles3D.new()
 		_humo = CPUParticles3D.new()
 		_voz = AudioStreamPlayer.new()
+		_mancha = MeshInstance3D.new()
 		_nubes_y_voz()
 	motor = 1.0
 	_humo.emitting = false
@@ -345,6 +353,7 @@ func danar(cuanto: float) -> void:
 ## Como estaba al guardar: [x, z, rumbo].
 func dejar_como(donde: Array, queda: float, en_el_suelo: bool) -> void:
 	motor = queda
+	rapidez = 0.0
 	_humo.emitting = queda <= 0.0
 	_apoyar(Vector3(donde[0], 0, donde[1]), Basis(Vector3.UP, donde[2]) * Vector3.FORWARD)
 	tumbar(en_el_suelo)
@@ -508,6 +517,7 @@ func detallar(alto: float, a_la_vista: bool) -> void:
 	var fina := alto > (44.0 if _fino.visible else 52.0) or contigo
 	_fino.visible = fina and a_la_vista
 	_lejos.visible = not fina and a_la_vista and alto > 1.5
+	_mancha.visible = a_la_vista and alto > 12.0
 
 
 ## Los faros, encendidos si es de noche y alguien la lleva. `foco`: con luz de verdad, que cuesta.
@@ -546,7 +556,7 @@ func _nube(p: CPUParticles3D, cuantas: int, dura: float, color: Color) -> void:
 	p.initial_velocity_max = 1.6
 	p.scale_amount_min = 0.9
 	p.scale_amount_max = 2.6
-	p.mesh = Helicoptero.bruma()
+	p.mesh = Helicoptero.bruma(true)
 	var tinte := Gradient.new()
 	tinte.set_color(0, color)
 	tinte.set_color(1, Color(color, 0.0))

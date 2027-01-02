@@ -108,13 +108,12 @@ func oir(desde: Vector3, delta: float) -> void:
 
 
 ## Una bocanada blanda que siempre mira a la cámara: polvo o humo, según su color.
-static func bruma() -> QuadMesh:
+static func bruma(con_tamano := false) -> QuadMesh:
 	var malla := QuadMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _nube()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://juego/bruma.gdshader")
+	mat.set_shader_parameter("mancha", _nube())
+	mat.set_shader_parameter("con_tamano", 1.0 if con_tamano else 0.0)
 	malla.material = mat
 	return malla
 

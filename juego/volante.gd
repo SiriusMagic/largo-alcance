@@ -5,13 +5,13 @@ extends Node
 
 const CERCA := 3.6                 ## metros al costado para poder tocarla
 const LEJOS_AYUDA := 30.0          ## hasta dónde viene el mecánico de tu escuadra a ayudar
-const TE_TIRA := 1.5               ## puntos de daño por cada metro por segundo de más al caerte de la moto
+const TE_TIRA := 3.5               ## puntos de daño por cada metro por segundo de más al caerte de la moto
 const ATROPELLA := 6.0             ## metros por segundo desde los que derribas a alguien
 const LOS_SIGUE := Vector2(3.0, 12.0)   ## segundos que tarda en llegar tu escuadra cuando vas en moto
 
 ## Los que esperan en el territorio abierto, a un lado del camino: [clase, de, a, qué parte del camino, pintura]
 const EN_EL_TERRITORIO: Array = [
-	[&"moto", &"claro0", &"reten", 0.07, 0], [&"cuatro", &"refugio", &"reten", 0.06, 1], [&"cuatro", &"reten", &"aldea", 0.09, 2], [&"moto", &"aldea", &"deposito", 0.13, 3],
+	[&"moto", &"claro0", &"reten", 0.04, 0], [&"cuatro", &"refugio", &"reten", 0.06, 1], [&"cuatro", &"reten", &"aldea", 0.09, 2], [&"moto", &"aldea", &"deposito", 0.13, 3],
 	[&"moto", &"huertos", &"antena", 0.10, 1], [&"cuatro", &"deposito", &"cantera", 0.10, 3], [&"moto", &"molino", &"caserio", 0.10, 2], [&"cuatro", &"cantera", &"caserio", 0.90, 0]]
 
 var juego: Principal

@@ -61,6 +61,7 @@ var _reloj_luz := 0.0
 ## Con gente que ya está en el encargo (`quienes`), o nueva que no cuenta para él.
 func poner(clase: StringName, ruta: PackedVector2Array, cerrada: bool, cuantos: int, parte: float, tono: int, quienes: Array[Guardia] = []) -> Grupo:
 	var g := Grupo.new()
+	ruta = _por_donde_cabe(ruta, cerrada)
 	g.ruta = ruta
 	g.cerrada = cerrada
 	g.i = clampi(int(parte * ruta.size()), 1, ruta.size() - 2)
@@ -97,7 +98,71 @@ func poner(clase: StringName, ruta: PackedVector2Array, cerrada: bool, cuantos: 
 	return g
 
 
-## Los caminos que unen esos puestos, uno tras otro, por el carril de la derecha.
+## El mismo camino por el carril de la derecha y rodeando lo que haya: en medio de algunos puestos hay una casa o una torre.
+func _por_donde_cabe(ruta: PackedVector2Array, cerrada: bool) -> PackedVector2Array:
+	var n := ruta.size()
+	var via: Array[Vector2] = []
+	for i in n:
+		var d := (ruta[posmod(i + 1, n) if cerrada else mini(n - 1, i + 1)] - ruta[posmod(i - 1, n) if cerrada else maxi(0, i - 1)]).normalized()
+		var p := ruta[i] + Vector2(-d.y, d.x) * (1.3 if cerrada else 0.0)
+		if _pasa(p, p):
+			via.append(p)
+	var todo := PackedVector2Array()
+	for k in via.size():
+		todo.append(via[k])
+		if k == via.size() - 1 and not cerrada:
+			break
+		var b := via[(k + 1) % via.size()]
+		if not _pasa(via[k], b):
+			todo.append_array(_rodeo(via[k], b))
+	return todo
+
+
+## Los puntos de en medio para ir de ahí hasta allá sin tocar nada: busca en una cuadrícula de un metro y se queda con las esquinas.
+func _rodeo(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var de := a.min(b).floor() - Vector2(22, 22)
+	var red := AStarGrid2D.new()
+	red.region = Rect2i(Vector2i.ZERO, Vector2i((a.max(b).ceil() + Vector2(22, 22) - de)))
+	red.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	red.update()
+	for x in red.region.size.x:
+		for y in red.region.size.y:
+			var p := de + Vector2(x, y)
+			if not _pasa(p, p):
+				red.set_point_solid(Vector2i(x, y))
+	var pasos := red.get_point_path(Vector2i((a - de).round()), Vector2i((b - de).round()), true)
+	var salen := PackedVector2Array()
+	var k := 0
+	var aqui := a
+	while k < pasos.size() - 1:
+		var mas := k + 1
+		for q in range(pasos.size() - 1, k, -1):
+			if _pasa(aqui, pasos[q] + de):
+				mas = q
+				break
+		k = mas
+		aqui = pasos[k] + de
+		if k < pasos.size() - 1:
+			salen.append(aqui)
+	return salen
+
+
+## Si cabe un vehículo de ahí hasta allá.
+func _pasa(a: Vector2, b: Vector2) -> bool:
+	var espacio := juego.get_world_3d().direct_space_state
+	var q := PhysicsPointQueryParameters3D.new()
+	q.collision_mask = 1
+	var costado := (b - a).orthogonal().normalized() * 1.0 if a != b else Vector2(1.0, 0)
+	for k in ceili(a.distance_to(b) / 0.45) + 1:
+		var p := a.move_toward(b, k * 0.45)
+		for c: Vector2 in ([Vector2.ZERO, costado, -costado, costado * 0.5, costado * -0.5] if a != b else [Vector2.ZERO, costado, -costado, costado.orthogonal(), -costado.orthogonal(), costado * 0.5, costado * -0.5, costado.orthogonal() * 0.5, costado.orthogonal() * -0.5]):
+			q.position = Vector3(p.x + c.x, juego.mundo.altura(p.x + c.x, p.y + c.y) + 1.0, p.y + c.y)
+			if not espacio.intersect_point(q, 1).is_empty():
+				return false
+	return true
+
+
+## Los caminos que unen esos puestos, uno tras otro.
 static func ruta_por(sitios: Array, cerrada: bool) -> PackedVector2Array:
 	var todo := PackedVector2Array()
 	for k in sitios.size() - (0 if cerrada else 1):
@@ -268,17 +333,14 @@ func _conducir(g: Grupo, delta: float, yo: Vector3) -> void:
 	c.rodar(p, tope, delta)
 
 
+## El punto al que va; si hay una parada ahí, por el otro lado.
 func _carril(g: Grupo, i: int) -> Vector2:
-	var n := g.ruta.size()
-	var a := g.ruta[posmod(i - 1, n) if g.cerrada else maxi(0, i - 1)]
-	var b := g.ruta[posmod(i + 1, n) if g.cerrada else mini(n - 1, i + 1)]
-	var va := (b - a).normalized() * g.va
 	var p := g.ruta[i]
-	var lado := 1.3
 	for c: Camioneta in juego.volante.carros:
-		if not c.contigo and Vector2(c.global_position.x, c.global_position.z).distance_to(p) < 4.5:
-			lado = -2.6                    # hay una parada ahí
-	return p + Vector2(-va.y, va.x) * lado
+		var q := Vector2(c.global_position.x, c.global_position.z)
+		if not c.contigo and q.distance_to(p) < 4.0:
+			return p + ((p - q).normalized() if p != q else Vector2.RIGHT) * 3.2
+	return p
 
 
 func _el_de_despues(g: Grupo, n: int) -> int:

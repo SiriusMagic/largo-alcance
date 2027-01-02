@@ -539,7 +539,7 @@ func _ubicar_valle(todo := false) -> void:
 	elif puerta != &"":
 		_poner(&"puerta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if vehiculo != "":
-		_poner(&"vehiculo", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if conduce >= 0.0 or (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
+		_poner(&"vehiculo", Rect2(w - _margen.x - 330, h * 0.70 - 36, 260, 72) if conduce >= 0.0 else Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
 		_poner(&"acostarse_cama", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if juego != null and juego.cama_cerca():
@@ -1745,7 +1745,7 @@ func _abajo() -> void:
 		_panel(_botones[&"vehiculo"], true)
 		_texto_max(vehiculo, _centro(&"vehiculo"), 27, LETRA, (_botones[&"vehiculo"] as Rect2).size.x - 18)
 	if conduce >= 0.0:
-		_texto("%d km/h" % roundi(conduce), Vector2(size.x * 0.5, size.y * 0.775 - 70), 38, LETRA, true)
+		_texto("%d km/h" % roundi(conduce), Vector2(size.x - _margen.x - 200, size.y * 0.70 - 74), 46, LETRA, true)
 	if _botones.has(&"arrastrar"):
 		_panel(_botones[&"arrastrar"])
 		_texto("ARRASTRAR", _centro(&"arrastrar"), 25, LETRA)
