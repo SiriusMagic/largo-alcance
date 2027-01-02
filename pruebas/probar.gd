@@ -87,6 +87,7 @@ func correr() -> void:
 			"vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica": await TreintaYCinco.new(self).call(parte)
 			"territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo": await TreintaYCuatro.new(self).call(parte)
 			"miras_de_cada", "miras_taller", "punto_fijo", "fusil_con_lente", "bipode_suelo", "bipode_bordes", "bipode_mapas", "sin_flotar", "diadema", "peso", "cara": await TreintaYOcho.new(self).call(parte)
+			"salto_numeros", "salto_vela", "salto_ardilla", "salto_tarde", "salto_tierra", "salto_ladera", "salto_compra", "salto_escuadra", "salto_visto": await Cuarenta.new(self).call(parte)
 			"patrullas_ruedas", "patrullas_bajan", "manejar_ruedas", "ruedas_guarda", "ruedas_mapas", "vigia", "dron_chico": await CuarentaYUno.new(self).call(parte)
 			"helicoptero_vuela", "helicoptero_cae", "helicoptero_enemigo", "helicoptero_salta", "misil_mapa", "misil_luz": await CuarentaYDos.new(self).call(parte)
 			"misiones": await misiones()
