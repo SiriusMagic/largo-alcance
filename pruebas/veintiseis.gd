@@ -555,7 +555,7 @@ func derribo() -> void:
 	t.revisar(not a.en_pie and not juego.sigilo.activo() and j.en_mano._filo == null and juego.con_cuchillo == con + 1, "al terminar cae y recuperas el control")
 	t.revisar(j.postura == Jugador.Postura.AGACHADO, "vuelves a quedar agachado")
 	# Si te dan a la mitad
-	var d := p.guardias[3]
+	var d := p.guardias[8]
 	j.guinada = 0.0
 	pon.call(d, 0.0, -1.7)
 	d.global_position.y = j.global_position.y
@@ -566,7 +566,7 @@ func derribo() -> void:
 	juego.sigilo.cancelar()
 	t.revisar(d.en_pie and not d.sujeto and d.estado == Guardia.Estado.ALERTA and not juego.sigilo.activo() and not j.a_la_fuerza, "si te dan, se corta: él queda alerta y tú con el control")
 	# Un jefe tarda más y también cae; sobre vidrio se oye más lejos
-	var jefe := p.guardias[4]
+	var jefe := p.guardias[9]
 	d.global_position += Vector3(0, 0, 500)
 	jefe.es_jefe = true
 	j.guinada = 0.0

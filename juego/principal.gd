@@ -2363,6 +2363,16 @@ func estallar(p: Vector3, radio: float, con_fuego: bool) -> void:
 		if g.en_pie and g.a_bordo == null and g.global_position.distance_to(p) < radio and (con_fuego or g.hay_linea(p)):
 			g.caer()
 			_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
+	# A los vehículos les rompe el motor, y a los que van encima los alcanza
+	for c in volante.todos():
+		var cerca := c.global_position.distance_to(p)
+		if cerca < radio + 1.5:
+			c.danar(1.6 * (1.0 - cerca / (radio + 3.0)))
+			if cerca < radio:
+				for g: Guardia in patrullas.guardias:
+					if g.en_pie and g.a_bordo == c:
+						g.caer()
+						_a_mi_cuaderno(roundi(g.global_position.distance_to(jugador.global_position)), &"granada" if not con_fuego else &"", Cuaderno.En.EXPLOSION)
 	# Las paredes se vienen abajo después de repartir el golpe: hasta entonces cubrían
 	Muralla.estallar(p, radio * 0.62, 420.0 if con_fuego else 330.0)
 	patrullas.se_oyo_un_tiro(p, false, 1.1)
