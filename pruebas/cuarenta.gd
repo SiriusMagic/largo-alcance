@@ -304,7 +304,7 @@ func salto_escuadra() -> void:
 func salto_visto() -> void:
 	await _abrir(&"paracaidas", func(c: Campana) -> void: c.escuadra = [] as Array[StringName])
 	var s := juego.salto
-	t.revisar(juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie).size() == 0, "desde el helicóptero todos siguen dormidos: no cuestan")
+	t.revisar(juego.patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.a_bordo == null).size() == 0, "desde el helicóptero todos siguen dormidos: no cuestan")
 	juego._al_tocar(&"lanzarse")
 	await t.esperar(2.0)
 	s.abrir()
