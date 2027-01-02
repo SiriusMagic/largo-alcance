@@ -1,7 +1,7 @@
 class_name TreintaYOcho
 extends RefCounted
 ## Pruebas de la 0.38.0: las miras de cada clase de arma, el punto que se queda sobre el blanco y el bípode que se abre solo.
-##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar diadema peso
+##   godot --headless --path . --fixed-fps 60 -s pruebas/probar.gd -- miras_de_cada miras_taller punto_fijo fusil_con_lente bipode_suelo bipode_bordes bipode_mapas sin_flotar diadema peso cara
 
 var t: Object
 var juego: Principal
@@ -711,3 +711,102 @@ func peso() -> void:
 			if absf(suma - snappedf(inv.kilos(), 0.1)) > 0.001:
 				mal["los renglones redondeados no suman lo mismo"] = true
 	t.revisar(mal.is_empty() and hechos > 60, "%d cambios de chaleco y mochila: nada escondido, nada perdido y el desglose cuadra %s" % [hechos, mal.keys()])
+
+
+## De la 0.39.1: el pasamontañas va pegado a la cabeza y cabe debajo de todo, y ninguna máscara deja pasar la cara.
+func cara() -> void:
+	var mundo := Node3D.new()
+	juego.add_child(mundo)
+	var antes := Time.get_ticks_usec()
+	Funda.campo()
+	Funda.campo(true)
+	var mide := (Time.get_ticks_usec() - antes) / 1000.0
+	antes = Time.get_ticks_usec()
+	var tela := Funda.pasamontanas()
+	t.revisar(mide + (Time.get_ticks_usec() - antes) / 1000.0 < 900.0, "medir la cabeza %.0f ms y coser el pasamontañas %.0f ms, una sola vez" % [mide, (Time.get_ticks_usec() - antes) / 1000.0])
+	var suyo := PackedVector3Array()
+	for s in tela.get_surface_count():
+		suyo.append_array(tela.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+	var alto := -INF
+	for p in suyo:
+		alto = maxf(alto, p.y)
+	for fino: bool in [false, true]:
+		for que: StringName in [&"casco", &"casco_ligero", &"casco_pesado", &"gorra", &"boonie", &"", &"coleta", &"rizos"]:
+			for tipo: StringName in [&"pasamontanas", &"pasamontanas_a", &"pasamontanas_n"]:
+				var o := Operador.new()
+				o.detallado = fino
+				mundo.add_child(o)
+				o.rehacer(Operador.TRAJE.merged({&"cabeza": que, &"bajo_casco": tipo}, true))
+				var bien := o.soldado.piezas.has(&"pasamontanas") and not o.soldado.piezas.has(&"pelo") and (o.soldado.piezas[&"pasamontanas"] as MeshInstance3D).skin != null
+				var nota := "%s con %s%s" % [tipo, que if que != &"" else &"la cabeza sola", ", en la base" if fino else ""]
+				var encima: MeshInstance3D = o.soldado.piezas.get(&"casco", o.soldado.piezas.get(que))
+				if encima == null:
+					if tipo == &"pasamontanas":
+						t.revisar(bien and alto < 1.845, nota + ": sin pelo por fuera, llega a %.3f m" % alto)
+					o.free()
+					continue
+				# Por vuelta y altura, lo de encima queda siempre más afuera que la tela
+				var fuera := {}
+				for s in encima.mesh.get_surface_count():
+					for p in encima.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+						var k := _gajo(p)
+						fuera[k] = maxf(fuera.get(k, 0.0), _lejos(p))
+				var asoma := 0
+				for p in suyo:
+					var k := _gajo(p)
+					if p.y > 1.785 and fuera.has(k) and _lejos(p) > (fuera[k] as float) + (0.008 if que == &"gorra" else 0.0):
+						asoma += 1
+				if tipo == &"pasamontanas" or asoma > 0 or not bien:
+					t.revisar(bien and asoma == 0, "%s: no asoma por ningún lado (%d puntos)" % [nota, asoma])
+				o.free()
+	# Las máscaras: la cara entera queda detrás de la goma
+	var a := Transform3D(Basis.from_scale(Vector3.ONE * 1.10), Vector3(0, 1.625, 0) + Operador.EN_LA_CABEZA)
+	for cual: StringName in Prendas.MASCARAS:
+		for bajo: StringName in [&"nada_bajo", &"pasamontanas"]:
+			for fino: bool in [false, true]:
+				var o := Operador.new()
+				o.detallado = fino
+				mundo.add_child(o)
+				o.rehacer(Operador.TRAJE.merged({&"cabeza": &"casco", &"cara": cual, &"bajo_casco": bajo, &"oidos": &"auricular_pro"}, true))
+				var goma := {}
+				for p in _puntos(o._tocado, o._tocado):
+					p = a * p
+					var k := _gajo(p)
+					goma[k] = maxf(goma.get(k, 0.0), _lejos(p))
+				# Por arriba, la goma se mete debajo del casco
+				var casco := {}
+				for s in o.soldado.piezas[&"casco"].mesh.get_surface_count():
+					for p in o.soldado.piezas[&"casco"].mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+						casco[_gajo(p)] = maxf(casco.get(_gajo(p), 0.0), _lejos(p))
+				var choca := 0
+				for p in _puntos(o._tocado, o._tocado):
+					p = a * p
+					if p.y > 1.762 and casco.has(_gajo(p)) and _lejos(p) > (casco[_gajo(p)] as float):
+						choca += 1
+				var sale := 0
+				var mira := 0
+				var cara_y: Array = [o.soldado.piezas[&"cabeza"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], o.soldado.piezas[&"cabeza"].mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]]
+				if bajo == &"pasamontanas":
+					cara_y.append(suyo)
+				for v: PackedVector3Array in cara_y:
+					for p in v:
+						if p.y > 1.605 and p.y < 1.752 and p.z < -0.085 and absf(p.x) < 0.07 and _gajo(p).y > -7:      # la papada, por debajo, queda libre
+							mira += 1
+							sale += 1 if _lejos(p) > (goma.get(_gajo(p), 0.0) as float) + 0.0005 else 0
+				var orden := 0
+				for s in o.soldado.piezas[&"auricular"].mesh.get_surface_count():
+					var de: Array = o.soldado.piezas[&"auricular"].mesh.surface_get_arrays(s)
+					for i: int in de[Mesh.ARRAY_INDEX]:
+						var p: Vector3 = de[Mesh.ARRAY_VERTEX][i]
+						orden += 1 if p.y > 1.60 and p.z < -0.066 else 0
+				t.revisar(mira > 60 and sale == 0 and orden == 0 and choca == 0, "%s%s%s: %d puntos de la cara, %d por fuera; %d de la goma atraviesan el casco" % [cual, " sobre el pasamontañas" if bajo == &"pasamontanas" else "", ", en la base" if fino else "", mira, sale, choca])
+				o.free()
+	mundo.free()
+
+
+func _gajo(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(atan2(p.x, -(p.z - Funda.EJE_Z)) / 0.12), roundi(atan2(p.y - 1.70, Vector2(p.x, p.z - Funda.EJE_Z).length()) / 0.12))
+
+
+func _lejos(p: Vector3) -> float:
+	return p.distance_to(Vector3(0, 1.70, Funda.EJE_Z))

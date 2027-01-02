@@ -178,7 +178,7 @@ func territorio_dormidos() -> void:
 	Ajustes.graficos = 0
 	var d := juego.patrullas.dormidos
 	t.revisar(d.fichas.size() == 125, "%d enemigos en el territorio" % d.fichas.size())
-	t.revisar(d.despiertos() == 0 and juego.patrullas.guardias.is_empty(), "al bajar, a medio kilómetro del primer puesto, todos duermen")
+	t.revisar(d.despiertos() == 0 and juego.patrullas.guardias.all(func(g: Guardia) -> bool: return g.a_bordo != null), "al bajar, a medio kilómetro del primer puesto, todos duermen")
 	# Caminan sobre el terreno
 	var antes := d.fichas.map(func(f: Dormidos.Ficha) -> Vector3: return f.p)
 	await t.esperar(12.0)

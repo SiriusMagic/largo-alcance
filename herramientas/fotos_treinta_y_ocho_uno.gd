@@ -141,3 +141,24 @@ func toma_diadema() -> void:
 	for cual: StringName in [&"auricular", &"auricular_basico", &"auricular_pro"]:
 		mas.append([{&"oidos": cual, &"cabeza": &""}, 0, false, false, &"", Vector3(1.3, 1.95, -1.4), cara])
 	await _hoja_de("382-mas", mas)
+
+
+## De la 0.39.1: el pasamontañas y las tres máscaras de gas, de frente, en tres cuartos, de lado y de atrás.
+func toma_cara() -> void:
+	_estudio()
+	_cam.fov = 12.0
+	var cara := Vector3(0, 1.71, -0.06)
+	var de: Array[Vector3] = [Vector3(0.0, 1.74, -2.1), Vector3(1.25, 1.80, -1.6), Vector3(2.05, 1.74, -0.1), Vector3(1.2, 1.88, 1.6)]
+	for hoja: Array in [
+			["383-pasamontanas", false, [{&"cabeza": &"", &"bufanda": &"sin_bufanda"}, {&"cabeza": &"casco", &"gafas": &"arriba"}, {&"cabeza": &"casco_pesado"}, {&"cabeza": &"gorra"}, {&"cabeza": &"boonie"}, {&"cabeza": &"coleta", &"bajo_casco": &"pasamontanas_n"}]],
+			["383-mascaras", false, [{&"cara": &"mascara_gas"}, {&"cara": &"mascara_gas_doble"}, {&"cara": &"mascara_visor"}]],
+			["383-mascaras-con", false, [{&"cara": &"mascara_gas", &"cabeza": &"casco", &"gafas": &"arriba", &"oidos": &"auricular"}, {&"cara": &"mascara_gas_doble", &"cabeza": &"casco_ligero", &"gafas": &"puestas", &"oidos": &"auricular_pro"}, {&"cara": &"mascara_visor", &"cabeza": &"casco_pesado", &"oidos": &"auricular_pro"}, {&"cara": &"mascara_visor", &"cabeza": &"casco", &"bajo_casco": &"pasamontanas_a"}, {&"cara": &"mascara_gas", &"bajo_casco": &"pasamontanas", &"oidos": &"orejeras"}, {&"cara": &"mascara_gas_doble", &"cabeza": &"boonie"}]],
+			["383-base", true, [{&"bajo_casco": &"pasamontanas", &"cabeza": &"casco", &"bufanda": &"sin_bufanda"}, {&"bajo_casco": &"pasamontanas_a", &"bufanda": &"sin_bufanda"}, {&"cara": &"mascara_visor", &"cabeza": &"casco_pesado", &"oidos": &"auricular_pro"}]]]:
+		var van: Array = []
+		for que: Dictionary in hoja[2]:
+			for d in de:
+				var t: Dictionary = {&"cabeza": &"", &"oidos": &""}.merged(que, true)
+				if hoja[0] == "383-pasamontanas":
+					t = {&"bajo_casco": &"pasamontanas"}.merged(t, true)
+				van.append([t, 0, hoja[1], false, &"", d, cara])
+		await _hoja_de(hoja[0], van, 4)

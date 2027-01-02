@@ -78,6 +78,13 @@ Paracaídas y traje ardilla (`juego/salto.gd`, `juego/vela.gd`).
 - **Te ven bajar**: la vela multiplica por 2,3 la distancia a la que te notan de día y por 1,3 de noche. En el aire las armas van amarradas y no se dispara.
 - **Por arriba de 330 m** (`Sectores.avanzar_en_lo_alto`) solo se carga el sector donde vas a caer.
 
+## Lo que llegó en la 0.39.1
+
+Lo que va en la cabeza y la cara se mide sobre la cabeza nueva (`juego/funda.gd`); antes tenía la forma de la anterior.
+
+- **Pasamontañas**: pegado a la piel, con su abertura de sien a sien, debajo de los tres cascos, la gorra y el sombrero. Va en los huesos de la cabeza y el cuello, así que se dobla con ellos, y el pelo ya no sale por fuera.
+- **Máscaras de gas**: la goma tapa ojos, nariz, boca y mentón en las tres. Los visores, los filtros y la válvula van atornillados a la goma, y las correas dan la vuelta a la nuca. Caben sobre el pasamontañas y debajo de los cascos. Con máscara, el auricular va sin su micrófono, que atravesaba el filtro. La foto de la tienda y de la mochila es la misma pieza.
+
 ## Lo que llegó en la 0.39.0
 
 - **Tu mochila se deja en el suelo** (`juego/mochila_suelta.gd`): mantén MOCHILA y corre el dedo a AL SUELO, aunque esté llena y sin detener el juego. Queda la misma mochila que llevabas, a tu lado, con todo dentro. Quita su peso y su bulto (agachado o acostado sin ella te ven un 10 % menos lejos), pero no te baja el límite. Lo que tiene no se usa de lejos: ahí mismo se abre o se cuelga, en 1,6 s. Sale en el minimapa y en la pantalla con sus metros, y avisa a los 60 y a los 250 m y cuando baja el helicóptero.
@@ -367,6 +374,7 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/soldado.gd`, `juego/operador.gd` | El soldado: el modelo con huesos y sus prendas, y cómo se mueve y toma cada arma. El detallado va en la base y el liviano en la partida |
 | `juego/mira_ligera.gd` | La mira, las anillas y el riel del rifle de precisión que se ven en la partida |
 | `juego/diadema.gd` | La diadema de las orejeras, medida sobre lo que se lleva en la cabeza |
+| `juego/funda.gd` | El pasamontañas y las máscaras de gas, medidos sobre la cabeza del soldado |
 | `juego/brazos.gd` | Los brazos de ese soldado en primera persona |
 | `juego/muneco.gd` | La figura hecha por código, de la que salen los enemigos lejanos |
 | `herramientas/blender/` | Los guiones que hacen el soldado, el rifle y el fondo de la base en Blender (`pip install bpy`) |
