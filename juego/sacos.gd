@@ -15,7 +15,7 @@ const TARDA := 0.6                        ## segundos en llenar y poner cada uno
 const QUITA := 0.16                       ## y en vaciarlo
 const AYUDAN := 0.25                      ## lo que apura cada compañero que tienes cerca
 const A_MANO := 9.0
-const CANSA := 6.5                        ## piernas por segundo mientras los pones
+const CANSA := 8.5                        ## piernas por segundo mientras los pones
 const RUIDO := 0.34                       ## se oye a unos 24 m
 const ALCANZA := 1.3
 const SUBE_MAS := 0.20                    ## cuánto queda el borde del muro por encima de la plataforma
@@ -428,7 +428,7 @@ func _planear() -> void:
 			_plan_suelto(va, j.global_position - va.z * (1.15 if j.postura == Jugador.Postura.ACOSTADO else 0.95))
 		&"tronera":
 			plan.filas = (1 if _filas < 3 else 3) if _filas > 0 else (1 if j.postura == Jugador.Postura.ACOSTADO else 3)
-			_plan_suelto(va, j.global_position - va.z * 1.15)
+			_plan_suelto(va, j.global_position - va.z * 0.95)       # a lo que alcanza el bípode
 		&"saco": _plan_saco()
 	if (plan.lugares as Array).is_empty() and en_mano != &"saco":
 		plan.lugares = trazar(en_mano, plan.filas, plan.escalera)

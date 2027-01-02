@@ -83,6 +83,7 @@ func correr() -> void:
 			"dron_vuelo", "dron_camara", "dron_senala", "dron_enlace", "dron_mapas", "de_lejos": await TreintaYTres.new(self).call(parte)
 			"aire", "campo", "medir_lejos", "tiro_largo": await TreintaYSeis.new(self).call(parte)
 			"pasos", "cuestas", "cansancio", "kilos", "anemometro": await TreintaYSiete.new(self).call(parte)
+			"mochila_suelo", "mochila_te_vas", "sacos_plan", "sacos_armar", "sacos_tiro", "sacos_tronera", "sacos_pasar", "sacos_guarda", "sacos_casas": await TreintaYNueve.new(self).call(parte)
 			"vivac", "tableta", "contratos", "territorio_guarda", "suelo", "acustica": await TreintaYCinco.new(self).call(parte)
 			"territorio_mapa", "territorio_sectores", "territorio_dormidos", "territorio_ruido", "territorio_encargo": await TreintaYCuatro.new(self).call(parte)
 			"miras_de_cada", "miras_taller", "punto_fijo", "fusil_con_lente", "bipode_suelo", "bipode_bordes", "bipode_mapas", "sin_flotar": await TreintaYOcho.new(self).call(parte)
