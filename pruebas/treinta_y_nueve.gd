@@ -212,7 +212,13 @@ func sacos_plan() -> void:
 	t.revisar(s._figura.visible and s._figura.multimesh.instance_count == s.plan.lugares.size(), "y se ve cómo quedaría")
 	await t.cuadros(3)
 	t.revisar([&"sacos_poner", &"sacos_dejar", &"sacos_mas", &"sacos_menos", &"sacos_uno"].all(_boton), "con sus cinco botones a la vista")
-	t.revisar(t.sin_encimar(juego.hud._botones, [], Rect2(Vector2.ZERO, juego.hud.size)), "sin encimarse con los demás")
+	for medida: Vector2i in [Vector2i(1920, 1080), Vector2i(2400, 1080), Vector2i(1920, 1440)]:
+		t.root.size = medida
+		for tipo: StringName in [&"cama", &"saco"]:
+			s.en_mano = tipo
+			await t.cuadros(3)
+			t.revisar(t.sin_encimar(juego.hud._botones, [], Rect2(Vector2.ZERO, juego.hud.size)), "en %s, armando %s, ningún botón se encima" % [medida, tipo])
+	s.en_mano = &"cama"
 	s.dejar()
 	for caso: Array in [[Jugador.Postura.DE_PIE, 5], [Jugador.Postura.AGACHADO, 3], [Jugador.Postura.ACOSTADO, 1]]:
 		await _pone(p, p + va * 30.0, caso[0], 0.5)
@@ -414,6 +420,31 @@ func sacos_tronera() -> void:
 			s._borrar(s.piezas[0])
 		await t.esperar(0.6)
 		t.revisar(s.troneras.is_empty() and c.sobre != Cobijo.Sobre.TRONERA, "sin ella, se suelta")
+
+
+## El saco de dormir se tiende encima de la cama de sacos.
+func sacos_cama() -> void:
+	await _abrir()
+	var s := juego.sacos
+	var p := _plaza()
+	_sacos(20)
+	await _pone(p, p + Vector3.FORWARD * 30.0, Jugador.Postura.DE_PIE, 0.5)
+	s.elegir(&"cama")
+	await _armar()
+	t.revisar(s.piezas.size() == 1 and s.piezas[0].completa() and juego.ambiente().suelo == 0.0, "la cama de sacos queda lista")
+	var inv := juego.inventario
+	if inv.cuantos(&"saco") == 0:
+		for o in inv.mochila.todo():
+			if inv.cuantos(&"saco") == 0 and o.id != Sacos.ID:
+				inv.mochila.quitar(o)
+			if inv.guardar(Objeto.nuevo(&"saco")):
+				break
+	var saco: Objeto = inv.todo().filter(func(o: Objeto) -> bool: return o.id == &"saco")[0]
+	t.revisar(juego.tender(saco), "se tiende el saco de dormir: «%s»" % juego.hud.aviso)
+	await t.esperar(4.0)
+	var q := s.piezas[0].global_transform.affine_inverse() * juego.tendido.global_position
+	t.revisar(q.y > Sacos.FILA - 0.05 and q.y < Sacos.FILA + 0.10 and absf(q.x) < 0.1 and q.z > 1.5 and q.z < Sacos.HONDO * 4.0, "encima de los sacos y a lo largo: %s" % q.snapped(Vector3.ONE * 0.01))
+	t.revisar(juego.tendido.global_basis.y.y > 0.99, "parejo")
 
 
 ## Nadie los cruza ni se queda pegado.

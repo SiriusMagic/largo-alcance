@@ -592,8 +592,8 @@ func _ubicar_sacos(w: float, h: float) -> void:
 		for id in ABAJO:
 			_botones.erase(id)
 		var y := h * 0.775 - 32
-		var x := w * 0.5 - (292 if s.en_mano == &"saco" else 346)
-		for d: Array in [[&"sacos_dejar", 150], [&"sacos_menos", 68], [&"sacos_mas", 68], [&"sacos_uno", 130], [&"sacos_poner", 236]]:
+		var x := maxf(w * 0.5 - (165 if s.en_mano == &"saco" else 306), _lugar(&"carrera").end.x + 10)
+		for d: Array in [[&"sacos_dejar", 120], [&"sacos_menos", 64], [&"sacos_mas", 64], [&"sacos_uno", 114], [&"sacos_poner", 210]]:
 			if s.en_mano == &"saco" and d[0] in [&"sacos_menos", &"sacos_mas", &"sacos_uno"]:
 				continue
 			_poner(d[0], Rect2(x, y, d[1], 64))
@@ -649,8 +649,8 @@ func _dibujar_sacos() -> void:
 				_texto(d[1], _centro(d[0]), d[2], LETRA)
 		if _botones.has(&"sacos_poner"):
 			_panel(_botones[&"sacos_poner"], bien)
-			Iconos.sacos(self, _centro(&"sacos_poner") - Vector2(82, 0), 22, LETRA if bien else APAGADO)
-			_texto("PONER", _centro(&"sacos_poner") + Vector2(20, 0), 30, LETRA if bien else APAGADO)
+			Iconos.sacos(self, _centro(&"sacos_poner") - Vector2(70, 0), 21, LETRA if bien else APAGADO)
+			_texto("PONER", _centro(&"sacos_poner") + Vector2(22, 0), 29, LETRA if bien else APAGADO)
 	elif _botones.has(&"sacos_parar"):
 		_panel(_botones[&"sacos_parar"], true)
 		_texto("PARAR", _centro(&"sacos_parar"), 29, LETRA)
