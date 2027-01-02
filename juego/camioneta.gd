@@ -2,6 +2,7 @@ class_name Camioneta
 extends Node3D
 ## La camioneta de la aldea. Espera junto al camino con el motor apagado; cuando llega tu helicóptero, trae a cuatro
 ## guardias hasta el pie del Mirador. Un tiro al motor la deja donde esté. Mira hacia -Z y su origen está en las ruedas.
+## Con otra `clase` es un 4x4 descubierto o una moto: cambian el modelo (Chapas), los asientos y cómo se maneja (FICHAS).
 
 const PUESTO := 120.0                    ## z del camino donde está estacionada
 const HASTA := 868.0                     ## z del camino donde se bajan, a unos 240 m del helicóptero
@@ -16,6 +17,20 @@ enum Marcha { QUIETA, ANDA, PARADA }
 const MANEJA := 17.0                     ## metros por segundo cuando la llevas tú
 const TARDA_REPARAR := 36.0              ## segundos; con un mecánico, la mitad
 
+## Lo que cambia de un vehículo a otro. `maneja`: metros por segundo cuando lo llevas tú; `cuesta`: cuánto le quita la subida; `gira`: radianes
+## por segundo despacio y a fondo; `vado`: el agua que cruza; `mide`: medio ancho y medio largo; `motor`: dónde se le da y a qué distancia;
+## `chapa`: cuántas de las balas que van a ti las para él; `camara`: a qué alto y a qué distancia va detrás; `asientos`: [dónde, cómo va, giro].
+const FICHAS := {
+	&"camioneta": {"nombre": "camioneta", "maneja": MANEJA, "acelera": ACELERA * 1.7, "frena": FRENA * 1.6, "gira": Vector2(0.95, 0.52), "cuesta": 1.9, "nieve": 0.72, "vado": 0.60, "largo": LARGO, "ancho": 0.75, "rueda": 0.36, "mide": Vector2(0.90, 2.5),
+		"formas": [[Vector3(1.76, 0.80, 4.9), Vector3(0, 0.85, 0)], [Vector3(1.55, 0.72, 1.5), Vector3(0, 1.56, -0.15)]], "motor": [Vector3(0, 0.95, -1.75), 0.0], "humo": Vector3(0, 1.1, -1.8), "chapa": 0.50, "oye": 190.0, "voz": "camioneta", "tono": 1.0, "camara": Vector2(2.3, 6.8), "ronda": 10.0, "asientos": []},
+	&"cuatro": {"nombre": "4x4", "maneja": 19.0, "acelera": 5.2, "frena": 9.0, "gira": Vector2(1.05, 0.55), "cuesta": 1.05, "nieve": 0.90, "vado": 0.75, "largo": 1.20, "ancho": 0.74, "rueda": 0.39, "mide": Vector2(0.88, 1.9),
+		"formas": [[Vector3(1.56, 0.62, 3.5), Vector3(0, 0.76, 0)]], "motor": [Vector3(0, 0.90, -1.15), 0.75], "humo": Vector3(0, 1.15, -1.1), "chapa": 0.35, "oye": 200.0, "voz": "camioneta", "tono": 1.16, "camara": Vector2(2.1, 5.6), "ronda": 11.0,
+		"asientos": [[Vector3(-0.34, 0.87, 0.17), &"volante", 0.0], [Vector3(0.34, 0.87, 0.17), &"asiento", 0.0], [Vector3(-0.34, 0.93, 1.05), &"atras", 0.10], [Vector3(0.34, 0.93, 1.05), &"atras", -0.10]]},
+	&"moto": {"nombre": "moto", "maneja": 24.0, "acelera": 7.6, "frena": 10.5, "gira": Vector2(1.75, 0.72), "cuesta": 1.35, "nieve": 0.58, "vado": 0.45, "largo": 0.69, "ancho": 0.10, "rueda": 0.32, "mide": Vector2(0.34, 1.05),
+		"formas": [[Vector3(0.34, 0.66, 1.9), Vector3(0, 0.62, 0)]], "motor": [Vector3(0, 0.48, -0.05), 0.42], "humo": Vector3(0, 0.7, 0), "chapa": 0.12, "oye": 230.0, "voz": "moto", "tono": 1.0, "camara": Vector2(1.75, 4.1), "ronda": 13.0,
+		"asientos": [[Vector3(0, 0.885, 0.17), &"moto", 0.0], [Vector3(0, 0.895, 0.56), &"detras", 0.0]]}}
+const LOS_TOMBA := 9.0                    ## metros por segundo: desde aquí, un choque en moto te tira
+
 signal llego                              ## la de la finca salió del mapa
 signal se_paro                            ## o se quedó a medio camino, sin motor
 
@@ -29,6 +44,21 @@ var marcha := Marcha.QUIETA
 var motor := 1.0                         ## 0 es roto
 var rapidez := 0.0
 var tropa: Array[Guardia] = []
+var clase := &"camioneta"
+var tono := 0                             ## cuál de sus pinturas
+var suelta := false                       ## no es la del camino: espera donde la dejen, o la lleva Motorizadas
+var tripulado := false                    ## hay enemigos usándola: no es de nadie más
+var conocido := false                     ## ya la viste de cerca: sale en el mapa
+var tumbada := false                      ## la moto, en el suelo
+var choque := 0.0                         ## a cuánto iba al chocar; lo lee Volante
+var bulto: Inventario.Bulto               ## lo que hay dentro para revisar: va con ella
+var _ladea := 0.0
+var _dobla := 0.0
+var _eje := Node3D.new()                  ## lo que se inclina al doblar
+var _fino := Node3D.new()
+var _lejos: MeshInstance3D
+var _giran: Array[Node3D] = []
+var _foco: SpotLight3D
 var _z := PUESTO
 var _acude := Vector3.ZERO
 var _bajan := 0
@@ -41,9 +71,21 @@ var _humo := CPUParticles3D.new()
 var _voz := AudioStreamPlayer.new()
 
 
+func ficha() -> Dictionary:
+	return FICHAS[clase]
+
+
+## «la camioneta», «el 4x4», «la moto».
+func como_se_llama(con := "la") -> String:
+	return "%s %s" % [{"la": "el", "una": "un", "La": "El", "Una": "Un", "esta": "este"}[con] if clase == &"cuatro" else con, ficha().nombre]
+
+
 func _ready() -> void:
-	_modelo()
-	for datos: Array in [[Vector3(1.76, 0.80, 4.9), Vector3(0, 0.85, 0)], [Vector3(1.55, 0.72, 1.5), Vector3(0, 1.56, -0.15)]]:
+	if clase == &"camioneta":
+		_modelo()
+	else:
+		_otro_modelo()
+	for datos: Array in ficha().formas:
 		var forma := CollisionShape3D.new()
 		var caja := BoxShape3D.new()
 		caja.size = datos[0]
@@ -64,6 +106,10 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_nubes_y_voz()
+	if suelta:
+		marcha = Marcha.PARADA
+		_apoyar(global_position, -global_basis.z)
+		return
 	if sitio != Vector2.INF:
 		var va := (ruta_libre[0] - sitio) if not ruta_libre.is_empty() else Vector2(0, -1)
 		_apoyar(Vector3(sitio.x, 0, sitio.y), Vector3(va.x, 0, va.y))
@@ -76,11 +122,13 @@ func _ready() -> void:
 ## El polvo de las ruedas, el humo del motor roto y cómo suena.
 func _nubes_y_voz() -> void:
 	_nube(_polvo, 60, 2.6, Color(0.62, 0.55, 0.45, 0.42))
-	_polvo.position = Vector3(0, 0.3, 2.2)
+	_polvo.position = Vector3(0, 0.3, (ficha().mide as Vector2).y * 0.88)
+	if clase == &"moto":
+		_polvo.scale_amount_max = 1.7
 	_nube(_humo, 34, 4.0, Color(0.16, 0.16, 0.17, 0.6))
-	_humo.position = Vector3(0, 1.1, -1.8)
+	_humo.position = ficha().humo
 	_humo.gravity = juego.clima.viento() * 0.2 + Vector3(0, 0.7, 0)
-	var sonido := (load("res://sonidos/camioneta.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+	var sonido := (load("res://sonidos/%s.wav" % ficha().voz) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	sonido.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	sonido.loop_end = int(sonido.get_length() * sonido.mix_rate)
 	_voz.stream = sonido
@@ -94,7 +142,7 @@ func _nubes_y_voz() -> void:
 
 ## Vacía y quieta: se puede arreglar o manejar.
 func libre() -> bool:
-	return tirada or (marcha == Marcha.PARADA and _bajan >= tropa.size() and rapidez == 0.0)
+	return tirada or (marcha == Marcha.PARADA and not tripulado and _bajan >= tropa.size() and rapidez == 0.0)
 
 
 func arreglar() -> void:
@@ -107,6 +155,7 @@ func arreglar() -> void:
 		_nubes_y_voz()
 	motor = 1.0
 	_humo.emitting = false
+	tumbar(false)
 	marcha = Marcha.PARADA
 	_bajan = tropa.size()
 	_apoyar(global_position, -global_basis.z)
@@ -115,34 +164,85 @@ func arreglar() -> void:
 
 func tomar(si: bool) -> void:
 	contigo = si
+	conocido = true
+	tumbar(false)
+	choque = 0.0
+	if si:
+		vaciar()
 	rapidez = 0.0
 	_cuerpo.collision_layer = 0 if si else 1
 	_faros.visible = si and juego.de_noche()
 	_polvo.emitting = false
+	_foco.visible = _faros.visible
 	if si and not _voz.playing:
 		_voz.play()
 
 
+## Los caídos que seguían a bordo quedan al costado.
+func vaciar() -> void:
+	for i in tropa.size():
+		var g := tropa[i]
+		if is_instance_valid(g) and g.a_bordo == self and not g.en_pie:
+			sacar(g, i)
+
+
+func sacar(g: Guardia, i: int) -> void:
+	var m: Vector2 = ficha().mide
+	g.dejar_en(to_global(Vector3((m.x + 0.75) * (-1.0 if i % 2 == 0 else 1.0), 0, -0.4 + 0.9 * (i / 2))))
+	juego.dejar_cuerpo(g)
+
+
+func tumbar(si: bool) -> void:
+	if clase != &"moto" or si == tumbada:
+		return
+	tumbada = si
+	_ladea = 1.28 if si else 0.0
+	_eje.rotation.z = _ladea
+	_eje.position.y = 0.10 if si else 0.0
+
+
+## Dónde va sentado cada uno, en el mundo, y cómo.
+func asiento(i: int) -> Transform3D:
+	var a: Array = ficha().asientos[i]
+	return _eje.global_transform * Transform3D(Basis(Vector3.UP, a[2]), a[0])
+
+
+func como_va(i: int) -> StringName:
+	return ficha().asientos[i][1]
+
+
+func cuantos_caben() -> int:
+	return maxi(1, (ficha().asientos as Array).size()) if clase != &"camioneta" else 4
+
+
+## Descubierta: se ve a quien va encima.
+func se_les_ve() -> bool:
+	return clase != &"camioneta"
+
+
 ## La palanca: arriba acelera, abajo frena y da marcha atrás. Devuelve cuánto giró, en radianes.
 func manejar(palanca: Vector2, delta: float, freno: float) -> float:
+	var f := ficha()
 	var va := -global_basis.z
 	var plano := Vector3(va.x, 0, va.z).normalized()
 	# Cuesta arriba pierde fuerza; muy empinado no sube
 	var cuesta := clampf(va.y * signf(rapidez if absf(rapidez) > 0.2 else -palanca.y), -1.0, 1.0)
-	var tope := MANEJA * clampf(1.15 - maxf(0.0, cuesta) * 1.9, 0.0, 1.0) * (0.72 if juego.mundo.nevado else 1.0)
-	var meta := -palanca.y * tope if palanca.y < 0.0 else -palanca.y * 5.0
+	var tope: float = (f.maneja as float) * clampf(1.15 - maxf(0.0, cuesta) * (f.cuesta as float), 0.0, 1.0) * ((f.nieve as float) if juego.mundo.nevado else 1.0) * (0.45 if _agua(global_position) > 0.15 else 1.0)
+	var meta := -palanca.y * tope if palanca.y < 0.0 else -palanca.y * (5.0 if clase != &"moto" else 2.2)
 	if absf(palanca.y) < 0.12:
 		meta = 0.0
-	var fuerza := FRENA * 1.6 * freno if meta * rapidez < -0.01 or (meta == 0.0 and absf(rapidez) > 0.0) else ACELERA * 1.7
+	var fuerza: float = (f.frena as float) * freno if meta * rapidez < -0.01 or (meta == 0.0 and absf(rapidez) > 0.0) else (f.acelera as float)
 	rapidez = move_toward(rapidez, meta, (fuerza if meta != 0.0 else FRENA * 0.55) * delta)
 	var gira := 0.0
 	if absf(rapidez) > 0.15:
-		gira = -palanca.x * clampf(absf(rapidez) / 4.0, 0.0, 1.0) * lerpf(0.95, 0.52, clampf(absf(rapidez) / MANEJA, 0.0, 1.0)) * signf(rapidez) * (1.1 if freno > 1.0 else 1.0) * delta
+		gira = -palanca.x * clampf(absf(rapidez) / 4.0, 0.0, 1.0) * lerpf((f.gira as Vector2).x, (f.gira as Vector2).y, clampf(absf(rapidez) / (f.maneja as float), 0.0, 1.0)) * signf(rapidez) * (1.1 if freno > 1.0 else 1.0) * delta
 	plano = plano.rotated(Vector3.UP, gira)
 	var paso := plano * rapidez * delta
-	if _choca(plano * signf(rapidez), absf(rapidez) * delta + 0.35):
+	var hondo := _agua(global_position + plano * (signf(rapidez) * ((f.largo as float) + 0.4)))
+	if _choca(plano * signf(rapidez), absf(rapidez) * delta + 0.35) or (hondo > (f.vado as float) and hondo > _agua(global_position)):
+		choque = absf(rapidez)
 		if absf(rapidez) > 6.0:
-			juego.sonar(&"golpe", -4.0, 0.6)
+			juego.sonar(&"golpe" if hondo <= (f.vado as float) else &"zambullida", -4.0, 0.6)
 		rapidez = 0.0
 		paso = Vector3.ZERO
 	var p := global_position + paso
@@ -150,24 +250,58 @@ func manejar(palanca: Vector2, delta: float, freno: float) -> float:
 	p.x = clampf(p.x, -lejos, lejos)
 	p.z = clampf(p.z, -Jugador.LIMITE + 6.0, TerrenoDatos.SUR - 96.0) if not Abierto.puesto else clampf(p.z, -lejos, lejos)
 	_apoyar(p, plano)
-	for i in _ruedas.size():
-		_ruedas[i].rotate_object_local(Vector3.RIGHT, -rapidez * delta / 0.36)
+	_mover_ruedas(-palanca.x, gira / maxf(delta, 0.001), delta)
 	_polvo.emitting = absf(rapidez) > 5.0
 	return gira
 
 
-## Rocas, casas y troncos por delante, a tres alturas del ancho. El suelo que sube no cuenta.
+## Metros de agua sobre el suelo en ese punto.
+func _agua(p: Vector3) -> float:
+	return juego.mundo.nivel_del_agua(p.x, p.z) - juego.mundo.altura(p.x, p.z)
+
+
+## Ruedan, doblan las de adelante y la moto se echa hacia adentro de la curva. `gira`: radianes por segundo, a la izquierda.
+func _mover_ruedas(volante: float, gira: float, delta: float) -> void:
+	var radio: float = ficha().rueda
+	for r in _ruedas:
+		r.rotate_object_local(Vector3.RIGHT, -rapidez * delta / radio)
+	_dobla = lerpf(_dobla, clampf(volante, -1.0, 1.0) * lerpf(0.55, 0.10, clampf(absf(rapidez) / 12.0, 0.0, 1.0)), 1.0 - exp(-8.0 * delta))
+	for g in _giran:
+		g.rotation.y = _dobla
+	if clase == &"moto" and not tumbada:
+		_ladea = lerpf(_ladea, clampf(gira * rapidez / 9.8, -0.62, 0.62), 1.0 - exp(-7.0 * delta))
+		_eje.rotation.z = _ladea
+
+
+## Rocas, casas y troncos por delante, a dos alturas y a lo ancho. El suelo que sube no cuenta.
 func _choca(hacia: Vector3, mas: float) -> bool:
 	var espacio := get_world_3d().direct_space_state
 	var lado := Vector3(-hacia.z, 0, hacia.x)
-	for x: float in [-0.85, 0.0, 0.85]:
-		var de := global_position + Vector3(0, 0.95, 0) + lado * x
-		var a := global_position + hacia * (2.45 + mas) + lado * x
-		a.y = juego.mundo.altura(a.x, a.z) + 0.95
-		var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, a, 1))
-		if not golpe.is_empty() and (golpe.normal as Vector3).y < 0.62:
-			return true
+	var m: Vector2 = ficha().mide
+	for alto: float in ([0.95] if clase == &"camioneta" else [0.95, 0.55]):
+		for x: float in [-m.x + 0.05, 0.0, m.x - 0.05]:
+			var de := global_position + Vector3(0, alto, 0) + lado * x
+			var a := global_position + hacia * (m.y - 0.05 + mas) + lado * x
+			a.y = juego.mundo.altura(a.x, a.z) + alto
+			var golpe := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(de, a, 1))
+			if not golpe.is_empty() and (golpe.normal as Vector3).y < 0.62:
+				return true
 	return false
+
+
+## La lleva otro: va hacia ese punto, hasta esa rapidez. El camino ya lo eligió quien manda.
+func rodar(meta: Vector2, tope: float, delta: float) -> void:
+	var f := ficha()
+	rapidez = move_toward(rapidez, tope, ((f.acelera as float) * 0.55 if tope > rapidez else (f.frena as float) * 0.75) * delta)
+	var aqui := Vector2(global_position.x, global_position.z)
+	var va := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	var hacia := va.angle_to(meta - aqui) if meta.distance_squared_to(aqui) > 0.5 else 0.0
+	var gira := clampf(hacia * 3.0, -(f.gira as Vector2).x, (f.gira as Vector2).x) * clampf(rapidez / 3.0, 0.0, 1.0)
+	va = va.rotated(gira * delta)
+	aqui += va * rapidez * delta
+	_apoyar(Vector3(aqui.x, 0, aqui.y), Vector3(va.x, 0, va.y))
+	_mover_ruedas(-gira, -gira, delta)
+	_polvo.emitting = rapidez > 4.0
 
 
 ## Salen todos: cuatro guardias suben y la camioneta va hacia el Mirador. Falso si no puede.
@@ -188,7 +322,7 @@ func arrancar(hacia: Vector3) -> bool:
 
 ## Un tiro que le dio. Verdadero si el motor se acaba de romper.
 func recibir_bala(punto: Vector3, fuerza: float) -> bool:
-	if motor <= 0.0 or tirada or to_local(punto).z > -0.95:
+	if motor <= 0.0 or tirada or not al_motor(punto):
 		return false
 	motor -= fuerza
 	if motor > 0.001:
@@ -198,8 +332,16 @@ func recibir_bala(punto: Vector3, fuerza: float) -> bool:
 	return true
 
 
+func al_motor(punto: Vector3) -> bool:
+	var donde: Array = ficha().motor
+	return to_local(punto).z < -0.95 if donde[1] == 0.0 else (_eje.global_transform.affine_inverse() * punto).distance_to(donde[0]) < (donde[1] as float)
+
+
 func _process(delta: float) -> void:
 	if marcha == Marcha.QUIETA:
+		return
+	if suelta:
+		_oir(delta)
 		return
 	if contigo:
 		_oir(delta)
@@ -286,14 +428,19 @@ func _apoyar(c: Vector3, rumbo: Vector3) -> void:
 	var va := Vector3(rumbo.x, 0, rumbo.z).normalized()
 	var lado := Vector3(-va.z, 0, va.x)
 	var alto := func(p: Vector3) -> float: return juego.mundo.altura(p.x, p.z)
-	var frente: float = alto.call(c + va * LARGO)
-	var atras: float = alto.call(c - va * LARGO)
-	var der: float = alto.call(c + lado * 0.75)
-	var izq: float = alto.call(c - lado * 0.75)
-	var adelante := (va * LARGO * 2.0 + Vector3(0, frente - atras, 0)).normalized()
-	var costado := (lado * 1.5 + Vector3(0, der - izq, 0)).normalized()
+	var largo: float = ficha().largo
+	var ancho: float = ficha().ancho
+	var frente: float = alto.call(c + va * largo)
+	var atras: float = alto.call(c - va * largo)
+	var der: float = alto.call(c + lado * ancho)
+	var izq: float = alto.call(c - lado * ancho)
+	var adelante := (va * largo * 2.0 + Vector3(0, frente - atras, 0)).normalized()
+	var costado := (lado * ancho * 2.0 + Vector3(0, der - izq, 0)).normalized()
 	var arriba := costado.cross(adelante).normalized()
-	c.y = maxf((frente + atras) * 0.5, (der + izq) * 0.5)
+	if clase == &"moto":
+		costado = lado                     # en dos ruedas no se ladea con el suelo
+		arriba = costado.cross(adelante).normalized()
+	c.y = maxf((frente + atras) * 0.5, (der + izq) * 0.5) if clase != &"moto" else (frente + atras) * 0.5
 	global_transform = Transform3D(Basis(adelante.cross(arriba).normalized(), arriba, -adelante).orthonormalized(), c)
 
 
@@ -317,10 +464,56 @@ func _bajar(i: int) -> void:
 func _oir(delta: float) -> void:
 	var d := global_position.distance_to(juego.jugador.global_position)
 	var meta := clampf(-9.0 - 20.0 * maxf(0.0, log(maxf(d, 10.0) / 10.0) / log(10.0)) + 4.0 * rapidez / RAPIDEZ - d / 160.0, -60.0, -8.0) if motor > 0.0 else -60.0
-	if marcha == Marcha.PARADA and not contigo:
+	if marcha == Marcha.PARADA and not contigo and not (tripulado and rapidez > 0.1):
 		meta = -60.0                      # se apaga al dejarla
+	if suelta and not contigo:
+		# Muchas a la vez: la que no se oye no gasta
+		if meta <= -59.0 and _voz.volume_db < -56.0:
+			_voz.stop()
+			return
+		if not _voz.playing:
+			_voz.play()
+		if d > 60.0 and juego.acustica != null and Engine.get_physics_frames() % 12 == 0:
+			_tapa = 8.0 if juego.acustica.tapado(global_position + Vector3(0, 1, 0)) else 0.0
+		meta = maxf(-60.0, meta - _tapa)
 	_voz.volume_db = lerpf(_voz.volume_db, meta, 1.0 - exp(-3.0 * delta))
-	_voz.pitch_scale = lerpf(_voz.pitch_scale, 0.62 + 0.55 * absf(rapidez) / RAPIDEZ, 1.0 - exp(-2.0 * delta))
+	_voz.pitch_scale = lerpf(_voz.pitch_scale, (0.62 + 0.55 * absf(rapidez) / RAPIDEZ) * (ficha().tono as float), 1.0 - exp(-2.0 * delta))
+
+
+var _tapa := 0.0
+
+
+## De lejos, una sola malla. `alto`: cuántos píxeles mide.
+func detallar(alto: float, a_la_vista: bool) -> void:
+	if _lejos == null:
+		return
+	var fina := alto > (44.0 if _fino.visible else 52.0) or contigo
+	_fino.visible = fina and a_la_vista
+	_lejos.visible = not fina and a_la_vista and alto > 1.5
+
+
+## Los faros, encendidos si es de noche y alguien la lleva. `foco`: con luz de verdad, que cuesta.
+func alumbrar(si: bool, foco: bool) -> void:
+	_faros.visible = si
+	_foco.visible = si and foco
+
+
+func con_faros() -> bool:
+	return not tirada and _faros.visible and (contigo or marcha == Marcha.ANDA or suelta)
+
+
+func _otro_modelo() -> void:
+	add_child(_eje)
+	_eje.add_child(_fino)
+	var partes := Chapas.hacer(clase, _fino, tono)
+	_ruedas = partes.ruedas
+	_giran = partes.giran
+	_lejos = MeshInstance3D.new()
+	_lejos.mesh = Chapas.lejana(clase, tono)
+	_lejos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lejos.visible = false
+	_eje.add_child(_lejos)
+	_luces(partes.faros, partes.stop, partes.faro)
 
 
 func _nube(p: CPUParticles3D, cuantas: int, dura: float, color: Color) -> void:
@@ -395,11 +588,12 @@ func _modelo() -> void:
 			r.en(rueda)
 			_ruedas.append(rueda)
 			add_child(rueda)
-	_luces()
+	add_child(_eje)
+	_luces([Vector3(-0.68, 0.98, -2.45), Vector3(0.68, 0.98, -2.45)], [Vector3(-0.748, 0.98, 2.47), Vector3(0.748, 0.98, 2.47)], 0.13)
 
 
 ## Faros: el vidrio encendido, un resplandor que se ve de lejos y un solo foco para no cargar al teléfono.
-func _luces() -> void:
+func _luces(donde: Array, stop: Array, tam: float) -> void:
 	var prende := Colores.mate(Color(1.0, 0.93, 0.74), true)
 	var rojo := Colores.mate(Color(0.9, 0.08, 0.05), true)
 	var brillo := StandardMaterial3D.new()
@@ -410,15 +604,16 @@ func _luces() -> void:
 	brillo.albedo_texture = Helicoptero._nube()
 	brillo.albedo_color = Color(1.0, 0.88, 0.62, 0.55)
 	var m := Molde.new()
-	for x: float in [-0.68, 0.68]:
-		m.poner(Molde.bola(0.13, 0.13, 0.05), prende, Transform3D(Basis(), Vector3(x, 0.98, -2.45)))
-		m.poner(Molde.bloque(Vector3(0.12, 0.18, 0.04), 5.0), rojo, Transform3D(Basis(), Vector3(x * 1.1, 0.98, 2.47)))
+	for p: Vector3 in stop:
+		m.poner(Molde.bloque(Vector3(0.12, 0.18, 0.04) if clase == &"camioneta" else Vector3(0.09, 0.05, 0.03), 5.0), rojo, Transform3D(Basis(), p))
+	for p: Vector3 in donde:
+		m.poner(Molde.bola(tam, tam, 0.05), prende, Transform3D(Basis(), p))
 		var halo := MeshInstance3D.new()
 		var cuadro := QuadMesh.new()
 		cuadro.size = Vector2.ONE * 1.5
 		halo.mesh = cuadro
 		halo.material_override = brillo
-		halo.position = Vector3(x, 0.98, -2.62)
+		halo.position = p + Vector3(0, 0, -0.17)
 		_faros.add_child(halo)
 	m.en(_faros)
 	var foco := SpotLight3D.new()
@@ -427,8 +622,9 @@ func _luces() -> void:
 	foco.spot_range = 55.0
 	foco.spot_angle = 26.0
 	foco.spot_attenuation = 0.9
-	foco.position = Vector3(0, 1.0, -2.6)
+	foco.position = Vector3(0, (donde[0] as Vector3).y + 0.02, (donde[0] as Vector3).z - 0.15)
 	foco.rotation.x = -0.06
 	foco.visible = juego.de_noche()
+	_foco = foco
 	_faros.add_child(foco)
-	add_child(_faros)
+	_eje.add_child(_faros)

@@ -445,9 +445,46 @@ func viajar(donde: Vector3, rumbo: float, adentro: bool, delta: float) -> void:
 		_mostrar(0.0, delta)
 
 
+var _monta := &""
+
+## En un asiento a la vista: en la moto o en el 4x4 descubierto se lo ve y se le puede dar.
+func sentar(en: Transform3D, como: StringName, delta: float) -> void:
+	global_transform = en
+	visible = true
+	_cuerpo.collision_layer = CAPA if en_pie else 0
+	if como != _monta:
+		_monta = como
+		_lejos.mesh = FiguraGuardia.lejana_sentada(variante, es_jefe, de_selva, de_nieve)
+		_lejos.scale.y = 1.0
+		_lejos.rotation = Vector3.ZERO
+	if en_pie:
+		_postura = 0
+		_mostrar(0.0, delta)
+		_lejos.scale.y = 1.0
+		_lejos.rotation = Vector3.ZERO
+	_capsula.height = 0.95
+	_forma.position.y = 0.44
+
+
+func _a_pie() -> void:
+	rotation = Vector3(0, rotation.y, 0)
+	if _monta != &"":
+		_monta = &""
+		_lejos.mesh = FiguraGuardia.lejana(variante, es_jefe, de_selva, de_nieve)
+
+
+## Cayó a bordo: queda en el suelo, ahí.
+func dejar_en(donde: Vector3) -> void:
+	a_bordo = null
+	visible = true
+	_a_pie()
+	global_position = Vector3(donde.x, mundo.altura(donde.x, donde.z), donde.z)
+
+
 func bajar(donde: Vector3) -> void:
 	a_bordo = null
 	visible = true
+	_a_pie()
 	_cuerpo.collision_layer = CAPA
 	global_position = Vector3(donde.x, mundo.altura(donde.x, donde.z), donde.z)
 
@@ -806,6 +843,9 @@ func _mostrar(rapidez: float, delta: float) -> void:
 		var va := hacia_la_luz()
 		_haz.global_transform = Transform3D(Basis.looking_at(va), global_position + Vector3(0, 1.25, 0) + va * 0.45)
 	moviendose = rapidez > 0.3
+	for f: Muneco in [_fina, _figura]:
+		if f != null:
+			f.monta = _monta
 	if _fina != null and _fina.visible:
 		_fina.apunta = estado == Estado.ALERTA or _otro_t > 0.0
 		_fina.animar(rapidez, delta, _postura)

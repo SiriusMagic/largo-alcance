@@ -211,6 +211,32 @@ static func lejana(tono: int, jefe: bool, selva := false, nieve := false) -> Arr
 	return malla
 
 
+## Lo mismo, sentado: para el que va en moto o en 4x4. El origen es el asiento.
+static func lejana_sentada(tono: int, jefe: bool, selva := false, nieve := false) -> ArrayMesh:
+	var clave := ["sentado", tono % 6, jefe, selva, nieve]
+	if _lejanas.has(clave):
+		return _lejanas[clave]
+	var t := tono_de(tono, jefe, selva, nieve)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ropa := Color(t.ropa)
+	for lado: float in [-1.0, 1.0]:
+		for tramo: Array in [[Vector3(lado * 0.10, 0.06, 0), Vector3(lado * 0.24, 0.0, -0.38), 0.095, 0.075], [Vector3(lado * 0.24, 0.0, -0.38), Vector3(lado * 0.25, -0.42, -0.26), 0.075, 0.055], [Vector3(lado * 0.20, 0.55, -0.10), Vector3(lado * 0.30, 0.34, -0.26), 0.066, 0.055], [Vector3(lado * 0.30, 0.34, -0.26), Vector3(lado * 0.30, 0.22, -0.46), 0.052, 0.036]]:
+			var b := Molde.barra(tramo[0], tramo[1], tramo[2], tramo[3], 6)
+			Chapas._soldar(st, b[0], b[1], ropa)
+	var echado := Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3.ZERO)
+	Chapas._soldar(st, Molde.tubo([[-0.02, 0.190, 0.15], [0.30, 0.185, 0.14], [0.54, 0.195, 0.12], [0.62, 0.08, 0.08]], 2.0, 9), echado, ropa)
+	Chapas._soldar(st, Molde.tubo([[0.10, 0.196, 0.152], [0.50, 0.206, 0.150]], 2.4, 9), echado, Color(t.chaleco))
+	Chapas._soldar(st, Molde.tubo([[0.62, 0.05, 0.06], [0.68, 0.07, 0.085], [0.82, 0.075, 0.09]], 2.0, 8), Transform3D(Basis(), Vector3(0, 0, -0.15)), Color("7a5641"))
+	Chapas._soldar(st, Molde.tubo([[0.79, 0.09, 0.11], [0.84, 0.115, 0.13], [0.90, 0.10, 0.12], [0.94, 0.03, 0.04]], 2.0, 8), Transform3D(Basis(), Vector3(0, 0, -0.14)), Color(t.tocado))
+	var fusil := Molde.barra(Vector3(-0.20, 0.60, 0.10), Vector3(0.22, 0.05, 0.22), 0.030, 0.014, 5)
+	Chapas._soldar(st, fusil[0], fusil[1], Color("1c1b1a"))
+	var malla := st.commit()
+	malla.surface_set_material(0, lejana(tono, jefe, selva, nieve).surface_get_material(0))
+	_lejanas[clave] = malla
+	return malla
+
+
 ## Fusil corto, sin mira ni silenciador. A lo largo de Y, con la boca hacia abajo.
 func _rifle() -> Node3D:
 	return hacer_carabina()
@@ -232,8 +258,27 @@ static func hacer_carabina() -> Node3D:
 	return nodo
 
 
+var _al_mando := {}              ## cómo va sentado -> los brazos de esa postura
+
 func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada := Vector2.ZERO) -> void:
 	super(rapidez, delta, postura, ladear, mirada)
+	if monta != &"" and not _al_mando.has(monta):
+		# Los brazos van en el pecho: se lleva la mano, que está medida desde el asiento
+		var b := Node3D.new()
+		b.position.y = 0.50
+		_cuerpo.add_child(b)
+		var en := (_cuerpo.transform * b.transform).affine_inverse()
+		var manos: Array = [en * (MONTA[monta][4] as Vector3), en * (MONTA[monta][5] as Vector3)]
+		var codo := func(i: int) -> Vector3:
+			var hombro := Vector3(-0.20 if i == 0 else 0.20, 0, 0)
+			return hombro.lerp(manos[i], 0.52) + Vector3(-0.07 if i == 0 else 0.07, -0.10, 0.03)
+		_par_de_brazos(b, [codo.call(0), manos[0]], [codo.call(1), manos[1]], false)
+		_al_mando[monta] = b
+	for cual: StringName in _al_mando:
+		(_al_mando[cual] as Node3D).visible = cual == monta
+	if monta != &"":
+		_rifle_espalda.visible = true
+		return
 	_rifle_manos.visible = not sin_fusil
 	_rifle_espalda.visible = false
 	_aparato.visible = false

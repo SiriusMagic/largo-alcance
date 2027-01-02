@@ -400,7 +400,7 @@ func _seguir() -> void:
 		c = _en_torno(Vector3(0, 0.95, 0), Basis.from_euler(Vector3(sin(_reposo * 1.5) * 0.004, 0, sin(_reposo * 0.7) * 0.004)))
 	_g[Soldado.CUERPO] = c
 	_piernas(c, r, de_pie)
-	if not _sentado and tumbado < 1.0:
+	if not _sentado and monta == &"" and tumbado < 1.0:
 		# Los pies siempre pisan: se sube o se baja el cuerpo entero hasta que la suela toque
 		var bajo := INF
 		for i in 2:
@@ -437,7 +437,7 @@ func _piernas(c: Transform3D, r: Array[Transform3D], de_pie: float) -> void:
 		var muslo := _muslos[i].rotation
 		if _posado and not _sentado:
 			muslo = Vector3.ZERO
-		elif not _sentado:
+		elif not _sentado and monta == &"":
 			muslo.z = _acostado * lado * 0.06 - de_pie * lado * 0.085 * minf(_marcha * 3.0, 1.0)
 		var rodilla := 0.0 if _posado and not _sentado else _rodillas[i].rotation.x
 		_g[k] = c * _en_torno(r[k].origin, Basis.from_euler(muslo))
@@ -467,6 +467,19 @@ func _las_armas(c: Transform3D, r: Array[Transform3D]) -> void:
 	var atras := c * Transform3D(Basis.from_euler(Vector3(0.06, 0.5, -0.30)), Vector3(-0.12, 1.02, 0.42 if con_bulto else 0.215))
 	var atras2 := c * Transform3D(Basis.from_euler(Vector3(0.06, -0.5, 0.36)), Vector3(0.15, 1.05, 0.44 if con_bulto else 0.225))
 	_rifle_modelo.visible = not sin_cabeza and not solo_apoyo and (not _posado or _pose == Manos.CRUZADO)
+	if monta != &"":
+		# Las armas a la espalda y las manos en el manubrio, el volante o el de adelante
+		_rifle_modelo.transform = atras
+		if _colgada != null:
+			_colgada.visible = true
+			_colgada.transform = atras2
+		for cual: StringName in _de_apoyo:
+			(_de_apoyo[cual] as Node3D).visible = false
+		if soldado.piezas.has(&"pistola_funda"):
+			(soldado.piezas[&"pistola_funda"] as Node3D).visible = true
+		for i in 2:
+			_brazo(i, c, r, MONTA[monta][4 + i], Vector3(LADOS[i] * 0.9, -0.7, 0.35))
+		return
 	if _colgada != null:
 		_colgada.visible = not sin_cabeza and (lista != &"larga" or ocupado) and _pose != Manos.SENTADO
 		_colgada.transform = atras2

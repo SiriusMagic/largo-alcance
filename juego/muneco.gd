@@ -609,6 +609,27 @@ func posar(con_rifle := true) -> void:
 	_cuerpo.add_child(_rifle_espalda)
 
 
+## Cómo va sentado en un vehículo; vacío, a pie. El origen de la figura queda sobre el asiento.
+var monta := &""
+## [cuánto se echa adelante, muslo, cuánto abre las piernas, rodilla, mano izquierda, mano derecha], desde el asiento
+const MONTA := {
+	&"moto": [0.30, 1.02, 0.40, -1.42, Vector3(-0.335, 0.215, -0.475), Vector3(0.335, 0.215, -0.475)],
+	&"detras": [0.14, 0.98, 0.46, -1.30, Vector3(-0.175, 0.255, -0.330), Vector3(0.175, 0.255, -0.330)],
+	&"volante": [-0.14, 1.36, 0.14, -1.02, Vector3(-0.155, 0.320, -0.400), Vector3(0.155, 0.300, -0.400)],
+	&"asiento": [-0.08, 1.38, 0.12, -1.30, Vector3(-0.160, 0.150, -0.330), Vector3(0.160, 0.150, -0.330)],
+	&"atras": [-0.06, 1.42, 0.05, -1.45, Vector3(-0.130, 0.150, -0.320), Vector3(0.130, 0.150, -0.320)]}
+
+
+func _sentarse(mirada: Vector2) -> void:
+	var p: Array = MONTA[monta]
+	_cuerpo.position = Vector3(0, 0.085, 0)
+	_cuerpo.rotation = Vector3(-(p[0] as float) + sin(_reposo * 1.3) * 0.008, 0, 0)
+	for i in 2:
+		_muslos[i].rotation = Vector3((p[1] as float) + (p[0] as float), 0, (p[2] as float) * (-1.0 if i == 0 else 1.0))
+		_rodillas[i].rotation.x = p[3]
+	_cuello.rotation = Vector3((p[0] as float) * 0.75 + clampf(mirada.y, -0.5, 0.5), clampf(mirada.x, -1.2, 1.2) if mirada != Vector2.ZERO else sin(_reposo * 0.37) * 0.22, 0)
+
+
 var _sentado := false
 var usando := 0.0                 ## cuánto subió la mano con lo que come, bebe o se pone
 var _usa := &""
@@ -823,6 +844,11 @@ func animar(rapidez: float, delta: float, postura := 0, ladear := 0.0, mirada :=
 		_muslos[i].rotation.x = muslo
 		_muslos[i].rotation.z = _acostado * lado * 0.20 + de_pie * quieto * lado * 0.05
 		_rodillas[i].rotation.x = rodilla
+	if monta != &"":
+		_sentarse(mirada)
+		for parte: Node3D in [_brazos, _rifle_manos, _aparato]:
+			parte.visible = false
+		return
 	if _sentado:
 		_cuerpo.position = Vector3(0, 0.075, 0)
 		_cuerpo.rotation = Vector3(-0.16 + sin(_reposo * 1.1) * 0.012, 0, 0)
