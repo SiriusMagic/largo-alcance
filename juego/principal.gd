@@ -333,7 +333,7 @@ func _ready() -> void:
 	voces.juego = self
 	add_child(voces)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "vela_abre", "vela_cae", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "silbido", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "vela_abre", "vela_cae", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -488,6 +488,11 @@ func paso_de_salida() -> StringName:
 # --- Charlie Bravo ----------------------------------------------------------
 
 const PAGA_REPORTE := 40        ## por cada abatido que confirma la base
+
+## El apoyo con misiles, donde lo hay.
+func misiles() -> Misiles:
+	return (encargo as Territorio).misiles if encargo is Territorio else null
+
 
 ## El botón de la radio: si ya puede venir el helicóptero lo llama; si no, abre el canal.
 func usar_radio() -> void:
@@ -1553,6 +1558,8 @@ func _physics_process(delta: float) -> void:
 		jugador.delata *= MochilaSuelta.MENOS_BULTO
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
+	if misiles() != null and misiles().alumbra:
+		jugador.delata *= 1.5 if campana.es_noche() else 1.25
 	if jugador.volando != null:
 		jugador.delata *= salto.delata()
 	if linterna_puesta:
@@ -1619,6 +1626,8 @@ func _physics_process(delta: float) -> void:
 	hud.abertura = abertura()
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
+	if misiles() != null and misiles().guia() != "":
+		hud.guia = misiles().guia()
 	hud.salida = paso_de_salida()
 	if en_escena() or jugador.volando != null or jugador.vista == Jugador.Vista.TELEMETRO:
 		hud.canal = false

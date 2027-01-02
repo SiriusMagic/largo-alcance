@@ -10,6 +10,7 @@ const PATRULLAS: Array = [[&"reten", &"aldea", 4], [&"aldea", &"deposito", 4], [
 var dormidos: Dormidos
 var vivac: Vivac
 var tableta: Tableta
+var misiles: Misiles              ## el apoyo que pides por la tableta o con la luz
 var limpios: Array[StringName] = []
 var antes: Array[StringName] = []         ## los que ya estaban limpios al salir: no se cobran otra vez
 var ofrecen: Array[Dictionary] = []       ## los cuatro contratos de esta salida
@@ -42,6 +43,9 @@ func _ready() -> void:
 	tableta.juego = juego
 	tableta.territorio = self
 	add_child(tableta)
+	misiles = Misiles.new()
+	misiles.juego = juego
+	add_child(misiles)
 	_elegir_destino()
 
 
@@ -172,6 +176,10 @@ static func en_el_mapa(marco: Rect2, p: Vector2) -> Vector2:
 	return marco.position + (p + Vector2.ONE * Abierto.MEDIO) / (Abierto.MEDIO * 2.0) * marco.size
 
 
+static func del_mapa(marco: Rect2, q: Vector2) -> Vector2:
+	return (q - marco.position) / marco.size * (Abierto.MEDIO * 2.0) - Vector2.ONE * Abierto.MEDIO
+
+
 func quedan(s: StringName) -> int:
 	return dormidos.quedan(s) if dormidos != null else 0
 
@@ -218,6 +226,7 @@ func _elegir_destino() -> void:
 func avanzar(delta: float) -> void:
 	vivac.avanzar(delta)
 	tableta.avanzar(delta)
+	misiles.avanzar(delta)
 	_reloj_ -= delta
 	if _reloj_ > 0.0 or dormidos == null:
 		return
@@ -350,7 +359,7 @@ func a_datos() -> Dictionary:
 			huyeron.append(i)
 	return {"limpios": limpios.duplicate(), "antes": antes.duplicate(), "elegido": elegido, "contrato": contrato.duplicate(), "cumplidos": cumplidos.duplicate(), "perdidos": perdidos.duplicate(),
 		"caidos": caidos, "huyeron": huyeron, "vivac": Vivac.mas_cercano(juego.jugador.global_position)[0], "cielo": juego.clima.cielo, "cola": juego.clima.cola.duplicate(), "falta": juego.clima.falta, "grados": juego.clima.grados,
-		"carros": juego.volante.a_datos(), "rondas": juego.patrullas.motorizadas.a_datos(), "drones": juego.patrullas.vigias.map(func(v: Vigia) -> bool: return v.vivo()), "helicoptero": juego.patrullas.rondin.vivo()}
+		"carros": juego.volante.a_datos(), "rondas": juego.patrullas.motorizadas.a_datos(), "drones": juego.patrullas.vigias.map(func(v: Vigia) -> bool: return v.vivo()), "helicoptero": juego.patrullas.rondin.vivo(), "misiles": misiles.quedan}
 
 
 ## Sales del vivac más cercano a donde estabas, y nadie te busca.
@@ -368,6 +377,7 @@ func de_datos(d: Dictionary) -> void:
 			dormidos.fichas[i].sitio = &"huyo"
 	juego.volante.de_datos(d.get("carros", []))      # lo guardado antes de la 0.41.0 no los tiene
 	juego.patrullas.motorizadas.de_datos(d.get("rondas", []))
+	misiles.quedan = d.get("misiles", Misiles.LLEVA)
 	if not d.get("helicoptero", true):
 		juego.patrullas.rondin.quitar()
 	var drones: Array = d.get("drones", [])

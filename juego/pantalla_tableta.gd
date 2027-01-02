@@ -17,10 +17,13 @@ var tableta: Tableta
 var juego: Principal
 var hoja := &"mapa"
 var elegido := &""                        ## el puesto o el vivac que tocaste en el mapa
+var punto := Vector2.ZERO                 ## el sitio marcado para el misil
+var seguro := false                       ## ya tocaste una vez PEDIR MISIL
 var tiempo := 1                           ## cuál del pronóstico elegiste
 var _botones := {}
 var _bajo := &""
 var _dedo := -1
+var _donde := Vector2.ZERO
 var _caja := StyleBoxFlat.new()
 
 
@@ -58,9 +61,13 @@ func _en(p: Vector2) -> StringName:
 	var d := INF
 	for id: StringName in _botones:
 		var r: Rect2 = _botones[id]
+		if id == &"en_el_mapa":                # cualquier otra parte del mapa: solo si no hay nada más ahí
+			continue
 		if r.grow(8).has_point(q) and r.get_center().distance_to(q) < d:
 			d = r.get_center().distance_to(q)
 			mejor = id
+	if mejor == &"" and _botones.has(&"en_el_mapa") and (_botones[&"en_el_mapa"] as Rect2).has_point(q):
+		return &"en_el_mapa"
 	return mejor
 
 
@@ -75,6 +82,7 @@ func _input(evento: InputEvent) -> void:
 			var id := _bajo
 			soltar()
 			if id != &"" and _en(evento.position) == id:
+				_donde = _a_lienzo(evento.position)
 				tocar(id)
 			elif id == &"" and not tableta.cristal(size).grow(40).has_point(evento.position):
 				tableta.cerrar()              # tocar fuera la guarda
@@ -90,6 +98,8 @@ func tocar(id: StringName) -> void:
 		return
 	var s := String(id)
 	juego.sonar(&"clic", -16.0, 1.3)
+	if id != &"misil":
+		seguro = false
 	if s.begins_with("hoja_"):
 		ir(StringName(s.trim_prefix("hoja_")))
 	elif s.begins_with("puesto_") or s.begins_with("vivac_"):
@@ -100,7 +110,17 @@ func tocar(id: StringName) -> void:
 		_si(v.esperar_hasta(int(s.trim_prefix("hora_"))))
 	elif s.begins_with("tiempo_"):
 		tiempo = int(s.trim_prefix("tiempo_"))
+	elif s.begins_with("mueve_"):
+		_marcar(punto + {"n": Vector2(0, -5), "s": Vector2(0, 5), "o": Vector2(-5, 0), "e": Vector2(5, 0)}[s.trim_prefix("mueve_")])
 	match id:
+		&"en_el_mapa": _marcar(Territorio.del_mapa(MAPA, _donde))
+		&"apuntar_ahi": _marcar(Abierto.donde(StringName(String(elegido).trim_prefix("puesto_"))))
+		&"misil":
+			if not seguro:
+				seguro = true
+			elif t.misiles.pedir(punto):
+				seguro = false
+				tableta.cerrar()
 		&"cerrar": tableta.cerrar()
 		&"ir_ahi":
 			t.elegir(StringName(String(elegido).trim_prefix("puesto_")))
@@ -110,6 +130,11 @@ func tocar(id: StringName) -> void:
 		&"esperar_tiempo": _si(v.esperar_tiempo(tiempo))
 		&"curarse": _si(v.curarse())
 		&"guardar": v.guardar()
+
+
+func _marcar(p: Vector2) -> void:
+	elegido = &"punto"
+	punto = p.clamp(Vector2.ONE * -Abierto.BORDE, Vector2.ONE * Abierto.BORDE).round()
 
 
 ## Lo que pasa bajo la pantalla en negro se ve mejor sin la tableta delante.
@@ -217,6 +242,7 @@ func _hoja_mapa() -> void:
 	var muro := Abierto.tiro_largo(StringName(String(elegido).trim_prefix("puesto_"))) if String(elegido).begins_with("puesto_") else []
 	if not muro.is_empty():
 		draw_dashed_line(Territorio.en_el_mapa(MAPA, muro[0]), Territorio.en_el_mapa(MAPA, Abierto.donde(StringName(String(elegido).trim_prefix("puesto_")))), Color("ffd9a0"), 3.0, 12.0)
+	_botones[&"en_el_mapa"] = MAPA
 	for s: Array in Abierto.SITIOS:
 		var id := StringName("puesto_" + String(s[0]))
 		var p := Territorio.en_el_mapa(MAPA, s[2])
@@ -249,6 +275,13 @@ func _hoja_mapa() -> void:
 	if juego.patrullas.dormidos != null:
 		for q in juego.patrullas.dormidos.marcados():
 			draw_circle(Territorio.en_el_mapa(MAPA, Vector2(q.x, q.z)), 4, AMBAR)
+	var va := t.misiles.falta >= 0.0
+	if elegido == &"punto" or va:
+		var q := Territorio.en_el_mapa(MAPA, Vector2(t.misiles.punto.x, t.misiles.punto.z) if va else punto)
+		draw_arc(q, 13, 0, TAU, 28, NEGRO, 6, true)
+		draw_arc(q, 13, 0, TAU, 28, LED, 3, true)
+		for eje: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			draw_line(q + eje * 7, q + eje * 21, LED, 3, true)
 	var yo := Territorio.en_el_mapa(MAPA, Vector2(juego.jugador.global_position.x, juego.jugador.global_position.z))
 	var frente := Vector2(-sin(juego.jugador.guinada), -cos(juego.jugador.guinada))
 	var lado := Vector2(-frente.y, frente.x)
@@ -272,7 +305,9 @@ func _ficha(r: Rect2) -> void:
 	var y := r.position.y + 44
 	var ancho := r.size.x - 56
 	var s := String(elegido)
-	if s.begins_with("puesto_"):
+	if s == "punto":
+		_ficha_misil(r, x, y, ancho)
+	elif s.begins_with("puesto_"):
 		var id := StringName(s.trim_prefix("puesto_"))
 		var limpio := id in t.limpios
 		_texto_max_izq(Abierto.sitio(id)[1], Vector2(x, y), 33, LUZ, ancho)
@@ -298,6 +333,8 @@ func _ficha(r: Rect2) -> void:
 				_texto_max_izq("Contrato: %s, %s" % [(Contratos.TIPOS[c.tipo][0] as String).to_lower(), Hud.dolares(Contratos.paga(c))], Vector2(x + 8, y - 8), 24, DORADO, ancho - 16)
 				_parrafo(Contratos.TIPOS[c.tipo][1], Vector2(x + 8, y + 24), ancho - 16, 21, TENUE)
 				y += 60
+		if not limpio and t.misiles.quedan > 0:
+			_boton(&"apuntar_ahi", Rect2(x, r.end.y - 164, ancho, 58), "MISIL AQUÍ", false, true, 24)
 		_boton(&"ir_ahi", Rect2(x, r.end.y - 92, ancho, 64), "YA ES TU DESTINO" if Abierto.destino == Abierto.donde(id) else "IR AHÍ", true, not limpio and Abierto.destino != Abierto.donde(id), 27)
 	elif s.begins_with("vivac_"):
 		var id := StringName(s.trim_prefix("vivac_"))
@@ -330,7 +367,7 @@ func _ficha(r: Rect2) -> void:
 		y += 46
 		_renglon(x, y, ancho, "Vas hacia", Territorio._nombre(t._va_a()))
 		y += 64
-		_parrafo("Toca un puesto para ir hacia él, o un vivac para viajar.", Vector2(x, y), ancho, 24, TENUE)
+		_parrafo("Toca un puesto para ir hacia él, un vivac para viajar, u otro sitio para pedir un misil.", Vector2(x, y), ancho, 24, TENUE)
 		y = r.end.y - 250
 		for f: Array in [[LED, "Puesto"], [VERDE, "Puesto limpio"], [&"tienda", "Vivac"], [Color("8fd0a0"), "Claro del helicóptero"], [Color("e8b27a"), "Muros (con marco: tiro largo)"]]:
 			if f[0] is StringName:
@@ -339,6 +376,38 @@ func _ficha(r: Rect2) -> void:
 				draw_circle(Vector2(x + 12, y), 9, f[0])
 			_texto_en(f[1], Vector2(x + 40, y), 23, TENUE)
 			y += 44
+
+
+## El misil por coordenadas: el sitio, los corridos de a 5 metros, lo que cuesta y quién está cerca.
+func _ficha_misil(r: Rect2, x: float, y: float, ancho: float) -> void:
+	var m := tableta.territorio.misiles
+	_texto_max_izq("Pedir misil", Vector2(x, y), 33, LUZ, ancho)
+	y += 56
+	_renglon(x, y, ancho, "Coordenadas", "%04d E · %04d N" % [roundi(punto.x + Abierto.MEDIO), roundi(Abierto.MEDIO - punto.y)])
+	y += 46
+	_renglon(x, y, ancho, "Distancia", _metros(punto))
+	y += 46
+	_renglon(x, y, ancho, "Cuesta", Hud.dolares(Misiles.CUESTA), LUZ if juego.campana.presupuesto >= Misiles.CUESTA else LED)
+	y += 46
+	_renglon(x, y, ancho, "Quedan", "%d de %d" % [m.quedan, Misiles.LLEVA])
+	y += 46
+	_renglon(x, y, ancho, "Cae en", "%d s" % roundi(Misiles.POR_EL_MAPA))
+	y += 44
+	_texto_en("Correr 5 m", Vector2(x, y + 34), 24, TENUE)
+	var k := 0
+	for d: Array in [["mueve_o", "O"], ["mueve_n", "N"], ["mueve_s", "S"], ["mueve_e", "E"]]:
+		_boton(StringName(d[0]), Rect2(x + 150 + k * 82, y, 74, 68), d[1], false, true, 27)
+		k += 1
+	y += 108
+	var cerca := m.peligro(Vector3(punto.x, juego.mundo.altura(punto.x, punto.y), punto.y))
+	var no := m.por_que_no()
+	if no != "":
+		_parrafo(no + ".", Vector2(x, y), ancho, 24, AMBAR)
+	elif cerca != "":
+		_parrafo("¡Cuidado! " + cerca + ".", Vector2(x, y), ancho, 25, LED)
+	else:
+		_parrafo("Rompe paredes y vehículos. Nadie de los tuyos está cerca.", Vector2(x, y), ancho, 24, TENUE)
+	_boton(&"misil", Rect2(x, r.end.y - 92, ancho, 64), "TOCA OTRA VEZ PARA CONFIRMAR" if seguro else "PEDIR MISIL", true, no == "", 27)
 
 
 func _renglon(x: float, y: float, ancho: float, que: String, cuanto: String, color := LUZ) -> void:

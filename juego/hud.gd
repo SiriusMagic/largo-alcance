@@ -265,6 +265,9 @@ func _ubicar_telemetro(w: float, h: float, m: Vector2) -> void:
 	if con_gafas():
 		_botones[&"gafas"] = Rect2(c + 96 * u, m.y + 15 * u, 196 * u, 62 * u)
 	_botones[&"medir"] = Mando.caja_nueva(&"fuego", size)
+	var misil := juego.misiles()
+	if misil != null and (misil.quedan > 0 or misil.falta >= 0.0):
+		_botones[&"misil_luz"] = Rect2(w - m.x - 300 * u, h - m.y - 250 * u, 270 * u, 170 * u)      # con el pulgar encima también se mueve la vista
 	var fijos: Array = _botones.values()
 	for id in EN_EL_TELEMETRO:
 		var caja := Mando.caja(id, size, _margen)
@@ -541,8 +544,8 @@ func _ubicar_valle(todo := false) -> void:
 	if vehiculo != "":
 		_poner(&"vehiculo", Rect2(w - _margen.x - 330, h * 0.745 - 36, 260, 72) if conduce >= 0.0 else Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64) if (bulto_cerca == null and puerta == &"") else Rect2(w * 0.5 + 144, h * 0.775 - 32, 260, 64))
 	if en_helicoptero:
-		_poner(&"heli_sube", Rect2(w - _margen.x - 250, h * 0.33, 180, 112))
-		_poner(&"heli_baja", Rect2(w - _margen.x - 250, h * 0.33 + 128, 180, 112))
+		_poner(&"heli_sube", Rect2(w - _margen.x - 250, h * 0.375, 180, 108))
+		_poner(&"heli_baja", Rect2(w - _margen.x - 250, h * 0.375 + 120, 180, 108))
 		if juego.volante.puede_saltar():
 			_poner(&"heli_salta", Rect2(w * 0.5 - 130, h * 0.775 - 32, 260, 64))
 	if juego != null and juego.puede_acostarse():
@@ -1068,7 +1071,7 @@ func _arrastrar(dedo: int, donde: Vector2, cuanto: Vector2) -> void:
 				carrera = false
 		&"mirar":
 			giro_libre += cuanto
-		&"vista", &"mira", &"fuego", &"fuego_izq":
+		&"vista", &"mira", &"fuego", &"fuego_izq", &"misil_luz":
 			# Con el dedo en FUEGO o en MIRA también se mueve la vista
 			giro += cuanto
 		&"rueda":
@@ -3001,6 +3004,15 @@ func _dibujar_telemetro() -> void:
 		_boton_gafas()
 	_boton_caja(&"mira_caja", "MIRA", false)
 	_boton_redondo(&"medir", "MEDIR", Color("7a1f14"))
+	if _botones.has(&"misil_luz"):
+		var luz: Rect2 = _botones[&"misil_luz"]
+		var misil := juego.misiles()
+		_panel(luz, tocando(&"misil_luz"))
+		_texto_max("MISIL", luz.get_center() - Vector2(0, luz.size.y * 0.18), 40, LETRA if misil.por_que_no() == "" or misil.falta >= 0.0 else APAGADO, luz.size.x - 16)
+		_texto_max("quedan %d · mantén" % misil.quedan if misil.espera <= 0.0 else "en %d s" % ceili(misil.espera), luz.get_center() + Vector2(0, luz.size.y * 0.20), 26, LETRA, luz.size.x - 16)
+		if misil.fijo > 0.0:
+			draw_rect(Rect2(luz.position.x, luz.end.y - 8, luz.size.x * misil.fijo, 8), LED)
+			draw_arc(c, 46, -PI * 0.5, -PI * 0.5 + TAU * misil.fijo, 48, LED, 6, true)
 	_selector_zoom()
 	_palanca()
 	_redondo(&"agacharse", "AGACHADO", Iconos.agachado, jugador.postura == Jugador.Postura.AGACHADO, 0.44)

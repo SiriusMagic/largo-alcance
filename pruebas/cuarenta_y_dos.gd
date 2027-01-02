@@ -283,3 +283,145 @@ func helicoptero_salta() -> void:
 	await t.cuadros(5)
 	var quedan := juego.volante.carros.filter(func(c: Camioneta) -> bool: return c is Aeronave)
 	t.revisar(quedan.size() == 1 and juego.volante.flota.size() == juego.volante.carros.size() + 1, "al seguir la partida, ese ya no está y el otro sí")
+
+
+func _tocar_mapa(pt: PantallaTableta, q: Vector2) -> void:
+	var c := pt.tableta.cristal(pt.size)
+	for si: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = 3
+		e.pressed = si
+		e.position = c.position + q / PantallaTableta.TALLA * c.size
+		pt._input(e)
+	await t.cuadros(3)
+
+
+## Por el mapa: tocar, correr el punto, confirmar y que caiga ahí.
+func misil_mapa() -> void:
+	await _abrir()
+	var terr := juego.encargo as Territorio
+	var m := terr.misiles
+	juego.jugador.se_nota = 0.0
+	juego.campana.presupuesto = 20000
+	terr.tableta.abrir()
+	await t.esperar(0.6)
+	var pt := terr.tableta.pantalla
+	var reten := Abierto.donde(&"reten")
+	await _tocar_mapa(pt, PantallaTableta.MAPA.position + Vector2(90, 560))
+	t.revisar(pt.elegido == &"punto", "tocar un sitio vacío del mapa lo marca (%s)" % pt.punto)
+	await _tocar_mapa(pt, Territorio.en_el_mapa(PantallaTableta.MAPA, reten))
+	t.revisar(String(pt.elegido) == "puesto_reten" and pt._botones.has(&"apuntar_ahi"), "tocar un puesto sigue eligiéndolo, y sale MISIL AQUÍ")
+	pt.tocar(&"apuntar_ahi")
+	pt.tocar(&"mueve_e")
+	pt.tocar(&"mueve_n")
+	t.revisar(pt.punto.distance_to(reten.round() + Vector2(5, -5)) < 0.1, "las flechas lo corren de a 5 m")
+	pt.punto = _plano(juego.jugador.global_position) + Vector2(20, 0)
+	t.revisar(m.peligro(Vector3(pt.punto.x, juego.jugador.global_position.y, pt.punto.y)) != "", "cerca de ti, avisa: " + m.peligro(Vector3(pt.punto.x, juego.jugador.global_position.y, pt.punto.y)))
+	# Encima de uno que duerme, lejos
+	var d := juego.patrullas.dormidos
+	var f: Dormidos.Ficha = d.fichas.filter(func(x: Dormidos.Ficha) -> bool: return x.sitio == &"reten" and not x.despierto)[0]
+	pt.punto = _plano(f.p)
+	await t.cuadros(3)
+	pt.tocar(&"misil")
+	t.revisar(pt.seguro and m.falta < 0.0, "el primer toque pide confirmar")
+	pt.tocar(&"misil")
+	t.revisar(m.falta > 0.0 and m.quedan == Misiles.LLEVA - 1 and juego.campana.presupuesto == 20000 - Misiles.CUESTA and not terr.tableta.abierta, "el segundo lo pide, cobra %s y guarda la tableta" % Hud.dolares(Misiles.CUESTA))
+	var antes := terr.quedan(&"reten")
+	var tarda := 0.0
+	var lo_vi := false
+	while m.falta >= 0.0 and tarda < 20.0:
+		m.punto = Vector3(f.p.x, m.punto.y, f.p.z) if tarda < 11.0 else m.punto
+		await t.cuadros(1)
+		lo_vi = lo_vi or m._cuerpo.visible
+		tarda += 1.0 / 60.0
+	await t.cuadros(5)
+	t.revisar(absf(tarda - Misiles.POR_EL_MAPA) < 0.5 and lo_vi, "cae a los %.1f s y se ve venir" % tarda)
+	t.revisar(terr.quedan(&"reten") < antes, "en el retén quedan %d de %d" % [terr.quedan(&"reten"), antes])
+	t.revisar(m.por_que_no().begins_with("El siguiente") and not m.pedir(reten), "hay que esperar para el otro: " + m.por_que_no())
+	m.espera = 0.0
+	juego.campana.presupuesto = 100
+	t.revisar(m.por_que_no().begins_with("No te alcanza"), "sin dinero, no")
+	juego.campana.presupuesto = 20000
+	# A un vehículo y a una pared
+	var c: Camioneta = juego.volante.carros.filter(func(x: Camioneta) -> bool: return x.clase == &"cuatro")[0]
+	m.pedir(_plano(c.global_position) + Vector2(3, 0))
+	m.falta = 0.3
+	await t.esperar(1.0)
+	t.revisar(c.motor <= 0.0, "a un vehículo le rompe el motor")
+	m.espera = 0.0
+	# Cerca tuyo duele
+	juego.vida.salud = 100.0
+	m.pedir(_plano(juego.jugador.global_position) + Vector2(13, 0))
+	m.falta = 0.3
+	await t.esperar(1.0)
+	t.revisar(juego.vida.salud < 100.0, "a 13 m de ti te lastima: quedas en %d" % roundi(juego.vida.salud))
+	m.espera = 0.0
+	t.revisar(m.quedan == 0 and m.por_que_no().begins_with("No quedan"), "son %d por salida" % Misiles.LLEVA)
+	var datos := terr.a_datos()
+	await _abrir()
+	(juego.encargo as Territorio).de_datos(str_to_var(var_to_str(datos)))
+	t.revisar((juego.encargo as Territorio).misiles.quedan == 0, "al seguir la partida no se recargan")
+	await _abrir(&"reconocer")
+	t.revisar(juego.misiles() == null, "en las demás misiones no hay")
+
+
+## Con la luz: sostenerla 3 segundos lo lanza; soltarla lo desvía; si te dan, se corta.
+func misil_luz() -> void:
+	await _abrir()
+	var m := (juego.encargo as Territorio).misiles
+	var j := juego.jugador
+	j.se_nota = 0.0
+	juego.patrullas.rondin.quitar()
+	juego.campana.presupuesto = 20000
+	juego._cambiar_vista(Jugador.Vista.TELEMETRO)
+	await t.cuadros(5)
+	t.revisar(juego.hud._botones.has(&"misil_luz"), "en los binoculares sale MISIL")
+	var b: Rect2 = juego.hud._botones[&"misil_luz"]
+	var choca := juego.hud._botones.keys().filter(func(k: StringName) -> bool: return k != &"misil_luz" and (juego.hud._botones[k] as Rect2).intersects(b))
+	t.revisar(choca.is_empty(), "y no tapa otro botón %s" % str(choca))
+	# Mira al suelo, a más de 60 m
+	var ojo := j.ojos()
+	var meta := Vector3.INF
+	for k in 48:
+		var a := k * TAU / 48.0
+		for lejos: float in [90.0, 120.0, 160.0]:
+			var p := Vector3(ojo.x + cos(a) * lejos, 0, ojo.z + sin(a) * lejos)
+			p.y = juego.mundo.altura(p.x, p.z)
+			var eco := juego.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, p + (p - ojo).normalized() * 2.0, 1))
+			if not eco.is_empty() and (eco.position as Vector3).distance_to(p) < 4.0:
+				meta = p
+	j.mirar_a(meta)
+	await t.cuadros(3)
+	_dedo(&"misil_luz", true)
+	await t.esperar(1.5)
+	t.revisar(m.alumbra and m.falta < 0.0 and m.fijo > 0.4 and juego.hud.guia.begins_with("Sostén"), "a medias todavía no sale: %s" % juego.hud.guia)
+	m.punto += Vector3(30, 0, 0)          # como si la luz hubiera saltado 30 m
+	await t.cuadros(3)
+	t.revisar(m.fijo < 0.2, "si corres la luz, empieza de nuevo")
+	j.mirar_a(meta)
+	await t.esperar(3.5)
+	t.revisar(m.falta > 0.0 and m.por_luz and m.punto.distance_to(meta) < 8.0, "a los 3 s lo lanzan hacia la luz (a %.1f m)" % m.punto.distance_to(meta))
+	var va := 0.0
+	var ultimo := m.punto
+	while m.falta >= 0.0 and va < 12.0:
+		ultimo = m.punto
+		await t.cuadros(1)
+		va += 1.0 / 60.0
+	t.revisar(ultimo.distance_to(meta) < 8.0, "sosteniéndola cae donde apuntas")
+	m.espera = 0.0
+	# Ahora la suelta
+	await t.esperar(3.2)
+	t.revisar(m.falta > 0.0, "el segundo sale igual")
+	_dedo(&"misil_luz", false)
+	ultimo = m.punto
+	await t.esperar(2.0)
+	t.revisar(not m.por_luz and m.punto.distance_to(ultimo) > 10.0, "si la sueltas, se desvía %d m" % roundi(m.punto.distance_to(ultimo)))
+	while m.falta >= 0.0:
+		await t.cuadros(1)
+	m.espera = 0.0
+	_dedo(&"misil_luz", true)
+	await t.esperar(1.5)
+	juego.vida.salud -= 8.0
+	await t.cuadros(2)
+	t.revisar(m.fijo < 0.1, "si te dan, se corta")
+	_dedo(&"misil_luz", false)

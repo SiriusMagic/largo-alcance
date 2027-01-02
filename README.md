@@ -38,6 +38,20 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.42.0
+
+Helicópteros y misiles, en Territorio abierto.
+
+- **El tuyo** (`juego/aeronave.gd`): dos en el mapa, uno a pocos metros de donde bajas. Se sube como a la moto. SUBIR y BAJAR cambian la altura y la palanca lo mueve y lo gira; si sueltas todo se queda quieto. 151 km/h, hasta 180 m sobre el suelo, y pasa solo por encima de las lomas. Tu escuadra va contigo. Tres balas comunes al motor lo dañan hasta romperlo: sin motor baja planeando y tú eliges dónde. Caer fuerte lo destruye y te deja muy mal. Se arregla como los demás. Se oye a 460 m.
+- **SALTAR**: con el paracaídas o el traje puesto, desde 110 m de alto. Uno de los tuyos lo aterriza y luego te alcanzan; si vas solo, se cae.
+- **El de ellos** (`juego/rondin.gd`): uno, que recorre los puestos a 62 m de alto. Se oye desde 620 m y sale un aviso. Si te ve, da vueltas a unos 78 m y tira desde la puerta 42 s. Si te descubren abajo y está cerca, trae a cuatro, como mucho cada 3,5 min. Cae con cuatro balas comunes al motor o una al piloto.
+- **Misiles** (`juego/misiles.gd`): tres por salida, $2 500 cada uno, y 60 s entre uno y otro. Hay dos maneras de pedirlos:
+  1. Por coordenadas: toca un sitio en el mapa de la tableta, o un puesto y MISIL AQUÍ. Las flechas lo corren de a 5 m. Se confirma con un segundo toque y cae a los 14 s.
+  2. Con la luz: en los binoculares, mantén MISIL sobre el objetivo. A los 3 s lo lanzan y 9 s después cae donde está la luz. Si la sueltas más de 1,5 s se desvía de 14 a 24 m; si te dan, se corta. Te hace más visible.
+- Alcanza 14 m: tumba enemigos, paredes y vehículos, y también a ti y a los tuyos. Avisa si alguien está a menos de 55 m. Es un apoyo de juego: no calcula nada, cuenta segundos.
+- En las demás misiones no hay helicópteros ni misiles: ahí hay civiles o el objetivo es otro.
+- **Partida**: se guarda qué helicópteros quedan y cuántos misiles.
+
 ## Lo que llegó en la 0.41.0
 
 Motos, 4x4 y drones, de ellos y tuyos.

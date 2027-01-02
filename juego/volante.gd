@@ -114,8 +114,13 @@ func bajar() -> void:
 	if lleva == null:
 		return
 	var c := lleva
+	var volaba := c.en_el_aire()
 	lleva = null
 	c.tomar(false)
+	if volaba:                                  # te sacaron en pleno vuelo: cae sin ti
+		posan = c as Aeronave
+		posan.vuela = true
+		_baja_en = Vector3.INF
 	# Por el lado que tenga sitio
 	var espacio := c.get_world_3d().direct_space_state
 	var m: Vector2 = c.ficha().mide
