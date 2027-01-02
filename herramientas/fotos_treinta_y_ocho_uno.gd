@@ -143,7 +143,7 @@ func toma_diadema() -> void:
 	await _hoja_de("382-mas", mas)
 
 
-## De la 0.38.3: el pasamontañas y las tres máscaras de gas, de frente, en tres cuartos, de lado y de atrás.
+## De la 0.39.1: el pasamontañas y las tres máscaras de gas, de frente, en tres cuartos, de lado y de atrás.
 func toma_cara() -> void:
 	_estudio()
 	_cam.fov = 12.0

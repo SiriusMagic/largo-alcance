@@ -713,7 +713,7 @@ func peso() -> void:
 	t.revisar(mal.is_empty() and hechos > 60, "%d cambios de chaleco y mochila: nada escondido, nada perdido y el desglose cuadra %s" % [hechos, mal.keys()])
 
 
-## De la 0.38.3: el pasamontañas va pegado a la cabeza y cabe debajo de todo, y ninguna máscara deja pasar la cara.
+## De la 0.39.1: el pasamontañas va pegado a la cabeza y cabe debajo de todo, y ninguna máscara deja pasar la cara.
 func cara() -> void:
 	var mundo := Node3D.new()
 	juego.add_child(mundo)

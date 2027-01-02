@@ -221,6 +221,7 @@ const EQUIPO := {
 	&"colchoneta": {"nombre": "Colchoneta de espuma", "categoria": &"tactico", "kilos": 0.45, "w": 3, "h": 1, "max": 1, "reposo": 88, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +45 %", "precio": 70},
 	&"colchon_inflable": {"nombre": "Colchón inflable", "categoria": &"tactico", "kilos": 0.75, "w": 2, "h": 1, "max": 1, "reposo": 100, "hace": "Se tiende en el suelo, con el saco encima: 1 hora da +55 %", "precio": 260},
 	&"recolector": {"nombre": "Recolector de lluvia", "categoria": &"tactico", "kilos": 0.90, "w": 2, "h": 1, "max": 1, "hace": "Se arma en el suelo y junta agua limpia cuando llueve o nieva: una botella cada 22 s, hasta 3 litros", "precio": 140},
+	&"saco_terrero": {"nombre": "Sacos terreros vacíos", "categoria": &"tactico", "kilos": 0.07, "w": 2, "h": 1, "max": 40, "lote": 20, "hace_ver": "Se llenan en el sitio y se apilan: cama, parapeto, tronera o plataforma de tiro. Mantén MOCHILA", "precio": 3},
 	&"manta_termica": {"nombre": "Manta térmica de suelo", "categoria": &"tactico", "kilos": 0.60, "w": 2, "h": 1, "max": 1, "reposo": 85, "hace": "Se extiende en el suelo: acostado encima no pierdes calor, y ahí tiras, recargas y duermes", "precio": 180},
 	&"saco": {"nombre": "Saco de dormir", "categoria": &"tactico", "kilos": 1.30, "w": 2, "h": 2, "max": 1, "reposo": 95, "hace": "Sin él no puedes dormir. Tendido en el suelo, 1 hora da +35 %", "precio": 340},
 }

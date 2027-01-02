@@ -38,12 +38,21 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
-## Lo que llegó en la 0.38.3
+## Lo que llegó en la 0.39.1
 
 Lo que va en la cabeza y la cara se mide sobre la cabeza nueva (`juego/funda.gd`); antes tenía la forma de la anterior.
 
 - **Pasamontañas**: pegado a la piel, con su abertura de sien a sien, debajo de los tres cascos, la gorra y el sombrero. Va en los huesos de la cabeza y el cuello, así que se dobla con ellos, y el pelo ya no sale por fuera.
 - **Máscaras de gas**: la goma tapa ojos, nariz, boca y mentón en las tres. Los visores, los filtros y la válvula van atornillados a la goma, y las correas dan la vuelta a la nuca. Caben sobre el pasamontañas y debajo de los cascos. Con máscara, el auricular va sin su micrófono, que atravesaba el filtro. La foto de la tienda y de la mochila es la misma pieza.
+
+## Lo que llegó en la 0.39.0
+
+- **Tu mochila se deja en el suelo** (`juego/mochila_suelta.gd`): mantén MOCHILA y corre el dedo a AL SUELO, aunque esté llena y sin detener el juego. Queda la misma mochila que llevabas, a tu lado, con todo dentro. Quita su peso y su bulto (agachado o acostado sin ella te ven un 10 % menos lejos), pero no te baja el límite. Lo que tiene no se usa de lejos: ahí mismo se abre o se cuelga, en 1,6 s. Sale en el minimapa y en la pantalla con sus metros, y avisa a los 60 y a los 250 m y cuando baja el helicóptero.
+- **No se pierde**: a menos de 12 m te la cuelgas al subir. Más lejos, el primer SUBIR avisa y el segundo te lleva; la trae la escuadra o la tripulación. El vivac y las misiones a la mitad la guardan donde quedó.
+- **Sacos terreros** (`juego/sacos.gd`): vacíos pesan 0,07 kg y cuestan $3, en atados de 20. Las partidas de antes y las nuevas estrenan 80. En la misma rueda se elige qué armar y se ve la figura: verde cabe, amarillo faltan sacos o queda mal de altura, rojo no se puede, con el motivo. Con − y + se cambian las filas.
+- **Plataforma de tiro**: se pega al muro o a la ventana de delante y sube sola hasta que, acostado, los ojos quedan de 12 a 40 cm por encima del borde. De 1 a 7 filas de 23 cm (1,61 m), con escalones atrás o a un lado. Encima no se resbala, el bípode se apoya en el muro y el aviso de cañón tapado funciona igual. También hay cama de una fila, donde se tiende el saco de dormir, parapeto a la altura de tu postura, parapeto con tronera y sacos sueltos.
+- **Cuesta**: 0,6 s por saco a solas, menos con compañeros a 9 m (25 % más rápido cada uno), cansa las piernas y se oye a unos 24 m. Moverse, apuntar o disparar lo deja a medias y se puede seguir. Quitar un saco lo devuelve vacío.
+- Paran balas y miradas. Los enemigos y tus compañeros los rodean; una fila sola la pisan. Hasta 120 sacos puestos en el mapa, dibujados con copias.
 
 ## Lo que llegó en la 0.38.2
 
@@ -279,6 +288,8 @@ Que las distancias se vean como son, y tiros de verdad lejanos.
 | `juego/calor.gdshader`, `juego/nocturna.gdshader` | Lo tibio para la mira térmica y la imagen de los visores |
 | `juego/jugador.gd` | Caminar, posturas, cámaras y zoom |
 | `juego/corporal.gd`, `juego/corporal.gdshader` | La cámara corporal: el margen del arma, la respiración, el ladeo y la curva |
+| `juego/mochila_suelta.gd` | Tu mochila en el suelo: dejarla, ponérsela, los avisos y qué pasa si te vas sin ella |
+| `juego/sacos.gd` | Los sacos terreros: las formas, dónde caben, ponerlos y quitarlos, subirse, y por dónde los rodean |
 | `juego/anemometro.gd` | El anemómetro de mano: modelo, hélice, pantalla y lo que mide |
 | `juego/hud.gd` | Valle, brújula, silueta, joystick, botones, telémetro, retículo y tarjeta de tiro |
 | `juego/lienzo.gd` | Letra, colores y paneles que comparten las pantallas |

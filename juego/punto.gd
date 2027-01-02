@@ -46,9 +46,10 @@ static func guardar(j: Principal) -> bool:
 	if not se_puede(j):
 		return false
 	var p := j.jugador
-	var d := {"version": VERSION, "campana": j.campana.a_texto(), "foto": j.foto, "operacion": j.campana.operacion,
+	var d := {"version": VERSION, "campana": j.campana.a_texto(false), "foto": j.foto, "operacion": j.campana.operacion,
 		"donde": p.position, "mira": [p.guinada, p.cabeceo], "cuentas": [j.disparos, j.impactos, j.reportados, j.caidos(), j.descubierto, j.clima.tiempo],
-		"encargo": j.encargo.a_datos(), "escuadra": j.escuadra.a_datos() if is_instance_valid(j.escuadra) else {}}
+		"encargo": j.encargo.a_datos(), "escuadra": j.escuadra.a_datos() if is_instance_valid(j.escuadra) else {},
+		"mochila": j.inventario.mochila_a_datos(), "sacos": j.sacos.a_datos()}
 	var nuevo := ARCHIVO + ".nuevo"
 	var f := FileAccess.open(nuevo, FileAccess.WRITE)
 	if f == null:
@@ -104,6 +105,8 @@ static func poner(j: Principal) -> void:
 	j.descubierto = d.cuentas[4]
 	j.clima.tiempo = d.cuentas[5]
 	j.encargo.de_datos(d.encargo)
+	j.suelta.volver_a_poner(d.get("mochila", {}))
+	j.sacos.de_datos(d.get("sacos", []))
 	if is_instance_valid(j.escuadra):
 		j.escuadra.de_datos(d.escuadra)
 	if j.encargo is Territorio:
