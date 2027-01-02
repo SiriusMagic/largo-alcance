@@ -390,7 +390,7 @@ func _armar_lista(caja: Rect2, celda: float) -> void:
 				if inv.mochila.ancho * inv.mochila.alto > 0:
 					_letreros.append([Vector2(caja.position.x + 118, _puntos[&"mochila"] + arriba + 21), _celdas_en_palabras(inv.mochila), 20, APAGADO])
 					_boton_de_lista(&"orden_mochila", Rect2(caja.end.x - 128, _puntos[&"mochila"] + arriba + 2, 128, 34))
-				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"]], inv.mochila)
+				y = _pieza_y_celdas(y, celda, [[inv.espaldar, 1.9, "Mochila", &"mochila_media"], [inv.panel, 1.3, "Panel solar", &"panel_solar"], [inv.salto, 1.5, "Paracaídas", &"paracaidas"]], inv.mochila)
 			&"fuerte":
 				var x := caja.position.x + celda * 2 + 20
 				var k := 0

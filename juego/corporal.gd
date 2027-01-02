@@ -47,7 +47,7 @@ func colocar(pantalla: CanvasLayer) -> void:
 
 ## Puesta en CONFIGURACIÓN y en primera persona. Con la mira de aumento, el telémetro o al volante se ve como siempre.
 func activa() -> bool:
-	return bool(Ajustes.en(&"corporal")) and juego.jugador.en_primera() and not juego.jugador.con_lente() and juego.jugador.a_bordo == null and not juego.en_escena() and not juego.por_el_dron()
+	return bool(Ajustes.en(&"corporal")) and juego.jugador.en_primera() and not juego.jugador.con_lente() and juego.jugador.a_bordo == null and juego.jugador.volando == null and not juego.en_escena() and not juego.por_el_dron()
 
 
 ## Hasta dónde puede adelantarse el arma ahora mismo, en radianes.

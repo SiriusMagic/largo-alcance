@@ -77,6 +77,7 @@ var encargo: Encargo            ## los encargos con su propia historia: Cacería
 var caidos_antes := 0            ## los de antes de guardar la misión a la mitad
 var metros_al_jefe := 0          ## a cuántos metros cayó el objetivo
 var insercion: Insercion
+var salto: Salto                 ## paracaídas y traje ardilla
 var escuadra: Escuadra           ## los que van contigo; nada en la práctica
 var dron: Dron                        ## el de reconocimiento, en las misiones que lo tienen
 var nado := Nado.new(self)       ## el agua honda
@@ -320,7 +321,7 @@ func _ready() -> void:
 	voces.juego = self
 	add_child(voces)
 	for nombre: String in ["disparo", "cerrojo", "clic", "laser", "acero", "polvo", "paso", "ambiente", "recarga", "vacio", "alerta", "roce", "golpe",
-			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
+			"tiro_308", "tiro_300", "tiro_50", "tiro_fusil", "tiro_762", "tiro_subfusil", "tiro_escopeta", "tiro_pistola", "tiro_45", "tiro_sil", "corredera", "cartucho", "recarga_corta", "tajo", "agua", "helicoptero", "estatica", "explosion", "ladrido", "balido", "aves", "guacamayos", "vaina", "pano", "bengala", "clic_radio", "lata", "cuchara", "masticar", "tapa", "tragar", "blister", "venda", "inyectar", "tender", "disparo_338", "impacto_roca", "cristal", "cascajo", "combate_lejos", "apagon", "zambullida", "brazada", "vidrio_roto", "vela_abre", "vela_cae", "voz_radio_1", "voz_radio_2", "voz_radio_3"]:
 		var voz := AudioStreamPlayer.new()
 		voz.stream = sonido(nombre)
 		voz.max_polyphony = 3
@@ -367,10 +368,17 @@ func _ready() -> void:
 	panel_ajustes.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Pantalla.add_child(panel_ajustes)
 	panel_ajustes.cerrado.connect(aplicar_ajustes)
+	inventario.salto_abierto = false
+	if en_encargo():
+		salto = Salto.new()
+		salto.juego = self
+		add_child(salto)
 	if not Punto.pendiente.is_empty() and encargo != null and Punto.sirve_en(campana.operacion):
 		Punto.poner(self)
 	elif encargo != null and encargo.solo():
 		hud.avisar(encargo.bienvenida(), Hud.LETRA, 6.0)
+	elif en_encargo() and Salto.entrada(campana) != &"helicoptero":
+		salto.desde_el_helicoptero()
 	elif en_encargo():
 		insercion = Insercion.new()
 		insercion.juego = self
@@ -410,7 +418,7 @@ func falta_al_objetivo() -> float:
 
 ## Se puede adelantar el tiempo si vas de pie, lejos del punto de tiro y nadie sospecha ni anda cerca.
 func puede_marchar() -> bool:
-	if not en_encargo() or jugador.con_lente() or insercion_activa() or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
+	if not en_encargo() or jugador.con_lente() or insercion_activa() or jugador.volando != null or falta_al_objetivo() < Operaciones.cerca(campana.operacion):
 		return false
 	return patrullas.guardias.all(func(g: Guardia) -> bool: return not g.en_pie or (g.sospecha < 5.0 and g.global_position.distance_to(jugador.global_position) > 170.0))
 
@@ -441,7 +449,7 @@ func en_escena() -> bool:
 
 ## Qué toca para salir: nada, llamarlo o subir.
 func paso_de_salida() -> StringName:
-	if not en_encargo() or en_escena():
+	if not en_encargo() or en_escena() or jugador.volando != null:
 		return &""
 	if is_instance_valid(recogida) and recogida.fase != Recogida.Fase.SE_VA:
 		return &"abordar" if recogida.se_puede_subir() else &""
@@ -1455,7 +1463,7 @@ func _physics_process(delta: float) -> void:
 		_nevar(delta)
 	var carga := inventario.carga()
 	vida.aguantando = hud.tocando(&"aire") and vida.aire > 0.0
-	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length() if jugador.a_bordo == null else 0.0, jugador.postura, carga, jugador.subida() if jugador.a_bordo == null else 0.0, ambiente(), delta)
+	vida.avanzar(Vector2(jugador.velocity.x, jugador.velocity.z).length() if jugador.a_bordo == null and jugador.volando == null else 0.0, jugador.postura, carga, jugador.subida() if jugador.a_bordo == null else 0.0, ambiente(), delta)
 	jugador.aguante = vida.velocidad(carga)
 	_pasar_el_aturdimiento(delta)
 	# El río frena, moja y suena
@@ -1508,10 +1516,12 @@ func _physics_process(delta: float) -> void:
 	jugador.delata *= pow(clima.vista(), 1.5 if campana.personaje == &"meteorologo" else 1.0) * (1.3 if energia.destello > 0.6 else 1.0)
 	if laser_puesto and not inventario.laser.objetos.is_empty() and not inventario.laser.objetos[0].dato("ir"):
 		jugador.delata *= 1.30 if campana.es_noche() else 1.12
+	if jugador.volando != null:
+		jugador.delata *= salto.delata()
 	if linterna_puesta:
 		jugador.delata *= 1.3 if campana.es_noche() else 1.05
 	patrullas.avanzar(delta)
-	if is_instance_valid(escuadra) and not en_escena() and jugador.a_bordo == null:
+	if is_instance_valid(escuadra) and not en_escena() and jugador.a_bordo == null and jugador.volando == null:
 		escuadra.avanzar(delta)
 	_gafas(delta)
 	_laser(delta)
@@ -1573,7 +1583,7 @@ func _physics_process(delta: float) -> void:
 	hud.derribados = blancos.filter(func(b: Blanco) -> bool: return not b.en_pie).size()
 	hud.guia = _guia()
 	hud.salida = paso_de_salida()
-	if en_escena() or jugador.vista == Jugador.Vista.TELEMETRO:
+	if en_escena() or jugador.volando != null or jugador.vista == Jugador.Vista.TELEMETRO:
 		hud.canal = false
 		hud.ordenes = false
 		hud.energia_abierta = false
@@ -2630,6 +2640,13 @@ func _al_tocar(id: StringName) -> void:
 	if sigilo.activo() and not id in CON_ALGUIEN:
 		return
 	if not nado.puede(id):
+		return
+	match id:
+		&"lanzarse": salto.lanzarse()
+		&"abrir_vela": salto.abrir()
+		&"despegar": salto.despegar()
+		&"recoger_vela": salto.recoger()
+	if id in [&"lanzarse", &"abrir_vela", &"despegar", &"recoger_vela"] or (jugador.volando != null and not id in Hud.EN_EL_AIRE and hud.hoja == &""):
 		return
 	if anemometro.abierto and id in Anemometro.GUARDAN:
 		anemometro.guardar()

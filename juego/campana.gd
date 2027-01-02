@@ -497,10 +497,11 @@ var elegidos := {}                ## rueda -> lo que hace su toque corto
 var dificultad := 1               ## 0 fácil, 1 media, 2 difícil, 3 Ranger: ver Dificultad
 var cuaderno := {}                ## el historial de operaciones: ver Cuaderno
 var insignias: Array = []         ## las que ganaste: solo se lucen, no dan nada
+var entrada := &"helicoptero"     ## cómo llegas a Territorio abierto: helicoptero, paracaidas o ardilla
 var vio_dron := false              ## ya miró una vez por su cámara: no hace falta avisarle
 var temor := false                ## dejaste ir al último: en la próxima misión patrullan nerviosos
 var estreno := 22                 ## la versión con la que se guardó por última vez
-const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron", "territorio"]
+const SUELTOS: Array[String] = ["presupuesto", "minutos", "kits", "historial", "favoritos", "vitrina", "confianza", "operacion", "alijo", "lluvia", "grados", "informe", "escuadra", "personaje", "cuentas", "misiones", "anterior", "auto_equipar", "filas_deposito", "elegidos", "cuaderno", "dificultad", "escuadra_antes", "estreno", "insignias", "temor", "se_quedan", "vio_dron", "territorio", "entrada"]
 const CUERPO: Array[String] = ["zonas", "sangra", "descanso", "agua", "comida", "pila", "pila_radio", "pila_gafas", "temperatura", "torcedura", "humedad", "sucia"]
 
 func a_texto() -> String:

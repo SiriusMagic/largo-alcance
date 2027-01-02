@@ -30,6 +30,8 @@ var espaldar := Contenedor.new("Mochila puesta", 3, 4)
 var panel := Contenedor.new("Panel solar", 2, 2)
 var capa := Contenedor.new("Capa", 3, 2)
 var malla := Contenedor.new("Malla de la mira", 1, 1)
+var salto := Contenedor.new("Paracaídas", 3, 3)        ## el paracaídas o el traje ardilla, que lo trae
+var salto_abierto := false                             ## quedó tendido en el suelo: sigue siendo tuyo, pero no lo cargas
 ## Los cascos donde se pueden montar las gafas nocturnas.
 const CON_MONTURA: Array[StringName] = [&"casco", &"casco_ligero"]
 var fuerte := Contenedor.new("Caja fuerte", 2, 2)      ## lo de aquí no se pierde nunca
@@ -94,6 +96,7 @@ func _init() -> void:
 	arnes.tambien = [&"larga"]
 	colgada.tambien = [&"principal"]
 	capa.ranura = &"capa"
+	salto.ranura = &"salto"
 	malla.ranura = &"malla"
 	clip.ranura = &"clip"
 	laser.ranura = &"laser"
@@ -118,7 +121,7 @@ func propios() -> Array[Contenedor]:
 
 ## Lo que va puesto y se puede cambiar: las placas del chaleco primero.
 func ranuras() -> Array[Contenedor]:
-	return _ranuras_de_antes() + ([clip, laser, costado_izq, costado_der] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
+	return _ranuras_de_antes() + ([clip, laser, costado_izq, costado_der, salto] as Array[Contenedor])   # las nuevas van al final: así se leen los paquetes viejos
 
 
 func _ranuras_de_antes() -> Array[Contenedor]:
@@ -135,6 +138,7 @@ func sitios() -> Array[Contenedor]:
 	lista.append(laser)
 	lista.append(costado_izq)
 	lista.append(costado_der)
+	lista.append(salto)
 	return lista
 
 
@@ -233,7 +237,7 @@ func todo() -> Array[Objeto]:
 func kilos() -> float:
 	var total := KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)
 	for c in sitios():
-		total += c.kilos()
+		total += 0.0 if c == salto and salto_abierto else c.kilos()
 	return total
 
 
@@ -241,6 +245,8 @@ func kilos() -> float:
 func desglose() -> Dictionary:
 	var va := {&"armas": 0.0, &"balas": 0.0, &"proteccion": 0.0, &"equipo": KILOS_PUESTO + (ropa.kilos_de_mas() if ropa != null else 0.0)}
 	for c in sitios():
+		if c == salto and salto_abierto:
+			continue
 		for o in c.objetos:
 			_repartir(o, va)
 	return va

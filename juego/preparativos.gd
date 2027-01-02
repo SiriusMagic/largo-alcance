@@ -175,7 +175,7 @@ func equipar(lista: Array, probar := false) -> Dictionary:
 
 
 func _pesa_de_mas(o: Objeto, n: int) -> bool:
-	return inv.kilos() + o.kilos() * n / o.cantidad > inv.limite()
+	return Salto.kilos_en_tierra(c) + o.kilos() * n / o.cantidad > inv.limite()
 
 
 ## Bolsillos y chaleco primero, luego la mochila. Devuelve cuántas entraron.
@@ -239,7 +239,7 @@ func comprar(lista: Array, probar := false) -> Dictionary:
 				break
 			var o := _recien(f.compra)
 			var antes := inv._foto(_todo())
-			if inv.kilos() + o.kilos() > inv.limite() or not _acomodar(o, f, r):
+			if Salto.kilos_en_tierra(c) + o.kilos() > inv.limite() or not _acomodar(o, f, r):
 				inv._volver(antes)
 				r.sin_sitio = true
 				r.completo = false

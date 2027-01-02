@@ -557,6 +557,13 @@ func _ubicar_valle(todo := false) -> void:
 		_poner(&"llenar", Rect2(w * 0.64 - 90, h * 0.775 - 34, 180, 68))
 	if juego != null and (juego.cerrojo_sucio() or juego.limpiando_cerrojo >= 0.0):
 		_poner(&"limpiar_cerrojo", Rect2(w * 0.36 - 125, h * 0.775 - 34, 250, 68))
+	if jugador.volando != null:
+		_poner(&"lanzarse" if juego.salto.fase == Salto.Fase.PUERTA else &"abrir_vela", Mando.caja(&"fuego", size, _margen))
+	elif juego != null and juego.salto != null:
+		if juego.salto.cerca_de_la_vela():
+			_poner(&"recoger_vela", Rect2(w * 0.5 + 144, h * 0.775 - 104, 210, 64))
+		if juego.salto.puede_despegar:
+			_poner(&"despegar", Rect2(w * 0.5 - 130 - 224, h * 0.775 - 104, 210, 64))
 	if puede_marchar or marcha:
 		_poner(&"marcha", Rect2(w * 0.5 - 130, h * 0.775 - 104, 260, 64))
 	if salida == &"abordar":
@@ -585,6 +592,8 @@ func _ubicar_valle(todo := false) -> void:
 
 ## Lo que queda a la vista mientras manejas
 const AL_VOLANTE: Array[StringName] = [&"vehiculo", &"menu", &"menu_2", &"minimapa", &"mochila", &"radio", &"mirar", &"placas", &"jeringa", &"botiquin", &"motivo_0", &"motivo_1", &"energia", &"cuerpo"]
+## Y lo que queda mientras vuelas
+const EN_EL_AIRE: Array[StringName] = [&"lanzarse", &"abrir_vela", &"menu", &"menu_2", &"minimapa", &"mirar", &"persona"]
 var vehiculo := ""                 ## lo que se puede hacer con la camioneta de al lado: REPARAR, CONDUCIR o BAJAR
 var conduce := -1.0                ## a cuántos km/h vas, o -1
 
@@ -595,7 +604,7 @@ var _tapado := Rect2()             ## el panel abierto: lo que queda debajo no s
 
 
 func _poner(id: StringName, caja: Rect2) -> void:
-	if conduce >= 0.0 and not id in AL_VOLANTE:
+	if conduce >= 0.0 and not id in AL_VOLANTE or jugador.volando != null and not id in EN_EL_AIRE:
 		return
 	if not _tapado.has_area() or not _tapado.grow(4).intersects(caja):
 		_botones[id] = caja
@@ -1107,6 +1116,8 @@ func _dibujar_valle() -> void:
 	# Con el arma en la cara se apunta por sus miras
 	if conduce >= 0.0 or con_mira():
 		pass
+	elif jugador.volando != null:
+		juego.salto.dibujar(self)
 	elif not (jugador.en_primera() and jugador.apuntando):
 		if not jugador.con_corporal():
 			_cruz_pequena(size * 0.5, abertura)
@@ -1719,6 +1730,22 @@ func _abajo() -> void:
 		draw_rect(Rect2(barra.position, Vector2(260 * derribando, 8)), AMBAR)
 	if _botones.has(&"limpiar_cerrojo"):
 		_boton_de_limpiar(&"limpiar_cerrojo", "LIMPIAR CERROJO", juego.limpiando_cerrojo / Principal.TARDA_CERROJO)
+	_redondo(&"lanzarse", "SALTAR", Iconos.paracaidas, true, 0.42)
+	if _botones.has(&"abrir_vela"):
+		var en_la_vela: bool = juego.salto.fase in [Salto.Fase.ABRE, Salto.Fase.VELA]
+		_redondo(&"abrir_vela", "FRENAR" if en_la_vela else "ABRIR", Iconos.paracaidas, not en_la_vela, 0.42)
+		if en_la_vela and juego.salto.freno > 0.02:
+			var caja: Rect2 = _botones[&"abrir_vela"]
+			draw_arc(caja.get_center(), caja.size.x * 0.5 + 9, -PI * 0.5, -PI * 0.5 + TAU * juego.salto._fuerza_freno, 48, AMBAR, 6, true)
+	if _botones.has(&"despegar"):
+		_panel(_botones[&"despegar"], true)
+		_texto("DESPEGAR", _centro(&"despegar"), 27, LETRA)
+	if _botones.has(&"recoger_vela"):
+		_panel(_botones[&"recoger_vela"], juego.salto.recogiendo() >= 0.0)
+		_texto("CANCELAR" if juego.salto.recogiendo() >= 0.0 else "DOBLAR VELA", _centro(&"recoger_vela"), 25, LETRA)
+		if juego.salto.recogiendo() >= 0.0:
+			var caja: Rect2 = _botones[&"recoger_vela"]
+			draw_rect(Rect2(caja.position + Vector2(0, caja.size.y + 5), Vector2(caja.size.x * juego.salto.recogiendo(), 6)), AMBAR)
 	if _botones.has(&"marcha"):
 		_panel(_botones[&"marcha"], marcha)
 		_texto("TIEMPO NORMAL" if marcha else "MARCHA ×4", _centro(&"marcha"), 27, NARANJA if marcha else LETRA)

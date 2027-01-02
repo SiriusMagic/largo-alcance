@@ -263,7 +263,16 @@ static func _en_un_vivac(x: float, z: float) -> bool:
 # --- Cada cuadro ----------------------------------------------------------------------------------------
 
 func avanzar(juego: Principal, delta: float) -> void:
-	sectores.avanzar(delta, juego.jugador.global_position, punto_mirado(juego))
+	var yo := juego.jugador.global_position
+	var mira := punto_mirado(juego)
+	if juego.jugador.volando != null:
+		# Desde arriba solo hace falta lo de donde vas a caer
+		mira = juego.salto.cae
+		if juego.salto.alto() > 330.0:
+			yo.y = 0.0
+			sectores.avanzar_en_lo_alto(delta, yo, mira)
+			return
+	sectores.avanzar(delta, yo, mira)
 
 
 ## Dónde toca el suelo lo que miras con un lente o con el dron. INF si no usas ninguno.

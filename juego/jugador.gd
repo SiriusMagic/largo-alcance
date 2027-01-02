@@ -73,6 +73,7 @@ signal aterrizo                ## al terminar un salto
 
 var encara_a := 1.0           ## con el cañón largo se tarda más en apuntar; con el corto, menos
 var a_bordo: Camioneta        ## la camioneta que manejas
+var volando: Salto              ## en el aire, con el paracaídas o el traje ardilla: él te mueve
 var en_la_tableta := false     ## las dos manos sostienen la tableta
 var manos_ocupadas := false   ## con el visor de mano
 var corporal: Corporal         ## la cámara corporal, si está puesta; la pone Principal
@@ -129,7 +130,7 @@ func en_primera() -> bool:
 
 ## Sale del suelo. Acostado o agachado primero se incorpora.
 func saltar() -> bool:
-	if saltando or not is_on_floor() or en_el_agua():
+	if volando != null or saltando or not is_on_floor() or en_el_agua():
 		return false
 	if postura == Postura.ACOSTADO:
 		postura = Postura.AGACHADO
@@ -398,6 +399,9 @@ func _viajar(delta: float) -> void:
 func mover(palanca: Vector2, delta: float, corriendo := false) -> void:
 	if a_bordo != null:
 		_viajar(delta)
+		return
+	if volando != null:
+		volando.mover(palanca, delta)
 		return
 	if corporal != null:
 		corporal.avanzar(delta)

@@ -288,7 +288,7 @@ func seccion() -> StringName:
 		&"mochila": return &"mochilas"
 		&"telemetro": return &"telemetros"
 		&"capa": return &"ropa"
-		&"panel", &"malla", &"clip", &"laser", &"nocturnas": return &"herramientas"
+		&"panel", &"malla", &"clip", &"laser", &"nocturnas", &"salto": return &"herramientas"
 	if es_cargador():
 		return &"cargadores"
 	if dato("pieza") != null:

@@ -10,7 +10,7 @@ static var pendiente := {}               ## lo que hay que poner cuando cargue l
 
 
 static func se_puede(j: Principal) -> bool:
-	if j.en_base or j.en_escena() or j.vida.salud <= 0.0 or j.hud.hoja == &"abatido":
+	if j.en_base or j.en_escena() or j.jugador.volando != null or j.vida.salud <= 0.0 or j.hud.hoja == &"abatido":
 		return false
 	if j.encargo is Territorio:
 		return not is_instance_valid(j.recogida)

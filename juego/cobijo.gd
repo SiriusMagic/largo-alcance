@@ -90,7 +90,7 @@ func _apoyar(hondo: float, delta: float) -> void:
 	var antes := apoyado
 	var era := sobre
 	apoyado = false
-	var puede := not juego.en_escena() and j.a_bordo == null and not j.saltando and not juego.hud.carrera and not j.en_el_agua() and j.is_on_floor() \
+	var puede := not juego.en_escena() and j.a_bordo == null and j.volando == null and not j.saltando and not juego.hud.carrera and not j.en_el_agua() and j.is_on_floor() \
 		and not juego.sigilo.activo() and not juego.arrastre.activo() and not juego.por_el_dron() and not j.manos_ocupadas
 	var quieto := Vector2(j.velocity.x, j.velocity.z).length() < (MUEVE.y if antes else MUEVE.x)
 	if puede and tronera != null and (juego.de_mira() or lleva_bipode()):

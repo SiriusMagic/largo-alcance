@@ -912,3 +912,19 @@ static func cuaderno(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
 		d.draw_line(c + Vector2(-0.80, -0.62 + k * 0.31) * t, c + Vector2(-0.46, -0.62 + k * 0.31) * t, color, t * 0.09)
 	for k in 3:
 		d.draw_line(c + Vector2(-0.22, -0.40 + k * 0.38) * t, c + Vector2(0.44, -0.40 + k * 0.38) * t, color, t * 0.09)
+
+
+## Una vela con sus cuerdas y alguien colgado.
+static func paracaidas(d: CanvasItem, c: Vector2, t: float, color: Color) -> void:
+	var arriba := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		arriba.append(c + Vector2(cos(a) * t, -t * 0.15 + sin(a) * t * 0.78))
+	for i in range(12, -1, -1):
+		var u := i / 12.0 * 2.0 - 1.0
+		arriba.append(c + Vector2(u * t, -t * 0.15 - absf(sin(i / 12.0 * PI * 3.0)) * t * 0.14))
+	d.draw_colored_polygon(arriba, color)
+	for x: float in [-0.95, -0.34, 0.34, 0.95]:
+		d.draw_line(c + Vector2(x * t, -t * 0.15), c + Vector2(0, t * 0.62), color, maxf(1.5, t * 0.05), true)
+	d.draw_circle(c + Vector2(0, t * 0.70), t * 0.14, color)
+	d.draw_line(c + Vector2(0, t * 0.80), c + Vector2(0, t * 1.08), color, t * 0.16)

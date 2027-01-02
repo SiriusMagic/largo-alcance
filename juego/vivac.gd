@@ -65,7 +65,7 @@ static func mas_cercano(p: Vector3) -> Array:
 ## En cuál estás parado. Vacío si en ninguno.
 func aqui() -> StringName:
 	var m := mas_cercano(juego.jugador.global_position)
-	return m[0] if m[1] < CERCA and juego.jugador.a_bordo == null else &""
+	return m[0] if m[1] < CERCA and juego.jugador.a_bordo == null and juego.jugador.volando == null else &""
 
 
 func pasando() -> bool:
