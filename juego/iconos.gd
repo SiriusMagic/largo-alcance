@@ -15,6 +15,19 @@ static func pila(d: CanvasItem, c: Vector2, t: float, color: Color, cuanto: floa
 	d.draw_rect(Rect2(c - Vector2(t * 0.84, t * 0.34), Vector2(t * 1.58 * clampf(cuanto, 0.0, 1.0), t * 0.68)), color)
 
 
+## Un vehículo en el mapa: dos ruedas, o cuatro con su cabina.
+static func ruedas(d: CanvasItem, c: Vector2, t: float, color: Color, moto: bool) -> void:
+	d.draw_circle(c, t * 1.3, Color(0.03, 0.06, 0.05, 0.85))
+	if not moto:
+		d.draw_rect(Rect2(c + Vector2(-t * 0.95, -t * 0.25), Vector2(t * 1.9, t * 0.5)), color)
+		d.draw_rect(Rect2(c + Vector2(-t * 0.45, -t * 0.65), Vector2(t * 0.85, t * 0.5)), color)
+	else:
+		d.draw_polyline(PackedVector2Array([c + Vector2(-t * 0.6, t * 0.35), c + Vector2(-t * 0.1, -t * 0.15), c + Vector2(t * 0.35, -t * 0.2), c + Vector2(t * 0.6, t * 0.35)]), color, t * 0.24, true)
+		d.draw_line(c + Vector2(t * 0.35, -t * 0.2), c + Vector2(t * 0.15, -t * 0.6), color, t * 0.2, true)
+	for x: float in [-0.6, 0.6]:
+		d.draw_arc(c + Vector2(x * t, t * 0.38), t * 0.27, 0, TAU, 14, color, t * 0.2, true)
+
+
 static func senal(d: CanvasItem, c: Vector2, t: float, color: Color, barras: int) -> void:
 	for i in 5:
 		var alto := t * (0.35 + 0.33 * i)

@@ -19,6 +19,7 @@ var perdidos: Array[StringName] = []
 var elegido := &""                        ## el puesto que elegiste; vacío, el más cercano
 var _cuantos := {}                        ## puesto -> los que había
 var _reloj_ := 0.0
+var _de_entrada := 0                      ## cuántas fichas había al empezar: las que se bajan de un vehículo van después
 var _dicho := {}                          ## muros de tiro largo que ya se anunciaron
 
 
@@ -95,6 +96,8 @@ func desplegar(p: Patrullas) -> void:
 			n += 1
 	salieron = n
 	total = n
+	_de_entrada = dormidos.fichas.size()
+	p.motorizadas.en_el_territorio()
 
 
 ## El camino que une dos puestos, tal como se dibuja.
@@ -334,14 +337,15 @@ func _cerrar(bien: bool, por := "") -> void:
 func a_datos() -> Dictionary:
 	var caidos := PackedInt32Array()
 	var huyeron := PackedInt32Array()
-	for i in dormidos.fichas.size():
+	for i in mini(_de_entrada, dormidos.fichas.size()):
 		var f := dormidos.fichas[i]
 		if not Dormidos.vivo(f):
 			caidos.append(i)
 		elif f.sitio == &"huyo":
 			huyeron.append(i)
 	return {"limpios": limpios.duplicate(), "antes": antes.duplicate(), "elegido": elegido, "contrato": contrato.duplicate(), "cumplidos": cumplidos.duplicate(), "perdidos": perdidos.duplicate(),
-		"caidos": caidos, "huyeron": huyeron, "vivac": Vivac.mas_cercano(juego.jugador.global_position)[0], "cielo": juego.clima.cielo, "cola": juego.clima.cola.duplicate(), "falta": juego.clima.falta, "grados": juego.clima.grados}
+		"caidos": caidos, "huyeron": huyeron, "vivac": Vivac.mas_cercano(juego.jugador.global_position)[0], "cielo": juego.clima.cielo, "cola": juego.clima.cola.duplicate(), "falta": juego.clima.falta, "grados": juego.clima.grados,
+		"carros": juego.volante.a_datos(), "rondas": juego.patrullas.motorizadas.a_datos()}
 
 
 ## Sales del vivac más cercano a donde estabas, y nadie te busca.
@@ -357,6 +361,8 @@ func de_datos(d: Dictionary) -> void:
 	for i: int in d.huyeron:
 		if i < dormidos.fichas.size():
 			dormidos.fichas[i].sitio = &"huyo"
+	juego.volante.de_datos(d.get("carros", []))      # lo guardado antes de la 0.41.0 no los tiene
+	juego.patrullas.motorizadas.de_datos(d.get("rondas", []))
 	juego.clima.poner(d.cielo)
 	juego.clima.mezcla = 1.0
 	juego.clima.antes = d.cielo

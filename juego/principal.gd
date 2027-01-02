@@ -808,8 +808,9 @@ func _marcar_calor(si: bool) -> void:
 	if is_instance_valid(escuadra):
 		for c in escuadra.gente:
 			fuentes.append([c, 0])
-	if is_instance_valid(patrullas.camioneta) and patrullas.camioneta.motor > 0.0:
-		fuentes.append([patrullas.camioneta, 1])
+	for c in volante.todos():
+		if c.motor > 0.0 and (not c.suelta or c.contigo or c.tripulado or c.tropa.size() > 0):      # lo que lleva horas parado ya está frío
+			fuentes.append([c, 1])
 	if is_instance_valid(recogida):
 		fuentes.append([recogida, 1])
 	for f: Array in fuentes:
@@ -962,8 +963,9 @@ func _gafas(delta: float) -> void:
 	var luces: Array[Vector3] = []
 	if _fogata != null:
 		luces.append(_fogata.global_position)
-	if is_instance_valid(patrullas.camioneta) and patrullas.camioneta.marcha == Camioneta.Marcha.ANDA:
-		luces.append(patrullas.camioneta.global_position + Vector3(0, 1.0, 0))
+	for c in volante.todos():
+		if c.con_faros() and not c.contigo:
+			luces.append(c.global_position + Vector3(0, 1.0, 0))
 	if is_instance_valid(patrullas.bengala):
 		var cae := patrullas.bengala.global_position - ojo.global_position
 		fijo = maxf(fijo, 0.85 * patrullas.bengala._luz.light_energy / 11.0 * (1.0 - smoothstep(0.25, 1.5, (-ojo.global_basis.z).angle_to(cae))) * (1.0 - smoothstep(150.0, 600.0, cae.length())))
@@ -1511,7 +1513,7 @@ func _physics_process(delta: float) -> void:
 	if linterna_puesta:
 		jugador.delata *= 1.3 if campana.es_noche() else 1.05
 	patrullas.avanzar(delta)
-	if is_instance_valid(escuadra) and not en_escena() and jugador.a_bordo == null:
+	if is_instance_valid(escuadra) and not en_escena() and not volante.sin_escuadra():
 		escuadra.avanzar(delta)
 	_gafas(delta)
 	_laser(delta)
@@ -2199,6 +2201,7 @@ func _amueblar() -> void:
 			inventario.bultos.append(b)
 	if mundo.selva == null and campana.operacion != &"practica":
 		_abandonadas()
+	volante.repartir()
 
 
 ## Camionetas que dejaron tiradas: no andan, pero algo quedó adentro. [z del camino, cuánto a un lado, giro]
@@ -2224,6 +2227,7 @@ func _dejar_tirada(p: Vector2, giro: float, semilla: int) -> void:
 	add_child(c)
 	volante.carros.append(c)
 	var b := Inventario.Bulto.new()
+	c.bulto = b
 	b.lugar = c.to_global(Vector3(0, 0.4, 0))
 	b.mueble = &"camioneta"
 	b.dentro = Botin.de_mueble(&"camioneta", semilla)
@@ -3964,11 +3968,11 @@ func _golpear_camioneta(c: Camioneta, punto: Vector3, fuerza: float, metros: int
 	_chispas(punto, metros)
 	get_tree().create_timer(metros / SONIDO).timeout.connect(func() -> void: sonar(&"acero", -6.0 - metros / 250.0, 0.6))
 	var andaba := c.motor > 0.0
-	var al_motor := c.to_local(punto).z < -0.95
+	var al_motor := c.al_motor(punto)
 	if c.recibir_bala(punto, fuerza):
-		hud.avisar("Motor roto a %s m: la camioneta no sigue" % Hud.miles(metros), Colores.VERDE, 5.0)
+		hud.avisar("Motor roto a %s m: %s no sigue" % [Hud.miles(metros), c.como_se_llama()], Colores.VERDE, 5.0)
 	elif andaba:
-		hud.avisar("Le diste al motor: falta otro tiro" if al_motor else "Le diste a la camioneta: el motor está adelante", Hud.AMBAR, 4.0)
+		hud.avisar("Le diste al motor: falta otro tiro" if al_motor else ("Le diste a %s: el motor está %s" % [c.como_se_llama(), "abajo, al medio" if c.clase == &"moto" else "adelante"]), Hud.AMBAR, 4.0)
 
 
 func _golpear_guardia(g: Guardia, fuerza: float, zona: StringName, metros: int, perfora: bool) -> void:
@@ -4159,6 +4163,8 @@ func recibir_tiro(g: Guardia, dano: float, hacia := Vector3.INF) -> void:
 	elif not tiro.golpe.is_empty():
 		# La paró lo que tienes delante
 		sonar(&"roce", -7.0, randf_range(0.8, 1.0))
+		return
+	if jugador.a_bordo != null and volante.la_paro():
 		return
 	dano *= tiro.parte
 	if por_el_dron():

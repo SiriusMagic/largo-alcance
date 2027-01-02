@@ -198,14 +198,19 @@ func _sentar(g: Grupo, delta: float) -> void:
 func _en_marcha(g: Grupo) -> bool:
 	var c := g.chofer()
 	if c != null and c.en_pie and g.carro.motor > 0.0:
-		# Un pasajero que cayó en la moto no se queda sentado
-		if g.carro.clase == &"moto" and g.tropa.size() > 1 and is_instance_valid(g.tropa[1]) and not g.tropa[1].en_pie and g.tropa[1].a_bordo == g.carro:
-			g.carro.sacar(g.tropa[1], 1)
-			_parar(g, juego.jugador.global_position, false)
+		# Cayó uno de los que iban: los demás paran y se bajan. En la moto, además, el caído no se queda sentado
+		for k in range(1, g.tropa.size()):
+			var h := g.tropa[k]
+			if is_instance_valid(h) and not h.en_pie and h.a_bordo == g.carro:
+				if g.carro.clase == &"moto":
+					g.carro.sacar(h, k)
+				_parar(g, juego.jugador.global_position, false)
+				return false
 		return true
 	var iba := g.carro.rapidez
 	g.lugar = juego.jugador.global_position
 	g.te_vio = false
+	g.bajan = 0
 	if c == null or not c.en_pie:
 		if g.carro.clase == &"moto":
 			# Se va al suelo con los dos
@@ -551,10 +556,8 @@ func de_datos(lista: Array) -> void:
 		var d: Dictionary = lista[k]
 		var g := grupos[k]
 		var c := g.carro
-		c.motor = d.motor
 		c.conocido = d.conocido
-		c.global_position = Vector3(d.donde[0], juego.mundo.altura(d.donde[0], d.donde[1]), d.donde[1])
-		c._apoyar(c.global_position, Basis(Vector3.UP, d.donde[2]) * Vector3.FORWARD)
+		c.dejar_como(d.donde, d.motor, d.tumbada)
 		g.i = clampi(d.i, 0, g.ruta.size() - 1)
 		g.va = d.va
 		# Los que cayeron antes de guardar no vuelven
@@ -567,9 +570,6 @@ func de_datos(lista: Array) -> void:
 		if g.tropa.is_empty() or d.fin or c.motor <= 0.0:
 			c.tripulado = false
 			c.marcha = Camioneta.Marcha.PARADA
-			if c.motor <= 0.0:
-				c._humo.emitting = true
-			c.tumbar(d.tumbada)
 			if g.tropa.is_empty():
 				g.hace = Hace.FIN
 			else:

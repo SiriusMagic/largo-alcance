@@ -20,14 +20,21 @@ var _desde_que_vieron := INF     ## segundos desde la última vez que te descubr
 var _reloj_cuerpos := 0.0
 var jefe: Guardia                ## el objetivo de la salida de noche
 var dormidos: Dormidos           ## los que están lejos, en el territorio abierto
+var motorizadas: Motorizadas     ## las patrullas en moto y en 4x4
 
 
 func desplegar(juego: Principal) -> void:
+	motorizadas = Motorizadas.new()
+	motorizadas.patrullas = self
+	motorizadas.juego = juego
+	add_child(motorizadas)
 	if juego.encargo != null:
 		juego.encargo.desplegar(self)
 		return
 	if juego.mundo.nevado:
 		_en_la_nieve()
+		# Los tres de la senda van en 4x4
+		motorizadas.en_el_camino(&"cuatro", 430.0, 800.0, 0.3, 1, guardias.slice(16, 19))
 		return
 	if juego.mundo.selva != null:
 		_en_la_selva()
@@ -73,6 +80,9 @@ func desplegar(juego: Principal) -> void:
 			g.es_jefe = true
 		g.rol = &"lider" if g.es_jefe or i % 9 == 1 else (&"tirador" if i % 7 == 5 else &"fusilero")
 		add_child(g)
+	if not con_jefe:
+		# De día, los dos del camino van en moto
+		motorizadas.en_el_camino(&"moto", 300.0, 640.0, 0.4, 2, guardias.slice(3, 5))
 	_esconder(con_jefe, 31 + rutas.size())
 	if juego.campana.operacion != &"" and Operaciones.LISTA[juego.campana.operacion].guardias:
 		camioneta = Camioneta.new()
@@ -358,6 +368,8 @@ func _nuevo(ruta: PackedVector2Array, semilla: int) -> Guardia:
 		_desde_que_vieron = 0.0
 		if dormidos != null:
 			dormidos.oyeron(quien.global_position, 140.0)
+		if motorizadas != null:
+			motorizadas.acudan(quien.ultimo)
 		if quien.oleada and (principal.descubierto or principal.encargo is Protector):
 			return                             # con la orden de francotirar ya se sabe que vienen
 		principal.descubierto = true
@@ -403,6 +415,9 @@ func retirar() -> void:
 	if is_instance_valid(dormidos):
 		dormidos.queue_free()
 		dormidos = null
+	if is_instance_valid(motorizadas):
+		motorizadas.queue_free()
+		motorizadas = null
 	if is_instance_valid(camioneta):
 		camioneta.queue_free()
 	for g in guardias:
@@ -446,6 +461,8 @@ func avanzar(delta: float) -> void:
 		if i % 4 == _cuadro % 4 or g.estado == Guardia.Estado.ALERTA or g.global_position.distance_squared_to(yo) < 450.0 * 450.0:
 			g.avanzar(g.debe, oido, tapa)
 			g.debe = 0.0
+	if motorizadas != null:
+		motorizadas.avanzar(delta)
 	_otra_bengala = maxf(0.0, _otra_bengala - delta)
 	_desde_que_vieron += delta
 	_avanzar_oleada(delta)
@@ -510,6 +527,8 @@ func detallar() -> void:
 	var campo := principal.jugador.campo() if principal.jugador.con_lente() else deg_to_rad(camara.fov)
 	var por_metro := 1080.0 / (2.0 * tan(campo * 0.5))
 	var grandes: Array = []
+	if motorizadas != null:
+		motorizadas.detallar(camara, por_metro)
 	for g in guardias:
 		var d := camara.global_position.distance_to(g.global_position)
 		var alto := 1.8 * por_metro / maxf(d, 0.5)
@@ -539,6 +558,8 @@ func se_oyo_un_tiro(lugar: Vector3, trazadora := false, fuerte := 1.0, a_ciegas 
 	var oyeron: Array[Guardia] = []
 	if dormidos != null:
 		dormidos.oyeron(lugar, radio)
+	if motorizadas != null and not principal.nado.engana():
+		motorizadas.oyeron(lugar, radio)
 	for g in guardias:
 		if not g.en_pie:
 			continue
@@ -563,6 +584,8 @@ func oyeron_el_helicoptero(lugar: Vector3) -> int:
 	var van := 0
 	if dormidos != null:
 		dormidos.oyeron(lugar, minf(radio, 700.0))
+	if motorizadas != null:
+		motorizadas.acudan(lugar, radio * 0.8)
 	for g in guardias:
 		if g.en_pie and g.a_bordo == null and not g.es_jefe and g.global_position.distance_to(lugar) < radio:
 			g.acudir(lugar)

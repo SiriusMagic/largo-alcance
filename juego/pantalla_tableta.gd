@@ -240,6 +240,9 @@ func _hoja_mapa() -> void:
 		if elegido == id:
 			draw_arc(p, 21, 0, TAU, 28, LUZ, 3, true)
 		_tienda(p, 12, MENTA)
+	for c in juego.volante.todos():
+		if c.conocido and not c.tirada:
+			Iconos.ruedas(self, Territorio.en_el_mapa(MAPA, Vector2(c.global_position.x, c.global_position.z)), 9.0, MENTA if c.libre() or c.contigo else LED, c.clase == &"moto")
 	for g in juego.patrullas.guardias:
 		if g.en_pie and (g.marcado or g.visto):
 			draw_circle(Territorio.en_el_mapa(MAPA, Vector2(g.global_position.x, g.global_position.z)), 4, AMBAR)

@@ -263,7 +263,7 @@ func con_que_calor(cual: int, quien: Node3D) -> ShaderMaterial:
 			suyo.shader = preload("res://juego/calor_dron.gdshader")
 			suyo.set_shader_parameter("vehiculo", 1.0)
 			quien.set_meta(&"calor_dron", suyo)
-		suyo.set_shader_parameter("motor", quien.to_global(Vector3(0, 0.95, -1.75)))
+		suyo.set_shader_parameter("motor", quien.to_global((quien as Camioneta).ficha().motor[0]))
 		return suyo
 	return _calientes[mini(cual, 1)]
 

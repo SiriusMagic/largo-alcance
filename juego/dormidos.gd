@@ -157,7 +157,7 @@ func tope() -> int:
 
 
 func despiertos() -> int:
-	return patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie).size()
+	return patrullas.guardias.filter(func(g: Guardia) -> bool: return g.en_pie and g.a_bordo == null).size()
 
 
 func _despertar_a_quien_toque(yo: Vector3, con_lente: bool) -> void:

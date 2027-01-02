@@ -74,6 +74,11 @@ func _draw() -> void:
 	if juego.patrullas.dormidos != null:
 		for p in juego.patrullas.dormidos.marcados():
 			_punto(en.call(Vector2(p.x, p.z)), Lienzo.AMBAR, "", hud)
+	for c in juego.volante.todos():
+		if c.conocido and not c.contigo and not c.tirada:
+			var p: Vector2 = en.call(Vector2(c.global_position.x, c.global_position.z))
+			if Rect2(Vector2.ZERO, size).grow(-10).has_point(p):
+				Iconos.ruedas(self, p, 9.0, Color("7fd6a4") if c.libre() else Lienzo.LED, c.clase == &"moto")
 	if hud.objetivo >= 0.0:
 		var meta: Vector2 = Abierto.destino if Abierto.puesto else (Operaciones.PUNTO_DE_TIRO if hud.objetivo > 2060.0 else Operaciones.JEFE)
 		_punto(en.call(meta), Lienzo.NARANJA, "", hud)

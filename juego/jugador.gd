@@ -326,6 +326,8 @@ func girar(giro: Vector2, delta := 1.0 / 60.0) -> void:
 	var por_pixel := campo() / 1080.0 * (1.0 if Ajustes.en(&"seguir_zoom") else 0.7) if con_lente() else lerpf(0.0032, 0.0016, _apunta)
 	por_pixel *= Ajustes.factor(_apunta, zoom() if con_lente() else 0.0, disparando, giro.length() / maxf(delta, 0.001))
 	en_mano.arrastre += giro
+	if giro.length_squared() > 1.0:
+		_sin_girar = 0.0
 	_apuntar_mas(-giro.x * por_pixel, -giro.y * por_pixel * (-1.0 if Ajustes.en(&"invertir_y") else 1.0))
 
 
@@ -357,6 +359,7 @@ func inclinar(lado: float) -> void:
 
 func subir_a(c: Camioneta) -> void:
 	a_bordo = c
+	_sin_girar = 9.0
 	collision_layer = 0
 	guinada = c.global_rotation.y
 	cabeceo = -0.12
@@ -365,6 +368,9 @@ func subir_a(c: Camioneta) -> void:
 
 func bajar_en(p: Vector3) -> void:
 	a_bordo = null
+	_figura.monta = &""
+	_figura.rotation = Vector3.ZERO
+	_figura.position = Vector3.ZERO
 	collision_layer = 2
 	global_position = p
 	velocity = Vector3.ZERO
@@ -372,20 +378,38 @@ func bajar_en(p: Vector3) -> void:
 	_sombra.visible = true
 
 
-## Al volante: tu sitio es el del chofer y la cámara va detrás de la camioneta.
+var _sin_girar := 9.0          ## segundos sin mover la vista con el dedo: manejando, la cámara vuelve sola atrás
+
+## La cámara gira con el vehículo y, si la dejas quieta, se pone detrás.
+func acompanar(giro: float, rumbo: float, rapidez: float, delta: float) -> void:
+	_sin_girar += delta
+	guinada = wrapf(guinada + giro, -PI, PI)
+	if _sin_girar > 1.4 and rapidez > 2.5:
+		guinada = lerp_angle(guinada, rumbo, 1.0 - exp(-1.6 * delta))
+		cabeceo = lerpf(cabeceo, -0.12, 1.0 - exp(-0.8 * delta))
+
+
+## Al volante: tu sitio es el del chofer y la cámara va detrás. En la moto y en el 4x4 se te ve manejar.
 func _viajar(delta: float) -> void:
 	var antes := global_position
-	global_position = a_bordo.global_transform * Vector3(-0.42, 0.0, -0.1)
+	var silla: Vector3 = a_bordo.ficha().asientos[0][0] if a_bordo.se_les_ve() else Vector3(-0.42, 0, -0.1)
+	global_position = a_bordo.global_transform * Vector3(silla.x, 0.0, silla.z)
 	velocity = (global_position - antes) / maxf(delta, 0.001)
-	_figura.visible = false
+	_figura.visible = a_bordo.se_les_ve()
+	if _figura.visible:
+		_figura.sin_cabeza = false
+		_figura.monta = a_bordo.como_va(0)
+		_figura.global_transform = a_bordo.asiento(0)
+		_figura.animar(0.0, delta, Postura.DE_PIE, 0.0, Vector2(clampf(angle_difference(a_bordo.global_rotation.y, guinada + mirada.x), -1.0, 1.0), 0.001))
 	_sombra.visible = false
 	en_mano.visible = false
 	_ojos = OJOS[0]
 	golpe_retroceso = 0.0
 	_apunta = 0.0
 	var base := Basis.from_euler(Vector3(clampf(cabeceo + mirada.y, -0.9, 0.5), guinada + mirada.x, 0))
-	var pivote := a_bordo.global_position + Vector3(0, 2.3, 0)
-	var lugar := pivote + base * Vector3(0, 0.5, 6.8)
+	var va: Vector2 = a_bordo.ficha().camara
+	var pivote := a_bordo.global_position + Vector3(0, va.x, 0)
+	var lugar := pivote + base * Vector3(0, 0.5 if not a_bordo.se_les_ve() else 0.25, va.y)
 	var pared := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pivote, lugar, 1))
 	if not pared.is_empty():
 		lugar = pared.position + (pivote - pared.position).normalized() * 0.4

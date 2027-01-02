@@ -171,7 +171,7 @@ func tomar(si: bool) -> void:
 		vaciar()
 	rapidez = 0.0
 	_cuerpo.collision_layer = 0 if si else 1
-	_faros.visible = si and juego.de_noche()
+	_faros.visible = si and (juego.de_noche() or juego.campana.es_noche())
 	_polvo.emitting = false
 	_foco.visible = _faros.visible
 	if si and not _voz.playing:
@@ -330,6 +330,24 @@ func recibir_bala(punto: Vector3, fuerza: float) -> bool:
 	motor = 0.0
 	_humo.emitting = true
 	return true
+
+
+## Un golpe o una bala que no iba al motor, pero algo le hace.
+func danar(cuanto: float) -> void:
+	if motor <= 0.0 or tirada:
+		return
+	motor = maxf(0.0, motor - cuanto)
+	if motor < 0.02:
+		motor = 0.0
+		_humo.emitting = true
+
+
+## Como estaba al guardar: [x, z, rumbo].
+func dejar_como(donde: Array, queda: float, en_el_suelo: bool) -> void:
+	motor = queda
+	_humo.emitting = queda <= 0.0
+	_apoyar(Vector3(donde[0], 0, donde[1]), Basis(Vector3.UP, donde[2]) * Vector3.FORWARD)
+	tumbar(en_el_suelo)
 
 
 func al_motor(punto: Vector3) -> bool:

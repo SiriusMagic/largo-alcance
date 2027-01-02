@@ -92,9 +92,11 @@ func medir() -> float:
 		hay = maxf(hay, Tableta.ALUMBRA)
 	if juego._fogata != null:
 		hay = maxf(hay, 0.85 * (1.0 - smoothstep(3.0, 16.0, juego._fogata.global_position.distance_to(ojo))))
-	var carro := juego.patrullas.camioneta
-	if noche and is_instance_valid(carro) and carro.marcha == Camioneta.Marcha.ANDA:
-		hay = maxf(hay, _haz_en(carro.global_position + Vector3(0, 1.0, 0), -carro.global_basis.z, ojo, 60.0, 0.45))
+	if noche:
+		for carro in juego.volante.todos():
+			if not carro.con_faros():
+				continue
+			hay = maxf(hay, 0.95 if carro.contigo else _haz_en(carro.global_position + Vector3(0, 1.0, 0), -carro.global_basis.z, ojo, 60.0, 0.45))
 	for g in juego.patrullas.guardias:
 		if g.linterna and g.en_pie:
 			hay = maxf(hay, _haz_en(g.ojos() - Vector3(0, 0.25, 0), g.hacia_la_luz(), ojo, Guardia.HAZ, Guardia.ABRE_HAZ))
