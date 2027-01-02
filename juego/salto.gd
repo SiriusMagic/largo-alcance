@@ -48,6 +48,7 @@ var _otros: Array = []                    ## las velas de tu escuadra: [nodo, ve
 var _avisos := {}
 var _mira := Vector3.ZERO                 ## la cámara, que sigue con un poco de retraso
 var _tras := 4.0
+var _sube := 0.0
 
 
 func _ready() -> void:
@@ -170,7 +171,7 @@ func desde_el_helicoptero() -> void:
 	_heli = Helicoptero.new()
 	add_child(_heli)
 	_empezar(Fase.PUERTA)
-	juego.jugador.guinada = rumbo + 0.35
+	juego.jugador.guinada = rumbo + (0.35 if juego.jugador.en_primera() else -0.55)      # por detrás, del lado de tu puerta
 	juego.jugador.cabeceo = -0.42
 	_poner_heli(0.0)
 	_mira = juego.jugador.global_position
@@ -602,7 +603,7 @@ func _donde_cae() -> Vector3:
 func _dibujar_cuerpo(delta: float) -> void:
 	var j := juego.jugador
 	var tumbado := fase in [Fase.CAIDA, Fase.ARDILLA]
-	var quiere := Basis.from_euler(Vector3(0, rumbo, 0)) * Basis(Vector3.BACK, -ladea if tumbado else ladea * 0.8)
+	var quiere := Basis.from_euler(Vector3(0, rumbo, 0)) * Basis(Vector3.BACK, ladea if tumbado else ladea * 0.8)
 	quiere *= Basis(Vector3.RIGHT, -PI * 0.5 + nariz) if tumbado else Basis(Vector3.RIGHT, nariz + 0.06 * sin(tiempo * 1.7))
 	# De la puerta a boca abajo se tarda un poco; al abrir, el tirón te endereza
 	var b := j._figura.transform.basis.orthonormalized().slerp(quiere.orthonormalized(), 1.0 - exp(-(3.2 if tumbado else 4.5) * delta))
@@ -657,7 +658,7 @@ func _process(delta: float) -> void:
 func _poner_camara() -> void:
 	var j := juego.jugador
 	var c := j._camara
-	var giro := Vector3(clampf(j.cabeceo + j.mirada.y, -1.35, 1.1), j.guinada + j.mirada.x, ladea * 0.35)
+	var giro := Vector3(clampf(j.cabeceo + j.mirada.y, -1.35, 1.4), j.guinada + j.mirada.x, ladea * 0.35)
 	var base := Basis.from_euler(giro)
 	var rapidez := v.length() if fase != Fase.PUERTA else 0.0
 	if j.en_primera():
@@ -671,7 +672,9 @@ func _poner_camara() -> void:
 	var atras: float = {Fase.PUERTA: 6.5, Fase.CAIDA: 4.6, Fase.ARDILLA: 5.6, Fase.ABRE: 12.5, Fase.VELA: 12.5}.get(fase, 4.6)
 	_tras = lerpf(_tras, atras, 0.045)
 	var pivote := j.global_position + Vector3(0, 1.1 + (2.6 if fase in [Fase.ABRE, Fase.VELA] else 0.0), 0)
-	var lugar := pivote + base * Vector3(0.3, 0.5, _tras)
+	_sube = lerpf(_sube, 0.30 if fase == Fase.ARDILLA else (0.14 if fase == Fase.CAIDA else 0.0), 0.045)      # desde más arriba se ven las alas
+	base = Basis.from_euler(giro - Vector3(_sube, 0, 0))
+	var lugar := pivote + base * Vector3(0.3, 0.7 if fase == Fase.ARDILLA else 0.5, _tras)
 	lugar.y = maxf(lugar.y, juego.mundo.altura(lugar.x, lugar.z) + 0.8)
 	c.global_transform = Transform3D(base, lugar)
 

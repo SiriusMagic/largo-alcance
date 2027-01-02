@@ -609,6 +609,7 @@ static func _lleva(o0: Vector3, d0: Vector3, n0: Vector3, o: Vector3, d: Vector3
 var vuelo := &""
 var freno := 0.0                  ## de 0 a 1, cuánto baja las manos con los mandos de la vela
 var _pose_aire := PackedFloat32Array()
+var _panel_estaba := false
 var _alas: MeshInstance3D         ## las telas del traje ardilla
 var _paquete: Node3D              ## el paracaídas plegado, en la espalda
 var _por_delante: Node3D          ## la mochila, que en el salto va delante
@@ -625,6 +626,8 @@ const POSES_DE_AIRE := {
 func volar(como: StringName, con_traje := false) -> void:
 	if vuelo == &"" and como != &"":
 		_pose_aire = PackedFloat32Array(POSES_DE_AIRE[como])
+		_panel_estaba = is_instance_valid(_panel) and _panel.visible
+		mostrar_panel(false)          # va en la tapa de la mochila, que ahora está delante
 		_paquete = Node3D.new()
 		var m := Molde.new()
 		var tela := Colores.tela(Color("4b4a38"))
@@ -657,6 +660,7 @@ func volar(como: StringName, con_traje := false) -> void:
 		_por_delante = null
 		_alas = null
 		transform = Transform3D.IDENTITY
+		mostrar_panel(_panel_estaba)
 		if soldado.piezas.has(&"mochila"):
 			(soldado.piezas[&"mochila"] as Node3D).visible = true
 	vuelo = como
@@ -668,6 +672,17 @@ func _en_el_aire() -> void:
 	if vuelo == &"vela":
 		quiere[4] = lerpf(1.90, 1.16, freno)
 		quiere[5] = lerpf(-0.06, -0.20, freno)
+	if sin_cabeza:
+		# Desde los ojos, las manos van un poco más adelante para que se vean
+		match vuelo:
+			&"caida":
+				quiere[3] = 0.34
+				quiere[4] = 2.02
+				quiere[5] = -0.24
+			&"vela":
+				quiere[3] = 0.25
+				quiere[4] = lerpf(1.76, 1.20, freno)
+				quiere[5] = lerpf(-0.40, -0.34, freno)
 	for i in quiere.size():
 		_pose_aire[i] = lerpf(_pose_aire[i], quiere[i], 0.14)
 	var q := _pose_aire

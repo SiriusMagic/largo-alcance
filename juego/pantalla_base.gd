@@ -1553,7 +1553,7 @@ func _salida() -> void:
 	var inv := juego.inventario
 	var x := marco.position.x + 36
 	var y := marco.position.y + 126
-	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(inv.kilos()), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
+	for f: Array in [["Encargo", d.nombre], ["Peso", "%s / %s kg" % [decimal(Salto.kilos_en_tierra(_c)), decimal(juego.inventario.limite())]], ["Munición", "%d en el arma, %d de reserva" % [juego.cargador, inv.balas()]],
 			["Hora", "Bajas a las %02d:%02d" % [minuto / 60, minuto % 60]], ["Clima", "%s, %d °C" % [NOMBRE_CIELO[Operaciones.cielo(_c.operacion, _c)], Operaciones.grados(_c.operacion, _c)]], ["Escuadra", "Vas solo" if _c.grupo().is_empty() or not d.guardias else "Tú (%s) y %d más" % [(Escuadra.NOMBRE[_c.personaje] as String).to_lower(), _c.grupo().size()]], ["Camuflaje", _c.vestuario.texto_camuflaje(&"noche" if minuto < 330 or minuto >= 1170 else {&"selva": &"monte", &"nieve": &"nieve"}.get(Operaciones.mapa(_c.operacion), &"arido"))], ["Vida", "%d %%" % roundi(juego.vida.salud)], ["Dinero", dolares(_c.presupuesto)]]:
 		_texto_en(f[0], Vector2(x, y), 26, APAGADO)
 		_texto_max_izq(f[1], Vector2(x + 150, y), 27, LETRA, 400)

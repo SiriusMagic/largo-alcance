@@ -1123,7 +1123,8 @@ func _dibujar_valle() -> void:
 			_cruz_pequena(size * 0.5, abertura)
 	# El punto rojo y la holográfica se dibujan en su propio vidrio: ver Miras
 	_marca_de_impacto()
-	_arcos()
+	if jugador.volando == null:
+		_arcos()
 	_barra_superior()
 	_palanca()
 	_mandos()
@@ -1271,7 +1272,7 @@ func _barra_superior() -> void:
 		linea = "Placas %d de %d%s" % [derribados, blancos.size(), " • " + guia if guia != "" else ""]
 	if linea != "" and not ordenes and not con_mira():
 		var ancho := minf(_ancho(linea, 25) + 40, 800.0)
-		var y := size.y * 0.276
+		var y := size.y * (0.276 if jugador.volando == null else 0.85)      # volando, arriba va la vela
 		draw_style_box(_caja_estilo(Color(0.06, 0.08, 0.09, 0.55), 8), Rect2(size.x * 0.5 - ancho * 0.5, y - 21, ancho, 42))
 		_texto_max(linea, Vector2(size.x * 0.5, y), 25, LETRA, ancho - 30.0)
 

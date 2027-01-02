@@ -38,6 +38,20 @@ Comer, beber y curarse se ve: en primera persona las manos abren la lata y meten
 
 Una bala contra la roca da un chispazo de medio segundo y su golpe se oye cuando el sonido alcanza a llegar, más bajo cuanto más lejos. Es solo un efecto: no cambia la bala ni el daño.
 
+## Lo que llegó en la 0.40.0
+
+Paracaídas y traje ardilla (`juego/salto.gd`, `juego/vela.gd`).
+
+- **Cómo llegas a Territorio abierto**: en el resumen de salida se elige HELICÓPTERO, PARACAÍDAS o TRAJE ARDILLA. Lo que no tienes se compra con el mismo toque: $2 400 y 9,5 kg el paracaídas, $4 600 y 11,8 kg el traje, que ya lo trae. También están en la tienda y tienen su ranura en la mochila. En las demás misiones se entra como siempre.
+- **La pasada**: el helicóptero cruza a 800 m de alto hacia tu destino y saltas cuando quieras. La palanca te corre en la caída, a unos 190 km/h; ABRIR cuesta unos 60 m. El altímetro marca en rojo los últimos 250 m.
+- **El traje** planea 2,5 m por cada metro que baja, a unos 140 km/h. Picar acelera, levantar la nariz frena y alarga, y se gira inclinándose. Con más carga planea menos. Un círculo naranja marca dónde vas a caer.
+- **La vela** avanza 11 m/s y baja 4,6. El viento la corre un poco. FRENAR, o la palanca atrás, a unos 6 m del suelo, casi detiene la bajada; el freno dura 3 s, y si lo gastas antes caes más fuerte.
+- **Lo que duele** (`Salto.SUAVE`, `MATA`): hasta 3,7 m/s, nada; de ahí para arriba, una torcedura cada vez peor. Si no abres, la reserva sale sola muy abajo: casi no gira y el golpe lastima. De lleno contra el suelo no se sobrevive.
+- **En tierra** el equipo se suelta: queda la vela tendida, deja de pesar y vuelve contigo a la base. DOBLAR VELA (4 s) la pone otra vez en la espalda, y con ella sale DESPEGAR en las laderas empinadas.
+- **Tu escuadra** baja detrás de ti con sus velas y toca suelo a tu lado, fuera de casas y rocas. Si despegas de una ladera, también llega.
+- **Te ven bajar**: la vela multiplica por 2,3 la distancia a la que te notan de día y por 1,3 de noche. En el aire las armas van amarradas y no se dispara.
+- **Por arriba de 330 m** (`Sectores.avanzar_en_lo_alto`) solo se carga el sector donde vas a caer.
+
 ## Lo que llegó en la 0.38.2
 
 - **La diadema de las orejeras de tiro queda pegada** (`juego/diadema.gd`): era un arco fijo, del tamaño del casco anterior. Ahora es una cinta que se mide sobre lo que lleves en la cabeza: los tres cascos, la gorra, el pelo, el pasamontañas o una máscara. Con el sombrero de ala pasa por la nuca y las copas bajan para caber debajo.

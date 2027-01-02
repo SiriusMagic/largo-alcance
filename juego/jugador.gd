@@ -333,7 +333,7 @@ func girar(giro: Vector2, delta := 1.0 / 60.0) -> void:
 func _apuntar_mas(lado: float, alto: float) -> void:
 	var antes := cabeceo
 	guinada = wrapf(guinada + lado, -PI, PI)
-	cabeceo = clampf(cabeceo + alto, -1.2, 1.0)
+	cabeceo = clampf(cabeceo + alto, -1.2, 1.0 if volando == null else 1.3)      # volando también se mira la vela
 	if con_corporal():
 		corporal.arrastrar(Vector2(lado, cabeceo - antes))
 
